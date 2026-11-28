@@ -1,0 +1,146 @@
+import {getDbPool} from './db';
+import {setupWebResearch} from './web-product-research';
+import {setupEnrichment} from './fmic-enrichment';
+import {visibleCatalog} from './fmic-category-membership';
+import {allCandidates} from './motolab-build-plan';
+import type {TechnicalField} from './fmic-technical';
+type Row={sku:string;name:string;mpn:string;brand:string;category:string[]};
+type Obj=Record<string,unknown>;
+const obj=(x:unknown):Obj|null=>x!==null&&typeof x==='object'&&!Array.isArray(x)?x as Obj:null;
+const str=(x:unknown)=>typeof x==='string'?x.trim():typeof x==='number'&&Number.isFinite(x)?String(x):'';
+const identity=(s:string)=>s.normalize('NFKC').trim().toLowerCase();
+const brandOf=(row:Row)=>row.brand||([[/\bdeatschwerks\b/i,'DeatschWerks'],[/\becumaster\b/i,'ECUMaster'],[/\bpulsar\b/i,'Pulsar'],[/\bturbosmart\b/i,'Turbosmart'],[/\bacl\b/i,'ACL'],[/\bking racing\b/i,'King Racing'],[/\bk1\b/i,'K1'],[/\bcometic\b/i,'Cometic'],[/\bwiseco\b/i,'Wiseco'],[/\barp\b/i,'ARP'],[/\bfmic\.pro\b/i,'FMIC.Pro']] as [RegExp,string][]).find(([re])=>re.test(row.name))?.[1]||'');
+// Only explicit manufacturer properties, not guessed values from prose or SEO text.
+const fieldDefinitions:Record<string,[string,string]>={
+ 'compressor inlet diameter':['compressor_inlet','Wlot muszli ssącej'],
+ 'compressor outlet diameter':['compressor_outlet','Wylot muszli ssącej'],
+ 'turbine a/r':['ar','A/R'],'turbine housing a/r':['ar','A/R'],
+ 'turbine inlet flange':['turbine_inlet','Flansza turbiny'],
+ 'turbine outlet flange':['turbine_outlet','Wylot turbiny'],
+ 'rod length':['rod_length','Długość korbowodu'],'center to center length':['rod_length','Długość między osiami'],
+ 'wrist pin diameter':['pin_diameter','Średnica sworznia'],'big end bore':['big_end_bore','Średnica stopy'],
+ 'piston bore':['piston_bore','Średnica tłoka'],'compression height':['compression_height','Wysokość kompresyjna'],
+ 'compression ratio':['compression','Stopień sprężania'],'bore diameter':['bore_diameter','Średnica otworu'],
+ 'throttle diameter':['throttle_diameter','Średnica przepustnicy'],
+ 'injector port diameter':['injector_port_diameter','Średnica gniazda wtryskiwacza'],
+ 'engine application':['engine_application','Zastosowanie silnikowe'],
+ 'clutch diameter':['clutch_diameter','Średnica sprzęgła'],'spline count':['spline_count','Liczba zębów wieloklinu'],
+ 'pressure range':['pressure_range','Zakres ciśnienia'],'temperature range':['temperature_range','Zakres temperatur'],
+ 'thread size':['thread_size','Gwint'],'pack quantity':['pack_quantity','Liczba sztuk w opakowaniu']
+};
+export function extractWebFields(html:string,row:Row):TechnicalField[]{
+ const expectedBrand=brandOf(row);
+ if(!row.mpn||!expectedBrand)return [];
+ const products:Obj[]=[];
+ function visit(x:unknown,depth=0){
+  if(depth>10||products.length>100)return;
+  if(Array.isArray(x)){for(const a of x.slice(0,200))visit(a,depth+1);return}
+  const n=obj(x);if(!n)return;
+  if(n['@type']==='Product'||Array.isArray(n['@type'])&&n['@type'].includes('Product'))products.push(n);
+  for(const key of ['@graph','mainEntity','hasVariant'])if(n[key])visit(n[key],depth+1);
+ }
+ for(const m of html.matchAll(/<script\b[^>]*\btype\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script\s*>/gi)){try{visit(JSON.parse(m[1]))}catch{}}
+ const matches=products.filter(p=>identity(str(p.mpn))===identity(row.mpn)&&identity(str(typeof p.brand==='string'?p.brand:obj(p.brand)?.name))===identity(expectedBrand));
+ if(matches.length!==1)return [];
+ const values=new Map<string,TechnicalField>();
+ const conflicts=new Set<string>();
+ const p=matches[0];
+ for(const item of Array.isArray(p.additionalProperty)?p.additionalProperty.slice(0,100):[]){
+  const prop=obj(item);if(!prop)continue;
+  const def=fieldDefinitions[identity(str(prop.name))];if(!def)continue;
+  const raw=str(prop.value),unit=str(prop.unitText);
+  if(!raw||raw.length>100||unit.length>20||/[<>\r\n]/.test(raw+unit))continue;
+  const value=raw+(unit&&!raw.toLowerCase().endsWith(unit.toLowerCase())?' '+unit:'');
+  if(values.has(def[0])&&values.get(def[0])?.value!==value)conflicts.add(def[0]);
+  values.set(def[0],{key:def[0],label:def[1],value});
+ }
+ return [...values.values()].filter(f=>!conflicts.has(f.key));
+}
+// The operator must explicitly authorize manufacturer hosts for automated retrieval.
+// No FMIC hosts, arbitrary URLs, redirects, or access-control workarounds.
+const allowedHosts=()=>new Set((process.env.RPM_RESEARCH_ALLOWED_HOSTS??'').split(',').map(s=>s.trim().toLowerCase()).filter(s=>/^[a-z0-9][a-z0-9.-]+\.[a-z]{2,}$/.test(s)&&!/(^|\.)fmic\.(pl|eu)$/.test(s)));
+function safeUrl(raw:string,allowed:Set<string>){
+ try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&allowed.has(u.hostname)?u:null}catch{return null}
+}
+const agent='RPMCustomResearch';
+const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
+async function fetchText(url:URL,max:number){
+ const r=await fetch(url,{headers:{'User-Agent':agent},redirect:'error',signal:AbortSignal.timeout(20000),cache:'no-store'});
+ if(!r.ok||!r.body)throw Error('HTTP '+r.status);
+ const reader=r.body.getReader(),dec=new TextDecoder();let size=0,out='';
+ try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max)throw Error('Response limit');out+=dec.decode(value,{stream:true})}return out+dec.decode()}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+}
+// Conservative robots handling: skip any matching disallow, and skip on an
+// unavailable policy or unsupported directives. Host authorization is separate.
+async function allowedByRobots(url:URL){
+ let robots:string;try{robots=await fetchText(new URL('/robots.txt',url.origin),128*1024)}catch{return false}
+ let applies=false,seenRule=false;
+ for(const raw of robots.split(/\r?\n/)){
+  const line=raw.split('#')[0].trim();
+  const i=line.indexOf(':');if(i<0)continue;
+  const key=line.slice(0,i).trim().toLowerCase(),value=line.slice(i+1).trim();
+  if(key==='user-agent'){if(seenRule){applies=false;seenRule=false}applies=applies||value==='*'||agent.toLowerCase().includes(value.toLowerCase());continue}
+  seenRule=true;
+  if(applies&&key==='crawl-delay'&&Number(value)>0)return false;
+  if(applies&&key==='disallow'&&value){
+   if(/[*$]/.test(value))return false;
+   if((url.pathname+url.search).startsWith(value))return false;
+  }
+ }
+ return true;
+}
+const priorities=[...new Set(Object.values(allCandidates).map(c=>c.sku))];
+const runtime=globalThis as typeof globalThis & {rpmResearchRunning?:boolean};
+export function startWebResearchWorker(){
+ const apiKey=process.env.BRAVE_SEARCH_API_KEY;
+ if(runtime.rpmResearchRunning||process.env.RPM_RESEARCH_ENABLED!=='1'||!apiKey||!allowedHosts().size)return;
+ runtime.rpmResearchRunning=true;
+ void (async()=>{
+ const db=getDbPool();
+ await setupEnrichment();await setupWebResearch();
+ while(true){
+  let client:import('pg').PoolClient|undefined,locked=false,delay=15000;
+  try{
+   client=await db.connect();
+   locked=!!(await client.query('SELECT pg_try_advisory_lock(27391,12) AS acquired')).rows[0]?.acquired;
+   if(locked){
+    const row=(await client.query<Row>(`SELECT c.sku,c.name,COALESCE(c.data->>'mpn','') AS mpn,COALESCE(c.data->>'brand','') AS brand,c.target_category AS category
+     FROM rpm_fmic_catalog c LEFT JOIN rpm_web_product_research w USING(sku)
+     LEFT JOIN rpm_fmic_product_descriptions d USING(sku)
+     WHERE ${visibleCatalog.replaceAll('mapping_status','c.mapping_status').replaceAll('target_category','c.target_category').replaceAll("data->","c.data->")} AND c.available AND c.proposed_gross>0
+     AND COALESCE(c.data->>'mpn','')<>'' AND (w.sku IS NULL OR w.retry_after<=NOW() OR w.catalog_name<>c.name OR w.mpn<>c.data->>'mpn')
+     ORDER BY (c.sku=ANY($1::text[])) DESC,(d.sku IS NULL OR NOT d.published OR d.description='') DESC,c.sku LIMIT 1`,[priorities])).rows[0];
+    if(!row)delay=60000;
+    else{
+     const url=new URL('https://api.search.brave.com/res/v1/web/search');
+     url.searchParams.set('q','"'+row.mpn+'" '+brandOf(row)+' '+row.name+' technical specifications');
+     url.searchParams.set('count','5');
+     const search=await fetch(url,{headers:{Accept:'application/json','X-Subscription-Token':apiKey},signal:AbortSignal.timeout(20000)});
+     if(!search.ok){delay=search.status===429?300000:60000;throw Error('Search HTTP '+search.status)}
+     const data=await search.json();
+     const leads=(Array.isArray(data.web?.results)?data.web.results:[]).slice(0,5).map((x:Obj)=>({url:str(x.url).slice(0,2048),title:str(x.title).slice(0,300)}));
+     const found=new Map<string,TechnicalField>(),conflicts=new Set<string>(),sources:{label:string;url:string;scope:string}[]=[];
+     for(const lead of leads.slice(0,3)){
+      const page=safeUrl(lead.url,allowedHosts());if(!page)continue;
+      try{
+       if(!await allowedByRobots(page))continue;
+       await sleep(2500);
+       const fields=extractWebFields(await fetchText(page,2*1024*1024),row);
+       if(fields.length)sources.push({label:page.hostname,url:page.href,scope:'Dane strukturalne produktu — zgodny MPN i producent'});
+       for(const f of fields){if(found.has(f.key)&&found.get(f.key)?.value!==f.value)conflicts.add(f.key);found.set(f.key,f)}
+      }catch(e){console.warn('Research page skipped',page.hostname,String(e).slice(0,100))}
+     }
+     const fields=[...found.values()].filter(f=>!conflicts.has(f.key));
+     const description=fields.length?row.name+'. '+fields.map(f=>f.label+': '+f.value).join('; ')+'.':'';
+     await client.query(`INSERT INTO rpm_web_product_research(sku,catalog_name,mpn,brand,status,data,leads,retry_after)
+      VALUES($1,$2,$3,$4,$5,$6,$7,NOW()+CASE WHEN $5='published' THEN interval '60 days' ELSE interval '14 days' END)
+      ON CONFLICT(sku) DO UPDATE SET catalog_name=EXCLUDED.catalog_name,mpn=EXCLUDED.mpn,brand=EXCLUDED.brand,status=EXCLUDED.status,data=EXCLUDED.data,leads=EXCLUDED.leads,checked_at=NOW(),retry_after=EXCLUDED.retry_after
+      WHERE rpm_web_product_research.status<>'published' OR EXCLUDED.status='published' OR rpm_web_product_research.catalog_name<>EXCLUDED.catalog_name OR rpm_web_product_research.mpn<>EXCLUDED.mpn`,[row.sku,row.name,row.mpn,brandOf(row),fields.length?'published':'no_match',JSON.stringify({description,fields,sources}),JSON.stringify(leads)]);
+    }
+   }
+  }catch(e){console.warn('Web research worker',String(e).slice(0,200));delay=Math.max(delay,60000)}
+  finally{if(client){if(locked)await client.query('SELECT pg_advisory_unlock(27391,12)').catch(()=>{});client.release()}}
+  await sleep(delay);
+ }
+ })().catch(e=>console.error('Web research stopped',String(e).slice(0,200))).finally(()=>{runtime.rpmResearchRunning=false});
+}
