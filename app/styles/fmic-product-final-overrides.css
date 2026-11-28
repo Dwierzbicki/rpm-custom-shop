@@ -145,3 +145,20 @@
 .fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact .rpm-pdp-highlights>div>strong{font-size:16px}
 @media(max-width:480px){.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact .rpm-pdp-highlights{grid-template-columns:repeat(2,minmax(0,1fr))}.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact .rpm-pdp-highlights[data-count="1"]{grid-template-columns:minmax(0,1fr)}.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact .rpm-pdp-highlights[data-count="3"]>div:last-child{grid-column:1/-1}}
 @media(max-width:340px){.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact .rpm-pdp-highlights{grid-template-columns:minmax(0,1fr)}}
+
+/* Keep the lower product content compact and avoid repeated source cards. */
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-tech-panel .rpm-pdp-spec-groups{gap:24px 40px}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-tech-panel .rpm-pdp-spec-group h3{font-size:15px;border-bottom:1px solid var(--rpm-color-border);padding-bottom:10px}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-tech-panel .rpm-pdp-spec-group dl>div:nth-child(n){padding:11px 0}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-source-disclosure{margin:18px 0 0;padding:0;border:1px solid var(--rpm-color-border);border-radius:8px;background:var(--rpm-color-surface)}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-source-disclosure>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;cursor:pointer;font-size:13px;font-weight:650;list-style:none;color:var(--rpm-color-text)}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-source-disclosure>summary::-webkit-details-marker{display:none}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-source-disclosure>summary>span{display:flex;align-items:center;gap:8px}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-source-disclosure>summary small{color:var(--rpm-color-muted);font-weight:400}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-source-disclosure[open]>summary>svg{transform:rotate(180deg)}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-source-links{display:grid;gap:0;padding:0 16px 8px}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-source-links>a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--rpm-color-border);font-size:13px;overflow-wrap:anywhere}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-source-links>a>span{display:grid;gap:3px;min-width:0}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-source-links>a small{font-size:11px;color:var(--rpm-color-muted)}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-source-disclosure svg{flex-shrink:0}
+@media(max-width:700px){.fmic-pdp.rpm-pdp-premium .rpm-pdp-tech-panel .rpm-pdp-spec-groups{gap:18px}}
