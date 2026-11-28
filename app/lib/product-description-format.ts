@@ -61,3 +61,28 @@ export function formatProductDescription(raw:string,name='',sku=''):DescriptionB
  blocks.push(...body(text.slice(cursor),underHeading));
  return blocks;
 }
+
+/** A short excerpt and explicitly labelled source features, not generated claims. */
+export function productDescriptionPreview(blocks:DescriptionBlock[]){
+ const first=blocks[0];
+ const preview:DescriptionBlock[]=[];
+ if(first?.kind==='paragraph'){
+  // Keep complete sentences where possible; an ellipsis always marks a cut.
+  const text=first.text;
+  let end=text.length;
+  if(text.length>260){
+   const stops=[...text.slice(0,300).matchAll(/[.!?](?=\s|$)/g)].map(m=>(m.index??0)+1);
+   end=stops.filter(n=>n>=80).at(-1)??text.lastIndexOf(' ',240);
+   if(end<=0)end=240;
+  }
+  preview.push({kind:'paragraph',text:text.slice(0,end).trim()+(end<text.length?'…':'')});
+ }
+ const featureIndex=blocks.findIndex((b,i)=>b.kind==='heading'&&/^(cechy|najważniejsze cechy|główne cechy|key features)/i.test(b.text)&&blocks[i+1]?.kind==='list');
+ if(featureIndex>=0){
+  const list=blocks[featureIndex+1];
+  if(list.kind==='list')preview.push(blocks[featureIndex],{kind:'list',items:list.items.slice(0,6)});
+ }
+ if(!preview.length)return {blocks,expandable:false};
+ const expandable=JSON.stringify(preview)!==JSON.stringify(blocks);
+ return {blocks:preview,expandable};
+}
