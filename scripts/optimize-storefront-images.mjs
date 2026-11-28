@@ -3,6 +3,8 @@ import {mkdir,readFile} from 'node:fs/promises';
 await mkdir('public/optimized',{recursive:true});
 await sharp('public/rpm-hero-drift.png').resize({width:1920,withoutEnlargement:true}).webp({quality:80}).toFile('public/optimized/hero.webp');
 await sharp('public/rpm-logo.png.png').resize({width:1024,withoutEnlargement:true}).webp({quality:85}).toFile('public/optimized/logo.webp');
+// Preserve the original light/silver artwork on an opaque graphite background for PDF printing.
+await sharp('public/rpm-logo.png.png').resize({width:1024,height:350,fit:'contain',background:'#090a0d'}).flatten({background:'#090a0d'}).png().toFile('public/optimized/report-logo.png');
 await sharp('public/rpm-logo.png.png').resize({width:64,height:64,fit:'contain',background:{r:0,g:0,b:0,alpha:0}}).png().toFile('public/optimized/icon.png');
 
 // Branded 1200x630 social fallback, no invented product photo.

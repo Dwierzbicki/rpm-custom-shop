@@ -38,3 +38,14 @@
 .ehr-tech-entry p{margin:2px 0 0}
 .ehr footer{margin-top:12px;padding-top:6px}
 @media print{.ehr-header h1{font-size:25px}.ehr table{font-size:10px}.ehr-dimension{font-size:11px}.ehr th,.ehr td{padding:4px 5px}.ehr-section-heading{break-after:avoid-page}.ehr-technical{break-inside:auto}}
+
+/* Original RPM mark on a compact graphite tile; baked background prints reliably. */
+.ehr-header-top{display:grid;grid-template-columns:37mm minmax(0,1fr) auto;align-items:center;gap:12px;margin-bottom:5px}
+.ehr-header .ehr-logo{display:block;width:100%;height:auto;max-height:14mm;object-fit:contain;object-position:left center;border-radius:3px}
+.ehr-header-identity{min-width:0}
+.ehr-header-identity .ehr-brand{font-size:10px;line-height:1.25;color:#575c67;letter-spacing:1px}
+.ehr-header-identity h1{font-size:25px;line-height:1.1;margin:3px 0 0}
+.ehr-header-top .ehr-meta{text-align:right;font-size:10px;line-height:1.4;white-space:nowrap}
+.ehr-header-top .ehr-meta span{display:block;font-weight:700}
+@media screen and (max-width:600px){.ehr-header-top{grid-template-columns:100px minmax(0,1fr);gap:8px}.ehr-header-identity h1{font-size:21px}.ehr-header-top .ehr-meta{grid-column:1/-1;text-align:left;white-space:normal}.ehr-header-top .ehr-meta span{display:inline;margin-left:6px}}
+@media print{.ehr-header-top{grid-template-columns:37mm minmax(0,1fr) auto;gap:10px}.ehr-header-identity h1{font-size:25px}.ehr-logo{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
