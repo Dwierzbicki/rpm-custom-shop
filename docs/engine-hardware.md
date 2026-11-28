@@ -36,3 +36,5 @@ Dimension research: keep partial dimensions in the measurement list, distinguish
 
 
 VANOS piston joint correction: existing 11361748745 position 09 (2) belongs to piston/splined shaft connection, not VANOS/head fastener. BMW 330i service manual and Beisan confirm left-hand thread and piston joint; retailer M6×1×15 LH remains provisional. Reassigned existing rows only, no quantity increase.
+
+Customer kit catalogue: default all five M54B30 categories selected; optional exclusions only at category level. Native details show read-only dimensions and source quantities. No individual row purchases or catalog lookups. Selected-category PDF filters by exact diagram/position; invalid/empty selection rejected. Email inquiry uses the existing public shop contact; opens the customer mail client and does not send automatically, create an order, calculate price or reserve stock. All mixed-variant reference warnings remain. Future approved-release group sales require a separate mapping and commercial approval.
