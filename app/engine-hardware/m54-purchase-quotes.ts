@@ -490,7 +490,7 @@ export const industrialQuotes:Record<string,IndustrialQuote>={
   },
   "07119904525": {
     "spec": "M6×40 DIN 6921",
-    "priceGross": 75.4,
+    "priceGross": 77.4,
     "pack": 200,
     "url": "https://werdo.pl/pl/c/10.9-ocynk-platkowy/3045",
     "match": "size"
@@ -511,7 +511,7 @@ export const industrialQuotes:Record<string,IndustrialQuote>={
   },
   "11121726397": {
     "spec": "M6×50 DIN 6921",
-    "priceGross": 85.6,
+    "priceGross": 89.8,
     "pack": 200,
     "url": "https://werdo.pl/pl/c/10.9-ocynk-platkowy/3045",
     "match": "benchmark"
@@ -525,7 +525,7 @@ export const industrialQuotes:Record<string,IndustrialQuote>={
   },
   "11141744147": {
     "spec": "M8×35 DIN 6921",
-    "priceGross": 121.6,
+    "priceGross": 115.4,
     "pack": 200,
     "url": "https://werdo.pl/pl/c/10.9-ocynk-platkowy/3045",
     "match": "benchmark"
@@ -543,5 +543,47 @@ export const industrialQuotes:Record<string,IndustrialQuote>={
     "pack": 100,
     "url": "https://werdo.pl/pl/c/10.9-ocynk-platkowy/2960",
     "match": "size"
+  },
+  "11131740000": {
+    "spec": "M6×25 DIN 6921",
+    "priceGross": 145.7,
+    "pack": 500,
+    "url": "https://werdo.pl/pl/c/10.9-ocynk-platkowy/3045",
+    "match": "benchmark"
+  },
+  "07119900487": {
+    "spec": "M6×60 DIN 6921",
+    "priceGross": 101.9,
+    "pack": 200,
+    "url": "https://werdo.pl/pl/c/10.9-ocynk-platkowy/3045",
+    "match": "benchmark"
+  },
+  "11131435807": {
+    "spec": "M6×60 DIN 6921",
+    "priceGross": 101.9,
+    "pack": 200,
+    "url": "https://werdo.pl/pl/c/10.9-ocynk-platkowy/3045",
+    "match": "benchmark"
+  },
+  "07119913975": {
+    "spec": "M6×30 DIN 6921",
+    "priceGross": 165.9,
+    "pack": 500,
+    "url": "https://werdo.pl/pl/c/10.9-ocynk-platkowy/3045",
+    "match": "benchmark"
+  },
+  "11311736326": {
+    "spec": "M6×20 DIN 6921",
+    "priceGross": 136.3,
+    "pack": 500,
+    "url": "https://werdo.pl/pl/c/10.9-ocynk-platkowy/3043",
+    "match": "benchmark"
+  },
+  "07119904526": {
+    "spec": "M6×60 DIN 6921",
+    "priceGross": 101.9,
+    "pack": 200,
+    "url": "https://werdo.pl/pl/c/10.9-ocynk-platkowy/3045",
+    "match": "benchmark"
   }
 };
