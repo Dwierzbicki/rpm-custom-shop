@@ -11,4 +11,9 @@ export async function register(){
  startAuditWorker();
  if(process.env.FMIC_ENRICHMENT_ALLOWED==="1"){const {startDescriptionWorker}=await import("./app/lib/fmic-description-worker");startDescriptionWorker()}
  }
+ if(process.env.NEXT_RUNTIME==='nodejs'&&process.env.NODE_ENV==='production'&&process.env.DATABASE_URL&&process.env.NEXT_PHASE!=='phase-production-build'&&process.env.RPM_RESEARCH_ENABLED==='1'){
+  const {startWebResearchWorker}=await import('./app/lib/web-product-research-worker');
+  startWebResearchWorker();
+ }
+
 }
