@@ -13,7 +13,9 @@ export function setupWebResearch(){
  ); CREATE INDEX IF NOT EXISTS rpm_web_product_research_retry ON rpm_web_product_research(retry_after,sku);
  CREATE TABLE IF NOT EXISTS rpm_web_research_control(id integer PRIMARY KEY CHECK(id=1),enabled boolean NOT NULL DEFAULT true,heartbeat timestamptz,active_sku text,stage text,last_error text,processed bigint NOT NULL DEFAULT 0); INSERT INTO rpm_web_research_control(id) VALUES(1) ON CONFLICT DO NOTHING;`);
  for(const seed of webResearchSeeds){
-  const data={description:seed.description,fields:seed.fields.map(([key,label,value])=>({key,label,value})),sources:[{label:seed.label,url:seed.source,scope:'Dane produktu — sprawdzony numer katalogowy'}]};
+  const fields=seed.fields.map(([key,label,value])=>({key,label,value}));
+  const official='official' in seed&&seed.official===true;
+  const data={description:seed.description,fields,manufacturerFields:official?fields:[],sources:[{label:seed.label,url:seed.source,scope:official?'Oficjalna dokumentacja producenta — dokładny numer produktu':'Dane produktu — sprawdzony numer katalogowy'}]};
   await getDbPool().query(`INSERT INTO rpm_web_product_research(sku,catalog_name,mpn,brand,status,data,retry_after)
   SELECT sku,name,data->>'mpn',$3,'published',$4::jsonb,NOW()+interval '60 days' FROM rpm_fmic_catalog
   WHERE sku=$1 AND name=$2 AND data->>'mpn'=$1
@@ -32,7 +34,7 @@ export async function publishedWebResearch(sku:string,name:string,mpn:string):Pr
 export function fillWebResearch(technical:{intro:string;fields:TechnicalField[];warranty:string},description:string|undefined,web:WebResearchData){
  const normalize=(key:string)=>({flange:'turbine_inlet',turbine_ar:'ar',compressor_inlet_mm:'compressor_inlet',rated_ps:'power'} as Record<string,string>)[key]??key;
  const fields=[...technical.fields];
- for(const f of web.fields)if(f.value.trim()&&!fields.some(x=>normalize(x.key)===normalize(f.key)))fields.push(f);
+ for(const f of web.fields)if(f.value.trim()&&!fields.some(x=>normalize(x.key)===normalize(f.key)&&x.value.trim())){const i=fields.findIndex(x=>normalize(x.key)===normalize(f.key));if(i>=0)fields[i]=f;else fields.push(f)}
  for(const f of web.manufacturerFields??[]){
   if(!f.value.trim())continue;
   const i=fields.findIndex(x=>normalize(x.key)===normalize(f.key));
