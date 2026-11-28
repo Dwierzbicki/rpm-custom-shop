@@ -4,6 +4,7 @@ import {isManifoldCategory} from '../../lib/manifold-options';
 import {useStorefrontLanguage} from './hooks/useStorefrontLanguage';
 import ProductImage from './ProductImage';
 import ProductDescriptionContent from './ProductDescriptionContent';
+import ProductDimensionDiagram from './ProductDimensionDiagram';
 import {cleanProductDescription,formatProductDescription,productDescriptionPreview} from '../../lib/product-description-format';
 import SiliconeDimensions from './SiliconeDimensions';
 import type {ProductOptionGroup} from '../../data';
@@ -103,6 +104,7 @@ export default function FmicProductPreview({sku,onBack,onOpen,initialData}:{sku:
 
 
  
+ <ProductDimensionDiagram fields={technical?.fields??[]} category={p.target_category} lang={lang}/>
  {(specGroups.length>0||specification.length>0)&&<section className="rpm-pdp-tech rpm-pdp-tech-panel rpm-pdp-content-section" aria-labelledby="rpm-pdp-tech-title"><div className="rpm-pdp-section-head"><ListChecks size={23}/><h2 id="rpm-pdp-tech-title">{lang==='en'?(specGroups.length?(highlights.length?'Additional technical specifications':'Technical specifications'):'Product identification'):(specGroups.length?(highlights.length?'Dodatkowe parametry techniczne':'Specyfikacja techniczna'):'Identyfikacja produktu')}</h2></div><div className="rpm-pdp-spec-groups" data-group-count={specGroups.length+(specification.length?1:0)}>{specGroups.map(group=><section key={group.key} className="rpm-pdp-spec-group"><h3>{t(group.title)}</h3><dl>{group.fields.map((field,i)=><div key={field.key+'-'+i}><dt>{t(field.label)}</dt><dd>{t(field.value)}</dd></div>)}</dl></section>)}{specification.length>0&&<section className="rpm-pdp-spec-group">{specGroups.length>0&&<h3>{t("Identyfikacja produktu")}</h3>}<dl>{specification.map(([label,value])=><div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl></section>}</div></section>}
  {description&&<section className="rpm-pdp-feature-description" aria-labelledby="rpm-pdp-description-title"><div className="rpm-pdp-section-head"><FileText size={21}/><h2 id="rpm-pdp-description-title">{t("Opis produktu")}</h2></div>{lang==='en'&&<p className="rpm-pdp-note" style={{padding:'12px 22px 0'}}>Product description in Polish; English translation not yet available.</p>}<div lang="pl" id="rpm-pdp-description-content" className="rpm-pdp-copy"><ProductDescriptionContent description={description} preview={longDescription&&!expanded}/></div>{longDescription&&<button className="rpm-pdp-expand outline" type="button" aria-expanded={expanded} aria-controls="rpm-pdp-description-content" onClick={()=>setExpanded(v=>!v)}>{expanded?t("Zwiń opis"):t("Rozwiń pełny opis")} <ChevronDown size={16} className={expanded?'is-expanded':''}/></button>}</section>}
 
