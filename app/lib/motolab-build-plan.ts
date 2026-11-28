@@ -300,7 +300,7 @@ export function resolveTuDependencies(slots:PartsSlot[],selection:Record<string,
  }).filter(s=>!(s.id==='heat-shield-wg'&&tuTurboSpec(turboKey,candidateMap)?.wg==='internal'));
  const turbo=protectedSlots.find(s=>s.dependency==='m52tu');if(!turbo)return protectedSlots;
  const spec=tuTurboSpec(selectedPart(turbo,selection),candidateMap);
- return protectedSlots.flatMap(s=>s.id==='wastegate'?(spec?.wg==='internal'?[]:[{...s,candidate:spec?.wg==='external'?'tuWastegate':undefined,alternatives:[],qty:spec?.wg==='external'?1:null}]):s.id==='downpipe'&&spec?[{...s,planNote:['Wylot turbo: '+spec.outlet+'; dopasuj do nadwozia.','Turbo outlet: '+spec.outlet+'; confirm chassis fitment.'] as [string,string]}]:[s]);
+ return protectedSlots.flatMap(s=>s.id==='wastegate'?(spec?.wg==='internal'?[]:[{...s,candidate:spec?.wg==='external'?'tuWastegate':undefined,alternatives:[],defaultNone:spec?.wg!=='external',qty:spec?.wg==='external'?1:null}]):s.id==='downpipe'&&spec?[{...s,planNote:['Wylot turbo: '+spec.outlet+'; dopasuj do nadwozia.','Turbo outlet: '+spec.outlet+'; confirm chassis fitment.'] as [string,string]}]:[s]);
 }
 export function tuManifoldSpec(slots:PartsSlot[],selection:Record<string,string>,tier:string,candidateMap:Record<string,BuildCandidate>=allCandidates){
  const slot=slots.find(s=>s.dependency==='m52tu');const spec=slot?tuTurboSpec(selectedPart(slot,selection),candidateMap):null;
