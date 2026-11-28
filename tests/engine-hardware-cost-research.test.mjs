@@ -18,6 +18,6 @@ test('M54 research snapshot has 78 OEM records and traceable positive price data
 });
 test('benchmark packages and unresolved overlap excluded from package budget',()=>{
  const source=read('app/admin/engine-hardware/HardwareCostResearch.tsx');
- assert.match(source,/first=unitNet===null\|\|pack===null\|\|p\.oem===overlap\|\|\(source==='industrial'&&industrial\.match==='benchmark'\)/);
- assert.match(source,/const overlap='07119905739'/);
+ assert.ok(source.includes("first=unitNet===null||pack===null||excludedOems.has(p.oem)||(source==='industrial'&&industrial.match==='benchmark')"));
+ assert.ok(read('app/engine-hardware/purchase-research-profiles.ts').includes("excludedOems:new Set(['07119905739'])"));
 });
