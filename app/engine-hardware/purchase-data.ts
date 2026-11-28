@@ -15,10 +15,10 @@ export function validatePurchase(input:unknown):HardwarePurchase|null{
  for(const f of purchaseFields)result[f]=String(x[f]).trim();
  return {...result,measured:x.measured,costGrosz:x.costGrosz as number|null,stock:x.stock as number|null};
 }
-export function purchaseCatalogue(){
- return [...new Map(parts.map(p=>[p.oem,p])).values()].map(p=>({...p,uses:diagrams.flatMap(d=>d.usages.filter(u=>u.oem===p.oem).map(u=>({diagram:d.id,position:u.position,quantity:u.quantity,unit:u.quantityUnit??'piece',engine:d.engine,location:u.location.pl})))})).sort((a,b)=>a.oem.localeCompare(b.oem));
+export function purchaseCatalogue(engine?:string){
+ return [...new Map(parts.map(p=>[p.oem,p])).values()].map(p=>({...p,uses:diagrams.flatMap(d=>d.usages.filter(u=>u.oem===p.oem).map(u=>({diagram:d.id,position:u.position,quantity:u.quantity,unit:u.quantityUnit??'piece',engine:d.engine,location:u.location.pl})))})).filter(p=>!engine||p.uses.some(u=>u.engine===engine)).sort((a,b)=>a.oem.localeCompare(b.oem));
 }
-export function purchaseKits(){return kitSections(diagrams,parts).map(g=>({id:g.id,title:g.title.pl,rows:g.sections.flatMap(s=>s.rows.map(({usage,part})=>({key:s.diagram!.id+':'+usage.position,oem:usage.oem,name:part?.name.pl??usage.oem,quantity:usage.quantity,unit:usage.quantityUnit??'piece',location:usage.location.pl})))}))}
+export function purchaseKits(engine='M54B30'){if(engine!=='M54B30')return [];return kitSections(diagrams.filter(d=>d.engine===engine),parts).map(g=>({id:g.id,title:g.title.pl,rows:g.sections.flatMap(s=>s.rows.map(({usage,part})=>({key:s.diagram!.id+':'+usage.position,oem:usage.oem,name:part?.name.pl??usage.oem,quantity:usage.quantity,unit:usage.quantityUnit??'piece',location:usage.location.pl})))}))}
 export function estimateKit(rows:ReturnType<typeof purchaseKits>[number]['rows'],records:HardwarePurchase[],packingGrosz:number,markup:number){
  const byOem=new Map(records.map(r=>[r.oem,r])),counts=new Map<string,number>();
  for(const r of rows)counts.set(r.oem,(counts.get(r.oem)??0)+1);
