@@ -83,18 +83,18 @@ export function startDescriptionWorker(){
  const priorityRow=(await client.query("SELECT q.sku,EXISTS(SELECT 1 FROM rpm_fmic_enrichment e WHERE e.sku=q.sku) AS fetched,EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.sku=q.sku) AS assigned FROM rpm_fmic_description_queue q WHERE q.status='pending' AND (q.retry_after IS NULL OR q.retry_after<=NOW()) AND q.sku=ANY($1::text[]) ORDER BY q.sku LIMIT 1",[builderPrioritySkus])).rows[0];
  const refresh=priorityRow?undefined:(await client.query("SELECT e.sku FROM rpm_fmic_enrichment e LEFT JOIN rpm_fmic_description_queue q ON q.sku=e.sku WHERE e.fetched_at<NOW()-interval '30 days' AND (q.updated_at IS NULL OR q.updated_at<NOW()-interval '1 day') ORDER BY e.fetched_at,e.sku LIMIT 1")).rows[0];
  if(refresh){
-  await client.query("UPDATE rpm_fmic_description_control SET next_request_at=NOW()+interval '30 seconds' WHERE id=1");
-  try{try{await refreshSupplierDescription(refresh.sku)}finally{await client.query("UPDATE rpm_fmic_description_control SET next_request_at=GREATEST(COALESCE(next_request_at,NOW()),NOW()+interval '30 seconds') WHERE id=1")}await client.query('UPDATE rpm_fmic_description_control SET heartbeat=NOW(),last_error=NULL WHERE id=1')}
+  await client.query("UPDATE rpm_fmic_description_control SET next_request_at=NOW()+interval '120 seconds' WHERE id=1");
+  try{try{await refreshSupplierDescription(refresh.sku)}finally{await client.query("UPDATE rpm_fmic_description_control SET next_request_at=GREATEST(COALESCE(next_request_at,NOW()),NOW()+interval '120 seconds') WHERE id=1")}await client.query('UPDATE rpm_fmic_description_control SET heartbeat=NOW(),last_error=NULL WHERE id=1')}
   catch(e){const msg=String(e).slice(0,400);if(/HTTP (403|429|503)/.test(msg)){await client.query('UPDATE rpm_fmic_description_control SET enabled=false,last_error=$1 WHERE id=1',[msg])}else{await client.query("INSERT INTO rpm_fmic_description_queue(sku,status,detail,updated_at) VALUES($1,'review',$2,NOW()) ON CONFLICT(sku) DO UPDATE SET status='review',detail=EXCLUDED.detail,updated_at=NOW()",[refresh.sku,msg]);await client.query('UPDATE rpm_fmic_description_control SET last_error=$1 WHERE id=1',[msg])}}
  }else{
  const row=priorityRow??(await client.query("SELECT q.sku,EXISTS(SELECT 1 FROM rpm_fmic_enrichment e WHERE e.sku=q.sku) AS fetched,EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.sku=q.sku) AS assigned FROM rpm_fmic_description_queue q WHERE status='pending' AND (q.retry_after IS NULL OR q.retry_after<=NOW()) ORDER BY sku LIMIT 1")).rows[0];
- if(!row)await client.query("UPDATE rpm_fmic_description_control SET next_request_at=NOW()+CASE WHEN EXISTS(SELECT 1 FROM rpm_fmic_description_queue WHERE status='pending') THEN interval '30 seconds' ELSE interval '1 hour' END WHERE id=1");
+ if(!row)await client.query("UPDATE rpm_fmic_description_control SET next_request_at=NOW()+CASE WHEN EXISTS(SELECT 1 FROM rpm_fmic_description_queue WHERE status='pending') THEN interval '120 seconds' ELSE interval '1 hour' END WHERE id=1");
  else {
  try{
  if(!row.assigned){
  if(!row.fetched){
- await client.query("UPDATE rpm_fmic_description_control SET next_request_at=NOW()+interval '30 seconds' WHERE id=1");
- try{await inspectProduct(row.sku)}finally{await client.query("UPDATE rpm_fmic_description_control SET next_request_at=GREATEST(COALESCE(next_request_at,NOW()),NOW()+interval '30 seconds') WHERE id=1")}
+ await client.query("UPDATE rpm_fmic_description_control SET next_request_at=NOW()+interval '120 seconds' WHERE id=1");
+ try{await inspectProduct(row.sku)}finally{await client.query("UPDATE rpm_fmic_description_control SET next_request_at=GREATEST(COALESCE(next_request_at,NOW()),NOW()+interval '120 seconds') WHERE id=1")}
  }
  }
  await completeCachedDescription(client,row.sku);
