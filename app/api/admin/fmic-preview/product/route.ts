@@ -4,6 +4,7 @@ import {getCatalog} from '../../../../lib/catalog-db';
 import {manualCategoryPath} from '../../../../category-routing';
 import {parseProductTechnical,mergeTechnicalFields} from '../../../../lib/fmic-technical';
 import {reviewedProductSpec} from '../../../../lib/reviewed-product-specs';
+import {publishedWebResearch,fillWebResearch} from '../../../../lib/web-product-research';
 import {fmicSearchFacets,fmicProducerExpression} from '../../../../lib/fmic-facets';
 import {setupEnrichment} from '../../../../lib/fmic-enrichment';
 import {getDbPool} from '../../../../lib/db';
@@ -44,6 +45,12 @@ export async function GET(request:Request){
   const existing=product.technical.fields.filter((f:{key:string})=>!reviewed.fields.some(r=>r.key===f.key));
   product.technical={...product.technical,intro:reviewed.description||product.technical.intro,fields:[...reviewed.fields,...existing]};
   product.spec_sources=reviewed.sources;
+ }
+ const web=await publishedWebResearch(product.sku,product.name,product.mpn??'').catch(e=>{console.error('Web research unavailable',String(e).slice(0,100));return undefined});
+ if(web){
+  const merged=fillWebResearch(product.technical,product.description,web);
+  product.description=merged.description;product.technical=merged.technical;
+  product.spec_sources=[...(product.spec_sources??[]),...web.sources];
  }
  const related=await db.query("SELECT sku,name,proposed_gross,available,(SELECT img.url FROM jsonb_array_elements_text(data->'images') WITH ORDINALITY AS img(url,pos) LEFT JOIN rpm_fmic_image_audit a ON a.url=img.url WHERE COALESCE(a.status,'pending') NOT IN ('blank','missing') ORDER BY "+imageOrderSql+" LIMIT 1) AS image FROM rpm_fmic_catalog WHERE "+categoryMembership('$1')+" AND sku<>$2 AND "+visibleCatalog+" ORDER BY available DESC,sku LIMIT 4",[product.target_category,sku]);
  const variantFamily=new URL(request.url).pathname==='/api/catalog/fmic/product'?await readStorefrontVariants(sku):null;
