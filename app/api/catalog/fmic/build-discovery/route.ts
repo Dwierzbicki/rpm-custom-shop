@@ -56,6 +56,18 @@ export async function GET(request:Request){
    const items=rows.rows.flatMap(row=>{const part=discoverPiston(row,version);return part?[part]:[]});
    return NextResponse.json({...await quoteCandidates(items),scanned:rows.rows.length,version},{headers});
   }
+  if(slot==='initial-extras'){
+   // Fetch the reviewed categories once and classify each row into applicable slots.
+   const ids=Object.keys(extraDiscoveryPaths);
+   const paths=[...new Map(Object.values(extraDiscoveryPaths).flat().map(p=>[p.join('/'),p])).values()];
+   const byPath=new Map<string,string[]>();
+   for(const id of ids)for(const path of extraDiscoveryPaths[id]){
+    const key=path.join('/');byPath.set(key,[...(byPath.get(key)??[]),id]);
+   }
+   const rows=await getDbPool().query<DiscoveryRow & {target_category:string[]}>("SELECT sku,name,data->>'brand' AS brand,proposed_gross,target_category FROM rpm_fmic_catalog WHERE "+visibleCatalog+" AND available AND proposed_gross>0 AND target_category IN (SELECT ARRAY(SELECT jsonb_array_elements_text(p.path)) FROM jsonb_array_elements($1::jsonb) AS p(path)) ORDER BY sku",[JSON.stringify(paths)]);
+   const items=rows.rows.flatMap(row=>(byPath.get(row.target_category.join('/'))??[]).flatMap(id=>{const part=discoverExtraPart(row,row.target_category,id);return part?[part]:[]}));
+   return NextResponse.json({...await quoteCandidates(items),slots:ids,scanned:rows.rows.length},{headers});
+  }
   if(slot&&!Object.hasOwn(extraDiscoveryPaths,slot))return NextResponse.json({error:'Nieobsługiwana grupa'},{status:400,headers});
   const categories=slot?extraDiscoveryPaths[slot]:[['Układ dolotowy','Blow off','Blow offy uniwersalne'],['Układ paliwowy','Regulatory ciśnienia paliwa','Regulatory ciśnienia paliwa'],['Układ paliwowy','Filtry paliwa'],['Układ dolotowy','Intercooler','Uniwersalne']];
   const result=await getDbPool().query<DiscoveryRow & {target_category:string[]}>("SELECT c.sku,c.name,c.brand,c.target_category FROM jsonb_array_elements($1::jsonb) AS category(path) CROSS JOIN LATERAL (SELECT sku,name,data->>'brand' AS brand,target_category FROM rpm_fmic_catalog WHERE "+visibleCatalog+" AND available AND proposed_gross>0 AND target_category=ARRAY(SELECT jsonb_array_elements_text(category.path)) ORDER BY sku) AS c",[JSON.stringify(categories)]);
