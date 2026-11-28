@@ -352,7 +352,7 @@ export type EnginePartData={
 };
 function engineApplication(name:string,version:string,slot:string):'exact'|'review'|null{
  if(!(pistonEngineVersions as readonly string[]).includes(version))return null;
- const n=name.normalize('NFKC').toLowerCase().replaceAll('tü','tu').replace(/\b(m(?:50|52|54))\s+b/g,'$1b');
+ const n=name.normalize('NFKC').toLowerCase().replaceAll('tü','tu').replace(/\b(m(?:50|52|54))\s+b/g,'$1b').replace(/\b(m(?:50|52|54))tu\s*b(\d{2})\b/g,'$1b$2tu');
  if(version.startsWith('2jz')){
   // A stock-stroke profile must not silently adopt a stroker-specific rotating assembly.
   if(['rods','rings','bearings','bearings-rod','bearings-main','thrust-bearings'].includes(slot)&&/\bstroker\b|\bstroke\s*[:=]?\s*\d+(?:[.,]\d+)?\s*mm\b/.test(n))return null;
@@ -428,6 +428,7 @@ export function isCompleteEngineSalesUnit(sku:string,name:string,part:EnginePart
  if(!part)return false;
  const n=name.normalize('NFKC').toLowerCase();
  if(/\b(?:single|per piece|per cylinder|1\s*(?:szt|pc|piece))\b/.test(n.replace(/\bsingle vanos\b/g,'')))return false;
+ if(['intake-manifold','fuel-rail','flywheel','head-gasket','timing-belt'].includes(part.kind))return true;
  if(part.kind==='rod')return part.packSize===6;
  if(part.kind==='head-fastener'&&['FTWL_HSM54','FTWL_HSM54M10'].includes(sku.toUpperCase()))return true;
  if(['head-fastener','main-fastener','clutch-kit'].includes(part.kind))return /\b(?:komplet|zestaw|kit|set)\b/.test(n)&&!/repair|naprawcz|partial|częściowy/.test(n);
