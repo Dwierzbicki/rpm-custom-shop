@@ -201,7 +201,7 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
   });
   const mergeDiscovery=(s:PartsSlot):PartsSlot=>{
    const present=partOptions(s),known=new Set(present.map(k=>candidates[k]?.sku));
-   const extra=discoveries.filter(d=>d.slot===s.id&&!known.has(d.sku)).map(discoveryKey);
+   const extra=discoveries.filter(d=>d.slot===s.id&&(!known.has(d.sku)||!present.some(k=>candidates[k]?.sku===d.sku&&candidates[k]?.expectedName===d.name))).map(discoveryKey);
    if(!extra.length)return s;
    const existing=partOptions({...s,rpmOptions:[]}).filter(k=>k!==s.candidate);
    return {...s,alternatives:[...existing,...extra],defaultNone:s.defaultNone??!s.candidate};
@@ -241,7 +241,7 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
   const turboKey=turboChoice?selectedPart(turboChoice,selection):undefined;
   const ecuSlot=resolved.find(s=>s.id==='ecu');
   const ecu=ecuSlot?selectedPart(ecuSlot,selection):undefined;
-  const inlet=turboKey&&turboInlet?.sku===candidates[turboKey]?.sku?turboInlet.diameterMm:null;
+  const inlet=turboKey&&turboInlet&&turboInlet.sku===candidates[turboKey]?.sku?turboInlet.diameterMm:null;
   const context={version,power:turboTarget,tier,usage,fuel,ecu,inletMm:inlet,externalWg:turboSpec?.wg==='external',injectorCc:demand?.injectorCc??null,pumpLph:demand?.pumpLph??null};
   const filtered=resolved.map(s=>filterInjectorSlot(s,selection,demand?.injectorCc??null,candidates)).map(s=>{
    if(!automaticSlots.has(s.id))return s;
