@@ -529,5 +529,19 @@ export const industrialQuotes:Record<string,IndustrialQuote>={
     "pack": 200,
     "url": "https://werdo.pl/pl/c/10.9-ocynk-platkowy/3045",
     "match": "benchmark"
+  },
+  "07119906675": {
+    "spec": "M8×70 DIN 931",
+    "priceGross": 131,
+    "pack": 200,
+    "url": "https://werdo.pl/pl/c/10.9-ocynk-platkowy/2960",
+    "match": "size"
+  },
+  "07119905696": {
+    "spec": "M8×100 DIN 931",
+    "priceGross": 88.9,
+    "pack": 100,
+    "url": "https://werdo.pl/pl/c/10.9-ocynk-platkowy/2960",
+    "match": "size"
   }
 };
