@@ -71,3 +71,9 @@ export function groupProductSpecifications(fields:TechnicalField[],category:stri
  if(other.length)groups.push({key:'other',title:'Pozostałe parametry',fields:other});
  return groups;
 }
+
+/** Keep the complete technical data in the API and comparison, but avoid
+ * rendering the same label/value twice in the initial product view. */
+export function additionalProductSpecifications(groups:Group[],highlights:TechnicalField[]){
+ return groups.map(g=>({...g,fields:g.fields.filter(f=>!highlights.some(h=>h.key===f.key&&h.value.trim()===f.value.trim()))})).filter(g=>g.fields.length);
+}
