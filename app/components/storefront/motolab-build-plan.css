@@ -834,3 +834,17 @@
 .rpm-guide-page.rpm-builder .rpm-build-workspace .rpm-lab-unified-hero .rpm-project-tech-tag>b{
  white-space:nowrap;overflow-wrap:normal;word-break:normal;text-align:center;max-width:none
 }
+
+/* Native modal: focus is trapped by the browser and the background is inert. */
+.rpm-manifold-turbo-dialog{width:min(480px,calc(100% - 32px));max-width:480px;max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;margin:auto;padding:22px;border:1px solid #805735;border-radius:10px;background:#1b1e24;color:#eef1f5;box-shadow:0 16px 70px #0009}
+.rpm-manifold-turbo-dialog::backdrop{background:rgba(5,7,10,.76)}
+.rpm-manifold-turbo-dialog-head{display:flex;align-items:center;gap:12px;color:#ffb76b}
+.rpm-guide-page.rpm-builder .rpm-manifold-turbo-dialog-head h2{color:#eef1f5;font-size:20px;line-height:1.3;margin:0}
+.rpm-manifold-turbo-dialog-head>svg{flex-shrink:0}
+.rpm-manifold-turbo-dialog>p{font-size:14px;line-height:1.6;margin:14px 0 10px;color:#e3e7ed}
+.rpm-manifold-turbo-dialog>small{display:block;color:#aab1bc;font-size:12px;line-height:1.5}
+.rpm-manifold-turbo-dialog-actions{display:flex;justify-content:flex-end;align-items:stretch;gap:9px;flex-wrap:wrap;margin-top:20px}
+.rpm-manifold-turbo-dialog-actions>button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:10px 15px}
+.rpm-build-workspace .rpm-manifold-recheck-note{display:flex;align-items:center;gap:7px;color:#ffb76b;font-size:13px;font-weight:650;line-height:1.45;margin:8px 0}
+.rpm-build-workspace .rpm-manifold-recheck-note>svg{flex-shrink:0}
+@media(max-width:450px){.rpm-manifold-turbo-dialog{padding:17px}.rpm-manifold-turbo-dialog-actions>button{flex:1 1 100%}}
