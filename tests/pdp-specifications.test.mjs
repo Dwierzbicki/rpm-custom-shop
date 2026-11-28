@@ -20,3 +20,16 @@ test('shipping weight is not a customer-facing identifier and duplicate SKU is o
  assert.deepEqual(productIdentifiers({sku:'123',mpn:'123',ean:'',shipping_weight:'8 kg'}),[]);
  assert.deepEqual(productIdentifiers({sku:'123',mpn:'ABC',ean:'987',shipping_weight:'8 kg'}),[['Numer katalogowy (MPN)','ABC'],['EAN','987']]);
 });
+
+test('category-specific priorities and density adapt to available fields',()=>{
+ const rods=['rod_type','material','pin_diameter','rod_length','rod_bolts','kit_contents'].map(key=>({key,label:key,value:'fixture '+key}));
+ const view=m.exports.productPresentation(rods,['Silnik i turbo','Kute korbowody']);
+ assert.equal(view.profile,'rods');
+ assert.equal(view.density,'standard');
+ assert.deepEqual(view.highlights.map(f=>f.key),['rod_length','pin_diameter','rod_type','material']);
+ const groups=groupProductSpecifications(rods,['Silnik i turbo','Kute korbowody']);
+ assert.deepEqual(groups.map(g=>g.key),['dimensions','construction','fitment']);
+ assert.equal(groups.flatMap(g=>g.fields).length,rods.length);
+ assert.equal(m.exports.productPresentation(rods.slice(0,2),['Kute korbowody']).density,'compact');
+ assert.equal(m.exports.productPresentation([],['Turbosprężarki tuningowe']).highlights.length,0);
+});
