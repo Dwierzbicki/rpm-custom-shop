@@ -12,7 +12,8 @@
     "prebuild": "node scripts/optimize-storefront-images.mjs",
     "predev": "node scripts/optimize-storefront-images.mjs",
     "fmic:worker": "node scripts/fmic-worker.cjs",
-    "fmic:benchmark": "node scripts/fmic-benchmark.mjs"
+    "fmic:benchmark": "node scripts/fmic-benchmark.mjs",
+    "power-builder:research": "node scripts/power-builder-research.mjs"
   },
   "dependencies": {
     "next": "^15.5.0",
