@@ -1,16 +1,19 @@
 'use client';
 import {useState} from 'react';
-import {ChevronRight,FileText,Mail,PackageCheck} from 'lucide-react';
+import {ChevronRight,FileText,ShoppingCart,PackageCheck} from 'lucide-react';
 import MotoLabNavigation from '../components/storefront/MotoLabNavigation';
 import {useStorefrontLanguage} from '../components/storefront/hooks/useStorefrontLanguage';
 import {families,type Part,type Diagram} from './catalog';
 import type {Profile} from './release';
 import {hardwareReportHref} from './report-data';
-import {kitCategoryIds,kitSections,kitInquiryHref} from './kit-selection';
+import {kitCategoryIds,kitSections} from './kit-selection';
+import {addHardwareKitToCart} from './kit-cart';
+import type {KitOffer} from './kit-offers';
+import {money} from '../data';
 import '../motolab/motolab.css';
 import './hardware.css';
 
-export default function HardwareCatalog({catalogParts,catalogDiagrams,profiles,revision}:{catalogParts:Part[];catalogDiagrams:Diagram[];profiles:Profile[];revision:string|null}){
+export default function HardwareCatalog({catalogParts,catalogDiagrams,profiles,revision,kitOffers}:{catalogParts:Part[];catalogDiagrams:Diagram[];profiles:Profile[];revision:string|null;kitOffers:KitOffer[]}){
  const {lang}=useStorefrontLanguage(),en=lang==='en',language=en?'en':'pl',tr=(pl:string,english:string)=>en?english:pl;
  const [engine,setEngine]=useState('M54B30'),[profileId,setProfileId]=useState(profiles.find(p=>p.engine==='M54B30')?.id??'');
  const [selected,setSelected]=useState<string[]>(()=>[...kitCategoryIds]);
@@ -24,7 +27,11 @@ export default function HardwareCatalog({catalogParts,catalogDiagrams,profiles,r
  const isFull=selected.length===kitCategoryIds.length;
  const fullHref=hardwareReportHref(engine,revision?effectiveProfile?.id??'':'',language);
  const selectedHref=hardwareReportHref(engine,'',language,selected);
- const inquiry=kitInquiryHref(selected,language);
+ const [adding,setAdding]=useState(false),[cartError,setCartError]=useState('');
+ const selectedOffers=kitOffers.filter(o=>selected.includes(o.categoryId));
+ const canAdd=selected.length>0&&selectedOffers.length===selected.length&&!adding;
+ const total=selectedOffers.reduce((sum,o)=>sum+o.price,0);
+ async function addKit(){if(!canAdd)return;setAdding(true);setCartError('');try{await addHardwareKitToCart(selected,selectedOffers);window.location.assign('/koszyk')}catch{setCartError(tr('Nie udało się dodać całego zestawu. Sprawdź dostępność i ceny, odśwież stronę.','Could not add the entire kit. Check prices and availability, refresh the page.'));setAdding(false)}}
  function toggle(id:string){setSelected(old=>kitCategoryIds.filter(x=>x===id?!old.includes(x):old.includes(x)))}
  function changeEngine(next:string){setEngine(next);setProfileId(profiles.find(p=>p.engine===next)?.id??'');setSelected([...kitCategoryIds]);setActiveGroup(kitCategoryIds[0])}
  return <main className="rpm-lab eh">
@@ -32,19 +39,19 @@ export default function HardwareCatalog({catalogParts,catalogDiagrams,profiles,r
  <MotoLabNavigation active="hardware"/>
  <header className="rpm-lab-hero eh-hero eh-engine-header">
   <div><span className="rpm-lab-kicker">RPM CUSTOM / ENGINE HARDWARE</span><h1>{engine.startsWith('2JZ')?'Toyota':'BMW'} <span>{engine}</span></h1><p>{tr('Zestawy montażowe silnika','Engine hardware kits')}</p></div>
-  <div className="eh-engine-controls"><label>{tr('Silnik','Engine')}<select value={engine} onChange={e=>changeEngine(e.target.value)}>{families.filter(f=>revision||f.name==='BMW M54').map(f=><optgroup key={f.name} label={f.name}>{f.versions.filter(v=>revision||v==='M54B30').map(v=><option key={v}>{v}</option>)}</optgroup>)}</select></label>
+  <div className="eh-engine-controls"><label>{tr('Silnik','Engine')}<select value={engine} disabled={adding} onChange={e=>changeEngine(e.target.value)}>{families.filter(f=>revision||f.name==='BMW M54').map(f=><optgroup key={f.name} label={f.name}>{f.versions.filter(v=>revision||v==='M54B30').map(v=><option key={v}>{v}</option>)}</optgroup>)}</select></label>
   {revision&&<label>{tr('Wariant pojazdu','Vehicle profile')}<select value={effectiveProfile?.id??''} onChange={e=>setProfileId(e.target.value)}>{profileOptions.map(p=><option key={p.id} value={p.id}>{p.vehicle} · {p.market} · {p.production}</option>)}</select></label>}</div>
  </header>
- {groups.length>0?<><div className="eh-preview-note" role="note">{tr('Katalog w przygotowaniu. Skład, dopasowanie i ceny zestawów wymagają potwierdzenia.','Catalogue in preparation. Kit contents, fitment and prices require confirmation.')}</div>
+ {groups.length>0?<><div className="eh-preview-note" role="note">{tr('Dane techniczne mają charakter referencyjny. Do sprzedaży dopuszczamy wyłącznie zatwierdzone zestawy kategorii.','Technical data is reference-only. Only approved category kits are available for purchase.')}</div>
  <div className="eh-catalog-layout">
   <nav className="eh-panel eh-catalog-nav" aria-label={tr('Kategorie zestawu','Kit categories')}>
    <div className="eh-catalog-nav-head"><h2>{tr('Kategorie','Categories')}</h2><span>{selected.length}/{groups.length}</span></div>
    <p>{tr('Kliknij nazwę, aby zobaczyć zawartość. Zaznacz pole, aby dodać całą kategorię do zestawu.','Click the name to view contents. Check the box to include the whole category.')}</p>
    <div className="eh-category-list">{groups.map(g=>{const checked=selected.includes(g.id);return <div key={g.id} className="eh-category-row" data-active={g.id===active?.id}>
-    <input type="checkbox" checked={checked} onChange={()=>toggle(g.id)} aria-label={tr('Uwzględnij: ','Include: ')+g.title[language]}/>
+    <input type="checkbox" checked={checked} disabled={adding} onChange={()=>toggle(g.id)} aria-label={tr('Uwzględnij: ','Include: ')+g.title[language]}/>
     <button type="button" className="eh-category-link" aria-current={g.id===active?.id?'true':undefined} onClick={()=>setActiveGroup(g.id)}><span>{g.title[language]}</span><ChevronRight size={17} aria-hidden="true"/></button>
    </div>})}</div>
-   <div className="eh-selection-actions"><button type="button" disabled={isFull} onClick={()=>setSelected([...kitCategoryIds])}>{tr('Zaznacz wszystkie','Select all')}</button><button type="button" disabled={!selected.length} onClick={()=>setSelected([])}>{tr('Wyczyść','Clear')}</button></div>
+   <div className="eh-selection-actions"><button type="button" disabled={adding||isFull} onClick={()=>setSelected([...kitCategoryIds])}>{tr('Zaznacz wszystkie','Select all')}</button><button type="button" disabled={adding||!selected.length} onClick={()=>setSelected([])}>{tr('Wyczyść','Clear')}</button></div>
   </nav>
   <section className="eh-panel eh-catalog-content" aria-labelledby="eh-active-title" key={active?.id}>
    <div className="eh-content-heading"><div><span className="eh-kicker">{tr('Zawartość kategorii','Category contents')}</span><h2 id="eh-active-title">{active?.title[language]}</h2></div><span className="eh-inclusion-state" data-included={selected.includes(active?.id??'')}>{selected.includes(active?.id??'')?tr('W zestawie','Included'):tr('Poza zestawem','Not included')}</span></div>
@@ -63,10 +70,11 @@ export default function HardwareCatalog({catalogParts,catalogDiagrams,profiles,r
    <div className="eh-summary-title"><PackageCheck size={21} aria-hidden="true"/><h2>{tr('Twój zestaw','Your kit')}</h2></div>
    <strong className="eh-summary-count">{selected.length} / {groups.length} <small>{tr('kategorii','categories')}</small></strong>
    <p>{isFull?tr('Wszystkie kategorie','All categories'):selected.length?tr('Zestaw indywidualny','Custom kit'):tr('Wybierz przynajmniej jedną kategorię.','Select at least one category.')}</p>
-   <p className="eh-summary-price">{tr('Cena na zapytanie','Price on request')}</p>
-   {inquiry?<a className="eh-cta" href={inquiry}><Mail size={17} aria-hidden="true"/>{tr('Zapytaj o wycenę','Request a quote')}</a>:<button className="eh-cta" type="button" disabled><Mail size={17} aria-hidden="true"/>{tr('Zapytaj o wycenę','Request a quote')}</button>}
+   <p className="eh-summary-price">{selected.length>0&&selectedOffers.length===selected.length?money(total):tr('Cena nieustalona','Price not set')}</p>
+   <button className="eh-cta" type="button" disabled={!canAdd} onClick={()=>void addKit()}><ShoppingCart size={17} aria-hidden="true"/>{adding?tr('Dodawanie…','Adding…'):tr('Dodaj do koszyka','Add to cart')}</button>
    {selected.length>0&&<a className="eh-pdf" href={selectedHref} target="_blank" rel="noopener noreferrer"><FileText size={17} aria-hidden="true"/>{tr('Zestawienie PDF','PDF report')}</a>}
-   <small className="eh-summary-note">{tr('Zapytanie nie jest zamówieniem. Otwiera program pocztowy.','An inquiry is not an order. Opens your email app.')}</small>
+   {selected.length>0&&selectedOffers.length!==selected.length&&<small className="eh-summary-note">{tr('Nie wszystkie wybrane zestawy mają aktywną, zatwierdzoną ofertę.','Not all selected kits have an active approved offer.')}</small>}
+   {cartError&&<p role="alert">{cartError}</p>}
   </aside>
  </div>
  <details className="eh-scope"><summary>{tr('Zakres i źródła katalogu','Catalogue scope and sources')}</summary><p>{tr('Sam M54B30 bez osprzętu i kolektorów. Dane referencyjne z różnych wariantów produkcyjnych E46 330i; ilości nie są sumowane. Przewód olejowy ujęto w VANOS, nie doliczamy go w smarowaniu.','M54B30 core only, excluding accessories and manifolds. Mixed E46 330i production references; quantities are not summed. Oil feed line is included under VANOS, not counted again in lubrication.')}</p></details>

@@ -41,3 +41,6 @@ Customer kit catalogue: default all five M54B30 categories selected; optional ex
 
 
 Readable catalogue layout: separate category browsing buttons and inclusion checkboxes. All categories initially included; first category visible, no individual part selected. Single three-column read-only table (dimension, part, reference quantity), collapsed per-row details and category research notes. One selected-category PDF and nonbinding email quotation in summary. Removed superseded catalogue CSS; natural mobile page scrolling. Data and commercial safeguards unchanged.
+
+
+Category commerce: quote link removed. Use existing Products admin: create a dedicated RPM Custom product, exact BMW M54B30 engine, no configurable options, select one category in Engine Hardware section, enter actual price, set availability and visibility, attest that the physical kit composition and fitment are verified. No product or price is seeded. The configurator resolves unique approved category offers and revalidates the entire selection against live catalog before one atomic local cart write. Unavailable, duplicate or unapproved offers disable purchase; no partial additions. Existing order validation still applies. Reference catalog remains incomplete, separate from merchant-approved kit products.

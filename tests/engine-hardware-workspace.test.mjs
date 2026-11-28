@@ -5,10 +5,10 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('category kit is selected by default; no individual part ordering or searching',()=>{
  const ui=read('app/engine-hardware/HardwareCatalog.tsx'),page=read('app/engine-hardware/page.tsx');
  assert.ok(ui.includes('useState<string[]>(()=>[...kitCategoryIds])'));
- assert.ok(ui.includes('checked={checked} onChange={()=>toggle(g.id)}'));
+ assert.ok(ui.includes('checked={checked} disabled={adding} onChange={()=>toggle(g.id)}'));
  assert.ok(ui.includes('kitCategoryIds.filter'));
  assert.ok(ui.includes('Zaznacz wszystkie'));assert.ok(ui.includes('Wyczyść'));
- assert.ok(!ui.includes('addManualToCart'));assert.ok(!ui.includes('Dodaj do koszyka'));assert.ok(!ui.includes('type="search"'));assert.ok(!page.includes('getCatalog'));
+ assert.ok(!ui.includes('addManualToCart'));assert.ok(!ui.includes('Zapytaj o wycenę'));assert.ok(!ui.includes('type="search"'));assert.ok(page.includes('resolveKitOffers(await getCatalog())'));
 });
 test('browsing a single category is independent of category selection',()=>{
  const ui=read('app/engine-hardware/HardwareCatalog.tsx');
@@ -27,9 +27,9 @@ test('read-only table prioritizes dimensions, names and quantities; technical in
  assert.ok(ui.includes('<details className="eh-config-details">'));
  assert.ok(ui.includes('Do weryfikacji'));assert.ok(ui.includes('Ilości katalogowe'));
 });
-test('selection drives inquiry and PDF, empty selection cannot request',()=>{
+test('selection drives approved kit cart and PDF, empty selection cannot purchase',()=>{
  const ui=read('app/engine-hardware/HardwareCatalog.tsx');
- assert.ok(ui.includes('kitInquiryHref(selected,language)'));assert.ok(ui.includes('hardwareReportHref(engine,\'\',language,selected)'));
- assert.ok(ui.includes('selected.length>0&&<a'));assert.ok(ui.includes('Zapytanie nie jest zamówieniem'));
+ assert.ok(ui.includes('addHardwareKitToCart(selected,selectedOffers)'));assert.ok(ui.includes('disabled={!canAdd}'));assert.ok(ui.includes('Dodaj do koszyka'));assert.ok(ui.includes('hardwareReportHref(engine,\'\',language,selected)'));
+ assert.ok(ui.includes('selected.length>0&&<a'));assert.ok(ui.includes('selectedOffers.length===selected.length'));
  assert.ok(ui.includes('Kategorie sprzedażowe tego wariantu wymagają osobnego zatwierdzenia'));
 });
