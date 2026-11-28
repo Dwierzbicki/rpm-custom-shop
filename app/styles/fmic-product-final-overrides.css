@@ -133,3 +133,15 @@
  .fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top .rpm-pdp-highlights>div>strong{font-size:17px}
 }
 @media(max-width:340px){.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top .rpm-pdp-highlights{grid-template-columns:minmax(0,1fr)}}
+
+/* Sparse product data: show useful facts without a large technical tile area. */
+.fmic-pdp.rpm-pdp-premium .fmic-pdp-info>.rpm-pdp-key-specs-top.is-compact{margin:0 0 16px;padding:0 0 12px}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact h2{font-size:14px;margin:0 0 9px}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact .rpm-pdp-highlights{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:6px}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact .rpm-pdp-highlights[data-count="3"]>div:last-child{grid-column:auto}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact .rpm-pdp-highlights>div{min-height:54px;padding:8px;grid-template-columns:22px minmax(0,1fr);gap:2px 7px;border-radius:6px}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact .rpm-pdp-highlights>div>svg{width:18px;height:18px;min-width:18px;min-height:18px}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact .rpm-pdp-highlights>div>span{font-size:11px}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact .rpm-pdp-highlights>div>strong{font-size:16px}
+@media(max-width:480px){.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact .rpm-pdp-highlights{grid-template-columns:repeat(2,minmax(0,1fr))}.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact .rpm-pdp-highlights[data-count="1"]{grid-template-columns:minmax(0,1fr)}.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact .rpm-pdp-highlights[data-count="3"]>div:last-child{grid-column:1/-1}}
+@media(max-width:340px){.fmic-pdp.rpm-pdp-premium .rpm-pdp-key-specs-top.is-compact .rpm-pdp-highlights{grid-template-columns:minmax(0,1fr)}}
