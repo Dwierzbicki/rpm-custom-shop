@@ -2,10 +2,11 @@ import {NextResponse} from 'next/server';
 import {getDbPool} from '../../../lib/db';
 import {setupWebResearch} from '../../../lib/web-product-research';
 import {startWebResearchWorker} from '../../../lib/web-product-research-worker';
+import {researchConfigured,researchSearchProvider,researchSearchKeyConfigured,researchSearchUsage,TAVILY_MONTHLY_LIMIT} from '../../../lib/web-product-research-search';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store'};
-const configured=()=>process.env.RPM_RESEARCH_ENABLED==='1'&&!!process.env.BRAVE_SEARCH_API_KEY&&!!process.env.RPM_RESEARCH_ALLOWED_HOSTS?.trim();
+const configured=researchConfigured;
 export async function GET(){
  try{
   await setupWebResearch();const db=getDbPool();
@@ -15,7 +16,7 @@ export async function GET(){
    db.query("SELECT sku,catalog_name,status,checked_at,data->'fields' AS fields,data->'manufacturerFields' AS manufacturer_fields,data->'sources' AS sources,data->'conflicts' AS conflicts,leads FROM rpm_web_product_research ORDER BY checked_at DESC LIMIT 20"),
    db.query('SELECT enabled,heartbeat,last_error,next_request_at FROM rpm_fmic_description_control WHERE id=1').catch(()=>({rows:[]}))
   ]);
-  return NextResponse.json({configured:configured(),searchKeyConfigured:!!process.env.BRAVE_SEARCH_API_KEY,hostsConfigured:!!process.env.RPM_RESEARCH_ALLOWED_HOSTS?.trim(),control:control.rows[0],counts:counts.rows[0],recent:recent.rows,fmic:fmic.rows[0]??null},{headers});
+  return NextResponse.json({configured:configured(),provider:researchSearchProvider(),monthlyUsed:await researchSearchUsage(db),monthlyLimit:TAVILY_MONTHLY_LIMIT,searchKeyConfigured:researchSearchKeyConfigured(),hostsConfigured:!!process.env.RPM_RESEARCH_ALLOWED_HOSTS?.trim(),control:control.rows[0],counts:counts.rows[0],recent:recent.rows,fmic:fmic.rows[0]??null},{headers});
  }catch(e){console.error('Research admin unavailable',String(e).slice(0,200));return NextResponse.json({error:'Nie udało się odczytać statusu researchu.'},{status:500,headers})}
 }
 export async function POST(request:Request){
