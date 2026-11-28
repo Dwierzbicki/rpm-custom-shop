@@ -95,3 +95,21 @@
 .fmic-pdp.rpm-pdp-premium .rpm-variant-label .rpm-variant-stock{color:#efa45e}
 .fmic-pdp.rpm-pdp-premium .rpm-pdp-variant svg{flex:none;color:var(--rpm-color-accent-hover)}
 @media(max-width:360px){.fmic-pdp.rpm-pdp-premium .rpm-pdp-variant-grid{grid-template-columns:1fr}}
+
+/* Adaptive technical data and unclipped purchase price. */
+.fmic-pdp.rpm-pdp-premium .fmic-pdp-buy .price-large{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;width:100%;overflow:visible}
+.fmic-pdp.rpm-pdp-premium .price-large .rpm-pdp-price-value{display:block;max-width:100%;font-variant-numeric:tabular-nums;overflow-wrap:normal;line-height:1.13}
+.fmic-pdp.rpm-pdp-premium .price-large .rpm-pdp-gross-label{display:block;position:static;transform:none;min-width:max-content;max-width:100%;font-size:13px;font-weight:500;line-height:1.5;letter-spacing:0;white-space:nowrap;margin:0;color:var(--rpm-color-muted);opacity:1}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-section-head svg,.fmic-pdp.rpm-pdp-premium .rpm-pdp-expand svg,.fmic-pdp.rpm-pdp-premium .rpm-pdp-highlights svg,.fmic-pdp.rpm-pdp-premium .rpm-pdp-actions svg{flex-shrink:0}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-tech-panel .rpm-pdp-spec-groups[data-group-count="1"]{grid-template-columns:minmax(0,1fr)}
+.fmic-pdp.rpm-pdp-premium[data-product-density="compact"] .rpm-pdp-tech-panel{margin-top:24px}
+.fmic-pdp.rpm-pdp-premium[data-product-density="compact"] .rpm-pdp-spec-groups{gap:16px}
+.fmic-pdp.rpm-pdp-premium[data-product-density="compact"] .rpm-pdp-tech-panel .rpm-pdp-spec-group dl>div:nth-child(n){padding:9px 0}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description{border:1px solid var(--rpm-color-border);border-radius:8px;padding:24px;background:var(--rpm-color-surface)}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-pdp-copy{max-width:none}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-description-formatted{max-width:none}
+.fmic-pdp.rpm-pdp-premium .rpm-description-formatted .rpm-description-lead{max-width:85ch;font-size:16px;line-height:1.7;color:var(--rpm-color-text)}
+.fmic-pdp.rpm-pdp-premium .rpm-description-formatted ul.is-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fmic-pdp.rpm-pdp-premium .rpm-description-formatted li{padding:10px 12px 10px 28px;background:transparent;border:0;border-bottom:1px solid var(--rpm-color-border);border-radius:0;font-size:14px}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-pdp-expand{margin-top:16px;min-height:42px}
+@media(max-width:700px){.fmic-pdp.rpm-pdp-premium .rpm-description-formatted ul.is-feature-grid{grid-template-columns:minmax(0,1fr)}.fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description{padding:16px}.fmic-pdp.rpm-pdp-premium .fmic-pdp-buy .price-large{font-size:clamp(28px,7vw,40px)}}
