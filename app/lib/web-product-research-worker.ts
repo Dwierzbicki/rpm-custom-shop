@@ -9,7 +9,7 @@ type Obj=Record<string,unknown>;
 const obj=(x:unknown):Obj|null=>x!==null&&typeof x==='object'&&!Array.isArray(x)?x as Obj:null;
 const str=(x:unknown)=>typeof x==='string'?x.trim():typeof x==='number'&&Number.isFinite(x)?String(x):'';
 const identity=(s:string)=>s.normalize('NFKC').trim().toLowerCase();
-const brandOf=(row:Row)=>row.brand||([[/\bdeatschwerks\b/i,'DeatschWerks'],[/\becumaster\b/i,'ECUMaster'],[/\bpulsar\b/i,'Pulsar'],[/\bturbosmart\b/i,'Turbosmart'],[/\bacl\b/i,'ACL'],[/\bking racing\b/i,'King Racing'],[/\bk1\b/i,'K1'],[/\bcometic\b/i,'Cometic'],[/\bwiseco\b/i,'Wiseco'],[/\barp\b/i,'ARP'],[/\bfmic\.pro\b/i,'FMIC.Pro']] as [RegExp,string][]).find(([re])=>re.test(row.name))?.[1]||'');
+const brandOf=(row:Row)=>row.brand||(([[/\bdeatschwerks\b/i,'DeatschWerks'],[/\becumaster\b/i,'ECUMaster'],[/\bpulsar\b/i,'Pulsar'],[/\bturbosmart\b/i,'Turbosmart'],[/\bacl\b/i,'ACL'],[/\bking racing\b/i,'King Racing'],[/\bk1\b/i,'K1'],[/\bcometic\b/i,'Cometic'],[/\bwiseco\b/i,'Wiseco'],[/\barp\b/i,'ARP'],[/\bfmic\.pro\b/i,'FMIC.Pro']] as [RegExp,string][]).find(([re])=>re.test(row.name))?.[1]||'');
 // Only explicit manufacturer properties, not guessed values from prose or SEO text.
 const fieldDefinitions:Record<string,[string,string]>={
  'nominal flow':['pump_flow','Wydajność nominalna'],'fuel pump flow':['pump_flow','Wydajność pompy'],'flow rate':['flow','Przepływ'],
