@@ -37,3 +37,34 @@ test('fuel demand and ECU-dependent sensors constrain recommendations',()=>{
  assert.equal(pick('iat-sensor',[iat],{ecu:undefined}),undefined);
  assert.equal(pick('map-sensor',[iat]),undefined);
 });
+
+test('intake applications are preselected only for the correct engine head',()=>{
+ const m50=option('m50','FP-INTK-M50','Kolektor ssący dolotowy turbo BMW M50 M52',3724);
+ const m54=option('m54','FMICPRO-INTAKE-32','Kolektor ssący dolotowy FMIC.Pro BMW E60 530i M54B30',4275);
+ const ge=option('ge','FP-INTK-2JZGE','Kolektor ssący dolotowy FMIC.Pro Toyota 2JZ-GE',3030);
+ const gte=option('gte','FP-INTK-2JZGTE','Kolektor ssący dolotowy FMIC.Pro Toyota 2JZ-GTE',3030);
+ const items=[m50,m54,ge,gte];
+ assert.equal(pick('intake-manifold',items,{version:'m50b25'}),'m50');
+ assert.equal(pick('intake-manifold',items,{version:'m52b25tu'}),undefined);
+ assert.equal(pick('intake-manifold',items,{version:'m54b30'}),'m54');
+ assert.equal(pick('intake-manifold',items,{version:'2jz-ge'}),'ge');
+ assert.equal(pick('intake-manifold',items,{version:'2jz-gte'}),'gte');
+ assert.equal(exports.intakeIncludesRailAndThrottle('FP-INTK-M50'),true);
+ assert.equal(exports.intakeIncludesRailAndThrottle('FMICPRO-INTAKE-32'),false);
+ const rail=option('rail','R','Listwa paliwowa M54B30',300,true,{enginePart:{application:'exact',kind:'fuel-rail'}});
+ assert.equal(pick('rail',[rail]),'rail');
+ assert.equal(pick('rail',[rail],{intakeSku:'FP-INTK-M50'}),undefined);
+});
+test('engine proposals retain stock preferences and require measurement for uncertain variants',()=>{
+ const rod=option('rod','R','Korbowody M52B25TU 140mm',3000,true,{enginePart:{application:'exact',kind:'rod',lengthMm:140}});
+ assert.equal(pick('rods',[rod],{rods:'stock'}),undefined);
+ assert.equal(pick('rods',[rod],{rods:'forged'}),'rod');
+ const std=option('std','B','Panewki STD M52B25TU',300,true,{enginePart:{application:'exact',sizeLabel:'STD'}});
+ const hx=option('hx','H','Panewki HX STD M52B25TU',250,true,{enginePart:{application:'exact',sizeLabel:'STD / HX'}});
+ assert.equal(pick('bearings-main',[std,hx]),'std');
+ assert.equal(pick('bearings-main',[hx]),undefined);
+ const gasket=option('gasket','G','Uszczelka głowicy M52B25TU',500,true,{enginePart:{application:'exact',kind:'head-gasket'}});
+ assert.equal(pick('gasket',[gasket]),undefined);
+ assert.equal(exports.autoQuoteReference({id:'gasket'},[gasket],ctx),'gasket');
+ assert.equal(exports.autoQuoteReference({id:'gasket'},[gasket,{...gasket,key:'another',candidate:{...gasket.candidate,sku:'G2'},quote:{...gasket.quote,sku:'G2'}}],ctx),undefined);
+});
