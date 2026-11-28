@@ -40,3 +40,5 @@ test('all category selection preserves complete reference report rows',()=>{
 });
 
 test('press-fit front crankshaft seal is not a missing fastener or purchase row',()=>{const r=report.buildHardwareReport(options);assert.ok(!r.gaps.flatMap(g=>g.items).some(c=>c.id==='front-seal'));assert.ok(r.reviewed.some(c=>c.id==='front-seal'&&c.review.kind==='not-applicable'));assert.equal(r.usageCount,85);});
+
+test('compact PDF keeps main rows concise and technical evidence in appendix',()=>{const page=read('app/engine-hardware/report/page.tsx'),css=read('app/engine-hardware/report/report.css');assert.ok(page.includes('ehr-header-top'));assert.ok(page.includes('ehr-qty-inline'));assert.ok(page.includes('ehr-technical'));assert.ok(page.includes('technicalNotes.map'));assert.ok(page.includes('<td>{u.location[language]}</td>'));assert.ok(!page.includes('className="ehr-source-url"'));assert.ok(css.includes('.ehr-header .ehr-stats strong{display:inline'));assert.ok(css.includes('.ehr-qty-inline{display:inline-flex'));});
