@@ -12,6 +12,7 @@ const identity=(s:string)=>s.normalize('NFKC').trim().toLowerCase();
 const brandOf=(row:Row)=>row.brand||([[/\bdeatschwerks\b/i,'DeatschWerks'],[/\becumaster\b/i,'ECUMaster'],[/\bpulsar\b/i,'Pulsar'],[/\bturbosmart\b/i,'Turbosmart'],[/\bacl\b/i,'ACL'],[/\bking racing\b/i,'King Racing'],[/\bk1\b/i,'K1'],[/\bcometic\b/i,'Cometic'],[/\bwiseco\b/i,'Wiseco'],[/\barp\b/i,'ARP'],[/\bfmic\.pro\b/i,'FMIC.Pro']] as [RegExp,string][]).find(([re])=>re.test(row.name))?.[1]||'');
 // Only explicit manufacturer properties, not guessed values from prose or SEO text.
 const fieldDefinitions:Record<string,[string,string]>={
+ 'nominal flow':['pump_flow','Wydajność nominalna'],'fuel pump flow':['pump_flow','Wydajność pompy'],'flow rate':['flow','Przepływ'],
  'compressor inlet diameter':['compressor_inlet','Wlot muszli ssącej'],
  'compressor outlet diameter':['compressor_outlet','Wylot muszli ssącej'],
  'turbine a/r':['ar','A/R'],'turbine housing a/r':['ar','A/R'],
@@ -62,6 +63,9 @@ const allowedHosts=()=>new Set((process.env.RPM_RESEARCH_ALLOWED_HOSTS??'').spli
 function safeUrl(raw:string,allowed:Set<string>){
  try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&allowed.has(u.hostname)?u:null}catch{return null}
 }
+// Match the official host to the actual brand, not merely the fetch allowlist.
+const officialDomains:Record<string,string[]>={deatschwerks:['deatschwerks.com'],ecumaster:['ecumaster.com','www.ecumaster.com'],pulsar:['pulsarturbo.com','www.pulsarturbo.com'],turbosmart:['turbosmart.com','www.turbosmart.com']};
+export function isOfficialManufacturer(host:string,brand:string){return (officialDomains[identity(brand)]??[]).includes(host.toLowerCase())}
 const agent='RPMCustomResearch';
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 async function fetchText(url:URL,max:number){
@@ -104,14 +108,18 @@ export function startWebResearchWorker(){
    client=await db.connect();
    locked=!!(await client.query('SELECT pg_try_advisory_lock(27391,12) AS acquired')).rows[0]?.acquired;
    if(locked){
+    const control=(await client.query('SELECT enabled FROM rpm_web_research_control WHERE id=1')).rows[0];
+    await client.query("UPDATE rpm_web_research_control SET heartbeat=NOW(),stage=$1,active_sku=NULL WHERE id=1",[control?.enabled?'queue':'paused']);
+    if(!control?.enabled){await sleep(5000);continue}
     const row=(await client.query<Row>(`SELECT c.sku,c.name,COALESCE(c.data->>'mpn','') AS mpn,COALESCE(c.data->>'brand','') AS brand,c.target_category AS category
      FROM rpm_fmic_catalog c LEFT JOIN rpm_web_product_research w USING(sku)
      LEFT JOIN rpm_fmic_product_descriptions d USING(sku)
      WHERE ${visibleCatalog.replaceAll('mapping_status','c.mapping_status').replaceAll('target_category','c.target_category').replaceAll("data->","c.data->")} AND c.available AND c.proposed_gross>0
-     AND (d.sku IS NULL OR NOT d.published OR trim(d.description)='') AND COALESCE(c.data->>'mpn','')<>'' AND (w.sku IS NULL OR w.catalog_name<>c.name OR w.mpn<>c.data->>'mpn' OR (w.status<>'published' AND w.retry_after<=NOW()))
+     AND COALESCE(c.data->>'mpn','')<>'' AND (w.sku IS NULL OR w.catalog_name<>c.name OR w.mpn<>c.data->>'mpn' OR (w.status<>'published' AND w.retry_after<=NOW()))
      ORDER BY (c.sku=ANY($1::text[])) DESC,(d.sku IS NULL OR NOT d.published OR d.description='') DESC,c.sku LIMIT 1`,[priorities])).rows[0];
     if(!row)delay=60000;
     else{
+     await client.query("UPDATE rpm_web_research_control SET heartbeat=NOW(),active_sku=$1,stage='search',last_error=NULL WHERE id=1",[row.sku]);
      const url=new URL('https://api.search.brave.com/res/v1/web/search');
      url.searchParams.set('q','"'+row.mpn+'" '+brandOf(row)+' '+row.name+' technical specifications');
      url.searchParams.set('count','5');
@@ -119,26 +127,32 @@ export function startWebResearchWorker(){
      if(!search.ok){delay=search.status===429?300000:60000;throw Error('Search HTTP '+search.status)}
      const data=await search.json();
      const leads=(Array.isArray(data.web?.results)?data.web.results:[]).slice(0,5).map((x:Obj)=>({url:str(x.url).slice(0,2048),title:str(x.title).slice(0,300)}));
-     const found=new Map<string,TechnicalField>(),conflicts=new Set<string>(),sources:{label:string;url:string;scope:string}[]=[];
+     const found=new Map<string,TechnicalField>(),conflicts=new Set<string>(),manufacturer=new Map<string,TechnicalField>(),manufacturerConflicts=new Set<string>(),sources:{label:string;url:string;scope:string}[]=[];
      for(const lead of leads.slice(0,3)){
       const page=safeUrl(lead.url,allowedHosts());if(!page)continue;
       try{
+       if(!(await client.query('SELECT enabled FROM rpm_web_research_control WHERE id=1')).rows[0]?.enabled)break;
+       await client.query("UPDATE rpm_web_research_control SET heartbeat=NOW(),stage=$1 WHERE id=1",['source: '+page.hostname]);
        if(!await allowedByRobots(page))continue;
        await sleep(2500);
        const fields=extractWebFields(await fetchText(page,2*1024*1024),row);
-       if(fields.length)sources.push({label:page.hostname,url:page.href,scope:'Dane strukturalne produktu — zgodny MPN i producent'});
-       for(const f of fields){if(found.has(f.key)&&found.get(f.key)?.value!==f.value)conflicts.add(f.key);found.set(f.key,f)}
+       const official=isOfficialManufacturer(page.hostname,brandOf(row));
+       if(fields.length)sources.push({label:page.hostname,url:page.href,scope:official?'Oficjalny producent — zgodny MPN i marka':'Źródło zewnętrzne — zgodny MPN i marka'});
+       const map=official?manufacturer:found,disagreements=official?manufacturerConflicts:conflicts;
+       for(const f of fields){if(map.has(f.key)&&map.get(f.key)?.value!==f.value)disagreements.add(f.key);map.set(f.key,f)}
       }catch(e){console.warn('Research page skipped',page.hostname,String(e).slice(0,100))}
      }
-     const fields=[...found.values()].filter(f=>!conflicts.has(f.key));
+     const manufacturerFields=[...manufacturer.values()].filter(f=>!manufacturerConflicts.has(f.key));
+     const fields=[...found.values()].filter(f=>!conflicts.has(f.key)&&!manufacturer.has(f.key)).concat(manufacturerFields);
      const description=fields.length?row.name+'. '+fields.map(f=>f.label+': '+f.value).join('; ')+'.':'';
      await client.query(`INSERT INTO rpm_web_product_research(sku,catalog_name,mpn,brand,status,data,leads,retry_after)
       VALUES($1,$2,$3,$4,$5,$6,$7,NOW()+CASE WHEN $5='published' THEN interval '60 days' ELSE interval '14 days' END)
       ON CONFLICT(sku) DO UPDATE SET catalog_name=EXCLUDED.catalog_name,mpn=EXCLUDED.mpn,brand=EXCLUDED.brand,status=EXCLUDED.status,data=EXCLUDED.data,leads=EXCLUDED.leads,checked_at=NOW(),retry_after=EXCLUDED.retry_after
-      WHERE rpm_web_product_research.status<>'published' OR EXCLUDED.status='published' OR rpm_web_product_research.catalog_name<>EXCLUDED.catalog_name OR rpm_web_product_research.mpn<>EXCLUDED.mpn`,[row.sku,row.name,row.mpn,brandOf(row),fields.length?'published':'no_match',JSON.stringify({description,fields,sources}),JSON.stringify(leads)]);
+      WHERE rpm_web_product_research.status<>'published' OR EXCLUDED.status='published' OR rpm_web_product_research.catalog_name<>EXCLUDED.catalog_name OR rpm_web_product_research.mpn<>EXCLUDED.mpn`,[row.sku,row.name,row.mpn,brandOf(row),fields.length?'published':'no_match',JSON.stringify({description,fields,manufacturerFields,sources,conflicts:[...new Set([...conflicts,...manufacturerConflicts])]}),JSON.stringify(leads)]);
+     await client.query("UPDATE rpm_web_research_control SET processed=processed+1,heartbeat=NOW(),stage=$1 WHERE id=1",[fields.length?'published':'no_match']);
     }
    }
-  }catch(e){console.warn('Web research worker',String(e).slice(0,200));delay=Math.max(delay,60000)}
+  }catch(e){console.warn('Web research worker',String(e).slice(0,200));delay=Math.max(delay,60000);if(client&&locked)await client.query("UPDATE rpm_web_research_control SET heartbeat=NOW(),stage='error',last_error=$1 WHERE id=1",[String(e).slice(0,200)]).catch(()=>{})}
   finally{if(client){if(locked)await client.query('SELECT pg_advisory_unlock(27391,12)').catch(()=>{});client.release()}}
   await sleep(delay);
  }
