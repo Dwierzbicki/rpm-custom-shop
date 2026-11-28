@@ -57,7 +57,10 @@ console.log(JSON.stringify({coverage,queueSize:queue.length,output,online},null,
 if(!online)process.exit(0);
 // Explicitly opt-in, bounded search only. URLs and snippets are unverified leads,
 // not authoritative facts. No page crawling, no bypassing blocks, no publication.
-const batch=queue.filter(row=>!row.localDescription&&!row.localTechnical).slice(0,max);
+// Explicit SKU selection permits research of partial local records after review.
+// Without it, start with products that have no local evidence at all.
+const selected=new Set((process.env.RPM_RESEARCH_SKUS??'').split(',').map(s=>s.trim()).filter(Boolean));
+const batch=queue.filter(row=>selected.size?selected.has(row.sku):!row.localDescription&&!row.localTechnical).slice(0,max);
 const leads=[];
 for(const row of batch){
  const url=new URL('https://api.search.brave.com/res/v1/web/search');
