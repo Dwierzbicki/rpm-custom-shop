@@ -1,5 +1,6 @@
 import {getDbPool} from './db';
 import {setupWebResearch} from './web-product-research';
+import {researchConfigured,searchResearchLeads,SearchQuotaReached,SearchProviderError} from './web-product-research-search';
 import {setupEnrichment} from './fmic-enrichment';
 import {visibleCatalog} from './fmic-category-membership';
 import {allCandidates} from './motolab-build-plan';
@@ -96,8 +97,7 @@ async function allowedByRobots(url:URL){
 const priorities=[...new Set(Object.values(allCandidates).map(c=>c.sku))];
 const runtime=globalThis as typeof globalThis & {rpmResearchRunning?:boolean};
 export function startWebResearchWorker(){
- const apiKey=process.env.BRAVE_SEARCH_API_KEY;
- if(runtime.rpmResearchRunning||process.env.RPM_RESEARCH_ENABLED!=='1'||!apiKey||!allowedHosts().size)return;
+ if(runtime.rpmResearchRunning||!researchConfigured()||!allowedHosts().size)return;
  runtime.rpmResearchRunning=true;
  void (async()=>{
  const db=getDbPool();
@@ -116,17 +116,11 @@ export function startWebResearchWorker(){
      LEFT JOIN rpm_fmic_product_descriptions d USING(sku)
      WHERE ${visibleCatalog.replaceAll('mapping_status','c.mapping_status').replaceAll('target_category','c.target_category').replaceAll("data->","c.data->")} AND c.available AND c.proposed_gross>0
      AND COALESCE(c.data->>'mpn','')<>'' AND (w.sku IS NULL OR w.catalog_name<>c.name OR w.mpn<>c.data->>'mpn' OR (w.status<>'published' AND w.retry_after<=NOW()))
-     ORDER BY (c.sku=ANY($1::text[])) DESC,(d.sku IS NULL OR NOT d.published OR d.description='') DESC,c.sku LIMIT 1`,[priorities])).rows[0];
+     ORDER BY (c.sku=ANY($1::text[])) DESC,(c.target_category[1] IN ('Silnik i turbo','Układ paliwowy','Układ dolotowy','Elektronika','Układ chłodzenia','Układ wydechowy','Napęd i zawieszenie')) DESC,(d.sku IS NULL OR NOT d.published OR d.description='') DESC,c.sku LIMIT 1`,[priorities])).rows[0];
     if(!row)delay=60000;
     else{
      await client.query("UPDATE rpm_web_research_control SET heartbeat=NOW(),active_sku=$1,stage='search',last_error=NULL WHERE id=1",[row.sku]);
-     const url=new URL('https://api.search.brave.com/res/v1/web/search');
-     url.searchParams.set('q','"'+row.mpn+'" '+brandOf(row)+' '+row.name+' technical specifications');
-     url.searchParams.set('count','5');
-     const search=await fetch(url,{headers:{Accept:'application/json','X-Subscription-Token':apiKey},signal:AbortSignal.timeout(20000)});
-     if(!search.ok){delay=search.status===429?300000:60000;throw Error('Search HTTP '+search.status)}
-     const data=await search.json();
-     const leads=(Array.isArray(data.web?.results)?data.web.results:[]).slice(0,5).map((x:Obj)=>({url:str(x.url).slice(0,2048),title:str(x.title).slice(0,300)}));
+     const leads=await searchResearchLeads(client,'"'+row.mpn+'" '+brandOf(row)+' '+row.name+' technical specifications',allowedHosts());
      const found=new Map<string,TechnicalField>(),conflicts=new Set<string>(),manufacturer=new Map<string,TechnicalField>(),manufacturerConflicts=new Set<string>(),sources:{label:string;url:string;scope:string}[]=[];
      for(const lead of leads.slice(0,3)){
       const page=safeUrl(lead.url,allowedHosts());if(!page)continue;
@@ -152,7 +146,13 @@ export function startWebResearchWorker(){
      await client.query("UPDATE rpm_web_research_control SET processed=processed+1,heartbeat=NOW(),stage=$1 WHERE id=1",[fields.length?'published':'no_match']);
     }
    }
-  }catch(e){console.warn('Web research worker',String(e).slice(0,200));delay=Math.max(delay,60000);if(client&&locked)await client.query("UPDATE rpm_web_research_control SET heartbeat=NOW(),stage='error',last_error=$1 WHERE id=1",[String(e).slice(0,200)]).catch(()=>{})}
+   }catch(e){
+   const quota=e instanceof SearchQuotaReached;
+   const stop=e instanceof SearchProviderError&&[401,403,432,433].includes(e.status);
+   console.warn('Web research worker',String(e).slice(0,200));
+   delay=quota?60000:e instanceof SearchProviderError&&e.status===429?300000:60000;
+   if(client&&locked)await client.query("UPDATE rpm_web_research_control SET heartbeat=NOW(),stage=$1,last_error=$2,enabled=CASE WHEN $3 THEN false ELSE enabled END WHERE id=1",[quota?'quota':stop?'paused':'error',String(e).slice(0,200),stop]).catch(()=>{});
+  }
   finally{if(client){if(locked)await client.query('SELECT pg_advisory_unlock(27391,12)').catch(()=>{});client.release()}}
   await sleep(delay);
  }
