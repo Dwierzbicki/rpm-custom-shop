@@ -1,4 +1,5 @@
 import {getDbPool} from './db';
+import {webResearchSeeds} from './web-product-research-seeds';
 import type {TechnicalField} from './fmic-technical';
 export type WebResearchData={description:string;fields:TechnicalField[];sources:{label:string;url:string;scope:string}[]};
 let setup:Promise<void>|undefined;
@@ -9,7 +10,15 @@ export function setupWebResearch(){
  status text NOT NULL CHECK(status IN ('published','no_match','error')),
  data jsonb NOT NULL DEFAULT '{}'::jsonb,leads jsonb NOT NULL DEFAULT '[]'::jsonb,
  checked_at timestamptz NOT NULL DEFAULT NOW(),retry_after timestamptz NOT NULL DEFAULT NOW()
- ); CREATE INDEX IF NOT EXISTS rpm_web_product_research_retry ON rpm_web_product_research(retry_after,sku);`);})().catch(e=>{setup=undefined;throw e});
+ ); CREATE INDEX IF NOT EXISTS rpm_web_product_research_retry ON rpm_web_product_research(retry_after,sku);`);
+ for(const seed of webResearchSeeds){
+  const data={description:seed.description,fields:seed.fields.map(([key,label,value])=>({key,label,value})),sources:[{label:seed.label,url:seed.source,scope:'Dane produktu — sprawdzony numer katalogowy'}]};
+  await getDbPool().query(`INSERT INTO rpm_web_product_research(sku,catalog_name,mpn,brand,status,data,retry_after)
+  SELECT sku,name,data->>'mpn',$3,'published',$4::jsonb,NOW()+interval '60 days' FROM rpm_fmic_catalog
+  WHERE sku=$1 AND name=$2 AND data->>'mpn'=$1
+  ON CONFLICT(sku) DO NOTHING`,[seed.sku,seed.name,seed.brand,JSON.stringify(data)]);
+ }
+ })().catch(e=>{setup=undefined;throw e});
  return setup;
 }
 export async function publishedWebResearch(sku:string,name:string,mpn:string):Promise<WebResearchData|undefined>{
