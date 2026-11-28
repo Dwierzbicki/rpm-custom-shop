@@ -364,5 +364,210 @@ export const webResearchSeeds=[
         "Kolektor i listwa paliwowa"
       ]
     ]
+  },
+  {
+    "sku": "851154-5001S",
+    "name": "Turbosprężarka Garrett GTX3076R Gen II Super Core",
+    "brand": "Garrett",
+    "source": "https://www.garrettmotion.com/racing-and-performance/performance-catalog/turbo/gtx3076r-gen-ii/",
+    "label": "Garrett Motion",
+    "official": true,
+    "description": "GTX3076R Gen II Super Core z obrotami standardowymi, o deklarowanym potencjale do 750 HP. Wirnik kompresora 58/76 mm, wirnik turbiny 60/55 mm. Podwójne ceramiczne łożyskowanie kulkowe. Muszla wydechowa jest osobnym elementem doboru: flansza, A/R i rodzaj wastegate zależą od numeru zestawu turbiny, nie od samego Super Core.",
+    "fields": [
+      [
+        "power",
+        "Deklarowana moc maksymalna",
+        "750 HP"
+      ],
+      [
+        "compressor_wheel",
+        "Wirnik ssący (inducer/exducer)",
+        "58 / 76 mm"
+      ],
+      [
+        "turbine_wheel",
+        "Wirnik wydechowy (inducer/exducer)",
+        "60 / 55 mm"
+      ],
+      [
+        "bearing",
+        "Łożyskowanie",
+        "Podwójne ceramiczne kulkowe"
+      ],
+      [
+        "kit_contents",
+        "Wariant",
+        "Super Core bez muszli wydechowej"
+      ],
+      [
+        "manufacturer_part_number",
+        "Numer producenta",
+        "851154-5001S"
+      ]
+    ]
+  },
+  {
+    "sku": "DW-16MX-30-1200-6",
+    "name": "Zestaw wtryskiwaczy DeatschWerks 1200cc BMW E46 3.2L M54/S54 2001-06 Porsche 911 996 H6 3.6L turbo 2001-05 BMW 328ci 2000 330i/330xi 2001-05 330ci 200",
+    "brand": "DeatschWerks",
+    "source": "https://deatschwerks.com/products/16mx-30-1200-6",
+    "label": "DeatschWerks",
+    "official": true,
+    "description": "Dobrany przepływowo komplet sześciu wtryskiwaczy Bosch EV14 o nominalnej wydajności 1200 cc/min, zgodnych z etanolem. Standardowa długość EV14 48 mm, złącze Minitimer i wydłużona końcówka rozpylacza. Przed zastosowaniem sprawdź geometrię listwy i kalibrację wtrysku dla ciśnienia roboczego.",
+    "fields": [
+      [
+        "flow",
+        "Wydajność nominalna",
+        "1200 cc/min"
+      ],
+      [
+        "pack_quantity",
+        "Liczba wtryskiwaczy",
+        "6"
+      ],
+      [
+        "injector_length",
+        "Standard długości",
+        "48 mm"
+      ],
+      [
+        "connector",
+        "Złącze",
+        "Minitimer"
+      ],
+      [
+        "fuel_compatibility",
+        "Paliwo",
+        "Zgodne z etanolem"
+      ],
+      [
+        "manufacturer_part_number",
+        "Numer producenta",
+        "16MX-30-1200-6"
+      ]
+    ]
+  },
+  {
+    "sku": "USA-DW-16M-30-1500-6",
+    "name": "Zestaw wtryskiwaczy DeatschWerks 1500cc Porsche 911/996 H6 01-05 2001-05 BMW E46 M52 1998-2000 E46 3.2L M54/S54 2001-06 E90-E93 N52 2007-13 BMW 328ci",
+    "brand": "DeatschWerks",
+    "source": "https://deatschwerks.com/products/16m-30-1500-6",
+    "label": "DeatschWerks",
+    "official": true,
+    "description": "Komplet sześciu dopasowanych przepływowo wtryskiwaczy Bosch EV14 o wydajności nominalnej 1500 cc/min. Wersja o standardowej długości EV14 48 mm, ze złączem Minitimer/Jetronic, zgodna z etanolem. Należy potwierdzić geometrię montażu i dane kalibracyjne dla wybranego paliwa oraz ciśnienia.",
+    "fields": [
+      [
+        "flow",
+        "Wydajność nominalna",
+        "1500 cc/min"
+      ],
+      [
+        "pack_quantity",
+        "Liczba wtryskiwaczy",
+        "6"
+      ],
+      [
+        "injector_length",
+        "Standard długości",
+        "48 mm"
+      ],
+      [
+        "connector",
+        "Złącze",
+        "Minitimer/Jetronic"
+      ],
+      [
+        "fuel_compatibility",
+        "Paliwo",
+        "Zgodne z etanolem"
+      ],
+      [
+        "manufacturer_part_number",
+        "Numer producenta",
+        "16M-30-1500-6"
+      ]
+    ]
+  },
+  {
+    "sku": "ZRP-R-BMW-006-I",
+    "name": "Kute korbowody ZRP BMW M20B25 / M50B25 / M52B25 / M50B28 / M52B28 / M54B30 / M52B32 Classic Series R-BMW-006-I",
+    "brand": "ZRP",
+    "source": "https://zrp-rods.com/shop/bmw-m20b25-m50b25-m52b25-m50b28-m52b28-m54b30-m52b32-classic-series-connecting-rods/",
+    "label": "ZRP",
+    "official": true,
+    "description": "Korbowody Classic Series o profilu I-Beam ze stali 4340, długości między osiami 135 mm i sworzniu 22 mm. Standardowe śruby ARP 2000. Producent podaje zastosowania w wybranych silnikach BMW M20/M50/M52/M54. Długość korbowodu musi pasować do wału, tłoka i wysokości bloku; nie jest to uniwersalny zamiennik dla każdego wariantu tej rodziny.",
+    "fields": [
+      [
+        "rod_length",
+        "Długość między osiami",
+        "135 mm"
+      ],
+      [
+        "pin_diameter",
+        "Średnica sworznia",
+        "22 mm"
+      ],
+      [
+        "rod_type",
+        "Profil",
+        "I-Beam"
+      ],
+      [
+        "material",
+        "Materiał",
+        "Stal 4340"
+      ],
+      [
+        "rod_bolts",
+        "Śruby",
+        "ARP 2000"
+      ],
+      [
+        "manufacturer_part_number",
+        "Numer producenta",
+        "R-BMW-006-I"
+      ]
+    ]
+  },
+  {
+    "sku": "ZRP-R-TOY-006-H",
+    "name": "Kute korbowody ZRP Toyota Supra 2JZ HD Series H-Beam R-TOY-006-H",
+    "brand": "ZRP",
+    "source": "https://zrp-rods.com/shop/toyota-supra-2jz-hd-series-connecting-rods/",
+    "label": "ZRP",
+    "official": true,
+    "description": "Korbowody HD Series do silnika Toyota 2JZ o profilu H-Beam, wykonane ze stali 4340. Długość między osiami 142 mm, sworzeń 22 mm, standardowe śruby ARP 2000. Przed montażem sprawdź zgodność wymiarową z wałem i tłokami konkretnej konfiguracji.",
+    "fields": [
+      [
+        "rod_length",
+        "Długość między osiami",
+        "142 mm"
+      ],
+      [
+        "pin_diameter",
+        "Średnica sworznia",
+        "22 mm"
+      ],
+      [
+        "rod_type",
+        "Profil",
+        "H-Beam"
+      ],
+      [
+        "material",
+        "Materiał",
+        "Stal 4340"
+      ],
+      [
+        "rod_bolts",
+        "Śruby",
+        "ARP 2000"
+      ],
+      [
+        "manufacturer_part_number",
+        "Numer producenta",
+        "R-TOY-006-H"
+      ]
+    ]
   }
 ];
