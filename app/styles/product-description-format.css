@@ -1,0 +1,15 @@
+.rpm-description-formatted{display:flow-root;max-width:80ch;color:inherit;font-size:15px;line-height:1.75;overflow-wrap:anywhere;white-space:normal}
+.rpm-description-formatted p{margin:0 0 16px;white-space:pre-line}
+.rpm-description-formatted h3{margin:26px 0 13px;font-size:17px;font-weight:700;line-height:1.4;color:var(--rpm-color-text,#edf1f7);letter-spacing:0}
+.rpm-description-formatted h3:first-child{margin-top:0}
+.rpm-description-formatted ul{display:grid;gap:8px;margin:0 0 18px;padding:0;list-style:none}
+.rpm-description-formatted li{position:relative;padding:10px 12px 10px 29px;margin:0;border:1px solid var(--rpm-color-border,#343b46);border-radius:6px;background:rgba(127,140,160,.055);line-height:1.55}
+.rpm-description-formatted li::before{content:'';position:absolute;left:13px;top:19px;width:5px;height:5px;background:var(--rpm-color-accent,#ef334f);border-radius:50%}
+.rpm-description-formatted>:last-child{margin-bottom:0}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-pdp-copy{max-width:85ch;white-space:normal}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-pdp-copy.is-collapsed{max-height:300px}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-pdp-expand{margin:18px 0 0;min-height:42px}
+.rpm-description-admin-preview{margin:16px 0;padding:16px;border:1px solid #39424f;border-radius:8px;background:#181d25;color:#d4dbe6}
+.rpm-description-admin-preview>summary{cursor:pointer;font-weight:700;color:#edf1f7}
+.rpm-description-admin-preview>.rpm-description-formatted{margin-top:16px}
+@media(max-width:600px){.rpm-description-formatted{font-size:14px;line-height:1.7}.rpm-description-formatted h3{font-size:16px;margin-top:22px}.rpm-description-formatted li{padding:9px 10px 9px 25px}.rpm-description-formatted li::before{left:10px;top:17px}}
