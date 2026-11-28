@@ -8,7 +8,7 @@ function load(name,deps={}){const exports={};vm.runInNewContext(ts.transpileModu
 const catalog=load('catalog'),breakdown=load('m54-breakdown'),report=load('report-data',{'./m54-breakdown':breakdown});
 const options={engine:'M54B30',profileId:'',revision:null,profiles:[],parts:catalog.parts,diagrams:catalog.diagrams};
 test('report includes all engine rows independent of browsing and preserves units without summing across diagrams',()=>{
- const r=report.buildHardwareReport(options);assert.ok(r);assert.equal(r.groups.length,17);assert.equal(r.usageCount,85);assert.equal(r.uniqueOem,78);assert.equal(r.unresolvedPartCount,0);assert.equal(r.gaps.reduce((n,g)=>n+g.items.length,0),4);
+ const r=report.buildHardwareReport(options);assert.ok(r);assert.equal(r.groups.length,17);assert.equal(r.usageCount,85);assert.equal(r.uniqueOem,78);assert.equal(r.unresolvedPartCount,0);assert.equal(r.gaps.reduce((n,g)=>n+g.items.length,0),3);
  const rows=r.groups.flatMap(g=>g.rows);assert.equal(rows.filter(x=>x.usage.oem==='07119905391').length,2);assert.equal(rows.find(x=>x.usage.oem==='11121740065').usage.quantityUnit,'set');assert.ok(!('totalQuantity' in r));
 });
 test('report rejects unsupported preview engine and mismatched release profiles',()=>{
@@ -38,3 +38,7 @@ test('selected category report filters by diagram AND position, not whole mixed 
 test('all category selection preserves complete reference report rows',()=>{
  const ids=breakdown.m54Breakdown.map(g=>g.id),r=report.buildHardwareReport({...options,categoryIds:ids});assert.equal(r.usageCount,85);assert.equal(r.uniqueOem,78);assert.equal(report.hardwareReportHref('M54B30','','pl',['head','oil']),'/engine-hardware/report?engine=M54B30&lang=pl&groups=head%2Coil');
 });
+
+test('press-fit front crankshaft seal is not a missing fastener or purchase row',()=>{const r=report.buildHardwareReport(options);assert.ok(!r.gaps.flatMap(g=>g.items).some(c=>c.id==='front-seal'));assert.ok(r.reviewed.some(c=>c.id==='front-seal'&&c.review.kind==='not-applicable'));assert.equal(r.usageCount,85);});
+
+test('compact PDF keeps main rows concise and technical evidence in appendix',()=>{const page=read('app/engine-hardware/report/page.tsx'),css=read('app/engine-hardware/report/report.css');assert.ok(page.includes('ehr-header-top'));assert.ok(page.includes('ehr-qty-inline'));assert.ok(page.includes('ehr-technical'));assert.ok(page.includes('technicalNotes.map'));assert.ok(page.includes('<td>{u.location[language]}</td>'));assert.ok(!page.includes('className="ehr-source-url"'));assert.ok(css.includes('.ehr-header .ehr-stats strong{display:inline'));assert.ok(css.includes('.ehr-qty-inline{display:inline-flex'));});
