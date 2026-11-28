@@ -33,3 +33,12 @@ test('category-specific priorities and density adapt to available fields',()=>{
  assert.equal(m.exports.productPresentation(rods.slice(0,2),['Kute korbowody']).density,'compact');
  assert.equal(m.exports.productPresentation([],['Turbosprężarki tuningowe']).highlights.length,0);
 });
+
+test('additional specifications omit only identical facts already displayed above purchase',()=>{
+ const data=[{key:'rod_length',label:'Długość',value:'142 mm'},{key:'material',label:'Materiał',value:'4340'},{key:'rod_length',label:'Inny wymiar',value:'135 mm'}];
+ const groups=groupProductSpecifications(data,['Kute korbowody']);
+ const remaining=m.exports.additionalProductSpecifications(groups,[data[0],data[1]]);
+ assert.deepEqual(remaining.flatMap(g=>g.fields),[data[2]]);
+ assert.equal(groups.flatMap(g=>g.fields).length,3);
+ assert.deepEqual(m.exports.additionalProductSpecifications(groups,data),[]);
+});
