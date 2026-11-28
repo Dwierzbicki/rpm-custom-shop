@@ -259,7 +259,7 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
   const contextWithIntake={...context,intakeSku};
   const filtered=resolved.map(s=>filterInjectorSlot(s,selection,demand?.injectorCc??null,candidates)).map(s=>{
    const explicit=selection[s.id];if(explicit&&explicit!=='default')return s;
-   if(['rail','throttle'].includes(s.id)&&intakeIncludesRailAndThrottle(intakeSku))return {...s,candidate:undefined,alternatives:partOptions(s),rpmOptions:[],defaultNone:true,planNote:['W zestawie wybranego kolektora ssącego. Nie doliczamy drugiego elementu.','Included in the selected intake manifold kit. No duplicate purchase.'] as [string,string]};
+   if(['rail','throttle'].includes(s.id)&&intakeIncludesRailAndThrottle(intakeSku))return {...s,includedInKit:true,candidate:undefined,alternatives:partOptions(s),rpmOptions:[],defaultNone:true,planNote:['W zestawie wybranego kolektora ssącego. Nie doliczamy drugiego elementu.','Included in the selected intake manifold kit. No duplicate purchase.'] as [string,string]};
    if(!automaticSlots.has(s.id))return s;
    const options=partOptions(s),live=liveOptionsFor(s);
    const recommended=autoRecommendKey(s,live,contextWithIntake);
@@ -413,6 +413,7 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
  if(selection[s.id]==='own')return 'owned';
  if(conflicts.some(i=>i.slots.includes(s.id)))return 'conflict';
  if(s.id==='manifold'&&manifoldReady)return 'matched';
+ if(s.includedInKit)return 'advice';
  const k=selectedPart(s,selection),q=quoteForSlot(s);
  if(s.autoQuote)return 'pending';
  if(!k&&(s.id==='pistons'&&profile.internals==='auto'||s.id==='rods'&&profile.rods==='auto'||['camshafts','valve-train','intake-valves','exhaust-valves','thrust-bearings','main-fasteners','timing-kit'].includes(s.id)&&Object.hasOwn(engineDiscoveryPaths,s.id)||optionalPurchaseSlots.has(s.id)||s.id==='regulator'&&version.startsWith('m')&&(powerRangesFor(version)[range]?.max??Infinity)<=400))return 'optional';
@@ -435,7 +436,7 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
  const adviceCount=slots.filter(s=>slotState(s)==='advice').length;
  const purchaseCount=slots.length-adviceCount-optionalCount;
  const progress=matchedCount/Math.max(purchaseCount,1);
- const quantityPending=slots.filter(s=>{const k=selectedPart(s,selection);return !!k&&!!quoteForSlot(s)&&!!(candidates[k]?.materialUnitMm||candidates[k]?.quantityRequired||s.id==='pistons'&&pistonNeedsQty(k)||engineNeedsQty(k,s.id))&&!qtyFor(s.id,k)}).length;
+ const quantityPending=slots.filter(s=>{if(s.autoQuote)return false;const k=selectedPart(s,selection);return !!k&&!!quoteForSlot(s)&&!!(candidates[k]?.materialUnitMm||candidates[k]?.quantityRequired||s.id==='pistons'&&pistonNeedsQty(k)||engineNeedsQty(k,s.id))&&!qtyFor(s.id,k)}).length;
  const quoteRequested=(slot:typeof slots[number])=>(slot.autoQuote||slot.id==='ecu'&&ms43Selected||requestedSlots[slot.id]===true)&&['pending','optional'].includes(slotState(slot));
  const requestedCount=slots.filter(quoteRequested).length;
  const referenceCount=slots.filter(s=>s.fitmentReference&&selection[s.id]!=='own'&&!quoteForSlot(s)).length;
@@ -452,7 +453,7 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
     return {kind:blocked(slot.id)?'conflict':manifoldPrice>0?'purchase':'pending',label,product,sku:manifoldSpec.sku,qty:1,unitPrice:manifoldPrice>0?manifoldPrice:null,status:blocked(slot.id)?tr('Konflikt','Conflict'):manifoldReady?tr('Skonfigurowano','Configured'):tr('Wstępna wycena','Provisional'),note:[manifoldSpec.flangeLabel,manifoldSpec.wg==='internal'?'IWG':'EWG',config,!manifoldReady?tr('Nadwozie / konfiguracja do potwierdzenia','Chassis / configuration to confirm'):''].filter(Boolean).join(' · '),priced:!blocked(slot.id)&&manifoldReady&&manifoldPrice>0};
    }
    if(slot.id==='ecu'&&ms43Selected)return {kind:'pending',quoteRequested:true,label,product:ms43Title,qty:null,unitPrice:null,status:tr('Dodano do wyceny','Requested for quote'),note:ms43Title+' · '+ms43Note+' '+ms43Safety+' '+tr('Ustal, czy klient ma już ECU i MAP. Nie dublować osobno wybranych elementów.','Confirm whether ECU and MAP are already owned. Do not duplicate separately selected components.'),priced:false};
-   if(slot.autoQuote){
+   if(slot.autoQuote&&!blocked(slot.id)){
     const key=selectedPart(slot,selection),candidate=key?candidates[key]:undefined,q=quoteForSlot(slot);
     return {kind:'pending',quoteRequested:true,label,product:candidate?.expectedName??label,sku:candidate?.sku,qty:null,unitPrice:q?.unitPrice??null,status:tr('Wstępny dobór – do potwierdzenia','Preliminary selection – confirmation required'),note:[candidate?.expectedName,candidate?.sku?'SKU '+candidate.sku:'',q?.unitPrice?tr('Cena katalogowa za jednostkę: ','Catalogue unit price: ')+money(q.unitPrice):'',candidate?.note[en?1:0],slot.planNote?.[en?1:0]].filter(Boolean).join(' · '),priced:false};
    }
