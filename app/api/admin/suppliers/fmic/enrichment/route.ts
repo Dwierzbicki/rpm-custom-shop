@@ -25,11 +25,12 @@ export async function POST(request:Request){
  while(Date.now()<deadline&&!request.signal.aborted){
  const lock=await client.query('SELECT pg_try_advisory_lock(27391,3) AS acquired');locked=lock.rows[0].acquired;
  if(locked){
- const state=await client.query("SELECT (next_request_at IS NULL OR next_request_at<=NOW()) AS ready FROM rpm_fmic_description_control WHERE id=1");
+ const state=await client.query("SELECT (next_request_at IS NULL OR next_request_at<=NOW()) AS ready,last_error FROM rpm_fmic_description_control WHERE id=1");
+ if(/HTTP (403|429|503)/.test(state.rows[0]?.last_error??''))return NextResponse.json({error:'Pobieranie wstrzymane po blokadzie dostawcy. Wznów kolejkę dopiero po uzgodnieniu dostępu z FMIC.'},{status:409,headers});
  if(state.rows[0]?.ready){
- await client.query("UPDATE rpm_fmic_description_control SET next_request_at=NOW()+interval '30 seconds' WHERE id=1");
+ await client.query("UPDATE rpm_fmic_description_control SET next_request_at=NOW()+interval '120 seconds' WHERE id=1");
  try{return NextResponse.json(await inspectProduct(sku.trim()),{headers})}
- catch(e){if(/HTTP (403|429|503)/.test(String(e)))await client.query('UPDATE rpm_fmic_description_control SET enabled=false,last_error=$1 WHERE id=1',[String(e).slice(0,400)]);throw e}
+ catch(e){if(/HTTP (403|429|503)/.test(String(e)))await client.query('UPDATE rpm_fmic_description_control SET enabled=false,last_error=$1 WHERE id=1',[String(e).slice(0,400)]);throw e}finally{await client.query("UPDATE rpm_fmic_description_control SET next_request_at=GREATEST(COALESCE(next_request_at,NOW()),NOW()+interval '120 seconds') WHERE id=1")}
  }
  await client.query('SELECT pg_advisory_unlock(27391,3)');locked=false;
  }
