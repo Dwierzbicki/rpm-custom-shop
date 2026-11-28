@@ -4,6 +4,7 @@ import ProductImage from './ProductImage';
 import {oemReferences,localizedOemVariant} from '../../lib/power-builder-oem';
 import {productPath} from '../../lib/product-path';
 import {manifoldConfiguration} from '../../lib/motolab-manifold-config';
+import {autoRecommendKey,automaticSlots} from '../../lib/power-builder-auto';
 import {fuelModel,budgetRemaining,type BuildProfile} from '../../lib/power-build-profile';
 import {useEffect,useLayoutEffect,useMemo,useState,useRef,type ReactNode} from 'react';
 import {ArrowRight,CheckCircle2,Package,ExternalLink,AlertTriangle,Wrench,ShoppingCart,ChevronDown,Gauge,Wind,Droplets,Cpu,Settings2,Flame,FileDown,Settings,LockKeyhole} from 'lucide-react';
@@ -103,11 +104,25 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
  const [extraDiscovered,setExtraDiscovered]=useState<Record<string,DiscoveredPart[]>>({});
  const [extraLookup,setExtraLookup]=useState<Record<string,'loading'|'ready'|'error'>>({});
  const [extraQuotes,setExtraQuotes]=useState<Record<string,FmicQuote[]>>({});
+ const [initialExtraStatus,setInitialExtraStatus]=useState<'loading'|'ready'|'error'>('loading');
+ useEffect(()=>{
+  const ctrl=new AbortController(),ids=Object.keys(extraDiscoveryPaths);
+  setInitialExtraStatus('loading');setExtraLookup(Object.fromEntries(ids.map(id=>[id,'loading'])));
+  fetch('/api/catalog/fmic/build-discovery?slot=initial-extras',{cache:'no-store',signal:initialRequestSignal(ctrl.signal,120000)}).then(async r=>{
+   if(!r.ok)throw Error('Initial catalogue lookup failed');
+   const data=await r.json();if(!Array.isArray(data.items)||!Array.isArray(data.quotes)||!Array.isArray(data.slots)||ids.some(id=>!data.slots.includes(id)))throw Error('Invalid batch response');
+   if(ctrl.signal.aborted)return;
+   const bySlot:Record<string,DiscoveredPart[]>=Object.fromEntries(ids.map(id=>[id,[]]));
+   for(const item of data.items as DiscoveredPart[])if(Object.hasOwn(bySlot,item.slot))bySlot[item.slot].push(item);
+   setExtraDiscovered(bySlot);setExtraQuotes({initial:data.quotes});setExtraLookup(Object.fromEntries(ids.map(id=>[id,'ready'])));setInitialExtraStatus('ready');
+  }).catch(()=>{if(!ctrl.signal.aborted){setExtraLookup(Object.fromEntries(ids.map(id=>[id,'error'])));setInitialExtraStatus('error')}});
+  return()=>ctrl.abort();
+ },[initialRetry]);
  const lookUpParts=async(id:string)=>{
   if(!Object.hasOwn(extraDiscoveryPaths,id)||extraLookup[id]==='loading'||extraLookup[id]==='ready')return;
   setExtraLookup(old=>({...old,[id]:'loading'}));
   try{
-   const r=await fetch('/api/catalog/fmic/build-discovery?'+new URLSearchParams({slot:id}),{cache:'no-store'});
+   const r=await fetch('/api/catalog/fmic/build-discovery?'+new URLSearchParams({slot:id}),{cache:'no-store',signal:AbortSignal.timeout(90000)});
    if(!r.ok)throw Error('Catalogue lookup failed');
    const data=await r.json();if(!Array.isArray(data.items))throw Error('Invalid catalogue response');
    setExtraDiscovered(old=>({...old,[id]:data.items.filter((d:DiscoveredPart)=>d.slot===id)}));
@@ -177,6 +192,13 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
  const turboPrices=new Map(turboSearch.items.map(d=>[d.sku,d.cataloguePrice]));
  const rankTurbo=(a:string,b:string)=>{const technical=compareTurboCatalogue(turboDataFor(a),turboDataFor(b),turboTarget,profile.priority,usage);if(technical)return technical;const x=turboPrices.get(candidates[a]?.sku)??Infinity,y=turboPrices.get(candidates[b]?.sku)??Infinity;return x===y?0:x<y?-1:1};
  const slots=useMemo(()=>{
+  const knownQuotes=new Map([...quotes,...discoveredQuotes,...Object.values(extraQuotes).flat(),...engineSearch.quotes,...pistonSearch.quotes,...turboSearch.quotes].map(q=>[q.sku,q]));
+  const liveOptionsFor=(slot:PartsSlot)=>partOptions(slot).flatMap(key=>{
+   const candidate=candidates[key],own=ownByKey.get(key);
+   if(!candidate)return [];
+   const q=own?{sku:own.sku,name:own.name,unitPrice:own.price,available:own.visible!==false&&own.stockStatus!=='unavailable'}:knownQuotes.get(candidate.sku);
+   return q?[{key,candidate,quote:q}]:[];
+  });
   const mergeDiscovery=(s:PartsSlot):PartsSlot=>{
    const present=partOptions(s),known=new Set(present.map(k=>candidates[k]?.sku));
    const extra=discoveries.filter(d=>d.slot===s.id&&!known.has(d.sku)).map(discoveryKey);
@@ -207,7 +229,7 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
    if(turboSearch.status==='error')return {...merged,defaultNone:true};
    const all=partOptions(merged).filter(k=>{const t=turboDataFor(k);return !t||t.ratingPs>=turboTarget&&t.ratingPs<=turboTarget*1.85});
    const fit=all.filter(k=>{const t=turboDataFor(k);return !!t&&t.ar!==null&&!(t.ar<.60&&turboTarget/t.ratingPs>=.75)&&!!tuTurboSpec(k,candidates)});
-   const ranked=fit.sort(rankTurbo);
+   const ranked=fit.filter(k=>liveOptionsFor({...merged,candidate:k,alternatives:[],rpmOptions:[]}).some(o=>o.quote.available&&o.quote.unitPrice>0&&o.quote.name===o.candidate.expectedName)).sort(rankTurbo);
    const best=ranked[0];
    // Do not silently substitute a vanished manually selected variant.
    const stale=!!explicit&&explicit!=='default'&&explicit!=='own'&&!all.includes(explicit);
@@ -216,10 +238,22 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
   const turboChoice=expandedBase.find(s=>s.id==='turbo');
   const turboSpec=turboChoice?tuTurboSpec(selectedPart(turboChoice,selection),candidates):null;
   const resolved=resolveTuDependencies(expandedBase,selection,candidates).map(s=>s.id==='turbo'||s.id==='pistons'||Object.hasOwn(engineDiscoveryPaths,s.id)||s.id==='wastegate'&&turboSpec?.wg!=='external'?s:mergeDiscovery(s));
-  const filtered=resolved.map(s=>filterInjectorSlot(s,selection,demand?.injectorCc??null,candidates));
+  const turboKey=turboChoice?selectedPart(turboChoice,selection):undefined;
+  const ecuSlot=resolved.find(s=>s.id==='ecu');
+  const ecu=ecuSlot?selectedPart(ecuSlot,selection):undefined;
+  const inlet=turboKey&&turboInlet?.sku===candidates[turboKey]?.sku?turboInlet.diameterMm:null;
+  const context={version,power:turboTarget,tier,usage,fuel,ecu,inletMm:inlet,externalWg:turboSpec?.wg==='external',injectorCc:demand?.injectorCc??null,pumpLph:demand?.pumpLph??null};
+  const filtered=resolved.map(s=>filterInjectorSlot(s,selection,demand?.injectorCc??null,candidates)).map(s=>{
+   if(!automaticSlots.has(s.id))return s;
+   const explicit=selection[s.id];if(explicit&&explicit!=='default')return s;
+   const options=partOptions(s);
+   const recommended=autoRecommendKey(s,liveOptionsFor(s),context);
+   if(!recommended)return s; // Unverified alternatives stay available; never invent a priced match.
+   return {...s,candidate:recommended,alternatives:options.filter(k=>k!==recommended&&!s.rpmOptions?.includes(k)),rpmOptions:s.rpmOptions?.filter(k=>k!==recommended),defaultNone:false,qty:s.qty??1};
+  });
   const extra=turboAssemblySlots(filtered,selection);
   return filtered.flatMap(s=>s.id==='turbo'?[s,...extra]:[s]);
- },[baseSlots,selection,discoveries,eligible,demand?.injectorCc,turboSearch,turboTarget,profile.priority,profile.internals,profile.rods,version,usage]);
+ },[baseSlots,selection,discoveries,eligible,demand?.injectorCc,demand?.pumpLph,turboSearch,turboTarget,profile.priority,profile.internals,profile.rods,version,usage,tier,fuel,turboInlet,quotes,discoveredQuotes,extraQuotes,engineSearch.quotes,pistonSearch.quotes]);
  const turboSlot=slots.find(s=>s.id==='turbo');
  const selectedTurbo=turboSlot?selectedPart(turboSlot,selection):undefined;
  const selectedTurboSku=selectedTurbo?candidates[selectedTurbo]?.sku:undefined;
@@ -284,7 +318,7 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
  const setManifoldChoice=(id:string,value:string)=>{setManifoldChoices(old=>({...old,[manifoldKey]:{...old[manifoldKey],[id]:value}}));setCartStatus('');setCartError('')};
  const turboQuoteMap=new Map([...discoveredQuotes,...Object.values(extraQuotes).flat(),...(pistonSearch.version===version&&profile.internals!=='stock'&&pistonSearch.status==='ready'?pistonSearch.quotes:[]),...(engineSearch.version===version&&engineSearch.status==='ready'?engineSearch.quotes:[]),...(turboSearch.target===turboTarget&&turboSearch.status==='ready'?turboSearch.quotes:[])].map(q=>[q.sku,q]));
  const skuKey=[...new Set(keys.filter(k=>!ownByKey.has(k)&&turboQuoteMap.get(candidates[k].sku)?.name!==candidates[k].expectedName).map(k=>candidates[k].sku))].sort().join('|');
- const initialDiscoveryPending=rpmStatus==='loading'||baseDiscoveryStatus==='loading'||(turboTarget>0&&(turboSearch.target!==turboTarget||turboSearch.status==='loading'))||engineSearch.version!==version||engineSearch.status==='loading'||(profile.internals!=='stock'&&(pistonSearch.version!==version||pistonSearch.status==='loading'))||!!(selectedTurboSku&&turboInlet?.sku!==selectedTurboSku);
+ const initialDiscoveryPending=rpmStatus==='loading'||baseDiscoveryStatus==='loading'||initialExtraStatus==='loading'||(turboTarget>0&&(turboSearch.target!==turboTarget||turboSearch.status==='loading'))||engineSearch.version!==version||engineSearch.status==='loading'||(profile.internals!=='stock'&&(pistonSearch.version!==version||pistonSearch.status==='loading'))||!!(selectedTurboSku&&turboInlet?.sku!==selectedTurboSku);
  useEffect(()=>{
   if(!initialShown&&initialDiscoveryPending)return;
   const controller=new AbortController();setQuotes([]);setQuoteSettledKey(null);
@@ -295,7 +329,7 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
  },[skuKey,initialShown||!initialDiscoveryPending,initialRetry]);
  const initialReady=!initialDiscoveryPending&&quoteSettledKey===skuKey&&state!=='loading';
  useLayoutEffect(()=>{if(initialReady&&!initialShown)setInitialShown(true)},[initialReady,initialShown]);
- const initialWarning=rpmStatus==='error'||baseDiscoveryStatus==='error'||turboSearch.status==='error'||engineSearch.status==='error'||(profile.internals!=='stock'&&pistonSearch.status==='error')||state==='error';
+ const initialWarning=rpmStatus==='error'||baseDiscoveryStatus==='error'||initialExtraStatus==='error'||turboSearch.status==='error'||engineSearch.status==='error'||(profile.internals!=='stock'&&pistonSearch.status==='error')||state==='error';
  const retryInitialSources=()=>{setInitialRetry(n=>n+1);setTurboRetry(n=>n+1);setEngineRetry(n=>n+1);setPistonRetry(n=>n+1)};
  const matched=keys.flatMap(k=>{const c=candidates[k],p=ownByKey.get(k);const q:FmicQuote|undefined=p?{sku:p.sku,name:p.name,unitPrice:p.price,available:true,image:p.images?.[0]??null,updatedAt:''}:(turboQuoteMap.get(c.sku)?.name===c.expectedName?turboQuoteMap.get(c.sku):quotes.find(q=>q.sku===c.sku&&q.name===c.expectedName));return q?[q]:[]});
  const total=slots.reduce((sum,slot)=>{const k=selectedPart(slot,selection);const q=k?matched.find(q=>q.sku===candidates[k].sku):undefined;return sum+(k&&q?.available&&Number.isFinite(q.unitPrice)&&q.unitPrice>0?q.unitPrice*qtyFor(slot.id,k):0)},0)+manifoldPrice;
