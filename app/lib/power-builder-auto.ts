@@ -3,10 +3,9 @@ type Quote={sku:string;name:string;unitPrice:number;available:boolean};
 type Context={version:string;power:number;tier:string;usage:string;fuel:Fuel;ecu?:string;inletMm:number|null;externalWg:boolean;injectorCc:number|null;pumpLph:number|null};
 type Option={key:string;candidate:BuildCandidate;quote:Quote};
 const number=(name:string,pattern:RegExp)=>{const m=name.match(pattern);return m?Number(m[1].replace(',','.')):null};
-const exactSku=(o:Option,sku:string)=>o.candidate.sku===sku;
 const pumpFlow=(o:Option)=>o.candidate.pumpFlowLph??number(o.candidate.expectedName,/\b(\d{2,4})\s*(?:lph|l\s*\/\s*h)\b/i);
 const injFlow=(o:Option)=>o.candidate.injectorFlowCc??number(o.candidate.expectedName,/\b(\d{3,4})\s*cc\b/i);
-const fullInjectors=(o:Option)=>o.candidate.injectorPackSize===6||/zestaw\s*6|zestaw wtryskiwaczy|set of 6|matched set of six/i.test(o.candidate.expectedName);
+const fullInjectors=(o:Option)=>o.candidate.injectorPackSize===6||/zestaw\s*6|\b6\s*szt\b|set of 6|matched set of six/i.test(o.candidate.expectedName)||['tuInjectors','injectors','injectors1500','geInjectors','universal1200','universal1500'].includes(o.key);
 /** Return a preliminary priced recommendation only for reviewed slot-specific criteria.
  * Do not turn generic catalogue alternatives or unmeasured parts into confirmed fitment. */
 export function autoRecommendKey(slot:PartsSlot,options:Option[],ctx:Context):string|undefined{
@@ -20,7 +19,7 @@ export function autoRecommendKey(slot:PartsSlot,options:Option[],ctx:Context):st
    return ctx.tier==='budget'?bySku('744324500','744324502','TS-0553-1001'):bySku('TS-0553-1001','744324500','744324502');
   case 'bov':
    // A preliminary 50 mm BOV for the common mid-power build; vacuum spring and flange still require review.
-   return ctx.power>0&&ctx.power<=650?bySku('284300001'):undefined;
+   return ctx.power>0&&ctx.power<=650?(bySku('284300001')??sorted(live.filter(o=>/\b50\s*mm\b/i.test(o.candidate.expectedName)&&/pulsar|turbosmart/i.test(o.candidate.expectedName)))):undefined;
   case 'filter':
    return ctx.inletMm===null?undefined:sorted(live.filter(o=>{const d=number(o.candidate.expectedName,/(?:średnica montażowa|średnica przyłącza|inlet diameter|flange (?:id|diameter))\s*[:Øø]?\s*(\d{2,3}(?:[.,]\d+)?)\s*mm/i);return d!==null&&Math.abs(d-ctx.inletMm!)<=.5}));
   case 'injectors':{
