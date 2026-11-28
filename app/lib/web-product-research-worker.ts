@@ -108,7 +108,7 @@ export function startWebResearchWorker(){
      FROM rpm_fmic_catalog c LEFT JOIN rpm_web_product_research w USING(sku)
      LEFT JOIN rpm_fmic_product_descriptions d USING(sku)
      WHERE ${visibleCatalog.replaceAll('mapping_status','c.mapping_status').replaceAll('target_category','c.target_category').replaceAll("data->","c.data->")} AND c.available AND c.proposed_gross>0
-     AND COALESCE(c.data->>'mpn','')<>'' AND (w.sku IS NULL OR w.retry_after<=NOW() OR w.catalog_name<>c.name OR w.mpn<>c.data->>'mpn')
+     AND (d.sku IS NULL OR NOT d.published OR trim(d.description)='') AND COALESCE(c.data->>'mpn','')<>'' AND (w.sku IS NULL OR w.catalog_name<>c.name OR w.mpn<>c.data->>'mpn' OR (w.status<>'published' AND w.retry_after<=NOW()))
      ORDER BY (c.sku=ANY($1::text[])) DESC,(d.sku IS NULL OR NOT d.published OR d.description='') DESC,c.sku LIMIT 1`,[priorities])).rows[0];
     if(!row)delay=60000;
     else{
