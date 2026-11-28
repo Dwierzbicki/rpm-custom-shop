@@ -1,5 +1,5 @@
 import type {Diagram,Localized} from './catalog';
-export type Connection={id:string;title:Localized;diagramId?:string;positions?:string[];review?:{kind:'included'|'assembly-only'|'pending';note:Localized;source:string}};
+export type Connection={id:string;title:Localized;diagramId?:string;positions?:string[];review?:{kind:'included'|'assembly-only'|'pending'|'not-applicable';note:Localized;source:string}};
 export type ConnectionGroup={id:string;title:Localized;connections:Connection[]};
 // Research/navigation checklist, not a claim of fitment or completeness.
 // A mapped item is a reference example only; exact-hole evidence is still required.
@@ -96,14 +96,14 @@ export const m54Breakdown:ConnectionGroup[]=[
    {
     "id": "front-seal",
     "title": {
-     "pl": "Przedni uszczelniacz / jego mocowanie",
-     "en": "Front seal / retention"
+     "pl": "Przedni uszczelniacz wału – wciskany",
+     "en": "Front crankshaft seal – press fit"
     },
     "review": {
-     "kind": "assembly-only",
+     "kind": "not-applicable",
      "note": {
-      "pl": "Uszczelniacz 48×65×10 (11142249532); w tym schemacie brak odrębnej pozycji śruby do niego.",
-      "en": "48×65×10 seal (11142249532); no separate fastener listed on this diagram."
+      "pl": "Nie dotyczy zestawu śrub. Uszczelniacz wału jest wciskany w dolną obudowę rozrządu, bez osobnych śrub mocujących. Śruby obudowy pozostają w katalogu.",
+      "en": "Not applicable to the fastener kit. The crankshaft seal is pressed into the lower timing cover, without separate retaining bolts. Timing cover bolts remain in the catalogue."
      },
      "source": "https://www.realoem.com/bmw/enUS/showparts?diagId=11_9907&id=AV52-EUR-08-2001-E46-BMW-330i"
     }
@@ -790,4 +790,4 @@ export function groupSections(group:ConnectionGroup,diagrams:Diagram[]){
 }
 
 export const isIncludedElsewhere=(c:Connection)=>c.review?.kind==='included';
-export const needsReference=(c:Connection,diagrams:Diagram[])=>!connectionRows(c,diagrams).length&&!isIncludedElsewhere(c);
+export const needsReference=(c:Connection,diagrams:Diagram[])=>!connectionRows(c,diagrams).length&&!isIncludedElsewhere(c)&&c.review?.kind!=='not-applicable';

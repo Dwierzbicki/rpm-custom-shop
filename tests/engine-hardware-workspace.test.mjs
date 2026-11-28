@@ -33,3 +33,5 @@ test('selection drives approved kit cart and PDF, empty selection cannot purchas
  assert.ok(ui.includes('selected.length>0&&<a'));assert.ok(ui.includes('selectedOffers.length===selected.length'));
  assert.ok(ui.includes('Kategorie sprzedażowe tego wariantu wymagają osobnego zatwierdzenia'));
 });
+
+test('quantity and unit are inline and centered together',()=>{const ui=read('app/engine-hardware/HardwareCatalog.tsx'),css=read('app/engine-hardware/hardware.css');assert.ok(ui.includes('className="eh-qty-inline"'));assert.ok(css.includes('td:last-child{text-align:center;vertical-align:middle}'));assert.ok(css.includes('.eh-qty-inline{display:inline-flex'));});

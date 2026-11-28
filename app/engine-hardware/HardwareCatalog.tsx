@@ -59,7 +59,7 @@ export default function HardwareCatalog({catalogParts,catalogDiagrams,profiles,r
     {activeRows.map(({usage,part,connection,diagram})=><tr key={diagram!.id+':'+usage.position}>
      <td><strong className="eh-row-size">{part?.dimension||tr('Nieustalony','Pending')}</strong>{(!part?.dimension||part.dimensionStatus==='partial')&&<small className="eh-dimension-pending">{tr('Do weryfikacji','Pending verification')}</small>}</td>
      <td><span className="eh-part-name">{part?.name[language]??tr('Element referencyjny','Reference part')}</span><details className="eh-row-details"><summary>{tr('Szczegóły','Details')}</summary><div><small>{connection.title[language]}</small><small>{usage.location[language]}</small><small>OEM: {usage.oem}</small>{part?.catalogStatus==='discontinued'&&<small>{tr('Numer wycofany; zamiennik do potwierdzenia.','Discontinued; replacement pending.')}</small>}{usage.torque&&usage.torqueSource&&<small>{usage.torque} · {usage.torqueSource}</small>}{part?.technicalEvidence&&<small>{part.technicalEvidence}</small>}{diagram&&<a href={diagram.source} target="_blank" rel="noopener noreferrer">{tr('Źródło OEM ↗','OEM source ↗')}</a>}</div></details></td>
-     <td className="eh-config-qty">{usage.quantity}<small>{usage.quantityUnit==='set'?tr('kpl.','sets'):tr('szt.','pcs.')}</small></td>
+     <td className="eh-config-qty"><span className="eh-qty-inline">{usage.quantity}<small>{usage.quantityUnit==='set'?tr('kpl.','sets'):tr('szt.','pcs.')}</small></span></td>
     </tr>)}
     {!activeRows.length&&<tr><td colSpan={3}>{tr('Zawartość do potwierdzenia.','Contents pending verification.')}</td></tr>}
    </tbody></table>
