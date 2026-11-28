@@ -1,10 +1,22 @@
 import {Ruler} from 'lucide-react';
+import TurboEngineeringDrawing,{turboPilotSku,turboPilotDimensions} from './TurboEngineeringDrawing';
 import RodEngineeringDrawing,{rodDimensionLetters,rodProfile} from './RodEngineeringDrawing';
 import {productDiagram} from '../../lib/product-dimension-diagram';
 import type {TechnicalField} from '../../lib/fmic-technical';
 import '../../styles/product-dimension-diagram.css';
 
-export default function ProductDimensionDiagram({fields,category,lang}:{fields:TechnicalField[];category:string[];lang:'pl'|'en'}){
+export default function ProductDimensionDiagram({fields,category,lang,sku}:{fields:TechnicalField[];category:string[];lang:'pl'|'en';sku?:string}){
+ if(sku===turboPilotSku){
+  const en=lang==='en',{compressor,turbine}=turboPilotDimensions(fields);
+  if(!compressor&&!turbine)return null;
+  const rows=[...(compressor?[{letter:'A',label:en?'Compressor inducer':'Sprężarka – inducer',value:compressor[0]},{letter:'B',label:en?'Compressor exducer':'Sprężarka – exducer',value:compressor[1]}]:[]),...(turbine?[{letter:'C',label:en?'Turbine inducer':'Turbina – inducer',value:turbine[0]},{letter:'D',label:en?'Turbine exducer':'Turbina – exducer',value:turbine[1]}]:[])];
+  return <section className="rpm-pdp-dimension-panel is-rod-engineering is-turbo-engineering" aria-label={en?'Turbo dimensional schematic':'Schemat wymiarowy turbosprężarki'}>
+   <div className="rpm-pdp-dimension-head"><Ruler size={21}/><h2>{en?'Turbo dimensions':'Wymiary turbosprężarki'}</h2><span>{en?'Schematic • not to scale':'Schemat • bez skali'}</span></div>
+   <div className="rpm-pdp-dimension-layout"><div className="rpm-pdp-dimension-canvas"><TurboEngineeringDrawing fields={fields} en={en}/></div>
+   <div className="rpm-pdp-dimension-data"><dl>{rows.map(row=><div key={row.letter}><dt><span className="rpm-rod-letter">{row.letter}</span>{row.label}</dt><dd>Ø {row.value} mm</dd></div>)}</dl>
+    <div className="rpm-rod-construction"><h3>Super Core</h3><p>{en?'Turbine housing is not included. Housing A/R and mounting flange depend on the selected housing.':'Zestaw bez muszli wydechowej. A/R i flansza montażowa zależą od wybranej obudowy.'}</p></div>
+    <p>{en?'Reference schematic only. Not a manufacturer CAD drawing. Verify installation dimensions in the manufacturer documentation.':'Schemat poglądowy, nie dokumentacja CAD producenta. Wymiary montażowe sprawdź w dokumentacji producenta.'}</p></div></div></section>;
+ }
  const diagram=productDiagram(fields,category);
  if(!diagram)return null;
  const en=lang==='en',d=diagram.dimensions;
