@@ -1,0 +1,63 @@
+// Presentation only: source descriptions remain intact. Never infer technical claims.
+export type DescriptionBlock={kind:'paragraph';text:string}|{kind:'heading';text:string}|{kind:'list';items:string[]};
+const normalize=(s:string)=>s.replace(/\r\n?/g,'\n').replace(/\u00a0/g,' ').replace(/[\t ]+/g,' ').trim();
+const escape=(s:string)=>s.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&');
+export function cleanProductDescription(raw:string,name='',sku=''){
+ let text=normalize(raw);
+ const title=normalize(name),code=normalize(sku);
+ if(title&&code){
+  const prefix=new RegExp('^'+escape(title)+'\\s*[-–—]\\s*'+escape(code)+'\\s*[-–—]\\s*','i');
+  text=text.replace(prefix,'').trim();
+ }
+ return text;
+}
+const sectionPattern=/(?:^|(?<=[.!?])\s+|\n+)((?:Cechy techniczne|Najważniejsze cechy|Główne cechy|Cechy produktu|Specyfikacja(?: techniczna)?|Dane techniczne|Zawartość zestawu|W zestawie|Uwagi montażowe|Instrukcja montażu|Zastosowanie|Kompatybilność|Key features|Technical specifications|Specifications|Kit contents|Installation notes)(?: [^:\n.!?]{1,65})?):\s*/giu;
+function prose(text:string):DescriptionBlock[]{
+ const result:DescriptionBlock[]=[];
+ for(const raw of text.split(/\n\s*\n|\n(?=\s*[-–•*]\s*[A-ZĄĆĘŁŃÓŚŹŻ])/u)){
+  const part=raw.trim();if(!part)continue;
+  // Only split prose on sentence boundaries, never on a decimal, SKU or hyphen.
+  const sentences=part.split(/(?<=[.!?])\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż])/u);
+  let group='';
+  for(const sentence of sentences){
+   if(group&&group.length+sentence.length>340){result.push({kind:'paragraph',text:group});group=''}
+   group+=(group?' ':'')+sentence;
+  }
+  if(group)result.push({kind:'paragraph',text:group});
+ }
+ return result;
+}
+function body(text:string,allowInlineList:boolean):DescriptionBlock[]{
+ const value=text.trim();if(!value)return [];
+ // Explicit bullets only. Inline compact FMIC lists begin with a dash after a
+ // recognized heading; do not treat M12-1.5, 0-10 bar or H-Beam as bullets.
+ const lineBullet=/^(?:[-–—•*])\s+/u;
+ const startsBullet=/^[-–—•*]\s*(?=[A-ZĄĆĘŁŃÓŚŹŻ])/u.test(value)||lineBullet.test(value);
+ if(allowInlineList&&startsBullet){
+  const items=value.replace(/^[-–—•*]\s*/u,'').split(/\s+(?:[-–—•])\s*(?=[A-ZĄĆĘŁŃÓŚŹŻ])|\n\s*(?:[-–—•*])\s*/u).map(x=>x.trim()).filter(Boolean);
+  if(items.length>1)return [{kind:'list',items}];
+ }
+ const lines=value.split('\n');const out:DescriptionBlock[]=[];let paragraphs:string[]=[],items:string[]=[];
+ const flushText=()=>{if(paragraphs.length){out.push(...prose(paragraphs.join('\n')));paragraphs=[]}};
+ const flushItems=()=>{if(items.length){out.push({kind:'list',items});items=[]}};
+ for(const line of lines){
+  const trimmed=line.trim();
+  if(lineBullet.test(trimmed)){flushText();items.push(trimmed.replace(lineBullet,''));}
+  else {flushItems();paragraphs.push(line)}
+ }
+ flushText();flushItems();return out;
+}
+export function formatProductDescription(raw:string,name='',sku=''):DescriptionBlock[]{
+ const text=cleanProductDescription(raw,name,sku);
+ if(!text)return [];
+ const blocks:DescriptionBlock[]=[];
+ let cursor=0,underHeading=false;
+ for(const match of text.matchAll(sectionPattern)){
+  const index=match.index??0;
+  blocks.push(...body(text.slice(cursor,index),underHeading));
+  blocks.push({kind:'heading',text:match[1].trim()});
+  cursor=index+match[0].length;underHeading=true;
+ }
+ blocks.push(...body(text.slice(cursor),underHeading));
+ return blocks;
+}
