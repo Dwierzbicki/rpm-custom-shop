@@ -110,5 +110,36 @@ export const webResearchSeeds=[
         "Przewody z terminalami"
       ]
     ]
+  },
+  {
+    "sku": "USA-DW-9-301-1031",
+    "name": "Pompa paliwa DW300 DeatschWerks 320 lph BMW E36 E46 zestaw montażowy 9-1031",
+    "brand": "DeatschWerks",
+    "source": "https://deatschwerks.com/products/9-301-1031",
+    "label": "DeatschWerks",
+    "official": true,
+    "description": "Pompa paliwa DW300 z zestawem montażowym 9-1031 do wybranych modeli BMW E36 i E46. Producent dla numeru 9-301-1031 deklaruje wydajność nominalną 340 l/h. Rzeczywisty przepływ zależy od ciśnienia roboczego i napięcia zasilania; przed doborem do projektu należy sprawdzić charakterystykę pompy oraz zgodność montażową.",
+    "fields": [
+      [
+        "pump_flow",
+        "Wydajność nominalna producenta",
+        "340 l/h"
+      ],
+      [
+        "manufacturer_part_number",
+        "Numer producenta",
+        "9-301-1031"
+      ],
+      [
+        "application",
+        "Zastosowanie",
+        "Wybrane BMW E36 i E46"
+      ],
+      [
+        "kit_contents",
+        "Zawartość",
+        "Pompa wewnątrzzbiornikowa DW300 i zestaw montażowy 9-1031"
+      ]
+    ]
   }
 ];
