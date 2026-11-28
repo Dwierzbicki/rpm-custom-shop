@@ -11,7 +11,8 @@ export function setupWebResearch(){
  data jsonb NOT NULL DEFAULT '{}'::jsonb,leads jsonb NOT NULL DEFAULT '[]'::jsonb,
  checked_at timestamptz NOT NULL DEFAULT NOW(),retry_after timestamptz NOT NULL DEFAULT NOW()
  ); CREATE INDEX IF NOT EXISTS rpm_web_product_research_retry ON rpm_web_product_research(retry_after,sku);
- CREATE TABLE IF NOT EXISTS rpm_web_research_control(id integer PRIMARY KEY CHECK(id=1),enabled boolean NOT NULL DEFAULT true,heartbeat timestamptz,active_sku text,stage text,last_error text,processed bigint NOT NULL DEFAULT 0); INSERT INTO rpm_web_research_control(id) VALUES(1) ON CONFLICT DO NOTHING;`);
+ CREATE TABLE IF NOT EXISTS rpm_web_research_control(id integer PRIMARY KEY CHECK(id=1),enabled boolean NOT NULL DEFAULT true,heartbeat timestamptz,active_sku text,stage text,last_error text,processed bigint NOT NULL DEFAULT 0); INSERT INTO rpm_web_research_control(id) VALUES(1) ON CONFLICT DO NOTHING;
+ CREATE TABLE IF NOT EXISTS rpm_web_research_usage(provider text NOT NULL,month date NOT NULL,used integer NOT NULL CHECK(used>=0),PRIMARY KEY(provider,month));`);
  for(const seed of webResearchSeeds){
   const fields=seed.fields.map(([key,label,value])=>({key,label,value}));
   const official='official' in seed&&seed.official===true;
