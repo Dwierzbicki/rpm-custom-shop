@@ -57,7 +57,7 @@ export function estimateFuel(version:string,range:number,fuel:Fuel,targetPower?:
 }
 
 export type FitmentReference={turboSku:string;label:string;url:string;checkedOn:string;catalogCandidate?:string};
-export type PartsSlot={autoQuote?:boolean;fitmentReference?:FitmentReference;id:string;label:[string,string];qty:number|null;conditional:boolean;candidate?:string;rpmOptions?:string[];alternatives?:string[];defaultNone?:boolean;planNote?:[string,string];dependency?:'m52tu';manifoldEngine?:'m50'|'m52'|'m54'|'2jz-ge'|'2jz-gte'};
+export type PartsSlot={autoQuote?:boolean;includedInKit?:boolean;fitmentReference?:FitmentReference;id:string;label:[string,string];qty:number|null;conditional:boolean;candidate?:string;rpmOptions?:string[];alternatives?:string[];defaultNone?:boolean;planNote?:[string,string];dependency?:'m52tu';manifoldEngine?:'m50'|'m52'|'m54'|'2jz-ge'|'2jz-gte'};
 export type PilotProfile={fuel:string;internals:string;rods:string;priority:string;ethanolPercent?:number};
 export function isTuPilot(version:string,range:number,usage:string,fuel:Fuel,profile?:PilotProfile){return version==='m52b25tu'&&powerRangesFor(version)[range]?.min===350&&powerRangesFor(version)[range]?.max===400&&['drift','track'].includes(usage)&&fuel==='petrol'&&profile?.fuel==='pb98'}
 export function buildParts(version:string,range:number,usage:string,tier:string,fuel:Fuel,profile?:PilotProfile):PartsSlot[]{
