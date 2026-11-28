@@ -141,5 +141,228 @@ export const webResearchSeeds=[
         "Pompa wewnątrzzbiornikowa DW300 i zestaw montażowy 9-1031"
       ]
     ]
+  },
+  {
+    "sku": "USA-DW-9-201-1031",
+    "name": "Pompa paliwa DW200 DeatschWerks 255 lph BMW E36 E46 zestaw montażowy 9-1031",
+    "brand": "DeatschWerks",
+    "source": "https://deatschwerks.com/products/9-201-1031",
+    "label": "DeatschWerks",
+    "official": true,
+    "description": "Wewnętrzna pompa paliwa DW200 o deklarowanym przepływie 255 l/h, z zestawem montażowym 9-1031 do wybranych BMW E36 i E46. Producent potwierdza zgodność z paliwami zawierającymi etanol. Wydajność w układzie zależy od ciśnienia i napięcia; dobór wymaga sprawdzenia charakterystyki pompy.",
+    "fields": [
+      [
+        "pump_flow",
+        "Wydajność nominalna",
+        "255 l/h"
+      ],
+      [
+        "manufacturer_part_number",
+        "Numer producenta",
+        "9-201-1031"
+      ],
+      [
+        "fuel_compatibility",
+        "Paliwo",
+        "Zgodna z etanolem"
+      ],
+      [
+        "kit_contents",
+        "Zawartość",
+        "Pompa DW200 i zestaw montażowy 9-1031"
+      ],
+      [
+        "application",
+        "Zastosowanie",
+        "Wybrane BMW E36 i E46"
+      ]
+    ]
+  },
+  {
+    "sku": "USA-DW-9-401-1001",
+    "name": "Pompa paliwa DeatschWerks DW400 415 lph",
+    "brand": "DeatschWerks",
+    "source": "https://deatschwerks.com/products/9-401-1001",
+    "label": "DeatschWerks",
+    "official": true,
+    "description": "Uniwersalna pompa wewnątrzzbiornikowa DW400 z zestawem montażowym 9-1001. Producent deklaruje przepływ 415 l/h i zgodność z etanolem. Przed zakupem sprawdź charakterystykę przepływu przy wymaganym ciśnieniu oraz wymiary montażowe.",
+    "fields": [
+      [
+        "pump_flow",
+        "Wydajność nominalna",
+        "415 l/h"
+      ],
+      [
+        "manufacturer_part_number",
+        "Numer producenta",
+        "9-401-1001"
+      ],
+      [
+        "fuel_compatibility",
+        "Paliwo",
+        "Zgodna z etanolem"
+      ],
+      [
+        "kit_contents",
+        "Zawartość",
+        "Pompa DW400 i zestaw 9-1001"
+      ]
+    ]
+  },
+  {
+    "sku": "USA-AEM-50-1200",
+    "name": "Pompa paliwa AEM E85 340 LPH AEM-50-1200",
+    "brand": "AEM",
+    "source": "https://www.aemelectronics.com/products/fuel_delivery/high_flow_fuel_pumps/in-tank/parts/50-1200",
+    "label": "AEM",
+    "official": true,
+    "description": "Uniwersalna pompa paliwa montowana w zbiorniku. Dla modelu 50-1200 producent podaje 340 l/h przy 40 psi i średnicę obudowy 39 mm. Pompa obsługuje benzynę, etanol i metanol; należy zweryfikować miejsce montażu i instalację elektryczną.",
+    "fields": [
+      [
+        "pump_flow",
+        "Wydajność przy 40 psi",
+        "340 l/h"
+      ],
+      [
+        "flow_test_pressure",
+        "Ciśnienie testowe",
+        "40 psi"
+      ],
+      [
+        "body_diameter",
+        "Średnica obudowy",
+        "39 mm"
+      ],
+      [
+        "fuel_compatibility",
+        "Paliwo",
+        "Benzyna, do E100 i M100"
+      ],
+      [
+        "manufacturer_part_number",
+        "Numer producenta",
+        "50-1200"
+      ],
+      [
+        "current_draw",
+        "Pobór prądu przy 40 psi i 13,5 V",
+        "12 A"
+      ]
+    ]
+  },
+  {
+    "sku": "284300001",
+    "name": "Zawór Blow Off Pulsar PSR 50mm 9PSI V-band",
+    "brand": "Pulsar",
+    "source": "https://www.bpdperformance.com/products/pulsar-50mm-blow-off-valve",
+    "label": "BPD Performance",
+    "description": "Zawór upustowy dolotu Pulsar 50 mm z fabrycznie zamontowaną sprężyną 9 psi. Zestaw obejmuje elementy mocujące i uszczelniające oraz aluminiową flanszę do wspawania. Dobór sprężyny zależy od podciśnienia silnika, nie od samego ciśnienia doładowania.",
+    "fields": [
+      [
+        "bov_diameter",
+        "Średnica",
+        "50 mm"
+      ],
+      [
+        "spring_pressure",
+        "Sprężyna",
+        "9 psi"
+      ],
+      [
+        "connection",
+        "Mocowanie",
+        "V-band"
+      ],
+      [
+        "kit_contents",
+        "Zawartość",
+        "Zawór, flansza aluminiowa, obejma, O-ring i elementy montażowe"
+      ]
+    ]
+  },
+  {
+    "sku": "FTWL_HSM54M10",
+    "name": "Wyczynowe szpilki głowicy M10 FTWL BMW M52 / M54",
+    "brand": "FTWL",
+    "source": "https://www.racestage.eu/vanos-high-performance-m10-cylinder-head-studs-kit-ftwl-for-bmw-m52-m54",
+    "label": "RaceStage",
+    "description": "Zestaw szpilek głowicy FTWL M10 do BMW M52/M52TU/M54 według aplikacji sprzedawcy. Stalowe elementy poddane obróbce cieplnej, z nakrętkami o rozmiarze klucza 13 mm. Stan gwintów bloku oraz procedurę dokręcania należy potwierdzić przed montażem.",
+    "fields": [
+      [
+        "thread_size",
+        "Gwint",
+        "M10"
+      ],
+      [
+        "engine_application",
+        "Zastosowanie",
+        "BMW M52 / M52TU / M54"
+      ],
+      [
+        "kit_contents",
+        "Jednostka sprzedaży",
+        "Zestaw szpilek"
+      ],
+      [
+        "nut_tool_size",
+        "Rozmiar klucza nakrętki",
+        "13 mm"
+      ]
+    ]
+  },
+  {
+    "sku": "FTWL_HSM54",
+    "name": "Wyczynowe szpilki głowicy BMW M52 M52TU M54 M12x1.5 FTWL",
+    "brand": "FTWL",
+    "source": "https://bmwpremiumperformanceparts.pl/manufacturer/ftwl/wyczynowe-szpilki-glowicy-bmw-m52-m52tu-m54-m12x1-5.html",
+    "label": "BMW Premium Performance Parts",
+    "description": "Szpilki głowicy FTWL w rozmiarze M12×1,5, przeznaczone do modyfikowanych silników BMW M52/M52TU/M54. Wymagają obróbki gwintów bloku i sprawdzenia współpracujących elementów. Nie są bezpośrednim zamiennikiem seryjnych śrub M10; montaż wymaga weryfikacji technologii producenta.",
+    "fields": [
+      [
+        "thread_size",
+        "Gwint",
+        "M12 × 1,5"
+      ],
+      [
+        "engine_application",
+        "Zastosowanie",
+        "BMW M52 / M52TU / M54"
+      ],
+      [
+        "machining_required",
+        "Obróbka",
+        "Wymagane przegwintowanie bloku i dopasowanie otworów"
+      ]
+    ]
+  },
+  {
+    "sku": "FMICPRO-INTAKE-45",
+    "name": "Kolektor ssący dolotowy FMIC.Pro Toyota 2JZ-GTE CNC",
+    "brand": "FMIC.Pro",
+    "source": "https://www.wrt-parts.ro/produs.php?id=122775",
+    "label": "WRT Parts",
+    "description": "Modułowy kolektor ssący z aluminium do silnika Toyota 2JZ-GTE. Korpus, sekcja kanałów i flansza są połączone śrubami. Dystrybutor wskazuje przyłącze 90 mm oraz listwę paliwową w zestawie. Wymiary montażowe i rodzaj przepustnicy należy potwierdzić przed zakupem.",
+    "fields": [
+      [
+        "engine_application",
+        "Zastosowanie",
+        "Toyota 2JZ-GTE"
+      ],
+      [
+        "throttle_diameter",
+        "Średnica przyłącza",
+        "90 mm"
+      ],
+      [
+        "material",
+        "Materiał",
+        "Aluminium, obróbka CNC"
+      ],
+      [
+        "kit_contents",
+        "Wyposażenie",
+        "Kolektor i listwa paliwowa"
+      ]
+    ]
   }
 ];
