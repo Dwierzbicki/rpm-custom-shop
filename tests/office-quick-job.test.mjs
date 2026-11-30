@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const code=ts.transpileModule(readFileSync(new URL('../app/api/admin/office/route.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function setup({failJob=false,failSync=false,conflict=false}={}){
- const calls=[],syncs=[];const conn={query:async(sql,params)=>{calls.push({sql,params});if(sql.startsWith('UPDATE rpm_office_entries SET data=jsonb_set'))return conflict?{rows:[],rowCount:0}:{rows:[{id:35}],rowCount:1};if(sql.startsWith('INSERT INTO rpm_office_clients'))return {rows:[{id:21}],rowCount:1};if(sql.startsWith('INSERT INTO rpm_office_entries')){if(failJob)throw Error('test failure');return {rows:[{id:35}],rowCount:1}}return {rows:[],rowCount:0}},release(){}};
+ const calls=[],syncs=[];const conn={query:async(sql,params)=>{calls.push({sql,params});if(sql.startsWith('UPDATE rpm_office_entries SET data=data ||')||sql.startsWith('UPDATE rpm_office_entries SET data=jsonb_set'))return conflict?{rows:[],rowCount:0}:{rows:[{id:35}],rowCount:1};if(sql.startsWith('INSERT INTO rpm_office_clients'))return {rows:[{id:21}],rowCount:1};if(sql.startsWith('INSERT INTO rpm_office_entries')){if(failJob)throw Error('test failure');return {rows:[{id:35}],rowCount:1}}return {rows:[],rowCount:0}},release(){}};
  const exports={};vm.runInNewContext(code,{exports,URL,require(name){if(name==='next/server')return {NextResponse:{json:(data,{status})=>({data,status})}};if(name==='../../../lib/office-icloud')return {syncOfficeCalendar:async()=>{syncs.push(calls.at(-1)?.sql);if(failSync)throw Error('iCloud offline');return {status:'synced',count:1}}};if(name==='../../../lib/db')return {getDbPool:()=>({connect:async()=>conn,query:conn.query})};throw Error(name)}});
  return {post:exports.POST,calls,syncs};
 }
@@ -33,4 +33,19 @@ test('Kanban changes only status with previous-status guard, then synchronizes',
 test('Kanban rejects unknown status and stale edits without synchronizing',async()=>{
  const a=setup();assert.equal((await a.post(req({action:'status',id:35,status:'Other',previous:'Zaplanowane'}))).status,400);assert.equal(a.calls.length,0);
  const b=setup({conflict:true});assert.equal((await b.post(req({action:'status',id:35,status:'W trakcie',previous:'Zaplanowane'}))).status,409);assert.equal(b.syncs.length,0);
+});
+
+test('quick payment adds received amount in cents and only changes deposit',async()=>{
+ const a=setup(),r=await a.post(req({action:'job-action',operation:'payment',id:35,previous:{deposit:'1000.20',status:'W trakcie'},data:{received:'500,30',price:'0'}}));
+ assert.equal(r.status,200);const update=a.calls.at(-1);assert.deepEqual(JSON.parse(update.params[0]),{deposit:'1500.50'});assert.deepEqual(JSON.parse(update.params[2]),{deposit:'1000.20',status:'W trakcie'});assert.equal(a.syncs.length,0);
+});
+test('quick deadline validates dates and syncs, preserving other fields',async()=>{
+ const a=setup(),r=await a.post(req({action:'job-action',operation:'deadline',id:35,previous:{status:'W trakcie',due:'',dueTime:'09:00',dueAlarm:'15'},data:{due:'2026-12-18',dueTime:'17:00',dueAlarm:'60'}}));
+ assert.equal(r.status,200);assert.deepEqual(JSON.parse(a.calls.at(-1).params[0]),{due:'2026-12-18',dueTime:'17:00',dueAlarm:'60'});assert.equal(a.syncs.length,1);
+});
+test('quick note appends instead of replacing existing notes; stale edits are rejected',async()=>{
+ const a=setup(),r=await a.post(req({action:'job-action',operation:'note',id:35,previous:{notes:'M54 T4'},data:{notes:'6 EGT'}}));
+ assert.equal(r.status,200);assert.deepEqual(JSON.parse(a.calls.at(-1).params[0]),{notes:'M54 T4\n\n6 EGT'});assert.deepEqual(JSON.parse(a.calls.at(-1).params[2]),{notes:'M54 T4'});
+ const b=setup({conflict:true});assert.equal((await b.post(req({action:'job-action',operation:'note',id:35,previous:{notes:'Old'},data:{notes:'New'}}))).status,409);
+ const c=setup();assert.equal((await c.post(req({action:'job-action',operation:'payment',id:35,previous:{deposit:'0',status:'W trakcie'},data:{received:'-1'}}))).status,400);assert.equal(c.calls.length,0);
 });
