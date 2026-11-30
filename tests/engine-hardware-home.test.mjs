@@ -6,6 +6,8 @@ test('homepage MotoLab promotes all five tools including the engine hardware set
  const ui=read('app/components/storefront/HomeSections.tsx');
  const tools=ui.split('<div className="rpm-motolab-tools">')[1].split('</div>')[0];
  assert.equal((tools.match(/<a href=/g)||[]).length,5);
+ assert.ok(!tools.includes('href="/cam-studio"'));
+ assert.ok(tools.includes('href="/tube-cut-designer"'));
  assert.ok(tools.includes('href="/engine-hardware"'));
  assert.ok(tools.includes('<strong>Engine Hardware</strong>'));
  assert.ok(tools.includes('Zestawy montażowe silnika'));
