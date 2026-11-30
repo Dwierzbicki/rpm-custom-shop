@@ -37,13 +37,15 @@ function init(){
 function str(v:unknown,max=5000){if(v===undefined||v===null)return '';if(typeof v!=='string'||v.length>max)throw Error('Nieprawidłowa długość pola');return v.trim()}
 function required(v:unknown,max=200){const s=str(v,max);if(!s)throw Error('Uzupełnij wymagane pola');return s}
 function date(v:unknown){const s=str(v,10);if(!s)return '';if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||!Number.isFinite(Date.parse(s))||new Date(s).toISOString().slice(0,10)!==s)throw Error('Nieprawidłowa data');return s}
+function calendarTime(v:unknown){const s=str(v,5)||'09:00';if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(s))throw Error('Nieprawidłowa godzina');return s}
+function calendarAlarm(v:unknown){const s=str(v,5)||'15';if(!['none','0','15','60','1440','10080'].includes(s))throw Error('Nieprawidłowe przypomnienie');return s}
 function amount(v:unknown){const s=str(v,14).replace(',','.');if(!s)return '';if(!/^\d{1,8}(\.\d{1,2})?$/.test(s))throw Error('Nieprawidłowa kwota');return Number(s).toFixed(2)}
 function ident(v:unknown){if(typeof v!=='number'||!Number.isInteger(v)||v<1||v>2147483647)throw Error('Nieprawidłowy identyfikator');return v}
 function clean(kind:string,d:Record<string,unknown>){
  if(kind==='client')return {name:required(d.name),phone:str(d.phone,80),email:str(d.email,254),source:str(d.source,100),vehicle:str(d.vehicle,300),contact:str(d.contact,500),notes:str(d.notes)};
- if(kind==='job'){const status=required(d.status,80);if(!statuses.includes(status))throw Error('Nieprawidłowy status');return {title:required(d.title),status,vehicle:str(d.vehicle,300),due:date(d.due),followup:date(d.followup),followupDone:d.followupDone==='1'?'1':'0',price:amount(d.price),deposit:amount(d.deposit),notes:str(d.notes)}}
- if(kind==='contact')return {title:required(d.title),channel:str(d.channel,100),date:required(date(d.date),10),due:date(d.due),done:d.done==='1'?'1':'0',notes:str(d.notes)};
- if(kind==='note')return {title:required(d.title),notes:str(d.notes),due:date(d.due),done:d.done==='1'?'1':'0'};
+ if(kind==='job'){const status=required(d.status,80);if(!statuses.includes(status))throw Error('Nieprawidłowy status');return {title:required(d.title),status,vehicle:str(d.vehicle,300),due:date(d.due),dueTime:calendarTime(d.dueTime),dueAlarm:calendarAlarm(d.dueAlarm),followup:date(d.followup),followupTime:calendarTime(d.followupTime),followupAlarm:calendarAlarm(d.followupAlarm),followupDone:d.followupDone==='1'?'1':'0',price:amount(d.price),deposit:amount(d.deposit),notes:str(d.notes)}}
+ if(kind==='contact')return {title:required(d.title),channel:str(d.channel,100),date:required(date(d.date),10),due:date(d.due),dueTime:calendarTime(d.dueTime),dueAlarm:calendarAlarm(d.dueAlarm),done:d.done==='1'?'1':'0',notes:str(d.notes)};
+ if(kind==='note')return {title:required(d.title),notes:str(d.notes),due:date(d.due),dueTime:calendarTime(d.dueTime),dueAlarm:calendarAlarm(d.dueAlarm),done:d.done==='1'?'1':'0'};
  if(kind==='price')return {title:required(d.title),category:str(d.category,100),price:amount(d.price),unit:str(d.unit,80),notes:str(d.notes)};
  throw Error('Nieprawidłowy rodzaj wpisu');
 }
