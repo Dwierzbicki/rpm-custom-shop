@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {projectPlan} from '../app/cam-studio/project-plan.mjs';
+import {makeTimeline} from '../app/cam-studio/cam-workspace.mjs';
+import {simulateStock} from '../app/cam-studio/stock-simulation.mjs';
+import {compareHeights} from '../app/cam-studio/height-comparison.mjs';
+const mesh=[0,0,0,10,0,0,0,10,5,10,0,0,10,10,5,0,10,5];
+const p={width:20,length:20,height:10,bottom:0,diameter:2,step:1,clearance:5,feed:300,plunge:100,rpm:5000,origin:'center',strategy:'sequence',allowance:1,stepDown:2,finishDiameter:2,finishStep:1,finishFeed:200,finishPlunge:80};
+test('two operations share stock and carry individual cutter and feed metadata',()=>{const r=projectPlan(mesh,p);assert.equal(r.operations.length,2);assert.ok(r.segments.some(s=>s.tool==='ball'&&!s.rapid&&s.feed===200));assert.equal((r.gcode.match(/^M30$/gm)||[]).length,1);assert.doesNotMatch(r.gcode,/^M[346](?:\s|$)/m);const t=makeTimeline(r.segments,p,1000),s=simulateStock(r.segments,t,p);assert.ok(s.frames.at(-1).removed>0);});
+test('ball cutter leaves more material away from its center than flat tool',()=>{const a=[0,0,0],b=[0,0,-4],t={seconds:1,ends:[1]},flat=simulateStock([{a,b,rapid:false,diameter:6,tool:'flat'}],t,p,3,40),ball=simulateStock([{a,b,rapid:false,diameter:6,tool:'ball'}],t,p,3,40);assert.ok(ball.frames.at(-1).removed<flat.frames.at(-1).removed);});
+test('height comparison distinguishes extra stock, below surface and unmeasured cells',()=>{const sim={nx:2,ny:2,dx:1,dy:1,ox:0,oy:0};const r=compareHeights([0,0,-2,2,0,-2,0,2,-2],[0,0,0],sim,{heights:[-1,-3,-2,0]},.1);assert.deepEqual(r.counts,[1,1,1,1]);});

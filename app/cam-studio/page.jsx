@@ -4,7 +4,8 @@ import {Canvas} from '@react-three/fiber';
 import {OrbitControls} from '@react-three/drei';
 import * as THREE from 'three';
 import {STLLoader} from 'three/examples/jsm/loaders/STLLoader.js';
-import {surfacePlan} from './surface-plan.mjs';
+import {projectPlan,activeSegment} from './project-plan.mjs';
+import {compareHeights} from './height-comparison.mjs';
 import {simulateStock,stockFrame} from './stock-simulation.mjs';
 import {readItbTransfer} from './itb-transfer.mjs';
 import {FLAT_TOOLS,DEFAULT_MACHINE,checkTravel,validateMachine,makeTimeline,pointAt,stockFit,suggestStock,setupIssue,formatDuration} from './cam-workspace.mjs';
@@ -12,7 +13,7 @@ import MotoLabNavigation from '../components/storefront/MotoLabNavigation';
 import StandaloneStorefrontHeader from '../components/storefront/StandaloneStorefrontHeader';
 import './cam.css';
 
-const defaults={width:100,length:100,height:80,bottom:2,diameter:6,step:1.5,clearance:10,feed:400,plunge:100,rpm:6000,origin:'center',strategy:'rough',stepDown:5,allowance:1};
+const defaults={width:100,length:100,height:80,bottom:2,diameter:6,step:1.5,clearance:10,feed:400,plunge:100,rpm:6000,origin:'center',strategy:'rough',stepDown:5,allowance:1,finishDiameter:4,finishStep:1,finishFeed:250,finishPlunge:80};
 const stockFields=[['width','Szerokość X','mm'],['length','Długość Y','mm'],['height','Wysokość Z','mm'],['bottom','Naddatek od dołu','mm']];
 const toolFields=[['diameter','Średnica frezu','mm'],['step','Krok XY','mm'],['clearance','Bezpieczne Z','mm'],['feed','Posuw XY','mm/min'],['plunge','Posuw Z','mm/min'],['rpm','Obroty (info)','rpm']];
 function NumericField({label,unit,value,onChange,min=0}){
@@ -33,7 +34,7 @@ function Lines({segments,rapid}){
  useEffect(()=>()=>g.dispose(),[g]);
  return <lineSegments geometry={g}><lineBasicMaterial color={rapid?'#fbbf24':'#38d9a9'} transparent opacity={rapid ? .45 : .9}/></lineSegments>;
 }
-function StockPreview({simulation,frame,height}){
+function StockPreview({simulation,frame,height,comparison}){
  const ref=useRef(null);
  const matrix=useMemo(()=>new THREE.Matrix4(),[]);
  useEffect(()=>{
@@ -43,24 +44,26 @@ function StockPreview({simulation,frame,height}){
    matrix.makeScale(simulation.dx,simulation.dy,h);
    matrix.setPosition(simulation.ox+(x+.5)*simulation.dx,simulation.oy+(y+.5)*simulation.dy,-height+h/2);
    ref.current.setMatrixAt(i,matrix);
+   ref.current.setColorAt(i,new THREE.Color(comparison?['#64748b','#22c55e','#f59e0b','#ef4444'][comparison.colors[i]]:'#9aa7b6'));
   }
   ref.current.instanceMatrix.needsUpdate=true;
+  if(ref.current.instanceColor)ref.current.instanceColor.needsUpdate=true;
   ref.current.computeBoundingSphere();
- },[simulation,frame,height,matrix]);
+ },[simulation,frame,height,matrix,comparison]);
  return <instancedMesh ref={ref} args={[undefined,undefined,simulation.nx*simulation.ny]} frustumCulled={false}>
-  <boxGeometry args={[1,1,1]}/><meshStandardMaterial color="#9aa7b6" roughness={.68} metalness={.28}/>
+  <boxGeometry args={[1,1,1]}/><meshStandardMaterial color="#ffffff" roughness={.68} metalness={.28}/>
  </instancedMesh>;
 }
-function ModelView({geometry,plan,p,showRapids,toolPoint,simulation,frame,viewMode}){
+function ModelView({geometry,plan,p,showRapids,toolPoint,simulation,frame,viewMode,activeTool,comparison}){
  const shift=useMemo(()=>plan?.shift||[0,0,0],[plan]),center=useMemo(()=>plan?.stockCenter||geometry.boundingBox.getCenter(new THREE.Vector3()).toArray(),[plan,geometry]);
  const span=Math.max(...geometry.boundingBox.getSize(new THREE.Vector3()).toArray(),plan?p.width:0,plan?p.length:0,plan?p.height:0,10);
  const camera=useMemo(()=>({position:[center[0]+span*1.5,center[1]-span*1.5,center[2]+span*1.35],up:[0,0,1],fov:48,near:.1,far:Math.max(10000,span*20)}),[center,span]);
  return <Canvas key={geometry.uuid} camera={camera} dpr={[1,1.5]}>
  <color attach="background" args={['#111820']}/><ambientLight intensity={1.6}/><directionalLight position={[100,-80,150]} intensity={3}/>
- {viewMode!=='stock'&&<mesh geometry={geometry} position={shift}><meshStandardMaterial color="#a9b5c3" metalness={.3} roughness={.45} side={THREE.DoubleSide} transparent opacity={plan ? .72 : 1}/></mesh>}
- {viewMode==='stock'&&simulation&&frame&&<StockPreview simulation={simulation} frame={frame} height={p.height}/>}
+ {viewMode==='paths'&&<mesh geometry={geometry} position={shift}><meshStandardMaterial color="#a9b5c3" metalness={.3} roughness={.45} side={THREE.DoubleSide} transparent opacity={plan ? .72 : 1}/></mesh>}
+ {viewMode!=='paths'&&simulation&&frame&&<StockPreview simulation={simulation} frame={viewMode==='map'?simulation.frames.at(-1):frame} height={p.height} comparison={viewMode==='map'?comparison:null}/>}
  {plan&&viewMode!=='stock'&&<><mesh position={center}><boxGeometry args={[p.width,p.length,p.height]}/><meshBasicMaterial color="#8798aa" wireframe transparent opacity={.35}/></mesh><Lines segments={plan.segments} rapid={false}/>{showRapids&&<Lines segments={plan.segments} rapid/>}</>}
- {toolPoint&&<group position={toolPoint}><mesh rotation={[Math.PI/2,0,0]} position={[0,0,12]}><cylinderGeometry args={[p.diameter/2,p.diameter/2,24,24]}/><meshStandardMaterial color="#d8e3f0" metalness={.6} roughness={.35}/></mesh><mesh><sphereGeometry args={[Math.max(.35,p.diameter*.1),12,8]}/><meshBasicMaterial color="#ff5472"/></mesh></group>}
+ {toolPoint&&viewMode!=='map'&&<group position={toolPoint}>{activeTool?.tool==='ball'&&<mesh position={[0,0,(activeTool?.diameter??p.diameter)/2]}><sphereGeometry args={[(activeTool?.diameter??p.diameter)/2,24,16]}/><meshStandardMaterial color="#d8e3f0"/></mesh>}<mesh rotation={[Math.PI/2,0,0]} position={[0,0,12+(activeTool?.tool==='ball'?(activeTool?.diameter??p.diameter)/2:0)]}><cylinderGeometry args={[(activeTool?.diameter??p.diameter)/2,(activeTool?.diameter??p.diameter)/2,24,24]}/><meshStandardMaterial color="#d8e3f0" metalness={.6} roughness={.35}/></mesh><mesh><sphereGeometry args={[Math.max(.35,p.diameter*.1),12,8]}/><meshBasicMaterial color="#ff5472"/></mesh></group>}
  <axesHelper args={[span*.4]}/><OrbitControls makeDefault target={center}/>
  </Canvas>;
 }
@@ -72,12 +75,15 @@ export default function CamStudio(){
  useEffect(()=>()=>oriented?.dispose(),[oriented]);
  const timeline=useMemo(()=>plan?makeTimeline(plan.segments,p,machine.rapid):null,[plan,p,machine.rapid]);
  const toolPoint=plan&&timeline?pointAt(plan.segments,timeline,time):null;
+ const activeTool=plan&&timeline?activeSegment(plan.segments,timeline,time):null;
  const stockResult=useMemo(()=>{
-  if(!plan||!timeline||plan.strategy!=='rough')return {simulation:null,error:''};
+  if(!plan||!timeline||!['rough','sequence'].includes(plan.strategy))return {simulation:null,error:''};
   try{return {simulation:simulateStock(plan.segments,timeline,p),error:''};}catch(e){return {simulation:null,error:e instanceof Error?e.message:'Błąd symulacji materiału.'};}
  },[plan,timeline,p]);
  const simulation=stockResult.simulation,frame=stockFrame(simulation,time,timeline?.seconds||0);
- const effectiveView=simulation?viewMode:'paths';
+ const comparisonResult=useMemo(()=>{if(!simulation||!oriented||!plan)return {map:null,error:''};try{return {map:compareHeights(oriented.getAttribute('position').array,plan.shift,simulation,simulation.frames.at(-1)),error:''};}catch(e){return {map:null,error:e.message};}},[simulation,oriented,plan]);
+ const comparison=comparisonResult.map;
+ const effectiveView=simulation?(viewMode==='map'&&!comparison?'stock':viewMode):'paths';
  useEffect(()=>{try{const m=JSON.parse(localStorage.getItem('rpm-cam-machine-v1')||'null');if(m&&typeof m.name==='string'&&[m.x,m.y,m.z,m.rapid].every(v=>Number.isFinite(v)&&v>0))setMachine(m);}catch{}},[]);
  useEffect(()=>{if(!playing||!timeline)return;let frame,last;const tick=now=>{if(last!==undefined)setTime(t=>Math.min(timeline.seconds,t+(now-last)/1000*speed));last=now;frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame);},[playing,timeline,speed]);
  useEffect(()=>{if(timeline&&time>=timeline.seconds)setPlaying(false);},[time,timeline]);
@@ -93,7 +99,7 @@ export default function CamStudio(){
   readItbTransfer(id).then(file=>{if(!cancelled&&current===request.current)void load(file,true);}).catch(e=>{if(!cancelled&&current===request.current){setError(e instanceof Error?e.message:'Nie udało się odebrać projektu ITB.');setName('Brak modelu');}});
   return()=>{cancelled=true;};
  },[]);
- const generate=()=>{invalidate();try{if(!oriented)throw Error('Najpierw wczytaj model.');checkTravel(p,machine);const next=surfacePlan(oriented.getAttribute('position').array,p);setPlan(next);setViewMode(next.strategy==='rough'?'stock':'paths');}catch(e){setError(e instanceof Error?e.message:'Błąd obliczeń');}};
+ const generate=()=>{invalidate();try{if(!oriented)throw Error('Najpierw wczytaj model.');checkTravel(p,machine);const next=projectPlan(oriented.getAttribute('position').array,p);setPlan(next);setViewMode(['rough','sequence'].includes(next.strategy)?'stock':'paths');}catch(e){setError(e instanceof Error?e.message:'Błąd obliczeń');}};
  const download=()=>{if(!plan||!ack)return;const url=URL.createObjectURL(new Blob([plan.gcode],{type:'text/plain'}));const a=document.createElement('a');a.href=url;a.download='RPM_SIMULATION_ONLY.nc';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  const size=oriented?.boundingBox?.getSize(new THREE.Vector3());
  const dimensions=size?.toArray(),fit=stockFit(dimensions,p),issue=setupIssue(dimensions,p,machine);
@@ -127,26 +133,29 @@ export default function CamStudio(){
   </aside>
   <aside className="cam-right">
    <section className="cam-panel"><SectionTitle number="03" title="Obróbka" sub="Narzędzie i parametry ruchu"/>
-    <label>Strategia obróbki<select value={p.strategy} onChange={e=>changeParam('strategy',e.target.value)}><option value="rough">Zgrubna warstwowa (Z-level)</option><option value="surface">Raster powierzchniowy (test)</option></select></label>
-    {p.strategy==='rough'&&<><div className="cam-fields"><NumericField label="Krok Z / warstwa" unit="mm" value={p.stepDown} onChange={v=>changeParam('stepDown',v)}/><NumericField label="Naddatek XY / Z" unit="mm" value={p.allowance} onChange={v=>changeParam('allowance',v)}/></div><small className="cam-hint">Wartości demonstracyjne. Naddatek poszerza obszar ochronny XY i podnosi powierzchnię Z.</small></>}
+    <label>Strategia obróbki<select value={p.strategy} onChange={e=>changeParam('strategy',e.target.value)}><option value="rough">Zgrubna warstwowa (Z-level)</option><option value="sequence">Zgrubna + wykańczanie kuliste</option><option value="surface">Raster powierzchniowy (test)</option></select></label>
+    {['rough','sequence'].includes(p.strategy)&&<><div className="cam-fields"><NumericField label="Krok Z / warstwa" unit="mm" value={p.stepDown} onChange={v=>changeParam('stepDown',v)}/><NumericField label="Naddatek XY / Z" unit="mm" value={p.allowance} onChange={v=>changeParam('allowance',v)}/></div><small className="cam-hint">Wartości demonstracyjne. Naddatek poszerza obszar ochronny XY i podnosi powierzchnię Z.</small></>}
     <label className="cam-tool-select">Biblioteka frezów<select value={toolChoice} onChange={e=>{invalidate();setToolChoice(e.target.value);if(e.target.value!=='custom')setP(v=>({...v,diameter:Number(e.target.value)}));}}><option value="custom">Własna średnica</option>{FLAT_TOOLS.map(t=><option key={t.id} value={t.diameter}>{t.name}</option>)}</select></label>
     <div className="cam-fields">{toolFields.map(([key,label,unit])=><NumericField key={key} label={label} unit={unit} value={p[key]} onChange={v=>changeParam(key,v)}/>)}</div>
     <small className="cam-hint">Wartości początkowe są demonstracyjne. Obroty nie są eksportowane jako polecenie uruchomienia wrzeciona.</small>
+    {p.strategy==='sequence'&&<section className="cam-operation-tree"><h3>Drzewo operacji · Setup 1</h3><div className="cam-operation"><span>01</span><div><strong>Zgrubna Z-level</strong><small>Frez płaski Ø {p.diameter} mm</small></div></div><div className="cam-operation"><span>02</span><div><strong>Wykańczanie kuliste</strong><small>Frez Ball Nose Ø {p.finishDiameter} mm</small></div></div><div className="cam-fields">{[['finishDiameter','Średnica kulista','mm'],['finishStep','Krok XY','mm'],['finishFeed','Posuw XY','mm/min'],['finishPlunge','Posuw Z','mm/min']].map(([key,label,unit])=><NumericField key={key} label={label} unit={unit} value={p[key]} onChange={v=>changeParam(key,v)}/>)}</div><small className="cam-hint">Dwie operacje na jednym półfabrykacie. Brak optymalizacji rest machining i fizycznej wymiany narzędzia.</small></section>}
     <details className="cam-machine"><summary>Profil maszyny XYZ <span>{machine.name||'Profil własny'}</span></summary><label>Nazwa<input value={machine.name} onChange={e=>{setSaved('');setMachine(m=>({...m,name:e.target.value}));}}/></label><div className="cam-fields">{[['x','Zakres X','mm'],['y','Zakres Y','mm'],['z','Zakres Z','mm'],['rapid','Posuw G0','mm/min']].map(([key,label,unit])=><NumericField key={key} label={label} unit={unit} value={machine[key]} onChange={v=>{invalidate();setSaved('');setMachine(m=>({...m,[key]:v}));}}/>)}</div><button className="cam-secondary" onClick={saveMachine}>Zapisz profil</button>{saved&&<p role="status">{saved}</p>}<small className="cam-hint">Kontrola gabarytów, nie położenia fizycznych osi.</small></details>
-    <div className="cam-generate"><small>STRATEGIA TESTOWA</small><strong>{p.strategy==='rough'?'Obróbka zgrubna warstwowa':'Raster powierzchni od góry'}</strong><p>{p.strategy==='rough'?'Frez płaski · stałe poziomy Z · pełny półfabrykat':'Frez płaski · 3 osie · przygotowany półfabrykat'}</p>{issue&&<p className="cam-error" role="status">{issue}</p>}<button className="cam-primary" disabled={!!issue||!oriented} onClick={generate}>Generuj ścieżki testowe</button>{error&&<p role="alert" className="cam-error">{error}</p>}</div>
+    <div className="cam-generate"><small>STRATEGIA TESTOWA</small><strong>{p.strategy==='sequence'?'Zgrubna + wykańczająca':p.strategy==='rough'?'Obróbka zgrubna warstwowa':'Raster powierzchni od góry'}</strong><p>{p.strategy==='sequence'?'Frez płaski + kulisty · symulacja wspólnego materiału':p.strategy==='rough'?'Frez płaski · stałe poziomy Z · pełny półfabrykat':'Frez płaski · 3 osie · przygotowany półfabrykat'}</p>{issue&&<p className="cam-error" role="status">{issue}</p>}<button className="cam-primary" disabled={!!issue||!oriented} onClick={generate}>Generuj ścieżki testowe</button>{error&&<p role="alert" className="cam-error">{error}</p>}</div>
    </section>
   </aside>
   <section className="cam-panel cam-viewport"><div className="cam-viewbar"><SectionTitle number="04" title="Widok 3D" sub={plan?'Ścieżki wygenerowane':'Podgląd geometrii'}/>{effectiveView==='paths'&&<label className="cam-toggle"><input type="checkbox" checked={showRapids} onChange={e=>setShowRapids(e.target.checked)}/> Przejazdy G0</label>}</div>
-   {simulation&&<div className="cam-view-switch" role="group" aria-label="Tryb podglądu"><button type="button" aria-pressed={effectiveView==='stock'} onClick={()=>setViewMode('stock')}>Materiał 3D</button><button type="button" aria-pressed={effectiveView==='paths'} onClick={()=>setViewMode('paths')}>Model i ścieżki</button></div>}
+   {simulation&&<div className="cam-view-switch" role="group" aria-label="Tryb podglądu"><button type="button" aria-pressed={effectiveView==='stock'} onClick={()=>setViewMode('stock')}>Materiał 3D</button><button type="button" aria-pressed={effectiveView==='paths'} onClick={()=>setViewMode('paths')} >Model i ścieżki</button>{comparison&&<button type="button" aria-pressed={effectiveView==='map'} onClick={()=>{setPlaying(false);setViewMode('map');}}>Mapa wysokości</button>}</div>}
    {stockResult.error&&<p role="status" className="cam-error">{stockResult.error} Podgląd ścieżek nadal dostępny.</p>}
-   <div className="cam-canvas">{oriented?<ModelView key={oriented.uuid+(plan?'plan':'model')} geometry={oriented} plan={plan} p={p} showRapids={showRapids} toolPoint={toolPoint} simulation={simulation} frame={frame} viewMode={effectiveView}/>:<div className="cam-empty">Wczytaj model STL lub trąbkę testową.</div>}</div>
-   <div className="cam-legend">{effectiveView==='stock'?<span>● Półfabrykat po obróbce (przybliżenie)</span>:<><span>● Model STL</span><span className="cam-cut">● Ścieżki G1</span><span className="cam-rapid">● Przejazdy G0</span></>}<small>Obrót: przeciągnij · Zoom: rolka</small></div>
-   {simulation&&frame&&<div className="cam-removal"><div><small>Usunięty materiał · szacunek</small><strong>{(frame.removed/1000).toFixed(1)} cm³ / {(simulation.volume/1000).toFixed(1)} cm³</strong></div><div><strong>{(100*frame.removed/simulation.volume).toFixed(1)}%</strong><progress value={frame.removed} max={simulation.volume}/></div></div>}
-   {timeline&&<div className="cam-player"><div className="cam-player-actions"><button onClick={()=>{if(time>=timeline.seconds)setTime(0);setPlaying(v=>!v);}}>{playing?'Pauza':'Odtwórz'}</button><button onClick={()=>{setPlaying(false);setTime(0);}}>Reset</button><label>Tempo<select value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[1,5,10,25,50,100].map(n=><option key={n} value={n}>{n}×</option>)}</select></label><span>{formatDuration(time)} / {formatDuration(timeline.seconds)}</span></div><input aria-label="Pozycja na ścieżce" type="range" min="0" max={timeline.seconds||1} step=".1" value={time} onChange={e=>{setPlaying(false);setTime(Number(e.target.value));}}/><p>{simulation?'Ubytek materiału: siatka wysokościowa, 61 klatek, brak podcięć i kontroli kolizji. Czas przybliżony.':'Animacja ruchu bez usuwania materiału. Czas przybliżony.'}</p></div>}
+   <div className="cam-canvas">{oriented?<ModelView key={oriented.uuid+(plan?'plan':'model')} geometry={oriented} plan={plan} p={p} showRapids={showRapids} toolPoint={toolPoint} simulation={simulation} frame={frame} viewMode={effectiveView} activeTool={activeTool} comparison={comparison}/>:<div className="cam-empty">Wczytaj model STL lub trąbkę testową.</div>}</div>
+   <div className="cam-legend">{effectiveView==='map'?<span>● Porównanie końcowych wysokości Z</span>:effectiveView==='stock'?<span>● Półfabrykat po obróbce (przybliżenie)</span>:<><span>● Model STL</span><span className="cam-cut">● Ścieżki G1</span><span className="cam-rapid">● Przejazdy G0</span></>}<small>Obrót: przeciągnij · Zoom: rolka</small></div>
+   {effectiveView==='map'&&comparison&&<div className="cam-map-legend"><span style={{color:'#22c55e'}}>● ±{comparison.tolerance} mm: zgodność próbki</span><span style={{color:'#f59e0b'}}>● Pozostały materiał</span><span style={{color:'#ef4444'}}>● Poniżej docelowej wysokości</span><span style={{color:'#94a3b8'}}>● Brak odniesienia</span><p>Maks. różnica +{comparison.maxExtra.toFixed(2)} / −{comparison.maxBelow.toFixed(2)} mm. Pomiar siatkowy od góry, nie kontrola tolerancji 3D.</p></div>}
+   {comparisonResult.error&&<p className="cam-error">{comparisonResult.error}</p>}
+   {simulation&&frame&&<div className="cam-removal"><div><small>Usunięty materiał · szacunek</small><strong>{((effectiveView==='map'?simulation.frames.at(-1):frame).removed/1000).toFixed(1)} cm³ / {(simulation.volume/1000).toFixed(1)} cm³</strong></div><div><strong>{(100*(effectiveView==='map'?simulation.frames.at(-1):frame).removed/simulation.volume).toFixed(1)}%</strong><progress value={(effectiveView==='map'?simulation.frames.at(-1):frame).removed} max={simulation.volume}/></div></div>}
+   {timeline&&effectiveView!=='map'&&<div className="cam-player"><div className="cam-player-actions"><button onClick={()=>{if(time>=timeline.seconds)setTime(0);setPlaying(v=>!v);}}>{playing?'Pauza':'Odtwórz'}</button><button onClick={()=>{setPlaying(false);setTime(0);}}>Reset</button><label>Tempo<select value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[1,5,10,25,50,100].map(n=><option key={n} value={n}>{n}×</option>)}</select></label><span>{formatDuration(time)} / {formatDuration(timeline.seconds)}</span></div><input aria-label="Pozycja na ścieżce" type="range" min="0" max={timeline.seconds||1} step=".1" value={time} onChange={e=>{setPlaying(false);setTime(Number(e.target.value));}}/><p>{simulation?'Ubytek materiału: siatka wysokościowa, 61 klatek, brak podcięć i kontroli kolizji. Czas przybliżony.':'Animacja ruchu bez usuwania materiału. Czas przybliżony.'}</p></div>}
   </section>
   <section className="cam-panel cam-results"><SectionTitle number="05" title="Wynik i eksport" sub="Podsumowanie programu symulacyjnego"/>
    {plan?<><div className="cam-metrics">{[['Czas szacowany',formatDuration(timeline?.seconds)],['Ruchy',plan.segments.length.toLocaleString('pl-PL')],['Długość G1',Math.round(plan.cutDistance).toLocaleString('pl-PL')+' mm'],[plan.strategy==='rough'?'Warstwy Z':'Rzędy',plan.strategy==='rough'?plan.layers:plan.rows]].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
-   <details className="cam-code-details"><summary>Podgląd G-code (.NC)</summary><CodePreview code={plan.gcode}/></details><div className="cam-export"><label className="cam-ack"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> Rozumiem: plik jest wyłącznie do symulatora, nie do sterowania frezarką.</label><button className="cam-primary" disabled={!ack} onClick={download}>Eksport .NC – symulacja</button></div></>:<div className="cam-empty-result">Ustaw parametry i wygeneruj ścieżki. Tutaj pojawią się czas, statystyki i plik NC.</div>}
+   {plan.operations&&<div className="cam-operation-summary">{plan.operations.map((op,i)=><div key={i}><strong>{i+1}. {op.name}</strong><small>Ø {op.diameter} mm · {op.layers} warstw(y)</small></div>)}</div>}<details className="cam-code-details"><summary>Podgląd G-code (.NC)</summary><CodePreview code={plan.gcode}/></details><div className="cam-export"><label className="cam-ack"><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> Rozumiem: plik jest wyłącznie do symulatora, nie do sterowania frezarką.</label><button className="cam-primary" disabled={!ack} onClick={download}>Eksport .NC – symulacja</button></div></>:<div className="cam-empty-result">Ustaw parametry i wygeneruj ścieżki. Tutaj pojawią się czas, statystyki i plik NC.</div>}
    <a className="cam-external" href="https://camotics.org/" target="_blank" rel="noreferrer">Otwórz CAMotics ↗</a>
   </section>
  </div>

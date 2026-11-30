@@ -1,6 +1,6 @@
 export function surfacePlan(positions,p){
  const {width,length,height,bottom,diameter,step,clearance,feed,plunge,rpm,origin}=p;
- const rough=p.strategy==='rough',allowance=rough?p.allowance:0,stepDown=rough?p.stepDown:0;
+ const rough=p.strategy==='rough',ball=p.strategy==='ball',allowance=rough?p.allowance:0,stepDown=rough?p.stepDown:0;
  if(rough&&(!Number.isFinite(allowance)||allowance<0||!Number.isFinite(stepDown)||stepDown<=0||Math.ceil(height/stepDown)>120))throw Error('Ustaw naddatek ≥ 0 i dodatni krok Z (maks. 120 warstw).');
  if([width,length,height,bottom,diameter,step,clearance,feed,plunge,rpm].some(v=>!Number.isFinite(v))||width<=0||length<=0||height<=0||bottom<0||diameter<=0||step<=0||clearance<=0||feed<=0||plunge<=0||rpm<=0||step>diameter||diameter>=Math.min(width,length)||!['center','corner'].includes(origin))throw Error('Sprawdź parametry. Krok nie może przekraczać średnicy frezu.');
  if(positions.length<9||positions.length%9||positions.length>2700000)throw Error('Nieobsługiwana liczba trójkątów.');
@@ -31,8 +31,12 @@ export function surfacePlan(positions,p){
   for(let x=0;x<nx;x++){
    const px=ox+(x+.5)*dx;if(px-r<ox||px+r>ox+width)continue;
    let z=-Infinity;
-   for(let j=Math.max(0,y-ry);j<=Math.min(ny-1,y+ry);j++)for(let i=Math.max(0,x-rx);i<=Math.min(nx-1,x+rx);i++)z=Math.max(z,top[j*nx+i]);
-   row.push([px,py,Number.isFinite(z)?Math.min(0,z+allowance):rough?Math.min(0,-height+bottom+allowance):0]);
+   for(let j=Math.max(0,y-ry);j<=Math.min(ny-1,y+ry);j++)for(let i=Math.max(0,x-rx);i<=Math.min(nx-1,x+rx);i++){
+    if(!ball){z=Math.max(z,top[j*nx+i]);continue;}
+    const d=Math.hypot(Math.max(0,Math.abs(i-x)*dx-dx/2),Math.max(0,Math.abs(j-y)*dy-dy/2));
+    if(d<=r)z=Math.max(z,top[j*nx+i]-(r-Math.sqrt(Math.max(0,r*r-d*d))));
+   }
+   row.push([px,py,Number.isFinite(z)?Math.min(0,z+allowance):rough||ball?Math.min(0,-height+bottom+allowance):0]);
   }
   if(row.length)rows.push(y%2?row.reverse():row);
  }
@@ -51,11 +55,11 @@ export function surfacePlan(positions,p){
    if(paths.length>20000)throw Error('Za dużo przejazdów warstwowych. Zwiększ krok Z lub XY.');
   }
   if(!paths.length)throw Error('Brak obszaru do obróbki zgrubnej dla tych parametrów.');
- }else for(const row of rows)paths.push({layer:1,points:row});
+ }else for(const row of rows)paths.push({layer:1,points:ball?row.map(pt=>[pt[0],pt[1],Math.max(-height+bottom,pt[2])]):row});
  const round=v=>(Math.abs(v)<0.00005?0:v).toFixed(4);
  const g=['(RPM CAM - SIMULATION ONLY - NOT FOR MACHINE)','(Experimental upper-envelope raster; stock top Z0; no spindle start)',rough?'(Layered roughing preview; no holder, fixture or collision verification)':'(Requires pre-roughed stock; no holder, fixture or collision verification)','G21 G17 G90 G94 G54','M5',`G0 Z${round(clearance)}`];
  const segments=[];let last=null,cutDistance=0,activeLayer=0;
- const push=(pt,rapid)=>{if(last){segments.push({a:last,b:pt,rapid});if(!rapid)cutDistance+=Math.hypot(...pt.map((v,i)=>v-last[i]));}last=pt;};
+ const push=(pt,rapid)=>{if(last){segments.push({a:last,b:pt,rapid,diameter,tool:ball?'ball':'flat',feed:rapid?undefined:(last[0]===pt[0]&&last[1]===pt[1]?plunge:feed)});if(!rapid)cutDistance+=Math.hypot(...pt.map((v,i)=>v-last[i]));}last=pt;};
  for(const path of paths){
   const row=path.points;
   if(path.layer!==activeLayer){activeLayer=path.layer;g.push('(LAYER '+activeLayer+')');}
@@ -65,5 +69,5 @@ export function surfacePlan(positions,p){
   for(const [a,b,c] of row.slice(1)){g.push(`G1 X${round(a)} Y${round(b)} Z${round(c)} F${round(feed)}`);push([a,b,c],false);}
  }
  g.push(`G0 Z${round(clearance)}`,'M5','M30');push([last[0],last[1],clearance],true);
- return {gcode:g.join('\n')+'\n',segments,shift,size,rows:paths.length,layers:rough?layers:1,strategy:rough?'rough':'surface',cutDistance,stockCenter:[ox+width/2,oy+length/2,-height/2]};
+ return {gcode:g.join('\n')+'\n',segments,shift,size,rows:paths.length,layers:rough?layers:1,strategy:rough?'rough':ball?'ball':'surface',cutDistance,stockCenter:[ox+width/2,oy+length/2,-height/2]};
 }

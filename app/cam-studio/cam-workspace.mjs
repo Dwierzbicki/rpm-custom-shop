@@ -9,7 +9,7 @@ export function checkTravel(p,m){
 }
 export function makeTimeline(segments,p,rapid){
  let seconds=0;
- const ends=segments.map(s=>{const d=Math.hypot(...s.b.map((v,i)=>v-s.a[i]));const vertical=s.a[0]===s.b[0]&&s.a[1]===s.b[1];seconds+=60*d/(s.rapid?rapid:vertical?p.plunge:p.feed);return seconds;});
+ const ends=segments.map(s=>{const d=Math.hypot(...s.b.map((v,i)=>v-s.a[i]));const vertical=s.a[0]===s.b[0]&&s.a[1]===s.b[1];seconds+=60*d/(s.rapid?rapid:(s.feed??(vertical?p.plunge:p.feed)));return seconds;});
  return {ends,seconds};
 }
 export function pointAt(segments,timeline,time){
@@ -36,11 +36,16 @@ export function setupIssue(size,p,machine){
  const fit=stockFit(size,p);
  if(!fit.ok)return fit.message;
  if(![p.diameter,p.step,p.clearance,p.feed,p.plunge,p.rpm].every(v=>Number.isFinite(v)&&v>0))return 'Wszystkie parametry narzędzia i ruchu muszą być dodatnie.';
- if(p.strategy==='rough'&&(!Number.isFinite(p.stepDown)||p.stepDown<=0||Math.ceil(p.height/p.stepDown)>120||!Number.isFinite(p.allowance)||p.allowance<0))return 'Ustaw dodatni krok Z (maks. 120 warstw) i naddatek ≥ 0.';
+ if(['rough','sequence'].includes(p.strategy)&&(!Number.isFinite(p.stepDown)||p.stepDown<=0||Math.ceil(p.height/p.stepDown)>120||!Number.isFinite(p.allowance)||p.allowance<0))return 'Ustaw dodatni krok Z (maks. 120 warstw) i naddatek ≥ 0.';
  if(p.step>p.diameter)return 'Krok XY nie może przekraczać średnicy frezu.';
  if(p.diameter>=Math.min(p.width,p.length))return 'Frez jest zbyt duży względem półfabrykatu.';
  const nx=Math.ceil(p.width/p.step),ny=Math.ceil(p.length/p.step);
  if(nx>240||ny>240||nx*ny>36000)return 'Siatka jest za gęsta. Zwiększ krok XY.';
+ if(p.strategy==='sequence'){
+  if(![p.finishDiameter,p.finishStep,p.finishFeed,p.finishPlunge].every(v=>Number.isFinite(v)&&v>0)||p.finishStep>p.finishDiameter||p.finishDiameter>=Math.min(p.width,p.length))return 'Sprawdź średnicę, krok i posuw frezu kulistego.';
+  const fx=Math.ceil(p.width/p.finishStep),fy=Math.ceil(p.length/p.finishStep);
+  if(fx>240||fy>240||fx*fy>36000)return 'Siatka wykańczania za gęsta. Zwiększ krok.';
+ }
  try{checkTravel(p,machine)}catch(e){return e.message;}
  return '';
 }
