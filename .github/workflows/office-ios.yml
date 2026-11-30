@@ -1,0 +1,23 @@
+name: RPM Office iOS
+on:
+  pull_request:
+    paths:
+      - 'ios/RPMOffice/**'
+      - '.github/workflows/office-ios.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulator-build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        working-directory: ios/RPMOffice
+        run: xcodegen generate
+      - name: Build unsigned iOS simulator app and widget
+        working-directory: ios/RPMOffice
+        run: xcodebuild -project RPMOffice.xcodeproj -scheme RPMOffice -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
