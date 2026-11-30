@@ -508,3 +508,28 @@
 /* Stroker component selectors */
 .measurementCalc select{width:100%;min-width:0;min-height:42px;padding:8px;border:1px solid #42566b;border-radius:6px;background:#0b141e;color:#eef4fa;font:inherit;font-size:12px}
 .measurementCalc .saveButton{min-height:40px;padding:8px;font-size:12px}
+
+/* Engine kinematics: full-width analysis workspace beneath the three-column editor. */
+.kinematicsPanel{margin-top:16px;padding:20px;border:1px solid #2d3b4a;border-radius:12px;background:#121b27;min-width:0}
+.kinematicsInputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:14px 0}
+.kinematicsInputs label{display:flex;flex-direction:column;gap:8px;font-size:12px;color:#b8c9da;font-weight:700}
+.kinematicsInputs input:not([type=range]){min-width:0;width:100%;height:42px;padding:8px 10px;border:1px solid #42566b;border-radius:6px;color:#edf4fa;background:#0b141e;font-size:16px}
+.kinematicsInputs input[type=range]{width:100%;accent-color:#ed4968}
+.kinematicsCheck{display:flex;align-items:center;gap:8px;font-size:12px;color:#c1cfdf;margin:12px 0}
+.kinematicsCheck input{accent-color:#ed4968;width:16px;height:16px}
+.kinematicsStats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:16px 0}
+.kinematicsStats>div{display:flex;flex-direction:column;gap:7px;min-width:0;background:#0e1722;border:1px solid #304254;border-radius:7px;padding:12px}
+.kinematicsStats small{font-size:11px;color:#a6b8ca;line-height:1.35}
+.kinematicsStats strong{font-size:19px;color:#f5e1e6;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kinematicsStats span{font-size:12px;color:#8bcfe9;font-variant-numeric:tabular-nums}
+.kinematicsTabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.kinematicsTabs button{background:#172331;border:1px solid #394b60;color:#b8c9da;border-radius:6px;padding:9px 13px;font-size:12px;min-height:40px}
+.kinematicsTabs button[aria-pressed=true]{color:#fff;border-color:#ef5774;background:#63273b}
+.kinematicsPlot{max-width:1050px;margin:0 auto}
+.kinematicsPlot svg{display:block;width:100%;height:auto}
+.kinematicsLegend{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;font-size:12px;color:#a7bacd}
+.kinematicsLegend span:first-child{color:#ff879a}
+.kinematicsLegend span:nth-child(2){color:#64c8ed}
+.kinematicsInstant{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0;padding:12px;background:#0c141e;border-radius:6px;font-size:13px;font-variant-numeric:tabular-nums}
+@media(max-width:1100px){.kinematicsStats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.kinematicsPanel{padding:14px}.kinematicsStats{grid-template-columns:repeat(2,minmax(0,1fr))}.kinematicsStats strong{font-size:16px}.kinematicsTabs button{flex:1;padding:8px 10px}}
