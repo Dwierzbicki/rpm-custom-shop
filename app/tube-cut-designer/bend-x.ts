@@ -58,29 +58,38 @@ function arcAngles(p:BendXParams,radii:number[]){
 export function bendXJig(p:BendXParams):Part{
  check(p);const R=p.radius,r=p.diameter/2,rc=r+p.clearance/2,C=R+r-p.cut;
  const low=R-rc-p.margin,high=R+rc+p.margin;
- const angles=arcAngles(p,[R+rc,high]),M=angles.length-1;
- const m=builder();
- // Each row has an identical topology. Dense cosine spacing resolves the groove's vertical tangent.
+ const angles=arcAngles(p,[R+rc,high]),M=angles.length-1,N=360,K=N+2,m=builder();
+ // Exact groove angles instead of a linear radial grid: the 0.5 degree
+ // cross-section spacing resolves the nearly vertical sides of the cradle.
+ // The final flat plateau collapses to a shared vertex when clipped away.
  const rows=angles.map(a=>{
   const outer=Math.min(high,C/Math.cos(a));
-  // Continuous monotone radial coordinates, with extra samples exactly on groove transitions.
-  return {a,outer};
+  const stop=Math.acos(clamp((R-Math.min(outer,R+rc))/rc,-1,1));
+  const stations=[{rho:low,z:p.base+rc},...Array.from({length:N+1},(_,i)=>{
+   const t=stop*i/N;return {rho:R-rc*Math.cos(t),z:p.base+rc-rc*Math.sin(t)};
+  })];
+  const last=stations[stations.length-1];
+  stations.push({rho:outer,z:p.base+rc});
+  return {a,stations,collapsed:outer-last.rho<1e-8};
  });
- // Use a common radial fraction grid with all groove-edge crossings added for every row.
- // A fixed topology avoids T-junctions at the varying cut-plane boundary.
- const fractions=unique([0,1,...Array.from({length:241},(_,i)=>.5-.5*Math.cos(Math.PI*i/240)),...rows.flatMap(row=>[R-rc,R+rc].filter(v=>v>low&&v<row.outer).map(v=>(v-low)/(row.outer-low)))]);
- const K=fractions.length-1,idx=(layer:number,j:number,i:number)=>layer*(M+1)*(K+1)+j*(K+1)+i;
- for(let layer=0;layer<2;layer++)for(const row of rows)for(const f of fractions){
-  const rho=low+(row.outer-low)*f,u=rho-R;
-  const z=layer?p.base+rc-Math.sqrt(Math.max(0,rc*rc-u*u)):0;
-  m.vertex([Math.max(0,C-rho*Math.cos(row.a)),rho*Math.sin(row.a),z]);
+ const ids:number[][][]=[[],[]];
+ for(let layer=0;layer<2;layer++)for(let j=0;j<=M;j++){
+  const row=rows[j],ring:number[]=[];
+  for(let i=0;i<=K;i++){
+   if(i===K&&row.collapsed){ring.push(ring[i-1]);continue;}
+   const v=row.stations[i];ring.push(m.vertex([Math.max(0,C-v.rho*Math.cos(row.a)),v.rho*Math.sin(row.a),layer?v.z:0]));
+  }
+  ids[layer].push(ring);
  }
+ const idx=(layer:number,j:number,i:number)=>ids[layer][j][i];
+ const face=(g:number,a:number,b:number,c:number)=>{if(a!==b&&b!==c&&a!==c)m.face(g,a,b,c);};
+ const quad=(g:number,a:number,b:number,c:number,d:number)=>{face(g,a,b,c);face(g,a,c,d);};
  for(let j=0;j<M;j++)for(let i=0;i<K;i++){
-  m.quad(0,idx(0,j,i),idx(0,j,i+1),idx(0,j+1,i+1),idx(0,j+1,i));
-  m.quad(1,idx(1,j,i),idx(1,j+1,i),idx(1,j+1,i+1),idx(1,j,i+1));
+  quad(0,idx(0,j,i),idx(0,j,i+1),idx(0,j+1,i+1),idx(0,j+1,i));
+  quad(1,idx(1,j,i),idx(1,j+1,i),idx(1,j+1,i+1),idx(1,j,i+1));
  }
- for(let j=0;j<M;j++){m.quad(2,idx(0,j,0),idx(0,j+1,0),idx(1,j+1,0),idx(1,j,0));m.quad(3,idx(0,j,K),idx(1,j,K),idx(1,j+1,K),idx(0,j+1,K));}
- for(let i=0;i<K;i++){m.quad(4,idx(0,0,i),idx(1,0,i),idx(1,0,i+1),idx(0,0,i+1));m.quad(5,idx(0,M,i),idx(0,M,i+1),idx(1,M,i+1),idx(1,M,i));}
+ for(let j=0;j<M;j++){quad(2,idx(0,j,0),idx(0,j+1,0),idx(1,j+1,0),idx(1,j,0));quad(3,idx(0,j,K),idx(1,j,K),idx(1,j+1,K),idx(0,j+1,K));}
+ for(let i=0;i<K;i++){quad(4,idx(0,0,i),idx(1,0,i),idx(1,0,i+1),idx(0,0,i+1));quad(5,idx(0,M,i),idx(0,M,i+1),idx(1,M,i+1),idx(1,M,i));}
  return solid({vertices:m.vertices,triangles:m.triangles,groups:m.groups});
 }
 /** Torus surfaces clipped analytically to the common datum. Steel preview only. */
@@ -104,7 +113,8 @@ export function bendXTube(p:BendXParams,cut=true,shift=0,cap=true):Surface{
    const a=ys[i],b=ys[i+1];
    for(const sign of [-1,1]){
     const v=[m.vertex([0,a,shift+sign*z(a,r)]),m.vertex([0,b,shift+sign*z(b,r)]),m.vertex([0,b,shift+sign*z(b,r-p.wall)]),m.vertex([0,a,shift+sign*z(a,r-p.wall)])];
-    if(sign===1)m.quad(4,v[0],v[1],v[2],v[3]);else m.quad(4,v[3],v[2],v[1],v[0]);
+    const capFace=(a:number,b:number,c:number)=>{const A=m.vertices[a],B=m.vertices[b],C=m.vertices[c];if(Math.abs((B[1]-A[1])*(C[2]-A[2])-(B[2]-A[2])*(C[1]-A[1]))>1e-10)m.face(4,a,b,c);};
+    if(sign===1){capFace(v[0],v[1],v[2]);capFace(v[0],v[2],v[3]);}else{capFace(v[3],v[2],v[1]);capFace(v[3],v[1],v[0]);}
    }
   }
  }

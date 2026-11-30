@@ -51,3 +51,5 @@ test('mandrel X nominal cut mirrors exactly and internal opening is positive',()
  assert.throws(()=>bx.bendXJig({...p,cut:0}));assert.throws(()=>bx.bendXJig({...p,cut:100}));
  const a=bx.updateBendX(p,'bend',60);assert.ok(a.cut<=bx.bendXRange(a,'cut').max);assert.ok(bx.bendXMetrics(a).area>0);
 });
+
+test('mandrel X groove remains manifold at minimum and maximum permitted cut',()=>{for(const cut of [bx.bendXRange(bx.BEND_X_DEFAULT,'cut').min,bx.bendXRange(bx.BEND_X_DEFAULT,'cut').max]){const p={...bx.BEND_X_DEFAULT,cut},m=bx.bendXJig(p);assert.ok(m.volume>0);assert.ok(Math.abs(m.height-(p.base+(p.diameter+p.clearance)/2))<1e-7);}});
