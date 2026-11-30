@@ -29,7 +29,51 @@ const combustion: ConfigField[] = [
 const format = (n: number, digits = 2) =>
   Number.isFinite(n) ? n.toLocaleString("pl-PL", { maximumFractionDigits: digits, minimumFractionDigits: digits }) : "—";
 
-function Field({ field, value, onChange }: { field: ConfigField; value: number; onChange: (value: number) => void }) {
+const measurementGuide: Record<NumericKey, {tools:string; how:string; formula?:string; example:string}> = {
+  bore:{tools:"Średnicówka zegarowa i mikrometr",how:"Zmierz cylinder na kilku wysokościach i w dwóch prostopadłych kierunkach. Użyj rzeczywistej średnicy po honowaniu.",formula:"D = √(4 × Vₛ × 1000 / (π × S))",example:"500 cm³ na cylinder i skok 89,6 mm dają około 84,3 mm."},
+  stroke:{tools:"Głębokościomierz / czujnik o odpowiednim zakresie",how:"Zmierz różnicę położenia tego samego punktu tłoka w GMP i DMP lub sprawdź dokumentację wału.",formula:"S = 2 × promień wykorbienia",example:"44,8 × 2 = 89,6 mm."},
+  rodLength:{tools:"Dokumentacja korbowodu lub przyrząd do pomiaru osi",how:"Zmierz odległość od osi sworznia do osi czopa korbowego, nie całkowitą długość korbowodu.",example:"135 mm oś–oś. Przy stałym deck clearance długość korbowodu nie zmienia statycznego CR."},
+  cylinders:{tools:"Specyfikacja silnika",how:"Podaj liczbę cylindrów. Wszystkie objętości komory i denka dotyczą jednego cylindra.",formula:"Pojemność silnika = Vₛ × liczba cylindrów",example:"500 × 6 = 3000 cm³."},
+  chamber:{tools:"Biureta, przezroczysta płytka z otworem, środek uszczelniający i płyn pomiarowy",how:"Zamontuj szczelne zawory i właściwą świecę. Ustaw głowicę tak, by powietrze mogło wyjść przez otwór płytki. Uszczelnij jej brzeg, napełnij komorę z biurety bez pęcherzyków i sprawdź szczelność. Powtórz dla każdej komory.",formula:"V = odczyt końcowy − początkowy (skala rośnie przy dozowaniu)",example:"47 − 2 = 45 ml = 45 cm³."},
+  pistonCc:{tools:"Biureta, płytka pomiarowa, głębokościomierz",how:"Ustaw tłok na znanej głębokości d poniżej bloku, mierzonej do płaskiej krawędzi denka. Kopuła musi mieścić się pod płytką. Uszczelnij szczelinę przy tłoku, zmierz objętość płynu nad nim bez pęcherzyków i odejmij objętość płaskiego cylindra o wysokości d.",formula:"V denka = V zmierzone − π × D² × d / 4000",example:"D = 84 mm, d = 10 mm, napełnienie 60,42 ml → około +5 cm³. Wklęsłość dodatnia, kopuła ujemna."},
+  gasketBore:{tools:"Suwmiarka lub dokumentacja uszczelki",how:"Zmierz wewnętrzną średnicę otworu uszczelki, nie zewnętrzną średnicę pierścienia. Dla niekołowych otworów wzór jest przybliżony.",formula:"V = π × D uszczelki² × grubość / 4000",example:"Ø85 mm i 1,7 mm dają 9,65 cm³."},
+  gasketThickness:{tools:"Specyfikacja producenta (compressed thickness)",how:"Użyj grubości po ściśnięciu, a nie grubości nowej, niedokręconej uszczelki. Sprawdź numer części.",formula:"V = π × D uszczelki² × grubość / 4000",example:"Zmiana 1,7 na 2,0 mm przy Ø85 zwiększa objętość o 1,70 cm³."},
+  deckClearance:{tools:"Mostek pomiarowy i czujnik zegarowy lub głębokościomierz",how:"Wyznacz rzeczywiste GMP, wyzeruj przyrząd na bloku, zmierz płaską krawędź denka, nie kopułę. Uśrednij pomiary z obu stron w osi kołysania tłoka. Dodatnia wartość oznacza tłok poniżej bloku.",formula:"Deck = wysokość bloku od osi wału − (S/2 + korbowód + wysokość kompresyjna tłoka)",example:"210 − (44,8 + 135 + 30) = +0,2 mm. Wysokość kompresyjna jest od osi sworznia do płaszczyzny odniesienia denka."},
+};
+function MeasurementAssistant({field,params,onChange}:{field:ConfigField;params:EngineParams;onChange:(v:number)=>void}) {
+  const guide=measurementGuide[field.key];
+  const [first,setFirst]=useState("");
+  const [second,setSecond]=useState("");
+  const num=(v:string)=>v.trim()?Number(v.replace(",",".")):NaN;
+  const a=num(first),b=num(second);
+  let result=NaN, labels:string[]=[];
+  if(field.key==="chamber"){labels=["Odczyt początkowy [ml]","Odczyt końcowy [ml]"];if(a>=0&&b>=a)result=b-a;}
+  if(field.key==="pistonCc"){labels=["Głębokość tłoka [mm]","Zmierzona objętość [ml]"];if(a>0&&b>=0)result=b-Math.PI*params.bore**2*a/4000;}
+  if(field.key==="deckClearance"){labels=["Wysokość bloku od osi wału [mm]","Wysokość kompresyjna tłoka [mm]"];if(a>0&&b>0)result=a-(params.stroke/2+params.rodLength+b);}
+  const rounded=Math.round(result*100)/100;
+  const valid=Number.isFinite(rounded)&&rounded>=field.min&&rounded<=field.max;
+  return <details className={styles.measurementHelp}>
+    <summary>ⓘ Jak zmierzyć / obliczyć?</summary>
+    <div className={styles.measurementBody}>
+      <div><strong>Narzędzia:</strong> {guide.tools}</div>
+      <div>{guide.how}</div>
+      {guide.formula&&<div className={styles.measurementFormula}>{guide.formula}</div>}
+      <div><strong>Przykład:</strong> {guide.example}</div>
+      {labels.length>0&&<div className={styles.measurementCalc}>
+        <strong>Kalkulator pomocniczy</strong>
+        <label>{labels[0]}<input inputMode="decimal" value={first} onChange={e=>setFirst(e.target.value)} placeholder="—"/></label>
+        <label>{labels[1]}<input inputMode="decimal" value={second} onChange={e=>setSecond(e.target.value)} placeholder="—"/></label>
+        {field.key==="pistonCc"&&<small>Aktualna średnica: {format(params.bore,1)} mm</small>}
+        {field.key==="deckClearance"&&<small>Aktualny skok: {format(params.stroke,1)} mm · korbowód: {format(params.rodLength,1)} mm</small>}
+        <div className={styles.measurementRow}><span>Wynik</span><strong>{format(rounded)} {field.unit}</strong></div>
+        {Number.isFinite(rounded)&&!valid&&<small>Wynik poza zakresem pola ({field.min} do {field.max}). Sprawdź pomiar.</small>}
+        <button type="button" disabled={!valid} className={styles.applyButton} onClick={()=>onChange(rounded)}>Zastosuj wynik</button>
+      </div>}
+    </div>
+  </details>;
+}
+
+function Field({ field, value, params, onChange }: { field: ConfigField; value: number; params: EngineParams; onChange: (value: number) => void }) {
   return <div className={styles.field}>
     <div className={styles.fieldHeader}>
       <label htmlFor={"cr-" + field.key}>{field.title}</label>
@@ -48,6 +92,7 @@ function Field({ field, value, onChange }: { field: ConfigField; value: number; 
     <input className={styles.range} type="range" min={field.min} max={field.max} step={field.step} value={value}
       onChange={e => onChange(Number(e.currentTarget.value))} aria-label={field.title + " — suwak"} />
     {field.hint && <small className={styles.fieldHint}>{field.hint}</small>}
+    <MeasurementAssistant field={field} params={params} onChange={onChange}/>
   </div>;
 }
 
@@ -455,7 +500,7 @@ export default function CrCalculatorPage() {
           </section>
           <section className={styles.panel}>
             <div className={styles.panelTitle}><span className={styles.number}>02</span><h2>Blok i mechanizm</h2></div>
-            {dimensions.map(field => <Field key={field.key} field={field} value={params[field.key]} onChange={v => change(field.key, v)} />)}
+            {dimensions.map(field => <Field key={field.key} field={field} value={params[field.key]} params={params} onChange={v => change(field.key, v)} />)}
           </section>
           <button type="button" className={styles.saveButton} onClick={save}><Icon name="download" /> Pobierz konfigurację JSON</button>
           {note && <div className={styles.notice} role="status">{note}</div>}
@@ -473,12 +518,29 @@ export default function CrCalculatorPage() {
               <div><small>OBJĘTOŚĆ W GMP</small><strong>{calc.valid ? format(calc.clearance, 2) : "—"} cm³</strong></div>
               <div><small>OBJĘTOŚĆ USZCZELKI</small><strong>{format(calc.gasket, 2)} cm³</strong></div>
             </div>
+            <details className={styles.measurementHelp}>
+              <summary>Jak obliczono CR?</summary>
+              <div className={styles.measurementBody}>
+                {[
+                  ["Pojemność skokowa Vₛ",calc.swept],
+                  ["Komora głowicy",params.chamber],
+                  ["Uszczelka",calc.gasket],
+                  ["Deck clearance",calc.deck],
+                  ["Denko tłoka",params.pistonCc],
+                  ["Suma objętości w GMP Vc",calc.clearance],
+                ].map(([label,v])=><div key={String(label)} className={styles.measurementRow}><span>{label}</span><strong>{format(Number(v))} cm³</strong></div>)}
+                <div className={styles.measurementFormula}>CR = (Vₛ + Vc) / Vc<br/>
+                {calc.valid ? `(${format(calc.swept)} + ${format(calc.clearance)}) / ${format(calc.clearance)} = ${format(calc.ratio)} : 1` : "Nieprawidłowa objętość w GMP."}</div>
+                <small>1 ml = 1 cm³. Objętości w mm³ dzielimy przez 1000.</small>
+                <a href="https://www.jepistons.com/je-auto-blog/how-to-calculate-engine-compression-ratio-and-displacement/" target="_blank" rel="noopener noreferrer" style={{textDecoration:"underline"}}>Poradnik techniczny JE Pistons ↗</a>
+              </div>
+            </details>
             {!calc.valid && <div className={styles.warning}>Nieprawidłowa geometria. Sprawdź długość korbowodu i całkowitą objętość komory.</div>}
           </section>
 
           <section className={styles.panel}>
             <div className={styles.panelTitle}><span className={styles.number}>03</span><h2>Komora spalania</h2></div>
-            {combustion.map(field => <Field key={field.key} field={field} value={params[field.key]} onChange={v => change(field.key, v)} />)}
+            {combustion.map(field => <Field key={field.key} field={field} value={params[field.key]} params={params} onChange={v => change(field.key, v)} />)}
           </section>
           <section className={styles.targetCard}>
             <div className={styles.panelTitle}><span className={styles.number}>04</span><h2>Oblicz docelowe CR</h2></div>
