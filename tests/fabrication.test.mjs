@@ -3,7 +3,7 @@ const load=(name,require)=>{const text=fs.readFileSync(new URL('../app/tube-cut-
 const model=load('model',()=>{throw Error('import')});const guide=load('guide',n=>{assert.equal(n,'./model');return model;});const fab=load('fabrication',n=>{assert.equal(n,'./guide');return guide;});
 test('elbow marking sleeve and angle gauge are closed, scaled, printable models',()=>{const p=fab.ELBOW_DEFAULT,a=fab.elbowParts(p);assert.ok(Math.abs(a.arcLength-p.radius*Math.PI/4)<1e-8);assert.ok(Math.abs(a.actualGrip-15)<1e-8);assert.ok(a.sleeve.volume>0&&a.gauge.volume>0);assert.equal(a.gauge.height,3);assert.ok(Math.abs(a.sleeve.vertices[0][0]-(p.diameter/2+p.clearance/2+p.thickness))<1e-8);assert.ok(guide.guideStl(a.sleeve).byteLength>84);assert.ok(guide.guide3mf(a.gauge).byteLength>1000);const v=fab.elbowPreview(p);assert.ok(v.vertices.every(v=>v.every(Number.isFinite)));assert.throws(()=>fab.elbowParts({...p,radius:20}));assert.throws(()=>fab.elbowParts({...p,cut:100}));});
 test('pie cut geometry and adjacent miter planes match',()=>{const p=fab.PIE_DEFAULT,v=fab.pieParts(p),parts=fab.piePreview(p);assert.equal(parts.length,9);assert.equal(v.delta,10);assert.equal(v.half,5);assert.ok(Math.abs(v.center-2*p.radius*Math.tan(Math.PI/36))<1e-8);assert.ok(v.short<v.center&&v.center<v.long);for(let i=0;i<parts.length-1;i++)for(let j=0;j<720;j++){const a=parts[i].vertices[720+j],b=parts[i+1].vertices[j];assert.ok(Math.hypot(...a.map((v,k)=>v-b[k]))<1e-7);}assert.throws(()=>fab.pieParts({...p,radius:20}));});
-test('fabrication panel and hub parse',()=>{for(const name of ['fabrication-panel','page','guide-scene','y-panel','x-panel','bounded-field','guide-panel']){const source=fs.readFileSync(new URL('../app/tube-cut-designer/'+name+'.tsx',import.meta.url),'utf8');const result=ts.transpileModule(source,{fileName:name+'.tsx',compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});assert.deepEqual((result.diagnostics??[]).filter(d=>d.category===ts.DiagnosticCategory.Error),[]);}});
+test('fabrication panel and hub parse',()=>{for(const name of ['fabrication-panel','page','guide-scene','y-panel','x-panel','bend-x-panel','bounded-field','guide-panel']){const source=fs.readFileSync(new URL('../app/tube-cut-designer/'+name+'.tsx',import.meta.url),'utf8');const result=ts.transpileModule(source,{fileName:name+'.tsx',compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});assert.deepEqual((result.diagnostics??[]).filter(d=>d.category===ts.DiagnosticCategory.Error),[]);}});
 
 test('equal diameter symmetric Y uses common bisector planes and matching tube surface intersections',()=>{const p=fab.Y_DEFAULT,parts=fab.yParts(p),axes=fab.yAxes(p),pieces=fab.yPreview(p),N=1440,r=p.diameter/2,dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);assert.equal(pieces.length,3);assert.equal(parts.included,70);assert.ok(parts.branch.volume>0&&parts.outlet.volume>0);for(let k=0;k<3;k++)for(let i=0;i<N;i++){const v=pieces[k].vertices[i],axial=dot(v,axes[k]),others=axes.map((a,j)=>[j,dot(v,a)]).filter(([j])=>j!==k);assert.ok(others.every(([,s])=>axial>=s-1e-7));const [j,s]=others.sort((a,b)=>b[1]-a[1])[0];assert.ok(Math.abs(axial-s)<1e-7);assert.ok(Math.abs(Math.hypot(...v.map((x,l)=>x-s*axes[j][l]))-r)<1e-7);const jig=k===2?parts.outlet:parts.branch,idx=k===1?(i+N/2)%N:i;assert.ok(Math.abs((jig.profile[idx]-jig.profile[k===1?N/2:0])+(axial-dot(pieces[k].vertices[0],axes[k])))<1e-7);}assert.throws(()=>fab.yParts({...p,angle:0}));assert.equal(fab.yPreview(p,0).length,1);});
 
@@ -34,4 +34,20 @@ test('X-pipe four equal-OD arms share exact cut planes and one clocked HQ jig',(
  assert.throws(()=>fab.xParts({...fab.X_DEFAULT,angle:0}));
  assert.throws(()=>fab.xParts({...fab.X_DEFAULT,diameter:15,wall:8}));
  assert.equal(fab.xPreview(fab.X_DEFAULT,0).length,1);
+});
+
+const bx=load('bend-x',()=>{throw Error('unexpected import')});
+test('mandrel X cradle is closed, flat, on retained side and follows exact torus groove',()=>{
+ const p=bx.BEND_X_DEFAULT,m=bx.bendXJig(p),C=p.radius+p.diameter/2-p.cut,rc=(p.diameter+p.clearance)/2;
+ assert.ok(m.volume>0&&m.triangles.length>10000);assert.equal(Math.min(...m.vertices.slice(0,100).map(v=>v[2])),0);
+ for(const [x,y,z] of m.vertices){assert.ok(x>=-1e-8);const u=Math.hypot(C-x,y)-p.radius;if(z>0&&Math.abs(u)<rc-1e-6)assert.ok(Math.abs((z-p.base-rc)**2+u*u-rc*rc)<1e-5);}
+ assert.ok(guide.guideStl(m).byteLength===84+50*m.triangles.length);
+});
+test('mandrel X nominal cut mirrors exactly and internal opening is positive',()=>{
+ const p=bx.BEND_X_DEFAULT,t=bx.bendXTube(p),l=bx.mirrorBendX(t),m=bx.bendXMetrics(p);
+ assert.ok(m.area>0&&m.length>0&&m.height>0);
+ for(let i=0;i<t.vertices.length;i++){assert.ok(t.vertices[i][0]>=-1e-7);assert.equal(l.vertices[i][0],-t.vertices[i][0]);}
+ const d=bx.bendXRange(p,'cut');assert.ok(d.min>p.wall&&d.max<p.diameter/2);
+ assert.throws(()=>bx.bendXJig({...p,cut:0}));assert.throws(()=>bx.bendXJig({...p,cut:100}));
+ const a=bx.updateBendX(p,'bend',60);assert.ok(a.cut<=bx.bendXRange(a,'cut').max);assert.ok(bx.bendXMetrics(a).area>0);
 });

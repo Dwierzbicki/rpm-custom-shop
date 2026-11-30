@@ -155,3 +155,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-11-30 | FAB-LIMITS: wspólne pola z dynamicznym zakresem, korekta po zatwierdzeniu, nieaktywne niezgodne presety; limity zbiegu, siodełka/offsetu, CLR, grubości, kąta kolana, liczby segmentów. Testy granic i parsowania TSX. Brak gwarancji wydruku i pasowania, gabaryt P1S pozostaje ostrzeżeniem. RWD NOT RUN.
 
 - 2026-11-30 | FAB-X: test 15/40/90°, wspólne płaszczyzny i promienie sąsiednich rur, profil wzornika zgodny po obrocie 180°, eksport, topologia, granice. RWD i fizyczne pasowanie NOT RUN.
+
+- 2026-11-30 | FAB-X-BEND: test zamkniętego gniazda, płaskiej podstawy, zgodności toroidalnej powierzchni, wspólnej płaszczyzny i lustrzanego złożenia, dodatniego okna przepływu, dynamicznych limitów. RWD/druk/pasowanie NOT RUN.

@@ -6,11 +6,12 @@ import {guideStl,guide3mf} from "./guide";
 import {X_DEFAULT,xParts,xPreview,type XParams,type Surface} from "./fabrication";
 import {yRange} from "./limits";
 import BoundedField from "./bounded-field";
+import BendXPanel from "./bend-x-panel";
 import type {GuideCamera} from "./guide-scene";
 import styles from "./tube.module.css";
 const Scene=dynamic(()=>import("./guide-scene"),{ssr:false,loading:()=> <div className={styles.guideLoading}>3D…</div>});
 const download=(m:Surface,format:"stl"|"3mf",name:string)=>{const url=URL.createObjectURL(new Blob([format==="stl"?guideStl(m):guide3mf(m)],{type:"model/"+format}));const a=document.createElement("a");a.href=url;a.download=name+"."+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-export default function XPanel({lang}:{lang:"pl"|"en"}){
+function StraightXPanel({lang}:{lang:"pl"|"en"}){
  const tr=(pl:string,en:string)=>lang==="en"?en:pl;
  const [p,setP]=useState<XParams>({...X_DEFAULT}),[view,setView]=useState<"jig"|"cut"|"assembly">("assembly"),[camera,setCamera]=useState<GuideCamera>("iso"),[revision,setRevision]=useState(0);
  const parts=useMemo(()=>{try{return xParts(p);}catch{return null;}},[p]);
@@ -23,7 +24,7 @@ export default function XPanel({lang}:{lang:"pl"|"en"}){
  {key:"clearance",pl:"Luz średnicowy",en:"Diametral clearance",min:0,max:2,step:.1,unit:"mm"},
  {key:"thickness",pl:"Grubość wzornika",en:"Jig thickness",min:1.5,max:8,step:.1,unit:"mm"}];
  const stem="RPM_X_OD"+p.diameter+"_"+p.angle+"deg";
- return <div className={styles.layout}><aside className={styles.panel}><h2>X-Pipe / 4 × 1</h2><p className={styles.hint}>{tr("Cztery odcinki prostych rur o identycznej średnicy i grubości. Osie przecinają się w jednej płaszczyźnie. Nie jest to jeszcze wariant z wycinaniem okien w dwóch gotowych kolanach.","Four straight tube sections with equal diameter and wall thickness. Coplanar intersecting axes. The two-bend window-cut variant is not included yet.")}</p>
+ return <div className={styles.layout}><aside className={styles.panel}><h2>X-Pipe / 4 × 1</h2><p className={styles.hint}>{tr("Cztery odcinki prostych rur o identycznej średnicy i grubości. Osie przecinają się w jednej płaszczyźnie. Wariant z czterech prostych odcinków.","Four straight tube sections with equal diameter and wall thickness. Coplanar intersecting axes. Four straight sections variant.")}</p>
  {fields.map(f=><BoundedField key={f.key} label={tr(f.pl,f.en)} value={p[f.key]} {...yRange(p,f.key,f)} step={f.step} unit={f.unit} lang={lang} onCommit={n=>setP(v=>({...v,[f.key]:n}))}/>)}
  <div className={styles.presets}>{[38,42.4,48.3,50.8,60.3,63.5,76.1,89].map(d=><button key={d} onClick={()=>setP(v=>({...v,diameter:d}))}>Ø {d}</button>)}</div>
  <div className={styles.presets}>{[20,30,40,45,60,90].map(angle=><button key={angle} onClick={()=>setP(v=>({...v,angle}))}>{angle}°</button>)}</div>
@@ -41,3 +42,5 @@ export default function XPanel({lang}:{lang:"pl"|"en"}){
  <button className={styles.primary} onClick={()=>download(parts.jig,"3mf",stem)}><Download size={16}/>3MF</button><button className={styles.secondary} onClick={()=>download(parts.jig,"stl",stem)}>STL</button></>}
  <h3>{tr("Zastosowanie","Workshop use")}</h3><p className={styles.hint}>{tr("Trasuj cztery końce na zimno. Zaznacz orientację profilu i zdejmij wzornik przed cięciem. Sprawdź wszystkie styki na próbce przed spawaniem.","Mark four ends on cold metal. Mark profile orientation and remove jig before cutting. Verify all seams on scrap before welding.")}</p></aside></div>;
 }
+
+export default function XPanel({lang}:{lang:"pl"|"en"}){const [mode,setMode]=useState<"bend"|"straight">("bend");return <><div className={styles.segment}><button aria-pressed={mode==="bend"} onClick={()=>setMode("bend")}>{lang==="pl"?"Dwa gotowe kolana":"Two mandrel bends"}</button><button aria-pressed={mode==="straight"} onClick={()=>setMode("straight")}>{lang==="pl"?"Cztery proste odcinki":"Four straight sections"}</button></div>{mode==="bend"?<BendXPanel lang={lang}/>:<StraightXPanel lang={lang}/>}</>;}
