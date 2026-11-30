@@ -260,3 +260,107 @@
 }
 
 .hero{padding:18px 0 24px}.hero h1{font-size:clamp(36px,4vw,58px)}.heroStamp{display:none}.page .container{padding-top:10px}
+
+/* CR 2D dashboard — responsive technical workspace */
+.page .container{width:min(1440px,calc(100% - 48px));padding-top:12px}
+.hero{padding:24px 0 28px}
+.hero h1{margin:12px 0 10px;line-height:1.04;letter-spacing:-.055em}
+.hero p{font-size:14px;line-height:1.65}
+.dashboard{grid-template-columns:minmax(0,1.35fr) minmax(340px, .85fr);gap:24px;align-items:start}
+.stageColumn{display:flex;flex-direction:column;gap:12px;top:12px}
+.stage{height:auto;min-height:0;max-height:none;background:#0c141e;border-radius:12px;box-shadow:none}
+.stage::after{display:none}
+.stageTop{position:relative;padding:14px 16px;background:#101824;border-bottom:1px solid #293849}
+.stageTopRight{display:block;letter-spacing:.07em;color:#9eb0c4;text-align:right}
+.stage > svg{display:block;width:100%;height:clamp(280px,calc(100svh - 345px),580px)}
+.stageHUD{position:relative;padding:12px;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr));background:#101824;border-top:1px solid #293849}
+.hudMetric{min-width:0;padding:10px 11px;background:#172331;border:1px solid #2c3c4d;border-radius:7px;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+.hudMetric small{font-size:10px;letter-spacing:.04em;line-height:1.35;white-space:normal;margin:0;color:#a6b8ca}
+.hudMetric strong{font-size:clamp(14px,1.45vw,22px);letter-spacing:-.025em;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
+.hudMetric strong span{font-size:11px;white-space:nowrap}
+.player{display:grid;grid-template-columns:minmax(100px,.8fr) minmax(118px,1fr) minmax(135px,1.4fr);gap:12px;padding:14px;margin:0;align-items:center}
+.player .cameraViews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%}
+.player .cameraViews button,.playButton,.toggles button{min-height:44px;font-size:12px;line-height:1.2}
+.player .playButton{min-width:0;width:100%}
+.speedControl{min-width:0;padding:0 2px}
+.speedControl span,.manualLabel span{font-size:10px;letter-spacing:.035em;line-height:1.3}
+.speedControl strong,.manualLabel strong{font-size:12px}
+.speedControl input,.manual input{height:20px;margin-top:8px}
+.toggles{grid-column:1/-1;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border-top:1px solid #293849;padding-top:12px}
+.toggles button{padding:9px 10px}
+.manual{padding:14px 16px;margin:0}
+.angleStops{font-size:10px;color:#a1b2c4;gap:4px;line-height:1.3}
+.assetInfo{margin:0;padding:16px;background:#121b27}
+.assetInfo strong{font-size:14px}
+.assetInfo p{font-size:12px;line-height:1.6;margin:8px 0 0}
+.assetInfo details{margin-top:12px;border-top:1px solid #2a394b;padding-top:10px}
+.assetInfo summary{font-size:12px;color:#9fb3c7;cursor:pointer;line-height:1.5}
+.controls{gap:16px}
+.resultCard,.panel,.targetCard{padding:22px;border-radius:12px}
+.resultValue{font-size:clamp(54px,5vw,76px);margin:12px 0;letter-spacing:-.065em}
+.resultEyebrow,.resultCaption{font-size:11px;line-height:1.4;letter-spacing:.075em}
+.resultLine{margin:16px 0}
+.resultStats{gap:8px}
+.resultStats div{min-width:0;padding:12px;border-radius:8px;background:#111b26;border:1px solid #2e3e50;gap:6px;justify-content:space-between}
+.resultStats small{font-size:10px;line-height:1.35;color:#a7b8cc;letter-spacing:.025em}
+.resultStats strong{font-size:17px;line-height:1.3;overflow-wrap:anywhere}
+.panelTitle{margin-bottom:16px;gap:10px}
+.panelTitle h2{font-size:18px;line-height:1.25}
+.presetGrid{gap:8px}
+.presetGrid button{min-height:46px;font-size:12px;line-height:1.25}
+.helper,.targetCard p{font-size:12px;line-height:1.6;color:#a4b3c5}
+.field{padding:15px 0 12px}
+.field:last-child{padding-bottom:0}
+.fieldHeader{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,126px);gap:14px}
+.fieldHeader label{max-width:none;font-size:13px;line-height:1.45}
+.numberWrap{min-width:0;max-width:none;width:100%;border-radius:7px}
+.numberWrap input{height:42px;font-size:16px}
+.numberWrap span{font-size:11px;padding-right:10px}
+.range{height:24px;margin:9px 0 0;border-radius:0}
+.fieldHint{font-size:11px;line-height:1.5;color:#a0b0c3;margin-top:3px}
+.targetForm{gap:12px}
+.targetForm label{display:flex;flex-direction:column;font-size:11px;line-height:1.35}
+.targetResult{min-width:0}
+.targetResult small{font-size:10px;line-height:1.4}
+.targetResult strong{font-size:20px;white-space:normal}
+.applyButton,.saveButton{min-height:46px;font-size:13px}
+.page button:focus-visible,.page input:focus-visible,.page summary:focus-visible{outline:2px solid #f98a9d;outline-offset:3px}
+@media(min-width:941px) and (max-height:790px){.stageColumn{position:static}}
+@media(max-width:1100px) and (min-width:941px){.dashboard{gap:16px;grid-template-columns:minmax(0,1.15fr) minmax(320px,1fr)}.player{grid-template-columns:1fr 1fr}.speedControl{grid-column:1/-1}.stageHUD{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:940px){
+ .page .container{width:calc(100% - 28px)}
+ .hero{padding:18px 0 20px}
+ .hero p{font-size:13px}
+ .dashboard{display:flex;flex-direction:column;gap:12px}
+ .stageColumn{display:contents}
+ .stage{position:sticky;top:0;z-index:16;flex-shrink:0}
+ .stage > svg{height:clamp(175px,32svh,360px)}
+ .stageTop{padding:10px 12px}
+ .stageHUD{grid-template-columns:repeat(4,minmax(0,1fr));padding:8px;gap:6px}
+ .hudMetric{padding:8px;gap:4px}
+ .hudMetric strong{font-size:clamp(13px,2.4vw,18px)}
+ .hudMetric small{font-size:9px}
+ .player,.manual,.assetInfo{margin:0}
+ .controls{gap:12px}
+ .resultCard,.panel,.targetCard{padding:18px}
+}
+@media(max-width:530px){
+ .page .container{width:calc(100% - 20px)}
+ .stageHUD{grid-template-columns:repeat(2,minmax(0,1fr));padding:6px;gap:5px}
+ .hudMetric{padding:6px 9px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px}
+ .hudMetric strong{font-size:14px;text-align:right}
+ .hudMetric small{font-size:9px}
+ .stage > svg{height:clamp(170px,31svh,290px)}
+ .stageTopRight{font-size:8px;letter-spacing:0}
+ .stageTag{font-size:10px;letter-spacing:.06em}
+ .player{grid-template-columns:1fr 1fr;padding:12px;gap:10px}
+ .speedControl{grid-column:1/-1}
+ .toggles{padding-top:10px}
+ .manual{padding:12px}
+ .angleStops{font-size:9px}
+ .fieldHeader{grid-template-columns:minmax(0,1fr) minmax(96px,112px);gap:10px}
+ .resultStats div{padding:10px}
+ .resultStats strong{font-size:16px}
+ .resultCard,.panel,.targetCard{padding:16px}
+}
+@media(max-width:940px) and (max-height:520px){.stage{position:relative;top:auto}.stage > svg{height:300px}}
