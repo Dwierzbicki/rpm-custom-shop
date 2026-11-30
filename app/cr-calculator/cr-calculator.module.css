@@ -504,3 +504,7 @@
  .printGrid p{font-size:10px;line-height:1.5}
  .printGrid>svg{width:100%;height:auto;max-height:215mm}
 }
+
+/* Stroker component selectors */
+.measurementCalc select{width:100%;min-width:0;min-height:42px;padding:8px;border:1px solid #42566b;border-radius:6px;background:#0b141e;color:#eef4fa;font:inherit;font-size:12px}
+.measurementCalc .saveButton{min-height:40px;padding:8px;font-size:12px}
