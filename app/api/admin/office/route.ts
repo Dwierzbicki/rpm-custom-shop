@@ -63,6 +63,16 @@ export async function POST(request:Request){
  try{if(!origin||!host||new URL(origin).host!==host)return response({error:'Niedozwolone pochodzenie'},403)}catch{return response({error:'Niedozwolone pochodzenie'},403)}
  if(!(request.headers.get('content-type')??'').includes('application/json'))return response({error:'Wymagany JSON'},415);
  let body;try{const raw=await request.text();if(raw.length>40000)return response({error:'Za długi wpis'},413);body=JSON.parse(raw)}catch{return response({error:'Nieprawidłowe dane'},400)}
+ if(body?.action==='status'){
+  let id:number,status:string,previous:string;
+  try{id=ident(body.id);status=required(body.status,80);previous=required(body.previous,80);if(!statuses.includes(status)||!statuses.includes(previous))throw Error('Nieprawidłowy status')}catch(e){return response({error:e instanceof Error?e.message:'Nieprawidłowe dane'},400)}
+  try{
+   await init();
+   const result=await getDbPool().query("UPDATE rpm_office_entries SET data=jsonb_set(data,'{status}',to_jsonb($1::text)),updated_at=now() WHERE id=$2 AND kind='job' AND data->>'status'=$3 RETURNING id",[status,id,previous]);
+   if(!result.rowCount)return response({error:'Zlecenie zostało zmienione lub usunięte. Odśwież tablicę.'},409);
+   return response({id,calendarSync:await syncAfterWrite('job')});
+  }catch{return response({error:'Nie udało się zmienić statusu'},503)}
+ }
  if(body?.action==='quick'){
   let job:ReturnType<typeof clean>,client:ReturnType<typeof clean>|undefined,clientId:number|null=null;
   try{
