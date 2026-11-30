@@ -82,3 +82,42 @@ export function piePreview(p:PieParams){
   return {vertices,triangles};
  });
 }
+
+export const Y_DEFAULT={diameter:50.8,angle:35,wall:2,clearance:.4,thickness:3,grip:15};
+export type YParams=typeof Y_DEFAULT;
+const Y_N=1440;
+/** Three coplanar axes sharing an origin; branch angle measured from the continuation of the outlet. */
+export function yAxes(p:YParams):V[]{const a=rad(p.angle);return [[Math.sin(a),0,Math.cos(a)],[-Math.sin(a),0,Math.cos(a)],[0,0,-1]];}
+const dot=(a:V,b:V)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const sub=(a:V,b:V):V=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const normal=(d:V):V=>[d[2],0,-d[0]];
+export function yCut(p:YParams,k:number,r:number,t:number){
+ const axes=yAxes(p),d=axes[k],n=normal(d);
+ // Exact equal-OD cylinder bisector planes. Each tube is retained in its axis Voronoi sector.
+ return Math.max(...axes.filter((_,i)=>i!==k).map(e=>{const v=sub(d,e);return -r*Math.cos(t)*dot(v,n)/dot(v,d);}));
+}
+function yCheck(p:YParams){
+ validate(Object.values(p));if(p.diameter<15||p.diameter>150||p.angle<15||p.angle>75||p.wall<.5||p.wall>8||p.wall>=p.diameter/2||p.clearance<0||p.clearance>2||p.thickness<1.5||p.thickness>8||p.grip<8||p.grip>40)throw Error("PARAMETERS");
+}
+function yJig(p:YParams,k:number){
+ const r=p.diameter/2,inner=r+p.clearance/2,outer=inner+p.thickness,N=Y_N;
+ const raw=Array.from({length:N},(_,i)=>yCut(p,k,r,i*2*Math.PI/N)),max=Math.max(...raw),min=Math.min(...raw);
+ const vertices:V[]=[],triangles:V[]=[];
+ for(let ring=0;ring<4;ring++)for(let i=0;i<N;i++){const t=i*2*Math.PI/N,rr=ring<2?inner:outer;vertices.push([rr*Math.cos(t),rr*Math.sin(t),ring%2?p.grip+max-raw[i]:0]);}
+ for(let i=0;i<N;i++){const j=(i+1)%N,ib=i,jb=j,it=N+i,jt=N+j,ob=2*N+i,pb=2*N+j,ot=3*N+i,pt=3*N+j;triangles.push([ob,pb,ot],[pb,pt,ot],[ib,it,jb],[jb,it,jt],[ib,jb,ob],[jb,pb,ob],[it,ot,jt],[jt,ot,pt]);}
+ return {...checkPart({vertices,triangles}),cutDepth:max-min,inner:2*inner,profile:raw.map(v=>p.grip+max-v)};
+}
+export function yParts(p:YParams){yCheck(p);return {branch:yJig(p,0),outlet:yJig(p,2),included:2*p.angle};}
+export function yPreview(p:YParams,only?:number){
+ yCheck(p);const axes=yAxes(p),r=p.diameter/2,N=Y_N;
+ return axes.map((d,k)=>{
+  const n=normal(d),outer=Array.from({length:N},(_,i)=>yCut(p,k,r,i*2*Math.PI/N)),inner=Array.from({length:N},(_,i)=>yCut(p,k,r-p.wall,i*2*Math.PI/N)),end=Math.max(...outer,...inner)+Math.max(30,p.diameter);
+  const vertices:V[]=[],triangles:V[]=[];
+  for(let ring=0;ring<4;ring++)for(let i=0;i<N;i++){
+   const t=i*2*Math.PI/N,rr=ring<2?r:r-p.wall,s=ring%2?end:(ring<2?outer[i]:inner[i]),x=rr*Math.cos(t),y=rr*Math.sin(t);
+   vertices.push([s*d[0]+x*n[0],y,s*d[2]+x*n[2]]);
+  }
+  for(let i=0;i<N;i++){const j=(i+1)%N,ob=i,pb=j,ot=N+i,pt=N+j,ib=2*N+i,jb=2*N+j,it=3*N+i,jt=3*N+j;triangles.push([ob,pb,ot],[pb,pt,ot],[ib,it,jb],[jb,it,jt],[ib,jb,ob],[jb,pb,ob],[it,ot,jt],[jt,ot,pt]);}
+  return {vertices,triangles};
+ }).filter((_,k)=>only===undefined||k===only);
+}

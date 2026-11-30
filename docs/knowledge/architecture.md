@@ -63,3 +63,5 @@
 - 2026-11-30 | Tube Cut HQ: 1440 segmentów obwodu (0.25°), 11520 trójkątów wzornika, bez interpolowania papierowego szablonu. Wspólna funkcja nominalnego cięcia rury i wzornika. Podgląd rozdziela normalne ścian i krawędzi bez ingerencji w siatkę eksportową. Generowanie złożenia tylko w aktywnym widoku. W KODZIE.
 
 - 2026-11-30 | RPM Fabrication Studio: istniejący /tube-cut-designer pozostaje adresem hubu; dodano Elbow Cut (krótka tuleja i płaski przymiar z nacięciami co 5°/10°) oraz Pie Cut (jednakowe segmenty, jeden wzornik do lustrzanych cięć). Eksport STL/3MF wspólny, powierzchnie podglądu nominalne. Y/X/reducer/mockup/flat merge pozostają do implementacji. W KODZIE.
+
+- 2026-11-30 | Y-Pipe v1: symetryczny 2-1, trzy proste rury o identycznej średnicy i grubości. Wzornik odnogi x2 oraz wylotu x1, wspólne płaszczyzny podziału, podgląd złożenia i eksport STL/3MF. Różne średnice i gotowe kolana nie są obsługiwane. W KODZIE.

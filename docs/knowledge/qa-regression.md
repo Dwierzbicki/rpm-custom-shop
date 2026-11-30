@@ -147,3 +147,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-11-30 | TUBE-HQ: 1440 segmentów, zgodność nominalnego profilu, promieni, normalnych STL, szczelności i eksportów. Błąd cięciwy obwodu dla maks. promienia 84 mm <0.001 mm; nie oznacza tolerancji wykonania ani błędu całej linii cięcia. RWD/druk NOT RUN.
 
 - 2026-11-30 | FAB-ELBOW / FAB-PIE: walidacja parametrów, objętość i zamknięta siatka, geometria łuku, długości segmentów i zgodność sąsiednich płaszczyzn, eksport, TSX parse. Fizyczne pasowanie i RWD: NOT RUN.
+
+- 2026-11-30 | FAB-Y: nominalna powierzchnia cięcia na wspólnych płaszczyznach podziału, zgodność promienia sąsiedniej rury i wzorników z rurą, walidacja siatki i parametrów. Fizyczne pasowanie, RWD NOT RUN.
