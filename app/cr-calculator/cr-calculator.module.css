@@ -364,3 +364,94 @@
  .resultCard,.panel,.targetCard{padding:16px}
 }
 @media(max-width:940px) and (max-height:520px){.stage{position:relative;top:auto}.stage > svg{height:300px}}
+
+/* ITB-style three-column engineering workspace */
+.page .container{width:min(1800px,calc(100% - 32px))}
+.hero{padding:14px 0 16px}
+.hero h1{font-size:clamp(30px,3vw,46px);margin:7px 0 6px}
+.hero p{font-size:12px;max-width:900px}
+.dashboard.workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start}
+.workspace .inputColumn,.workspace .resultColumn{display:flex;flex-direction:column;gap:10px;min-width:0}
+.workspace .stageColumn{min-width:0}
+.workspace .panel,.workspace .targetCard,.workspace .resultCard{padding:16px}
+.workspace .panelTitle{margin-bottom:12px}
+.workspace .panelTitle h2{font-size:16px}
+.workspace .field{padding:10px 0 7px}
+.workspace .field:last-child{padding-bottom:0}
+.workspace .range{margin-top:5px;height:20px}
+.workspace .resultValue{font-size:clamp(44px,4.5vw,68px);margin:10px 0}
+.workspace .resultStats div{padding:9px}
+.workspace .resultStats strong{font-size:16px}
+.workspace .resultLine{margin:12px 0}
+.workspace .player{padding:10px;gap:8px}
+.workspace .toggles{padding-top:8px}
+.workspace .manual{padding:10px 12px}
+.workspace .assetInfo{padding:14px}
+.workspace .stageTag{letter-spacing:.07em}
+.workspace .stageHUD{gap:5px;padding:8px}
+.workspace .hudMetric{padding:8px}
+.workspace .stageTop{padding:10px 12px}
+@media(min-width:1200px){
+ .dashboard.workspace{
+  grid-template-columns:minmax(280px,320px) minmax(0,1fr) minmax(290px,340px);
+  grid-template-areas:"input preview result";
+  align-items:stretch;gap:12px;
+  height:max(520px,calc(100dvh - 210px));
+ }
+ .workspace .inputColumn{grid-area:input}
+ .workspace .resultColumn{grid-area:result}
+ .workspace .inputColumn,.workspace .resultColumn{
+  height:100%;min-height:0;overflow-y:auto;overflow-x:hidden;
+  scrollbar-width:thin;scrollbar-color:#405267 #111923;
+  overscroll-behavior-y:contain;padding-right:3px;scrollbar-gutter:stable;
+ }
+ .workspace .inputColumn>*,.workspace .resultColumn>*{flex-shrink:0}
+ .workspace .stageColumn{
+  grid-area:preview;display:flex;flex-direction:column;position:relative;top:auto;
+  height:100%;min-height:0;gap:8px;overflow:auto;scrollbar-width:thin;
+ }
+ .workspace .stage{position:relative;top:auto;z-index:auto;display:flex;flex-direction:column;flex:1;min-height:310px;overflow:hidden}
+ .workspace .stage > svg{flex:1;min-height:190px;height:0;width:100%}
+ .workspace .stageTop,.workspace .stageHUD{flex-shrink:0}
+ .workspace .stageHUD{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .workspace .hudMetric small{font-size:9px;letter-spacing:0}
+ .workspace .hudMetric strong{font-size:clamp(13px,1.3vw,20px)}
+ .workspace .player,.workspace .manual{flex-shrink:0}
+ .workspace .player{grid-template-columns:minmax(78px,.8fr) minmax(100px,1fr) minmax(115px,1.4fr)}
+ .workspace .speedControl{grid-column:auto}
+ .workspace .player .cameraViews button,.workspace .playButton,.workspace .toggles button{min-height:38px;font-size:11px}
+ .workspace .playButton{height:38px}
+ .workspace .fieldHeader{grid-template-columns:minmax(0,1fr) minmax(88px,108px);gap:8px}
+ .workspace .fieldHeader label{font-size:12px}
+ .workspace .numberWrap input{height:36px;font-size:14px}
+ .workspace .foot{margin-top:20px}
+}
+@media(min-width:1600px){
+ .dashboard.workspace{grid-template-columns:minmax(320px,365px) minmax(0,1fr) minmax(340px,390px)}
+}
+@media(min-width:941px) and (max-width:1199px){
+ .dashboard.workspace{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"preview preview" "input result"}
+ .workspace .stageColumn{grid-area:preview;display:flex;position:relative;top:auto}
+ .workspace .inputColumn{grid-area:input}
+ .workspace .resultColumn{grid-area:result}
+ .workspace .stage > svg{height:clamp(320px,54svh,560px)}
+}
+@media(max-width:940px){
+ .page .container{width:calc(100% - 20px)}
+ .dashboard.workspace{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+ .workspace .stageColumn{display:contents}
+ .workspace .stage{order:0}
+ .workspace .player{order:1}
+ .workspace .manual{order:2}
+ .workspace .inputColumn{order:3}
+ .workspace .resultColumn{order:4}
+ .workspace .stage > svg{height:clamp(180px,34svh,350px)}
+}
+@media(max-width:530px){
+ .workspace .stage > svg{height:clamp(170px,31svh,290px)}
+ .workspace .stageHUD{padding:5px}
+ .workspace .hudMetric{padding:6px 8px}
+ .workspace .panel,.workspace .targetCard,.workspace .resultCard{padding:14px}
+ .workspace .fieldHeader label{font-size:12px}
+}
+@media(max-width:940px) and (max-height:520px){.workspace .stage{position:relative;top:auto}.workspace .stage > svg{height:300px}}
