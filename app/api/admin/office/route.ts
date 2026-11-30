@@ -5,7 +5,7 @@ export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
 const response=(data:unknown,status=200)=>NextResponse.json(data,{status,headers});
 const statuses=['Nowe zapytanie','Do wyceny','Oczekuje na decyzję','Oczekuje na zaliczkę','Zaplanowane','W trakcie','Oczekuje na części','Gotowe do odbioru','Zakończone','Anulowane'];
-const kinds=['job','note','price'] as const;
+const kinds=['job','note','price','contact'] as const;
 let ready:Promise<void>|undefined;
 function init(){
  if(!ready)ready=(async()=>{
@@ -17,10 +17,16 @@ function init(){
    );
    CREATE TABLE IF NOT EXISTS rpm_office_entries (
     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    kind text NOT NULL CHECK(kind IN ('job','note','price')),
+    kind text NOT NULL CHECK(kind IN ('job','note','price','contact')),
     client_id integer REFERENCES rpm_office_clients(id) ON DELETE RESTRICT,
     data jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
    );
+   DO $migration$ BEGIN
+    IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='rpm_office_entries'::regclass AND conname='rpm_office_entries_kind_check' AND pg_get_constraintdef(oid) NOT LIKE '%contact%') THEN
+     ALTER TABLE rpm_office_entries DROP CONSTRAINT rpm_office_entries_kind_check;
+     ALTER TABLE rpm_office_entries ADD CONSTRAINT rpm_office_entries_kind_check CHECK(kind IN ('job','note','price','contact'));
+    END IF;
+   END $migration$;
    CREATE INDEX IF NOT EXISTS rpm_office_entries_client_idx ON rpm_office_entries(client_id);
    CREATE INDEX IF NOT EXISTS rpm_office_entries_kind_idx ON rpm_office_entries(kind);`);
    await c.query('COMMIT');
@@ -36,7 +42,8 @@ function ident(v:unknown){if(typeof v!=='number'||!Number.isInteger(v)||v<1||v>2
 function clean(kind:string,d:Record<string,unknown>){
  if(kind==='client')return {name:required(d.name),phone:str(d.phone,80),email:str(d.email,254),source:str(d.source,100),vehicle:str(d.vehicle,300),contact:str(d.contact,500),notes:str(d.notes)};
  if(kind==='job'){const status=required(d.status,80);if(!statuses.includes(status))throw Error('Nieprawidłowy status');return {title:required(d.title),status,vehicle:str(d.vehicle,300),due:date(d.due),followup:date(d.followup),price:amount(d.price),deposit:amount(d.deposit),notes:str(d.notes)}}
- if(kind==='note')return {title:required(d.title),notes:str(d.notes),due:date(d.due)};
+ if(kind==='contact')return {title:required(d.title),channel:str(d.channel,100),date:required(date(d.date),10),due:date(d.due),done:d.done==='1'?'1':'0',notes:str(d.notes)};
+ if(kind==='note')return {title:required(d.title),notes:str(d.notes),due:date(d.due),done:d.done==='1'?'1':'0'};
  if(kind==='price')return {title:required(d.title),category:str(d.category,100),price:amount(d.price),unit:str(d.unit,80),notes:str(d.notes)};
  throw Error('Nieprawidłowy rodzaj wpisu');
 }
@@ -52,7 +59,7 @@ export async function POST(request:Request){
   kind=body.kind;action=body.action;
   if(kind!=='client'&&!kinds.includes(kind as typeof kinds[number]))throw Error('Nieprawidłowy rodzaj wpisu');
   if(action!=='save'&&action!=='delete')throw Error('Nieprawidłowa operacja');
-  id=body.id==null?null:ident(body.id);clientId=kind==='job'?ident(body.clientId):null;
+  id=body.id==null?null:ident(body.id);clientId=action==='save'&&(kind==='job'||kind==='contact')?ident(body.clientId):null;
   if(action==='delete'&&id===null)throw Error('Brak identyfikatora');
   if(action==='save'){if(!body.data||typeof body.data!=='object'||Array.isArray(body.data))throw Error('Nieprawidłowe dane');data=clean(kind,body.data)}
  }catch(e){return response({error:e instanceof Error?e.message:'Nieprawidłowe dane'},400)}
@@ -69,5 +76,5 @@ export async function POST(request:Request){
   }
   if(!result.rowCount)return response({error:'Nie znaleziono wpisu'},404);
   return response({id:result.rows[0].id});
- }catch(e){if((e as {code?:string})?.code==='23503')return response({error:'Klient nie istnieje lub ma powiązane zlecenia. Najpierw usuń powiązania.'},409);return response({error:'Nie udało się zapisać zmiany'},503)}
+ }catch(e){if((e as {code?:string})?.code==='23503')return response({error:'Klient nie istnieje lub ma powiązane zlecenia albo kontakty. Najpierw usuń powiązania.'},409);return response({error:'Nie udało się zapisać zmiany'},503)}
 }
