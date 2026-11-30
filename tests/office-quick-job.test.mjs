@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 const code=ts.transpileModule(readFileSync(new URL('../app/api/admin/office/route.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function setup({failJob=false}={}){
  const calls=[];const conn={query:async(sql,params)=>{calls.push({sql,params});if(sql.startsWith('INSERT INTO rpm_office_clients'))return {rows:[{id:21}],rowCount:1};if(sql.startsWith('INSERT INTO rpm_office_entries')){if(failJob)throw Error('test failure');return {rows:[{id:35}],rowCount:1}}return {rows:[],rowCount:0}},release(){}};
- const exports={};vm.runInNewContext(code,{exports,require(name){if(name==='next/server')return {NextResponse:{json:(data,{status})=>({data,status})}};if(name==='../../../lib/db')return {getDbPool:()=>({connect:async()=>conn})};throw Error(name)}});
+ const exports={};vm.runInNewContext(code,{exports,URL,require(name){if(name==='next/server')return {NextResponse:{json:(data,{status})=>({data,status})}};if(name==='../../../lib/db')return {getDbPool:()=>({connect:async()=>conn})};throw Error(name)}});
  return {post:exports.POST,calls};
 }
 const req=(body,origin='https://rpmcustom.pl')=>new Request('https://rpmcustom.pl/api/admin/office',{method:'POST',headers:{origin,host:'rpmcustom.pl','content-type':'application/json'},body:JSON.stringify(body)});
