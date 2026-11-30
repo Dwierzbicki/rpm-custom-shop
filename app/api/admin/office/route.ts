@@ -53,6 +53,24 @@ export async function POST(request:Request){
  try{if(!origin||!host||new URL(origin).host!==host)return response({error:'Niedozwolone pochodzenie'},403)}catch{return response({error:'Niedozwolone pochodzenie'},403)}
  if(!(request.headers.get('content-type')??'').includes('application/json'))return response({error:'Wymagany JSON'},415);
  let body;try{const raw=await request.text();if(raw.length>40000)return response({error:'Za długi wpis'},413);body=JSON.parse(raw)}catch{return response({error:'Nieprawidłowe dane'},400)}
+ if(body?.action==='quick'){
+  let job:ReturnType<typeof clean>,client:ReturnType<typeof clean>|undefined,clientId:number|null=null;
+  try{
+   if(!body.data||typeof body.data!=='object'||Array.isArray(body.data))throw Error('Uzupełnij zlecenie');
+   job=clean('job',body.data);
+   if(body.clientId!=null)clientId=ident(body.clientId);
+   else {if(!body.client||typeof body.client!=='object'||Array.isArray(body.client))throw Error('Uzupełnij klienta');client=clean('client',body.client)}
+  }catch(e){return response({error:e instanceof Error?e.message:'Nieprawidłowe dane'},400)}
+  try{
+   await init();const c=await getDbPool().connect();
+   try{
+    await c.query('BEGIN');
+    if(clientId===null){const result=await c.query('INSERT INTO rpm_office_clients(data) VALUES($1) RETURNING id',[client]);clientId=result.rows[0].id}
+    const result=await c.query("INSERT INTO rpm_office_entries(kind,client_id,data) VALUES('job',$1,$2) RETURNING id",[clientId,job]);
+    await c.query('COMMIT');return response({id:result.rows[0].id,clientId});
+   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+  }catch(e){return response({error:(e as {code?:string})?.code==='23503'?'Klient nie istnieje':'Nie udało się zapisać szybkiego zlecenia'},503)}
+ }
  let kind:string,id:number|null,clientId:number|null,data:ReturnType<typeof clean>|undefined,action:string;
  try{
   if(!body||typeof body!=='object')throw Error('Nieprawidłowe dane');
