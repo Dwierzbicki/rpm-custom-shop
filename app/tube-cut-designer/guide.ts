@@ -93,6 +93,29 @@ export function mergeAssembly(p:GuideParams,wall=2){
  const centralGap=p.fullMerge?0:Math.max(0,(p.outletPlane??20)*Math.tan(a)-rad/Math.cos(a));
  return {pieces,centralGap,wall};
 }
+/** Steel tube after cutting, in its own axis coordinates, for all jig modes. */
+export function cutRunner(p:GuideParams,wall=2){
+ if(!Number.isFinite(wall)||wall<.5||wall>8||wall>=p.diameter/2)throw Error("PARAMETERS");
+ const jig=createGuide(p),N=360,r=p.diameter/2,a=p.angle*Math.PI/180;
+ const cut=(radius:number,t:number)=>{
+  if(p.mode==="merge")return mergeProfile({...p,diameter:2*radius},t);
+  if(p.mode==="miter")return -radius*Math.cos(t)*Math.cos(a)/Math.sin(a);
+  const y=p.offset+radius*Math.sin(t);
+  return (Math.sqrt(Math.max(0,(p.main/2)**2-y*y))-radius*Math.cos(t)*Math.cos(a))/Math.sin(a);
+ };
+ const outer=Array.from({length:N},(_,i)=>cut(r,i*Math.PI*2/N)),inner=Array.from({length:N},(_,i)=>cut(r-wall,i*Math.PI*2/N));
+ const start=Math.min(...outer,...inner),end=Math.max(...outer,...inner)+Math.max(p.diameter,25);
+ const vertices:V[]=[],triangles:V[]=[];
+ for(let ring=0;ring<4;ring++)for(let i=0;i<N;i++){
+  const t=i*Math.PI*2/N,rad=ring<2?r:r-wall,z=(ring%2?end:ring<2?outer[i]:inner[i])-start;
+  vertices.push([rad*Math.cos(t),rad*Math.sin(t),z]);
+ }
+ for(let i=0;i<N;i++){
+  const j=(i+1)%N,ob=i,pb=j,ot=N+i,pt=N+j,ib=2*N+i,jb=2*N+j,it=3*N+i,jt=3*N+j;
+  triangles.push([ob,pb,ot],[pb,pt,ot],[ib,it,jb],[jb,it,jt],[ib,jb,ob],[jb,pb,ob],[it,ot,jt],[jt,ot,pt]);
+ }
+ return {vertices,triangles,cutDepth:jig.depth,length:end-start,wall};
+}
 export function guideStl(m:GuideMesh):ArrayBuffer{
  const buf=new ArrayBuffer(84+m.triangles.length*50),dv=new DataView(buf);
  const title=new TextEncoder().encode("RPM CUSTOM - marking jig - millimetres");new Uint8Array(buf).set(title);
