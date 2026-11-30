@@ -45,7 +45,10 @@ test('build tier is a preliminary result of submitted preferences, not a require
  const view=readFileSync(new URL('../app/components/storefront/PowerGuidesView.tsx',import.meta.url),'utf8');
  assert.ok(!wizard.includes('onTier'));
  assert.ok(view.includes('setGuideTier(proposeBuildTier(profile))'));
- assert.ok(view.includes('complete&&profile&&<PowerBuildTier'));
+ assert.ok(view.includes("const hasResult=complete&&!!profile&&['budget','recommended','premium'].includes(guideTier)"));
+ assert.ok(view.includes('hasResult&&profile&&<section'));
+ assert.ok(view.includes('tier={guideTier} profile={profile}'));
+ assert.ok(view.includes('applied?.key===configurationKey?applied.profile:null'));
  assert.ok(view.includes("onDraftChange={()=>{setApplied(null);setGuideTier('')}}"));
 });
 
