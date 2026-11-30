@@ -54,3 +54,5 @@
 .office .clientActions button{width:32px;height:32px;min-height:32px;padding:6px}
 @media(max-width:1050px){.office .clientActions button{width:auto;min-width:32px}}
 @media(max-width:600px){.office .searchControl{flex:1 1 100%;height:44px}.office .clientActions button{width:36px;height:36px;min-height:36px}.office .filters>select{height:44px}}
+
+.icloudBar{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--office-panel);border:1px solid var(--office-border);border-radius:8px;margin-bottom:16px}.icloudBar>svg{color:var(--rpm-color-accent-hover);flex:none}.icloudBar>div{flex:1;min-width:0;display:grid;gap:3px}.icloudBar strong{font-size:13px}.icloudBar small{font-size:11px}.icloudBar button{font-size:12px;flex-shrink:0}@media(max-width:600px){.icloudBar{gap:8px;padding:10px}.icloudBar>svg{display:none}.icloudBar button{padding:7px;min-height:36px}}
