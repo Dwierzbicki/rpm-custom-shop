@@ -36,3 +36,20 @@
 @media(max-width:600px){.activityRow{grid-template-columns:30px minmax(0,1fr);gap:9px;padding:11px}.activityIcon{width:30px;height:30px}.activityMeta{grid-column:2;justify-content:space-between}.priceHead{display:none}.priceRow{grid-template-columns:minmax(0,1fr) 34px;gap:7px;padding:12px}.priceRow>div:first-child{grid-column:1/-1}.priceRow>.subtleTag{grid-column:1/-1}.priceValue strong{font-size:14px}.office .miniCalendar .day{height:36px;min-height:34px}.miniCalendar .calendarControls button{min-height:32px}.calendarPanel>.heading>button{font-size:11px}}
 
 @media(max-width:1050px){.clientRow [data-label],.jobRow [data-label]{display:grid;align-content:start;justify-items:start;gap:4px}.clientRow [data-label]::before,.jobRow [data-label]::before{content:attr(data-label);font-size:10px;font-weight:650;letter-spacing:.025em;color:var(--rpm-color-muted)}.clientRow .clientVehicle{grid-template-columns:16px minmax(0,1fr);align-items:center}.clientVehicle::before{grid-column:1/-1}.clientRow .clientHistory{display:flex;flex-wrap:wrap;justify-content:flex-start}.clientHistory::before{flex-basis:100%}.jobCell .status{margin-top:0}}
+
+/* Isolate the search widget from generic back-office label/input rules. */
+.office .searchControl{display:flex;flex-direction:row;align-items:center;gap:9px;flex:0 1 400px;max-width:100%;min-width:0;height:40px;padding:0 11px;background:var(--office-field);border:1px solid var(--office-border);border-radius:7px;color:var(--rpm-color-muted)}
+.office .searchControl>svg{flex:0 0 17px}
+.office .searchControl>input[type=search]{flex:1 1 0;width:0;min-width:0;max-width:none;min-height:0;height:100%;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;outline:none;font-size:13px;font-weight:400;color:var(--rpm-color-text);appearance:none}
+.office .searchControl>input[type=search]:focus,.office .searchControl>input[type=search]:focus-visible{border:0;outline:none;box-shadow:none}
+.office .searchControl>input::-webkit-search-cancel-button{appearance:none}
+.office .searchControl:focus-within{border-color:var(--rpm-color-accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--rpm-color-accent) 15%,transparent)}
+.office .searchControl>.searchClear{background:transparent;border:0;min-height:26px;width:26px;padding:3px;flex:none;color:var(--rpm-color-muted)}
+.office .filters>select,.office .filters>button{height:40px;min-height:40px;margin:0}
+.office .clientContact .profileLink{display:inline-flex;align-items:center;gap:6px;color:var(--rpm-color-accent-hover);font-size:12px;line-height:1.4;text-decoration:none}
+.office .clientContact .profileLink:hover{text-decoration:underline}
+.office .profileText{overflow-wrap:anywhere;white-space:normal}
+.office .clientRow,.office .jobRow{min-height:66px}
+.office .clientActions button{width:32px;height:32px;min-height:32px;padding:6px}
+@media(max-width:1050px){.office .clientActions button{width:auto;min-width:32px}}
+@media(max-width:600px){.office .searchControl{flex:1 1 100%;height:44px}.office .clientActions button{width:36px;height:36px;min-height:36px}.office .filters>select{height:44px}}
