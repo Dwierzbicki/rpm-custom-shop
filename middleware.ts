@@ -9,6 +9,8 @@ async function sign(value:string,secret:string){
 export async function middleware(request:NextRequest){
  const path=request.nextUrl.pathname;
  if(isPublicSocialArtwork(path,request.method))return NextResponse.next();
+ // Only non-sensitive PWA metadata and artwork are publicly accessible.
+ if((request.method==='GET'||request.method==='HEAD')&&['/rpm-office.webmanifest','/rpm-office-sw.js','/office-assets/icon/180','/office-assets/icon/192','/office-assets/icon/512'].includes(path))return NextResponse.next();
  const username=process.env.ADMIN_USERNAME,password=process.env.ADMIN_PASSWORD;
  if(process.env.SITE_LOCK_ENABLED==='1'&&!isRoadAssistance(path)&&path!=='/site-access'){
   const gateUser=process.env.SITE_LOCK_USERNAME??username,gatePassword=process.env.SITE_LOCK_PASSWORD??password,gateSecret=process.env.ADMIN_SESSION_SECRET;
@@ -35,12 +37,13 @@ export async function middleware(request:NextRequest){
   }
  }
  if(path==='/admin/login'||path==='/api/admin/login'){
-  if(authenticated&&path==='/admin/login')return NextResponse.redirect(new URL('/admin/overview',request.url));
+  if(authenticated&&path==='/admin/login')return NextResponse.redirect(new URL(request.nextUrl.searchParams?.get('next')==='/admin/office'?'/admin/office':'/admin/overview',request.url));
   return NextResponse.next();
  }
  if(!authenticated){
   if(path.startsWith('/api/'))return NextResponse.json({error:'Wymagane logowanie administratora'},{status:401});
   const url=new URL('/admin/login',request.url);
+  if(path==='/admin/office')url.searchParams.set('next','/admin/office');
   return NextResponse.redirect(url);
  }
  return NextResponse.next();

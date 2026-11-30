@@ -4,10 +4,10 @@ import ts from 'typescript';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const code=ts.transpileModule(readFileSync(new URL('../app/api/admin/office/route.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-function setup({failJob=false}={}){
- const calls=[];const conn={query:async(sql,params)=>{calls.push({sql,params});if(sql.startsWith('INSERT INTO rpm_office_clients'))return {rows:[{id:21}],rowCount:1};if(sql.startsWith('INSERT INTO rpm_office_entries')){if(failJob)throw Error('test failure');return {rows:[{id:35}],rowCount:1}}return {rows:[],rowCount:0}},release(){}};
- const exports={};vm.runInNewContext(code,{exports,URL,require(name){if(name==='next/server')return {NextResponse:{json:(data,{status})=>({data,status})}};if(name==='../../../lib/db')return {getDbPool:()=>({connect:async()=>conn})};throw Error(name)}});
- return {post:exports.POST,calls};
+function setup({failJob=false,failSync=false}={}){
+ const calls=[],syncs=[];const conn={query:async(sql,params)=>{calls.push({sql,params});if(sql.startsWith('INSERT INTO rpm_office_clients'))return {rows:[{id:21}],rowCount:1};if(sql.startsWith('INSERT INTO rpm_office_entries')){if(failJob)throw Error('test failure');return {rows:[{id:35}],rowCount:1}}return {rows:[],rowCount:0}},release(){}};
+ const exports={};vm.runInNewContext(code,{exports,URL,require(name){if(name==='next/server')return {NextResponse:{json:(data,{status})=>({data,status})}};if(name==='../../../lib/office-icloud')return {syncOfficeCalendar:async()=>{syncs.push(calls.at(-1)?.sql);if(failSync)throw Error('iCloud offline');return {status:'synced',count:1}}};if(name==='../../../lib/db')return {getDbPool:()=>({connect:async()=>conn})};throw Error(name)}});
+ return {post:exports.POST,calls,syncs};
 }
 const req=(body,origin='https://rpmcustom.pl')=>new Request('https://rpmcustom.pl/api/admin/office',{method:'POST',headers:{origin,host:'rpmcustom.pl','content-type':'application/json'},body:JSON.stringify(body)});
 const job={title:'Test job',status:'Nowe zapytanie',price:'3500,50',deposit:'1000',due:'2026-12-18'};
@@ -22,3 +22,5 @@ test('existing client is reused and failed job rolls back new client',async()=>{
 test('invalid input and foreign origins do not write to database',async()=>{
  const {post,calls}=setup();assert.equal((await post(req({action:'quick',client:{name:'Test'},data:{...job,due:'2026-02-31'}}))).status,400);assert.equal((await post(req({action:'quick',client:{name:'Test'},data:job},'https://example.com'))).status,403);assert.equal(calls.length,0);
 });
+
+test('quick job synchronizes only after commit; iCloud failure does not invalidate saved job',async()=>{const a=setup();const r=await a.post(req({action:'quick',clientId:15,data:job}));assert.equal(r.data.calendarSync.status,'synced');assert.deepEqual(a.syncs,['COMMIT']);const b=setup({failSync:true});const failure=await b.post(req({action:'quick',clientId:15,data:job}));assert.equal(failure.status,200);assert.equal(failure.data.id,35);assert.equal(failure.data.calendarSync.status,'error');const c=setup({failJob:true});await c.post(req({action:'quick',clientId:15,data:job}));assert.equal(c.syncs.length,0)});

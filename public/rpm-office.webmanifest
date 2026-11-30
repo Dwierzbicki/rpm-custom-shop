@@ -1,0 +1,26 @@
+{
+  "id": "/admin/office",
+  "name": "RPM OFFICE",
+  "short_name": "RPM OFFICE",
+  "description": "Prywatny organizer warsztatu RPM Custom",
+  "start_url": "/admin/office",
+  "scope": "/admin/",
+  "display": "standalone",
+  "background_color": "#101216",
+  "theme_color": "#101216",
+  "lang": "pl",
+  "icons": [
+    {
+      "src": "/office-assets/icon/192?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/office-assets/icon/512?v=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

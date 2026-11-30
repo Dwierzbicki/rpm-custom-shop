@@ -338,3 +338,6 @@ html:has(.rpm-admin-shell),body:has(.rpm-admin-shell){overflow:hidden}
 .rpm-admin-shell .rpm-link-audit .rpm-quality-history th:last-child{width:180px}
 @media(max-width:1150px){.rpm-admin-shell .rpm-variants .rpm-variant-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.rpm-admin-shell .rpm-variants .rpm-variant-filters{grid-template-columns:minmax(0,1fr)}.rpm-admin-shell .rpm-variants .rpm-variant-family-head{padding:12px}.rpm-admin-shell .rpm-variants .rpm-variant-family-body{padding:14px}.rpm-admin-shell .rpm-variants .rpm-variant-pagination button{min-width:0}}
+
+/* Standalone RPM OFFICE shell: global selectors belong in the global stylesheet. */
+@media(display-mode:standalone){.rpm-admin-office-shell .rpm-admin-nav,.rpm-admin-office-shell .rpm-admin-mobile-bar,.rpm-admin-office-shell .rpm-admin-desktop-bar,.rpm-admin-office-shell .rpm-admin-workspace-tabs,.rpm-admin-office-shell .rpm-admin-detail-tabs{display:none!important}.rpm-admin-office-shell{display:flex!important}.rpm-admin-office-shell .rpm-admin-main{width:100%;margin:0!important;flex:1;min-width:0;padding-top:env(safe-area-inset-top,0px)}}
