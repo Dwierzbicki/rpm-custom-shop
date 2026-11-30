@@ -59,3 +59,5 @@
 - 2026-11-30 | Tube Cut: opcjonalny podgląd złożenia nominalnych dociętych runnerów w symetrycznym układzie (osobne powierzchnie, bez spoin i bez króćca wylotowego). Wykrywa centralną wolną przestrzeń na płaszczyźnie wylotu; nie zmienia eksportu wzornika. W KODZIE.
 
 - 2026-11-30 | Tube Cut: trzy widoki wzornik / pojedyncza docięta rura (merge, saddle, miter) / złożona szyszka (merge), kamery izometryczna, boczna, osiowa od cięcia i od góry; grubość stalowej rury niezależna od wzornika. Wspólna nominalna linia cięcia; podgląd stalowy bez spoin, ukosu, rzazu i przejścia wylotowego. Eksport nadal tylko wzornika. W KODZIE.
+
+- 2026-11-30 | Tube Cut HQ: 1440 segmentów obwodu (0.25°), 11520 trójkątów wzornika, bez interpolowania papierowego szablonu. Wspólna funkcja nominalnego cięcia rury i wzornika. Podgląd rozdziela normalne ścian i krawędzi bez ingerencji w siatkę eksportową. Generowanie złożenia tylko w aktywnym widoku. W KODZIE.

@@ -143,3 +143,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-11-30 | Build a75d512: testy matematyczne przeszły, webpack FAIL przez nadmiarowy nawias JSX. Poprawka oraz test parsowania TSX. TUBE-ASSEMBLY: zgodność nominalnego profilu wzornika i pozycji powierzchni runnerów, ostrzeżenie o centralnej wolnej przestrzeni. Test fizyczny i RWD: NOT RUN.
 
 - 2026-11-30 | TUBE-CUT-VIEW: test zgodności profilu pojedynczej rury ze wzornikiem dla 3 trybów, grubość, skończoność i topologia. Kamery i przełączniki wymagają testu RWD w przeglądarce; NOT RUN.
+
+- 2026-11-30 | TUBE-HQ: 1440 segmentów, zgodność nominalnego profilu, promieni, normalnych STL, szczelności i eksportów. Błąd cięciwy obwodu dla maks. promienia 84 mm <0.001 mm; nie oznacza tolerancji wykonania ani błędu całej linii cięcia. RWD/druk NOT RUN.

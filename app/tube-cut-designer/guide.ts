@@ -1,8 +1,19 @@
 import {calculateCut} from "./model";
+/** Quarter-degree circumferential sampling, shared by jig, STL, 3MF and steel preview. */
+export const GUIDE_SEGMENTS=1440;
+const TAU=2*Math.PI;
+const thetaAt=(i:number)=>i*TAU/GUIDE_SEGMENTS;
 export type GuideParams={mode:"merge"|"saddle"|"miter";diameter:number;main:number;angle:number;count:number;offset:number;clearance:number;thickness:number;grip:number;outletPlane?:number;fullMerge?:boolean};
 export const DEFAULT_GUIDE:GuideParams={mode:"merge",diameter:42.4,main:60.3,angle:20,count:6,offset:0,clearance:.4,thickness:3,grip:15,outletPlane:90,fullMerge:false};
 type V=[number,number,number];
 export type GuideMesh={vertices:V[];triangles:V[];height:number;outer:number;inner:number;depth:number;volume:number;profile:number[]};
+export function nominalCut(p:GuideParams,radius:number,t:number){
+ if(p.mode==="merge")return mergeProfile({...p,diameter:2*radius},t);
+ const a=p.angle*Math.PI/180;
+ if(p.mode==="miter")return -radius*Math.cos(t)*Math.cos(a)/Math.sin(a);
+ const y=p.offset+radius*Math.sin(t);
+ return (Math.sqrt(Math.max(0,(p.main/2)**2-y*y))-radius*Math.cos(t)*Math.cos(a))/Math.sin(a);
+}
 export function mergeCut(diameter:number,count:number,angle:number,theta:number){
  const a=angle*Math.PI/180,r=diameter/2;
  // Runner axis (sin(a),0,cos(a)), local radial basis (cos(a),0,-sin(a)), (0,1,0).
@@ -24,12 +35,12 @@ export function mergeProfile(p:GuideParams,theta:number){
 /** Fraction of nominal circumference controlled by the merge planes. */
 export function mergeCoverage(p:GuideParams){
  if(p.fullMerge)return 1;
- return Array.from({length:360},(_,i)=>i*Math.PI/180).filter(t=>mergeCut(p.diameter,p.count,p.angle,t)>=mergeProfile(p,t)-1e-7).length/360;
+ return Array.from({length:GUIDE_SEGMENTS},(_,i)=>thetaAt(i)).filter(t=>mergeCut(p.diameter,p.count,p.angle,t)>=mergeProfile(p,t)-1e-7).length/GUIDE_SEGMENTS;
 }
 /** Find a flat outlet plane giving a target jig height. Never substitute a plain miter for a merge. */
 export function compactOutlet(p:GuideParams,target:number):number|null{
  if(p.mode!=="merge"||!Number.isFinite(target)||target<=p.grip||![p.diameter,p.angle,p.grip].every(Number.isFinite)||p.diameter<15||p.diameter>150||p.angle<5||p.angle>45||p.grip<8||p.grip>50||![2,3,4,5,6,8].includes(p.count))return null;
- const h=(z:number)=>{const a=Array.from({length:360},(_,i)=>mergeProfile({...p,fullMerge:false,outletPlane:z},i*Math.PI/180));return p.grip+Math.max(...a)-Math.min(...a);};
+ const h=(z:number)=>{const a=Array.from({length:GUIDE_SEGMENTS},(_,i)=>mergeProfile({...p,fullMerge:false,outletPlane:z},thetaAt(i)));return p.grip+Math.max(...a)-Math.min(...a);};
  let prev=0;
  for(let z=0;z<=200;z++){
    if(h(z)<=target){
@@ -48,9 +59,9 @@ export function createGuide(p:GuideParams):GuideMesh{
  if(p.mode==="merge"&&(![2,3,4,5,6,8].includes(p.count)||p.angle<5||p.angle>45||!Number.isFinite(p.outletPlane??20)||(p.outletPlane??20)<0||(p.outletPlane??20)>200))throw Error("PARAMETERS");
  if(p.mode!=="merge"&&(!["saddle","miter"].includes(p.mode)||p.angle<15||p.angle>90))throw Error("PARAMETERS");
  if(p.mode==="merge"&&!p.fullMerge&&mergeCoverage(p)<.05)throw Error("OUTLET_ONLY");
- const N=360,inner=(p.diameter+p.clearance)/2,outer=inner+p.thickness;
- const cut=p.mode==="merge"?null:calculateCut({mode:p.mode,main:p.main,branch:p.diameter,angle:p.angle,offset:p.mode==="miter"?0:p.offset,allowance:0,wall:1});
- const raw=Array.from({length:N},(_,i)=>cut?cut.points[i*2].s:mergeProfile(p,i*2*Math.PI/N));
+ const N=GUIDE_SEGMENTS,inner=(p.diameter+p.clearance)/2,outer=inner+p.thickness;
+ if(p.mode!=="merge")calculateCut({mode:p.mode,main:p.main,branch:p.diameter,angle:p.angle,offset:p.mode==="miter"?0:p.offset,allowance:0,wall:1});
+ const raw=Array.from({length:N},(_,i)=>nominalCut(p,p.diameter/2,thetaAt(i)));
  const max=Math.max(...raw),min=Math.min(...raw),profile=raw.map(v=>p.grip+max-v);
  const vertices:V[]=[],triangles:V[]=[];
  for(let ring=0;ring<4;ring++)for(let i=0;i<N;i++){const t=i*2*Math.PI/N,r=ring<2?inner:outer,z=ring%2?profile[i]:0;vertices.push([r*Math.cos(t),r*Math.sin(t),z]);}
@@ -62,6 +73,8 @@ export function createGuide(p:GuideParams):GuideMesh{
  const edge=(a:number,b:number)=>{const k=Math.min(a,b)+":"+Math.max(a,b);edges.set(k,(edges.get(k)??0)+(a<b?5:3));};
  for(const [a,b,c] of triangles){
   const A=vertices[a],B=vertices[b],C=vertices[c];
+  const u=B.map((v,j)=>v-A[j]),v=C.map((v,j)=>v-A[j]);
+  if(!A.every(Number.isFinite)||!B.every(Number.isFinite)||!C.every(Number.isFinite)||Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])<1e-9)throw Error("MESH");
   volume+=(A[0]*(B[1]*C[2]-B[2]*C[1])+A[1]*(B[2]*C[0]-B[0]*C[2])+A[2]*(B[0]*C[1]-B[1]*C[0]))/6;
   edge(a,b);edge(b,c);edge(c,a);
  }
@@ -72,7 +85,7 @@ export function createGuide(p:GuideParams):GuideMesh{
 export function mergeAssembly(p:GuideParams,wall=2){
  if(p.mode!=="merge"||!Number.isFinite(wall)||wall<=0||wall>=p.diameter/2)throw Error("PARAMETERS");
  createGuide(p);
- const a=p.angle*Math.PI/180,N=360,rad=p.diameter/2;
+ const a=p.angle*Math.PI/180,N=GUIDE_SEGMENTS,rad=p.diameter/2;
  const outer=Array.from({length:N},(_,i)=>mergeProfile(p,i*Math.PI*2/N));
  const inner=Array.from({length:N},(_,i)=>mergeProfile({...p,diameter:p.diameter-2*wall},i*Math.PI*2/N));
  const end=Math.max(...outer,...inner)+Math.max(p.diameter,25);
@@ -96,13 +109,8 @@ export function mergeAssembly(p:GuideParams,wall=2){
 /** Steel tube after cutting, in its own axis coordinates, for all jig modes. */
 export function cutRunner(p:GuideParams,wall=2){
  if(!Number.isFinite(wall)||wall<.5||wall>8||wall>=p.diameter/2)throw Error("PARAMETERS");
- const jig=createGuide(p),N=360,r=p.diameter/2,a=p.angle*Math.PI/180;
- const cut=(radius:number,t:number)=>{
-  if(p.mode==="merge")return mergeProfile({...p,diameter:2*radius},t);
-  if(p.mode==="miter")return -radius*Math.cos(t)*Math.cos(a)/Math.sin(a);
-  const y=p.offset+radius*Math.sin(t);
-  return (Math.sqrt(Math.max(0,(p.main/2)**2-y*y))-radius*Math.cos(t)*Math.cos(a))/Math.sin(a);
- };
+ const jig=createGuide(p),N=GUIDE_SEGMENTS,r=p.diameter/2;
+ const cut=(radius:number,t:number)=>nominalCut(p,radius,t);
  const outer=Array.from({length:N},(_,i)=>cut(r,i*Math.PI*2/N)),inner=Array.from({length:N},(_,i)=>cut(r-wall,i*Math.PI*2/N));
  const start=Math.min(...outer,...inner),end=Math.max(...outer,...inner)+Math.max(p.diameter,25);
  const vertices:V[]=[],triangles:V[]=[];
