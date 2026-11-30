@@ -75,6 +75,47 @@ const parameterHints: Record<NumericKey, string> = {
   deckClearance: "Tłok niżej względem płaszczyzny bloku zwiększa objętość w GMP.",
 };
 
+// Illustrative DOHC timing in crankshaft degrees, not engine-specific cam data.
+// 0° firing TDC, 360° overlap TDC. Camshafts rotate once per 720° cycle.
+function valveLiftFraction(angle: number, opens: number, closes: number) {
+  const phase = ((angle % 720) + 720) % 720;
+  if (phase <= opens || phase >= closes) return 0;
+  return Math.sin(Math.PI * (phase - opens) / (closes - opens)) ** 2;
+}
+
+function ValveAssembly({ x, y, tilt, angle, peak, lift, maxLift, radius, color }: {
+  x: number; y: number; tilt: number; angle: number; peak: number;
+  lift: number; maxLift: number; radius: number; color: string;
+}) {
+  const springTop = -52 + lift, springBottom = -17;
+  const coil = Array.from({length: 17}, (_, i) =>
+    (i === 0 ? "M" : "L") + (i % 2 === 0 ? -7 : 7) + " " + (springTop + i * (springBottom - springTop) / 16)).join(" ");
+  const camY = -81, base = 13, nose = base + maxLift;
+  return <g transform={`translate(${x} ${y}) rotate(${tilt})`}>
+    {/* Guide, spring seat and cam pocket are stationary. */}
+    <rect x="-18" y="-105" width="36" height="51" rx="13" fill="#101b25" stroke="#607789" strokeWidth="1.1"/>
+    <path d="M-11 -56H11V-16H-11Z" fill="#111d28" stroke="#53697c" strokeWidth=".8"/>
+    <rect x="-4.5" y="-27" width="9" height="14" rx="1" fill="#596b78" stroke="#b3c3cf" strokeWidth=".8"/>
+    <path d="M-10 -17H10" stroke="#b6c6d2" strokeWidth="2"/>
+    <path d={`M${-radius-2} -2 L${-radius+2} 1 M${radius+2} -2 L${radius-2} 1`} stroke="#d6b890" strokeWidth="2.3" fill="none"/>
+    <path d={coil} fill="none" stroke="#b7c8d6" strokeWidth="2" strokeLinejoin="round"/>
+    {/* Valve, retainer and direct bucket move together along the stem. */}
+    <g transform={`translate(0 ${lift})`}>
+      <path d={`M-2 -59H2V-8 Q2 -4 ${radius} -2 L${radius} 2 H${-radius} V-2 Q-2 -4 -2 -8Z`}
+        fill="#8397a7" stroke={lift > .1 ? color : "#d5e0e8"} strokeWidth="1.15"/>
+      <rect x="-9" y="-54" width="18" height="3" rx="1" fill="#c1d0da" stroke="#1b2b38" strokeWidth=".8"/>
+      <rect x="-10" y="-68" width="20" height="9" rx="2" fill="#596f80" stroke="#c1d0da" strokeWidth="1"/>
+    </g>
+    <g transform={`translate(0 ${camY}) rotate(${(angle-peak)/2})`}>
+      <path d={`M0 ${-base} C${base} ${-base} ${base+4} 0 ${base*.72} ${nose*.65} Q0 ${nose*1.35} ${-base*.72} ${nose*.65} C${-base-4} 0 ${-base} ${-base} 0 ${-base}Z`}
+        fill="#657e90" stroke="#d5e0e8" strokeWidth="1.3"/>
+      <path d={`M0 0V${nose-3}`} stroke={color} strokeWidth="1.6" strokeDasharray="3 2"/>
+      <circle r="6.5" fill="#172635" stroke="#b7c9d7" strokeWidth="1.2"/>
+      <circle r="2" fill={color}/>
+    </g>
+  </g>;
+}
+
 function EngineBlueprint({ p, angle, showGas, technical, active }: {
   p: EngineParams; angle: number; showGas: boolean; technical: boolean; active: NumericKey | null;
 }) {
@@ -101,6 +142,21 @@ function EngineBlueprint({ p, angle, showGas, technical, active }: {
   const crownDepth = Math.max(-18, Math.min(18, p.pistonCc * 1000 / (Math.PI * p.bore ** 2 / 4 * .56) * scale));
   const crownPath = `M ${left+1} ${crown} H ${x-half*.72} Q ${x} ${crown+2*crownDepth} ${x+half*.72} ${crown} H ${right-1}`;
   const chamberPath = `M ${left} ${gasketTop} Q ${left+half*.15} ${roof} ${x} ${roof} Q ${right-half*.15} ${roof} ${right} ${gasketTop}`;
+  // Valve faces sit on the tangent of the illustrated chamber roof.
+  const t = .65;
+  const seatOffset = half * ((1-t)**2 + 1.7*(1-t)*t);
+  const seatY = roof + chamberDepth * (1-t)**2;
+  const tilt = Math.atan2(2*chamberDepth*(1-t), 2*half*(.15*(1-t)+.85*t)) * 180/Math.PI;
+  const tiltRad = tilt*Math.PI/180;
+  const camOffset = seatOffset + 81*Math.sin(tiltRad);
+  const camY = seatY - 81*Math.cos(tiltRad);
+  const headLeft = Math.min(left-34, x-camOffset-29);
+  const headRight = Math.max(right+34, x+camOffset+29);
+  const headTop = Math.min(-43, camY-33);
+  const maxLift = 9 * scale;
+  const intakeLift = maxLift * valveLiftFraction(angle,350,580);
+  const exhaustLift = maxLift * valveLiftFraction(angle,140,370);
+  const valveRadius = Math.min(16, Math.max(6,half*.24));
   const gasPath = `${chamberPath} H ${x+gh} V ${deck} H ${right} V ${crown} H ${right-1} H ${x+half*.72} Q ${x} ${crown+2*crownDepth} ${x-half*.72} ${crown} H ${left} V ${deck} H ${x-gh} V ${gasketTop} Z`;
   const accent = (key: NumericKey) => active === key ? "#ff6079" : "#91a9be";
   const label = (key: NumericKey) => ({ fill: accent(key), fontWeight: active === key ? 800 : 500 });
@@ -113,19 +169,19 @@ function EngineBlueprint({ p, angle, showGas, technical, active }: {
       <text x={tx} y={ty+7} stroke="none" fontSize="12" fill="#e1e9f1">{value}</text>
     </g>;
   };
-  return <svg viewBox="0 0 520 545" role="img" aria-label="Animowany techniczny przekrój jednego cylindra z tłokiem i korbowodem"
-    style={{ display:"block", width:"100%", height:"clamp(265px, 48svh, 530px)", fontFamily:"Arial, Helvetica, sans-serif", fontVariantNumeric:"tabular-nums" }}>
+  return <svg viewBox="0 -105 520 650" role="img" aria-label="Animowany techniczny przekrój jednego cylindra z głowicą DOHC, zaworami, tłokiem i korbowodem"
+    style={{ display:"block", width:"100%", height:"clamp(285px, 52svh, 580px)", fontFamily:"Arial, Helvetica, sans-serif", fontVariantNumeric:"tabular-nums" }}>
     <defs>
       <pattern id={uid+"grid"} width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#223140" strokeWidth=".6"/></pattern>
       <pattern id={uid+"hatch"} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><rect width="7" height="7" fill="#1e2b37"/><path d="M0 0V7" stroke="#425668" strokeWidth="1.2"/></pattern>
       <pattern id={uid+"gasket"} width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#b68e59"/><path d="M0 0L4 4" stroke="#e9c995" strokeWidth=".7"/></pattern>
     </defs>
-    <rect width="520" height="545" fill="#0c141e"/>
-    <rect width="520" height="545" fill={`url(#${uid}grid)`}/>
-    <g fill="#647b91" fontSize="9" letterSpacing="1.4"><text x="16" y="20">PRZEKRÓJ A–A / 01</text><text x="504" y="20" textAnchor="end">SCHEMAT KINEMATYCZNY</text></g>
-    <path d={`M${x} 30 V${crankY+r+24}`} stroke="#64788b" strokeWidth=".75" strokeDasharray="9 3 2 3"/>
+    <rect y="-105" width="520" height="650" fill="#0c141e"/>
+    <rect y="-105" width="520" height="650" fill={`url(#${uid}grid)`}/>
+    <g fill="#647b91" fontSize="9" letterSpacing="1.4"><text x="16" y="-89">PRZEKRÓJ A–A / 01</text><text x="504" y="-89" textAnchor="end">SCHEMAT KINEMATYCZNY</text></g>
+    <path d={`M${x} -77 V${crankY+r+24}`} stroke="#64788b" strokeWidth=".75" strokeDasharray="9 3 2 3"/>
     <g fill={`url(#${uid}hatch)`} stroke="#a9bac9" strokeWidth="1.3">
-      <path d={`M${left-30} 38 H${right+30} V${gasketTop} H${right} Q ${right-half*.15} ${roof} ${x} ${roof} Q ${left+half*.15} ${roof} ${left} ${gasketTop} H${left-30} Z`}/>
+      <path d={`M${headLeft} ${headTop+16} L${headLeft+14} ${headTop} H${headRight-14} L${headRight} ${headTop+16} V${gasketTop-18} L${right+30} ${gasketTop-9} V${gasketTop} H${right} Q ${right-half*.15} ${roof} ${x} ${roof} Q ${left+half*.15} ${roof} ${left} ${gasketTop} H${left-30} V${gasketTop-9} L${headLeft} ${gasketTop-18} Z`}/>
       <path d={`M${left-23} ${deck} H${left} V${bdc+skirt+9} H${left-11} V${bdc+skirt+21} H${left-23} Z`}/>
       <path d={`M${right+23} ${deck} H${right} V${bdc+skirt+9} H${right+11} V${bdc+skirt+21} H${right+23} Z`}/>
     </g>
@@ -134,6 +190,40 @@ function EngineBlueprint({ p, angle, showGas, technical, active }: {
       <rect x={x+gh} y={gasketTop} width={Math.max(right+30,x+gh+10)-(x+gh)} height={p.gasketThickness*scale}/>
     </g>
     {showGas && <path d={gasPath} fill="#d49b4d" fillOpacity=".20" stroke="#d7a862" strokeWidth=".8"/>}
+    {/* Cross-section of one intake and one exhaust valve (other pair out of plane). */}
+    {([-1,1] as const).map(side => {
+      const sx = x + side*seatOffset;
+      const portX = side < 0 ? headLeft : headRight;
+      const portY = seatY - 25;
+      const endX = sx + side*9*Math.sin(tiltRad);
+      const endY = seatY - 9*Math.cos(tiltRad);
+      const port = `M${portX} ${portY} C${portX-side*24} ${portY-5} ${endX+side*24} ${endY-8} ${endX} ${endY}`;
+      const color = side < 0 ? "#65b9e8" : "#ee9864";
+      return <g key={side}>
+        <path d={port} fill="none" stroke="#8fa3b5" strokeWidth={valveRadius*1.55+2}/>
+        <path d={port} fill="none" stroke="#101c27" strokeWidth={valveRadius*1.55}/>
+        <path d={port} fill="none" stroke={color} strokeWidth="1" strokeDasharray="4 4" opacity=".8"/>
+      </g>;
+    })}
+    {/* Central spark plug: ceramic insulator, hex body and electrodes. */}
+    <g stroke="#c4d2dd" strokeWidth="1">
+      <path d={`M${x-6} ${roof-62} H${x+6} V${roof-24} H${x-6} Z`} fill="#e1e4dc"/>
+      {[32,40,48,56].map(n=><path key={n} d={`M${x-7} ${roof-n} H${x+7}`} stroke="#6b8394" strokeWidth="1.5"/>)}
+      <path d={`M${x-9} ${roof-24} H${x+9} V${roof-14} H${x+5} V${roof+1} H${x-5} V${roof-14} H${x-9} Z`} fill="#677e90"/>
+      <path d={`M${x} ${roof+1} V${roof+5} M${x+4} ${roof+1} V${roof+7} H${x}`} stroke="#f1d8a1" strokeWidth="1.6" fill="none"/>
+    </g>
+    <ValveAssembly x={x-seatOffset} y={seatY} tilt={-tilt} angle={angle} peak={465} lift={intakeLift} maxLift={maxLift} radius={valveRadius} color="#65b9e8"/>
+    <ValveAssembly x={x+seatOffset} y={seatY} tilt={tilt} angle={angle} peak={255} lift={exhaustLift} maxLift={maxLift} radius={valveRadius} color="#ee9864"/>
+    <g fontSize="10" fontWeight="700">
+      <text x="15" y="-64" fill="#65b9e8">SSĄCY</text>
+      <text x="15" y="-49" fill="#d3e1ec">{intakeLift>.05 ? format(intakeLift/scale,1)+" mm" : "ZAMKNIĘTY"}</text>
+      <path d={`M15 -43 H95 L${x-camOffset} ${camY}`} fill="none" stroke="#65b9e8" strokeWidth=".8"/>
+      <text x="505" y="-64" textAnchor="end" fill="#ee9864">WYDECHOWY</text>
+      <text x="505" y="-49" textAnchor="end" fill="#d3e1ec">{exhaustLift>.05 ? format(exhaustLift/scale,1)+" mm" : "ZAMKNIĘTY"}</text>
+      <path d={`M505 -43 H425 L${x+camOffset} ${camY}`} fill="none" stroke="#ee9864" strokeWidth=".8"/>
+      <text x={x} y="-64" textAnchor="middle" fill="#9eb3c5" fontSize="9" letterSpacing=".8">DOHC · WAŁ/WAŁEK 2:1</text>
+      <text x={x} y="-50" textAnchor="middle" fill="#d1dce5">{format(angle/2,0)}° WAŁKI</text>
+    </g>
     <path d={`M${left-9} ${tdc} H${right+35} M${left-9} ${bdc} H${right+35}`} stroke="#8ba1b4" strokeWidth=".8" strokeDasharray="6 4" fill="none"/>
     <circle cx={x} cy={crankY} r={r} fill="none" stroke="#506779" strokeDasharray="4 4"/>
     <g transform={`rotate(${angle} ${x} ${crankY})`}>
@@ -284,7 +374,7 @@ export default function CrCalculatorPage() {
           <div className={styles.assetInfo}>
             <strong>{active ? parameterNames[active] : "Geometria silnika"}</strong>
             <p>{active ? parameterHints[active] : "Zmień dowolny parametr, aby wyróżnić jego wpływ na przekrój i wynik CR."}</p>
-            <p>Kontur komory, denko i wysokość sworznia są poglądowe; kalkulator nie sprawdza kolizji mechanicznych ani luzu zaworowego.</p>
+            <p>Głowica DOHC: w płaszczyźnie przekroju widoczny jeden zawór ssący i jeden wydechowy. Wałki obracają się z połową prędkości wału. Wznios i fazy rozrządu są przykładowe (nie są danymi seryjnego silnika). Geometria nie służy do sprawdzania kolizji ani luzów.</p>
             {(params.gasketBore<params.bore || params.gasketThickness+params.deckClearance<=0) && <p className={styles.assetError}>Uwaga: sprawdź średnicę uszczelki oraz luz tłok–głowica. Obliczony CR nie potwierdza poprawności montażu.</p>}
           </div>
         </section>
@@ -339,7 +429,7 @@ export default function CrCalculatorPage() {
 
       <footer className={styles.foot}>
         <div><strong>RPM CUSTOM // ENGINEERING TOOLS</strong><p>CR = (pojemność skokowa jednego cylindra + objętość nad tłokiem w GMP) / objętość nad tłokiem w GMP.</p></div>
-        <p>Przekrój 2D korzysta z tych samych parametrów i kinematyki co kalkulator. Kształt komory oraz denka jest poglądowy i nie zastępuje pomiarów ani dokumentacji technicznej.</p>
+        <p>Przekrój 2D korzysta z tych samych parametrów i kinematyki co kalkulator. Kształt komory, denka i rozrząd są poglądowe i nie zastępują pomiarów ani dokumentacji technicznej.</p>
       </footer>
     </div>
   </main>;
