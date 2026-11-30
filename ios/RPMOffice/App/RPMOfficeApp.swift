@@ -22,6 +22,7 @@ struct OfficeWebView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.userContentController.add(context.coordinator, name: "rpmOfficeActivity")
+        config.userContentController.addUserScript(WKUserScript(source: "document.documentElement.dataset.rpmNative = \"1\";", injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
@@ -64,6 +65,31 @@ struct OfficeWebView: UIViewRepresentable {
             return nil
         }
 
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            if let path = webView.url?.path, ["/admin/login", "/site-access"].contains(path) {
+                Task { @MainActor in
+                    for activity in Activity<OfficeActivity>.activities {
+                        await activity.end(nil, dismissalPolicy: .immediate)
+                    }
+                }
+            }
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+            guard trusted(frame.request.url), let controller = presenter() else { completionHandler(); return }
+            let alert = UIAlertController(title: "RPM OFFICE", message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+            controller.present(alert, animated: true)
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+            guard trusted(frame.request.url), let controller = presenter() else { completionHandler(false); return }
+            let alert = UIAlertController(title: "RPM OFFICE", message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Anuluj", style: .cancel) { _ in completionHandler(false) })
+            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
+            controller.present(alert, animated: true)
+        }
+
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.name == "rpmOfficeActivity", message.frameInfo.isMainFrame,
                   trusted(message.frameInfo.request.url),
@@ -102,10 +128,15 @@ struct OfficeWebView: UIViewRepresentable {
             }
         }
 
-        @MainActor private func alert(_ title: String, _ text: String) {
+        @MainActor private func presenter() -> UIViewController? {
             let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            guard var controller = scenes.flatMap({ $0.windows }).first(where: { $0.isKeyWindow })?.rootViewController else { return }
+            guard var controller = scenes.flatMap({ $0.windows }).first(where: { $0.isKeyWindow })?.rootViewController else { return nil }
             while let next = controller.presentedViewController { controller = next }
+            return controller
+        }
+
+        @MainActor private func alert(_ title: String, _ text: String) {
+            guard let controller = presenter() else { return }
             let alert = UIAlertController(title: title, message: text, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "OK", style: .default))
             controller.present(alert, animated: true)
