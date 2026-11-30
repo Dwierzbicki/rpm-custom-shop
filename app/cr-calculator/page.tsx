@@ -136,7 +136,7 @@ function AdvancedGeometry({p,a,setA,apply}:{p:EngineParams;a:AdvancedSettings;se
       {input("blockCut","Zebranie bloku [mm]")}{input("headCut","Zebranie głowicy [mm]")}{input("chamberArea","Efektywne pole przekroju komory [mm²]")}
       <div className={styles.measurementRow}><span>CR po obróbce</span><strong>{canMill?format(m.ratio):"—"} :1</strong></div>
       <div className={styles.measurementRow}><span>Deck po obróbce</span><strong>{canMill?format(milled.deckClearance,3):"—"} mm</strong></div>
-      <button type="button" className={styles.applyButton} disabled={!canMill} onClick={()=>{setA({...a,linked:false,blockCut:"0",headCut:"0"});apply(milled);}}>Zastosuj szacunek</button>
+      <button type="button" className={styles.applyButton} disabled={!canMill} onClick={()=>{setA({...a,linked:false,blockHeight:b>0?String(Math.round((b-blockCut)*1000)/1000):"",blockCut:"0",headCut:"0"});apply(milled);}}>Zastosuj szacunek</button>
       <small>Szacunek liniowy: zmiana objętości głowicy = pole komory × zebranie / 1000. Pole zmienia się z głębokością; zmierz komorę po obróbce. Nie używaj pola cylindra zamiast pola komory bez uzasadnienia.</small>
     </div></div></details>
     <details className={styles.measurementHelp}><summary>Dynamiczny stopień sprężania (DCR)</summary><div className={styles.measurementBody}><div className={styles.measurementCalc}>
@@ -649,7 +649,9 @@ export default function CrCalculatorPage() {
                 <a href="https://www.jepistons.com/je-auto-blog/how-to-calculate-engine-compression-ratio-and-displacement/" target="_blank" rel="noopener noreferrer" style={{textDecoration:"underline"}}>Poradnik techniczny JE Pistons ↗</a>
               </div>
             </details>
-            {!calc.valid && <div className={styles.warning}>Nieprawidłowa geometria. Sprawdź długość korbowodu i całkowitą objętość komory.</div>}
+            {!calc.valid && <div className={styles.warning}>Nieprawidłowa geometria. Sprawdź zakresy wymiarów i całkowitą objętość komory.</div>}
+            {params.gasketBore<params.bore&&<div className={styles.warning}>Otwór uszczelki mniejszy od cylindra. Zweryfikuj dopasowanie.</div>}
+            {nominalSquish(params)<=0&&<div className={styles.warning}>Nominalny squish ≤ 0 mm. Ryzyko kontaktu tłoka z głowicą.</div>}
           </section>
 
           <section className={styles.panel}>
@@ -661,12 +663,12 @@ export default function CrCalculatorPage() {
             <p>Podaj wymagany stopień sprężania. Obliczymy potrzebną objętość denka tłoka, przy pozostałych parametrach bez zmian.</p>
             <div className={styles.targetForm}>
               <label>DOCELOWY CR
-                <input type="number" min="2" max="25" step="0.1" value={target}
-                  onChange={e => { const n = e.currentTarget.valueAsNumber; if (Number.isFinite(n)) setTarget(Math.max(2, Math.min(25, n))); }} />
+                <ExactNumber value={target} min={2} max={25} onChange={setTarget}/>
               </label>
               <div className={styles.targetResult}><small>WYMAGANE DENKO TŁOKA</small><strong>{format(targetPistonCc)} <span>cm³</span></strong></div>
             </div>
-            <button type="button" className={styles.applyButton} onClick={applyTarget}>Zastosuj do projektu ↗</button>
+            <button type="button" className={styles.applyButton} disabled={!Number.isFinite(targetPistonCc)||targetPistonCc< -30||targetPistonCc>40} onClick={applyTarget}>Zastosuj do projektu ↗</button>
+            {Number.isFinite(targetPistonCc)&&(targetPistonCc< -30||targetPistonCc>40)&&<p className={styles.warning}>Wymagane denko jest poza zakresem (−30 do +40 cm³).</p>}
             <p className={styles.helper}>Ujemny wynik oznacza kopułę. Rzeczywisty CR wymaga pomiaru głowicy, tłoka, uszczelki i wysokości tłoka w GMP.</p>
           </section>
           <AdvancedGeometry p={params} a={advanced} setA={setAdvanced} apply={applyGeometry}/>
