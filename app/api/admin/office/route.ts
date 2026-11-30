@@ -1,7 +1,9 @@
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../../lib/db';
+import {syncOfficeCalendar} from '../../../lib/office-icloud';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
+export const maxDuration=60;
 const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
 const response=(data:unknown,status=200)=>NextResponse.json(data,{status,headers});
 const statuses=['Nowe zapytanie','Do wyceny','Oczekuje na decyzję','Oczekuje na zaliczkę','Zaplanowane','W trakcie','Oczekuje na części','Gotowe do odbioru','Zakończone','Anulowane'];
@@ -49,6 +51,12 @@ function clean(kind:string,d:Record<string,unknown>){
  if(kind==='price')return {title:required(d.title),category:str(d.category,100),price:amount(d.price),unit:str(d.unit,80),notes:str(d.notes)};
  throw Error('Nieprawidłowy rodzaj wpisu');
 }
+// Synchronize only after the database write is committed. A CalDAV failure must
+// never turn a successfully saved CRM entry into a failed save.
+async function syncAfterWrite(kind:string){
+ if(kind!=='job'&&kind!=='note'&&kind!=='contact')return undefined;
+ try{return await syncOfficeCalendar({waitForLock:true})}catch{return {status:'error',count:0}}
+}
 export async function GET(){try{await init();const db=getDbPool();const [clients,entries]=await Promise.all([db.query('SELECT * FROM rpm_office_clients ORDER BY updated_at DESC,id DESC'),db.query('SELECT * FROM rpm_office_entries ORDER BY updated_at DESC,id DESC')]);return response({clients:clients.rows,entries:entries.rows})}catch{return response({error:'Nie udało się odczytać RPM OFFICE'},503)}}
 export async function POST(request:Request){
  const origin=request.headers.get('origin'),host=request.headers.get('host');
@@ -64,13 +72,15 @@ export async function POST(request:Request){
    else {if(!body.client||typeof body.client!=='object'||Array.isArray(body.client))throw Error('Uzupełnij klienta');client=clean('client',body.client)}
   }catch(e){return response({error:e instanceof Error?e.message:'Nieprawidłowe dane'},400)}
   try{
-   await init();const c=await getDbPool().connect();
+   await init();const c=await getDbPool().connect();let savedId:number;
    try{
     await c.query('BEGIN');
     if(clientId===null){const result=await c.query('INSERT INTO rpm_office_clients(data) VALUES($1) RETURNING id',[client]);clientId=result.rows[0].id}
     const result=await c.query("INSERT INTO rpm_office_entries(kind,client_id,data) VALUES('job',$1,$2) RETURNING id",[clientId,job]);
-    await c.query('COMMIT');return response({id:result.rows[0].id,clientId});
+    await c.query('COMMIT');savedId=result.rows[0].id;
    }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+   const calendarSync=await syncAfterWrite('job');
+   return response({id:savedId,clientId,calendarSync});
   }catch(e){return response({error:(e as {code?:string})?.code==='23503'?'Klient nie istnieje':'Nie udało się zapisać szybkiego zlecenia'},503)}
  }
  let kind:string,id:number|null,clientId:number|null,data:ReturnType<typeof clean>|undefined,action:string;
@@ -95,6 +105,7 @@ export async function POST(request:Request){
    else result=await db.query('UPDATE rpm_office_entries SET client_id=$1,data=$2,updated_at=now() WHERE id=$3 AND kind=$4 RETURNING id',[clientId,data,id,kind]);
   }
   if(!result.rowCount)return response({error:'Nie znaleziono wpisu'},404);
-  return response({id:result.rows[0].id});
+  const calendarSync=await syncAfterWrite(kind);
+  return response({id:result.rows[0].id,calendarSync});
  }catch(e){if((e as {code?:string})?.code==='23503')return response({error:'Klient nie istnieje lub ma powiązane zlecenia albo kontakty. Najpierw usuń powiązania.'},409);return response({error:'Nie udało się zapisać zmiany'},503)}
 }
