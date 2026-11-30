@@ -14,3 +14,12 @@ export function cleanVoiceDraft(value:unknown,raw:string):VoiceDraft{
  return {kind,title:text(v.title,200)||base.title,notes:text(v.notes,5000)||base.notes,client:text(v.client,200),vehicle:text(v.vehicle,300),price:/^\d{1,8}(\.\d{1,2})?$/.test(price)?price:'',due:date(v.due),dueTime:time(v.dueTime),followup:date(v.followup),followupTime:time(v.followupTime),questions:Array.isArray(v.questions)?v.questions.filter(q=>typeof q==='string').slice(0,6).map(q=>text(q,200)).filter(Boolean):[]};
 }
 export function warsawReference(now=new Date()){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now)}
+
+/** Keep the original dictated text, even when AI paraphrases or omits details. */
+export function voiceNotesForSave(draft:VoiceDraft,raw:string){
+ const original=raw.trim().slice(0,4000);
+ const summary=[draft.kind==='contact'&&draft.client?'Klient: '+draft.client:'',draft.notes.trim()].filter(Boolean).join('\n');
+ if(summary===original)return original;
+ const suffix='\n\nOryginalna wypowiedź:\n'+original;
+ return summary.slice(0,Math.max(0,5000-suffix.length))+suffix;
+}
