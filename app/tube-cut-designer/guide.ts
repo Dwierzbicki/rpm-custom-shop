@@ -40,7 +40,9 @@ export function mergeCoverage(p:GuideParams){
 /** Find a flat outlet plane giving a target jig height. Never substitute a plain miter for a merge. */
 export function compactOutlet(p:GuideParams,target:number):number|null{
  if(p.mode!=="merge"||!Number.isFinite(target)||target<=p.grip||![p.diameter,p.angle,p.grip].every(Number.isFinite)||p.diameter<15||p.diameter>150||p.angle<5||p.angle>45||p.grip<8||p.grip>50||![2,3,4,5,6,8].includes(p.count))return null;
- const h=(z:number)=>{const a=Array.from({length:GUIDE_SEGMENTS},(_,i)=>mergeProfile({...p,fullMerge:false,outletPlane:z},thetaAt(i)));return p.grip+Math.max(...a)-Math.min(...a);};
+ const a=p.angle*Math.PI/180,c=Math.cos(a),r=p.diameter/2;
+ const samples=Array.from({length:GUIDE_SEGMENTS},(_,i)=>{const t=thetaAt(i);return [mergeCut(p.diameter,p.count,p.angle,t),r*Math.sin(a)*Math.cos(t)] as const;});
+ const h=(z:number)=>{let lo=Infinity,hi=-Infinity;for(const [w,x] of samples){const v=Math.max(w,(z+x)/c);lo=Math.min(lo,v);hi=Math.max(hi,v);}return p.grip+hi-lo;};
  let prev=0;
  for(let z=0;z<=200;z++){
    if(h(z)<=target){
@@ -53,6 +55,20 @@ export function compactOutlet(p:GuideParams,target:number):number|null{
    prev=z;
  }
  return null;
+}
+/** Refit only after an explicit configuration change or when the old outlet is no longer usable.
+ * Invalid numeric inputs are left untouched for normal validation. A manual outlet edit
+ * does not call this helper; it must never be silently changed while being typed.
+ */
+export function reconcileMergeOutlet(p:GuideParams,target:number,refit=false):GuideParams{
+ if(p.mode!=="merge"||p.fullMerge||![p.diameter,p.angle,p.grip].every(Number.isFinite)||p.diameter<15||p.diameter>150||p.angle<5||p.angle>45||p.grip<8||p.grip>50||![2,3,4,5,6,8].includes(p.count))return p;
+ const z=p.outletPlane??20,valid=Number.isFinite(z)&&z>=0&&z<=200&&mergeCoverage(p)>=.05;
+ if(valid&&!refit)return p;
+ const fitted=compactOutlet(p,target);
+ if(fitted!==null)return {...p,outletPlane:fitted};
+ if(valid)return p;
+ // Preserve a real merge even if the requested compact height is impossible.
+ return {...p,outletPlane:0};
 }
 export function createGuide(p:GuideParams):GuideMesh{
  if(![p.diameter,p.main,p.angle,p.count,p.offset,p.clearance,p.thickness,p.grip].every(Number.isFinite)||p.diameter<15||p.diameter>150||p.clearance<0||p.clearance>2||p.thickness<1.5||p.thickness>8||p.grip<8||p.grip>50)throw Error("PARAMETERS");
