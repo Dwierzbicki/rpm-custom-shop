@@ -8,7 +8,7 @@ export default function QuickJob({clients,statuses,sources,onClose,onSaved}:{cli
  const [mode,setMode]=useState<'new'|'existing'>(clients.length?'existing':'new'),[clientId,setClientId]=useState(''),[search,setSearch]=useState(''),[client,setClient]=useState<Data>({}),[job,setJob]=useState<Data>({status:statuses[0]}),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const lock=useRef(false);
  const alarms=[['0','W momencie wydarzenia'],['15','15 min wcześniej'],['60','Godzinę wcześniej'],['1440','Dzień wcześniej'],['none','Bez alertu']];
- const preset=(days:number)=>{const date=new Date();date.setDate(date.getDate()+days);return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit'}).format(date)};
+ const preset=(days:number)=>{const local=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const date=new Date(local+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+days);return date.toISOString().slice(0,10)};
  const change=(key:string,value:string)=>setJob(old=>({...old,[key]:value}));
  const changeClient=(key:string,value:string)=>setClient(old=>({...old,[key]:value}));
  const found=clients.filter(c=>c.id===Number(clientId)||Object.values(c.data).join(' ').toLocaleLowerCase('pl').includes(search.toLocaleLowerCase('pl')));
