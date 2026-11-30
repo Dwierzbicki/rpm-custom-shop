@@ -8,6 +8,7 @@ import {
   pistonTravel, type EngineParams, type EnginePresetId,
 } from "./model";
 import styles from "./cr-calculator.module.css";
+import { POWER_ENGINES } from "../lib/storefront-config";
 
 type NumericKey = keyof EngineParams;
 type ConfigField = { key: NumericKey; title: string; min: number; max: number; step: number; unit: string; hint?: string };
@@ -435,10 +436,22 @@ export default function CrCalculatorPage() {
         <aside className={styles.inputColumn} aria-label="Wybór silnika i geometria bloku">
           <section className={styles.panel}>
             <div className={styles.panelTitle}><span className={styles.number}>01</span><h2>Wybierz silnik</h2></div>
-            <div className={styles.presetGrid}>
-              {(Object.keys(PRESETS) as EnginePresetId[]).map(id => <button key={id} type="button" className={preset === id ? styles.presetActive : styles.preset} onClick={() => selectPreset(id)} aria-pressed={preset === id}>{PRESETS[id].label}</button>)}
+            <div style={{display:"grid",gap:12}}>
+              {POWER_ENGINES.map(group => <div key={group.id}>
+                <div style={{fontSize:11,fontWeight:800,letterSpacing:".06em",color:"#a6b8ca",marginBottom:7}}>{group.make} · {group.name}</div>
+                <div className={styles.presetGrid}>
+                  {group.versions.map(version => {
+                    const id = (version.id === "m54b30" ? "m54" : version.id) as EnginePresetId;
+                    return <button key={id} type="button" className={preset === id ? styles.presetActive : styles.preset} onClick={() => selectPreset(id)} aria-pressed={preset === id}>{version.name}</button>;
+                  })}
+                </div>
+              </div>)}
+              <div className={styles.presetGrid} style={{gridTemplateColumns:"1fr"}}>
+                <button type="button" className={preset === "custom" ? styles.presetActive : styles.preset} onClick={() => selectPreset("custom")} aria-pressed={preset === "custom"}>Własny silnik</button>
+              </div>
             </div>
-            <p className={styles.helper}>Przekrój przedstawia jeden cylinder. Pole „Liczba cylindrów” wpływa na pojemność obliczeniową całego silnika. Presety są przykładowe — przed budową zmierz elementy.</p>
+            {PRESETS[preset].note && <p className={styles.helper}>{PRESETS[preset].note}</p>}
+            <p className={styles.helper}>Przekrój przedstawia jeden cylinder. Pole „Liczba cylindrów” wpływa na pojemność obliczeniową całego silnika. Presety są orientacyjne: objętości komory i denka, uszczelka oraz deck mogą być wartościami modelowymi, a nie danymi pomiarowymi. Przed budową wprowadź własne pomiary.</p>
           </section>
           <section className={styles.panel}>
             <div className={styles.panelTitle}><span className={styles.number}>02</span><h2>Blok i mechanizm</h2></div>
