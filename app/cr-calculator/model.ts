@@ -128,3 +128,27 @@ export function dynamicCompression(p:EngineParams, ivcAbdc:number) {
 export function milledParams(p:EngineParams, blockCut:number, headCut:number, chamberArea:number):EngineParams {
   return {...p,deckClearance:p.deckClearance-blockCut,chamber:p.chamber-headCut*chamberArea/1000};
 }
+
+
+// Ideal centered slider-crank, constant crank speed, no pin offset.
+// Positive travel, velocity and acceleration point from TDC toward BDC.
+// Lengths in mm at the interface, SI internally. Mass in grams.
+export function pistonKinematics(p: Pick<EngineParams,"stroke"|"rodLength">, angleDeg:number, rpm:number, massGrams:number=NaN) {
+  const valid=Number.isFinite(p.stroke)&&p.stroke>0&&Number.isFinite(p.rodLength)&&p.rodLength>p.stroke/2&&Number.isFinite(angleDeg)&&Number.isFinite(rpm)&&rpm>=0;
+  if(!valid)return {travel:NaN,velocity:NaN,acceleration:NaN,rodAngle:NaN,inertiaForce:NaN};
+  const r=p.stroke/2000,L=p.rodLength/1000,theta=angleDeg*Math.PI/180,omega=rpm*2*Math.PI/60;
+  const s=Math.sin(theta),c=Math.cos(theta),q=Math.sqrt(L*L-r*r*s*s);
+  const velocity=(r*s+r*r*s*c/q)*omega;
+  const acceleration=(r*c+r*r*(c*c-s*s)/q+r**4*s*s*c*c/q**3)*omega**2;
+  return {travel:1000*(r*(1-c)+L-q),velocity,acceleration,rodAngle:Math.asin(r*s/L)*180/Math.PI,
+    inertiaForce:Number.isFinite(massGrams)&&massGrams>=0?-(massGrams/1000)*acceleration:NaN};
+}
+
+export function kinematicSummary(p:Pick<EngineParams,"stroke"|"rodLength">, rpm:number, massGrams:number=NaN) {
+  const samples=Array.from({length:721},(_,i)=>({angle:i/2,...pistonKinematics(p,i/2,rpm,massGrams)}));
+  const peak=(key:"velocity"|"acceleration"|"rodAngle"|"inertiaForce")=>samples.reduce((a,b)=>Math.abs(b[key])>Math.abs(a[key])?b:a);
+  const v=peak("velocity"),a=peak("acceleration"),r=peak("rodAngle"),f=peak("inertiaForce");
+  return {samples,meanSpeed:2*p.stroke/1000*rpm/60,rodRatio:p.rodLength/p.stroke,
+    peakSpeed:Math.abs(v.velocity),peakSpeedAngle:v.angle,peakAcceleration:Math.abs(a.acceleration),peakAccelerationAngle:a.angle,
+    maxRodAngle:Math.abs(r.rodAngle),peakInertia:Math.abs(f.inertiaForce),tdc:pistonKinematics(p,0,rpm,massGrams),bdc:pistonKinematics(p,180,rpm,massGrams)};
+}
