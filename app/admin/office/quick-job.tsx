@@ -4,8 +4,9 @@ import {Check,ArrowLeft} from 'lucide-react';
 import styles from './office.module.css';
 type Data=Record<string,string>;
 type Client={id:number;data:Data};
-export default function QuickJob({clients,statuses,sources,onClose,onSaved}:{clients:Client[];statuses:string[];sources:string[];onClose:()=>void;onSaved:(result?:{status:string;count:number})=>void|Promise<void>}){
- const [mode,setMode]=useState<'new'|'existing'>(clients.length?'existing':'new'),[clientId,setClientId]=useState(''),[search,setSearch]=useState(''),[client,setClient]=useState<Data>({}),[job,setJob]=useState<Data>({status:statuses[0]}),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+export type QuickJobSeed={client?:Data;clientId?:number;job:Data};
+export default function QuickJob({clients,statuses,sources,onClose,onSaved,seed}:{clients:Client[];statuses:string[];sources:string[];seed?:QuickJobSeed;onClose:()=>void;onSaved:(result?:{status:string;count:number})=>void|Promise<void>}){
+ const [mode,setMode]=useState<'new'|'existing'>(seed?seed.clientId?'existing':'new':clients.length?'existing':'new'),[clientId,setClientId]=useState(seed?.clientId?String(seed.clientId):''),[search,setSearch]=useState(''),[client,setClient]=useState<Data>(seed?.client||{}),[job,setJob]=useState<Data>({status:statuses[0],...seed?.job}),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const lock=useRef(false);
  const alarms=[['0','W momencie wydarzenia'],['15','15 min wcześniej'],['60','Godzinę wcześniej'],['1440','Dzień wcześniej'],['none','Bez alertu']];
  const preset=(days:number)=>{const local=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const date=new Date(local+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+days);return date.toISOString().slice(0,10)};
