@@ -1,6 +1,6 @@
 'use client';
 import {useState,useRef,useEffect} from 'react';
-import {ArrowLeft,Wallet,CalendarDays,Mic,NotebookPen,CheckCircle2,Phone,MessageSquare,Pencil,Clock3,Check,Car,Mail,Camera,Package,Copy,ListChecks} from 'lucide-react';
+import {ArrowLeft,Wallet,CalendarDays,Mic,NotebookPen,CheckCircle2,Phone,MessageSquare,Pencil,Clock3,Check,Car,Mail,Camera,Package,Copy,ListChecks,Pin,PinOff} from 'lucide-react';
 import styles from './office.module.css';
 import {getTemplate,readSpec,readChecks} from '../../lib/office-production';
 import JobResources,{type ResourceView} from './job-resources';
@@ -8,10 +8,13 @@ type Data=Record<string,string>;
 type Job={id:number;data:Data;client_id?:number};
 export type JobOperation='payment'|'deadline'|'note';
 type Props={job:Job;client?:{id:number;data:Data};statuses:string[];busy:boolean;error:string;initialNote?:string;initialResource?:ResourceView|null;onClose:()=>void;onEdit:()=>void;onVoice:()=>void;onContact:()=>void;onMove:(id:number,status:string)=>Promise<boolean>;onPatch:(job:Job,operation:JobOperation,data:Data)=>Promise<boolean>};
+function nativeActivity(){return (window as Window & {webkit?:{messageHandlers?:{rpmOfficeActivity?:{postMessage:(data:Record<string,string>)=>void}}}}).webkit?.messageHandlers?.rpmOfficeActivity}
 const money=(n:number)=>n.toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
 function safeContact(raw:string){try{const u=new URL(raw);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u.href:''}catch{return ''}}
 export default function JobActions({job,client,statuses,busy,error,initialNote,initialResource,onClose,onEdit,onVoice,onContact,onMove,onPatch}:Props){
  const [action,setAction]=useState<JobOperation|'status'|null>(initialNote?'note':null),[received,setReceived]=useState(''),[due,setDue]=useState(''),[dueTime,setDueTime]=useState('09:00'),[dueAlarm,setDueAlarm]=useState('15'),[notes,setNotes]=useState(initialNote||''),[next,setNext]=useState(job.data.status),[pending,setPending]=useState(false),[resources,setResources]=useState<ResourceView|null>(initialResource||null);
+ const [native,setNative]=useState(false);
+ useEffect(()=>{setNative(!!nativeActivity())},[]);
  const [copied,setCopied]=useState(false),[copyError,setCopyError]=useState(false);
  const actionForm=useRef<HTMLFormElement>(null);
  useEffect(()=>{if(action)actionForm.current?.scrollIntoView({block:'nearest',behavior:'smooth'})},[action]);
@@ -32,6 +35,7 @@ export default function JobActions({job,client,statuses,busy,error,initialNote,i
  <div className={styles.jobActionMetrics}><div><small>Wartość</small><strong>{d.price?money(price):'Do wyceny'}</strong></div><div><small>Wpłacono</small><strong>{money(paid)}</strong></div><div><small>Do wpłaty</small><strong>{d.price?money(balance):'—'}</strong></div></div>
  <div className={styles.jobActionDate}><CalendarDays size={17}/><span>Termin: {d.due?d.due+' · '+(d.dueTime||'09:00'):'Nie ustalono'}</span>{d.followup&&d.followupDone!=='1'&&<small>Kontakt: {d.followup} · {d.followupTime||'09:00'}</small>}</div>
  {template&&<div className={styles.templateSummary}><strong>{template.label}</strong><small>Checklista: {checks.length}/{template.checks.length}</small><div className={styles.templateProgress}><span style={{width:100*checks.length/template.checks.length+'%'}}/></div>{Object.entries(spec).map(([k,v])=><div key={k}><small>{k}</small><span>{v}</span></div>)}<button type="button" disabled={working} onClick={()=>{if(!action||window.confirm('Odrzucić niezapisane zmiany?'))onEdit()}}><ListChecks size={17}/> Specyfikacja i checklista</button></div>}
+ {native&&<div className={styles.actions}><button type="button" disabled={working||closed} onClick={()=>nativeActivity()?.postMessage({action:'pin',status:d.status,due:d.due||''})}><Pin size={18}/> Przypnij na wyspie</button><button type="button" disabled={working} onClick={()=>nativeActivity()?.postMessage({action:'end'})}><PinOff size={18}/> Zdejmij z wyspy</button></div>}
  <div className={styles.jobActionGrid}>
  <button type="button" disabled={working} onClick={()=>openResources('photo')}><Camera size={23}/><span>Zdjęcia</span></button>
  <button type="button" disabled={working} onClick={()=>openResources('material')}><Package size={23}/><span>Materiały</span></button>
