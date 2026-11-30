@@ -91,27 +91,28 @@ export function yAxes(p:YParams):V[]{const a=rad(p.angle);return [[Math.sin(a),0
 const dot=(a:V,b:V)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const sub=(a:V,b:V):V=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
 const normal=(d:V):V=>[d[2],0,-d[0]];
-export function yCut(p:YParams,k:number,r:number,t:number){
- const axes=yAxes(p),d=axes[k],n=normal(d);
+function jointCut(axes:V[],k:number,r:number,t:number){
+ const d=axes[k],n=normal(d);
  // Exact equal-OD cylinder bisector planes. Each tube is retained in its axis Voronoi sector.
  return Math.max(...axes.filter((_,i)=>i!==k).map(e=>{const v=sub(d,e);return -r*Math.cos(t)*dot(v,n)/dot(v,d);}));
 }
+export function yCut(p:YParams,k:number,r:number,t:number){return jointCut(yAxes(p),k,r,t);}
 function yCheck(p:YParams){
  validate(Object.values(p));if(p.diameter<15||p.diameter>150||p.angle<15||p.angle>75||p.wall<.5||p.wall>8||p.wall>=p.diameter/2||p.clearance<0||p.clearance>2||p.thickness<1.5||p.thickness>8||p.grip<8||p.grip>40)throw Error("PARAMETERS");
 }
-function yJig(p:YParams,k:number){
+function jointJig(p:YParams,k:number,axes:V[]){
  const r=p.diameter/2,inner=r+p.clearance/2,outer=inner+p.thickness,N=Y_N;
- const raw=Array.from({length:N},(_,i)=>yCut(p,k,r,i*2*Math.PI/N)),max=Math.max(...raw),min=Math.min(...raw);
+ const raw=Array.from({length:N},(_,i)=>jointCut(axes,k,r,i*2*Math.PI/N)),max=Math.max(...raw),min=Math.min(...raw);
  const vertices:V[]=[],triangles:V[]=[];
  for(let ring=0;ring<4;ring++)for(let i=0;i<N;i++){const t=i*2*Math.PI/N,rr=ring<2?inner:outer;vertices.push([rr*Math.cos(t),rr*Math.sin(t),ring%2?p.grip+max-raw[i]:0]);}
  for(let i=0;i<N;i++){const j=(i+1)%N,ib=i,jb=j,it=N+i,jt=N+j,ob=2*N+i,pb=2*N+j,ot=3*N+i,pt=3*N+j;triangles.push([ob,pb,ot],[pb,pt,ot],[ib,it,jb],[jb,it,jt],[ib,jb,ob],[jb,pb,ob],[it,ot,jt],[jt,ot,pt]);}
  return {...checkPart({vertices,triangles}),cutDepth:max-min,inner:2*inner,profile:raw.map(v=>p.grip+max-v)};
 }
-export function yParts(p:YParams){yCheck(p);return {branch:yJig(p,0),outlet:yJig(p,2),included:2*p.angle};}
-export function yPreview(p:YParams,only?:number){
- yCheck(p);const axes=yAxes(p),r=p.diameter/2,N=Y_N;
+export function yParts(p:YParams){yCheck(p);return {branch:jointJig(p,0,yAxes(p)),outlet:jointJig(p,2,yAxes(p)),included:2*p.angle};}
+function jointPreview(p:YParams,axes:V[],only?:number){
+ const r=p.diameter/2,N=Y_N;
  return axes.map((d,k)=>{
-  const n=normal(d),outer=Array.from({length:N},(_,i)=>yCut(p,k,r,i*2*Math.PI/N)),inner=Array.from({length:N},(_,i)=>yCut(p,k,r-p.wall,i*2*Math.PI/N)),end=Math.max(...outer,...inner)+Math.max(30,p.diameter);
+  const n=normal(d),outer=Array.from({length:N},(_,i)=>jointCut(axes,k,r,i*2*Math.PI/N)),inner=Array.from({length:N},(_,i)=>jointCut(axes,k,r-p.wall,i*2*Math.PI/N)),end=Math.max(...outer,...inner)+Math.max(30,p.diameter);
   const vertices:V[]=[],triangles:V[]=[];
   for(let ring=0;ring<4;ring++)for(let i=0;i<N;i++){
    const t=i*2*Math.PI/N,rr=ring<2?r:r-p.wall,s=ring%2?end:(ring<2?outer[i]:inner[i]),x=rr*Math.cos(t),y=rr*Math.sin(t);
@@ -121,3 +122,25 @@ export function yPreview(p:YParams,only?:number){
   return {vertices,triangles};
  }).filter((_,k)=>only===undefined||k===only);
 }
+
+export function yPreview(p:YParams,only?:number){yCheck(p);return jointPreview(p,yAxes(p),only);}
+/** Equal-OD coplanar X: four half-tubes partitioned by exact angular bisectors. */
+export const X_DEFAULT={...Y_DEFAULT,angle:40,diameter:63.5};
+export type XParams=typeof X_DEFAULT;
+export function xAxes(p:XParams):V[]{
+ const a=rad(p.angle/2),x=Math.sin(a),z=Math.cos(a);
+ return [[x,0,z],[-x,0,z],[-x,0,-z],[x,0,-z]];
+}
+function xCheck(p:XParams){
+ validate(Object.values(p));
+ if(p.angle<15||p.angle>90)throw Error("PARAMETERS");
+ yCheck({...p,angle:Math.min(p.angle,75)});
+}
+export function xCut(p:XParams,k:number,r:number,t:number){return jointCut(xAxes(p),k,r,t);}
+export function xParts(p:XParams){
+ xCheck(p);const axes=xAxes(p),jig=jointJig(p,0,axes);
+ // Arms 0 and 2 have identical local profiles; 1 and 3 use a 180 degree clocking.
+ const depth=jig.cutDepth,minimumStock=p.grip+depth;
+ return {jig,depth,minimumStock,acute:p.angle,obtuse:180-p.angle};
+}
+export function xPreview(p:XParams,only?:number){xCheck(p);return jointPreview(p,xAxes(p),only);}
