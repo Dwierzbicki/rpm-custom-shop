@@ -124,7 +124,7 @@ export function cutRunner(p:GuideParams,wall=2){
  }
  return {vertices,triangles,cutDepth:jig.depth,length:end-start,wall};
 }
-export function guideStl(m:GuideMesh):ArrayBuffer{
+export function guideStl(m:Pick<GuideMesh,"vertices"|"triangles">):ArrayBuffer{
  const buf=new ArrayBuffer(84+m.triangles.length*50),dv=new DataView(buf);
  const title=new TextEncoder().encode("RPM CUSTOM - marking jig - millimetres");new Uint8Array(buf).set(title);
  dv.setUint32(80,m.triangles.length,true);
@@ -136,7 +136,7 @@ export function guideStl(m:GuideMesh):ArrayBuffer{
  return buf;
 }
 function crc32(data:Uint8Array){let c=0xffffffff;for(const b of data){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
-export function guide3mf(m:GuideMesh):ArrayBuffer{
+export function guide3mf(m:Pick<GuideMesh,"vertices"|"triangles">):ArrayBuffer{
  const enc=new TextEncoder(),files=[
   ["[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'],
   ["_rels/.rels",'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel" Target="/3D/3dmodel.model"/></Relationships>'],

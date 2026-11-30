@@ -61,3 +61,5 @@
 - 2026-11-30 | Tube Cut: trzy widoki wzornik / pojedyncza docięta rura (merge, saddle, miter) / złożona szyszka (merge), kamery izometryczna, boczna, osiowa od cięcia i od góry; grubość stalowej rury niezależna od wzornika. Wspólna nominalna linia cięcia; podgląd stalowy bez spoin, ukosu, rzazu i przejścia wylotowego. Eksport nadal tylko wzornika. W KODZIE.
 
 - 2026-11-30 | Tube Cut HQ: 1440 segmentów obwodu (0.25°), 11520 trójkątów wzornika, bez interpolowania papierowego szablonu. Wspólna funkcja nominalnego cięcia rury i wzornika. Podgląd rozdziela normalne ścian i krawędzi bez ingerencji w siatkę eksportową. Generowanie złożenia tylko w aktywnym widoku. W KODZIE.
+
+- 2026-11-30 | RPM Fabrication Studio: istniejący /tube-cut-designer pozostaje adresem hubu; dodano Elbow Cut (krótka tuleja i płaski przymiar z nacięciami co 5°/10°) oraz Pie Cut (jednakowe segmenty, jeden wzornik do lustrzanych cięć). Eksport STL/3MF wspólny, powierzchnie podglądu nominalne. Y/X/reducer/mockup/flat merge pozostają do implementacji. W KODZIE.
