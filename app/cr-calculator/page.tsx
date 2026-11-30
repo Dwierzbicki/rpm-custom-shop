@@ -5,7 +5,7 @@ import StandaloneStorefrontHeader from '../components/storefront/StandaloneStore
 import { useEffect, useMemo, useState, useId } from "react";
 import {
   PRESETS, calculateCompression, requiredPistonCc, volumeAtAngle,
-  pistonTravel, type EngineParams, type EnginePresetId,
+  pistonTravel, validEngineParams, geometryDeck, nominalSquish, dynamicCompression, milledParams, type EngineParams, type EnginePresetId,
 } from "./model";
 import styles from "./cr-calculator.module.css";
 import { POWER_ENGINES } from "../lib/storefront-config";
@@ -73,19 +73,86 @@ function MeasurementAssistant({field,params,onChange}:{field:ConfigField;params:
   </details>;
 }
 
+function ExactNumber({value,min,max,integer=false,id,onChange}:{value:number;min:number;max:number;integer?:boolean;id?:string;onChange:(v:number)=>void}) {
+  const [draft,setDraft]=useState(String(value));
+  useEffect(()=>setDraft(String(value)),[value]);
+  const commit=()=>{
+    const parsed=Number(draft.trim().replace(",","."));
+    if(!draft.trim()||!Number.isFinite(parsed)){setDraft(String(value));return;}
+    const v=Math.max(min,Math.min(max,integer?Math.round(parsed):Math.round(parsed*1000)/1000));
+    setDraft(String(v));if(v!==value)onChange(v);
+  };
+  return <input id={id} type="text" inputMode={integer?"numeric":"decimal"} value={draft} onChange={e=>setDraft(e.target.value)}
+    onBlur={commit} onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur();if(e.key==="Escape")setDraft(String(value));}}/>;
+}
+type AdvancedSettings={blockHeight:string;compressionHeight:string;linked:boolean;ivc:string;blockCut:string;headCut:string;chamberArea:string};
+const DEFAULT_ADVANCED:AdvancedSettings={blockHeight:"",compressionHeight:"",linked:false,ivc:"",blockCut:"0",headCut:"0",chamberArea:""};
+const parseDecimal=(v:string)=>v.trim()?Number(v.replace(",",".")):NaN;
+function readProject(raw:unknown) {
+  if(!raw||typeof raw!=="object")throw Error("Nieprawidłowy plik projektu.");
+  const data=raw as Record<string,unknown>;
+  if(![1,2].includes(Number(data.version))||!validEngineParams(data.parameters))throw Error("Nieobsługiwana wersja lub parametry poza zakresem.");
+  const p={...data.parameters};
+  const baseline=validEngineParams(data.baseline)?{...data.baseline}:null;
+  const adv={...DEFAULT_ADVANCED};
+  if(data.advanced&&typeof data.advanced==="object"){
+    const input=data.advanced as Record<string,unknown>;
+    for(const k of ["blockHeight","compressionHeight","ivc","blockCut","headCut","chamberArea"] as const)if(typeof input[k]==="string"&&input[k].length<=32)adv[k]=input[k];
+    adv.linked=input.linked===true;
+  }
+  return {p,baseline,adv};
+}
+function AdvancedGeometry({p,a,setA,apply}:{p:EngineParams;a:AdvancedSettings;setA:(v:AdvancedSettings)=>void;apply:(v:EngineParams)=>void}) {
+  const b=parseDecimal(a.blockHeight),h=parseDecimal(a.compressionHeight);
+  const deck= b>0&&h>0 ? geometryDeck(b,p.stroke,p.rodLength,h):NaN;
+  const geometryOK=Number.isFinite(deck)&&validEngineParams({...p,deckClearance:deck});
+  const ivc=parseDecimal(a.ivc),dcr=dynamicCompression(p,ivc);
+  const blockCut=parseDecimal(a.blockCut),headCut=parseDecimal(a.headCut),area=parseDecimal(a.chamberArea);
+  const millingOK=Number.isFinite(blockCut)&&blockCut>=0&&Number.isFinite(headCut)&&headCut>=0&&(headCut===0||(area>0&&Number.isFinite(area)));
+  const milled=milledParams(p,blockCut,headCut,headCut===0?0:area);
+  const m=calculateCompression(milled);
+  const canMill=millingOK&&m.valid&&(blockCut>0||headCut>0);
+  const input=(key:Exclude<keyof AdvancedSettings,"linked">,label:string)=><label>{label}<input inputMode="decimal" value={a[key]} onChange={e=>setA({...a,[key]:e.target.value})} placeholder="—"/></label>;
+  return <section className={styles.panel}>
+    <div className={styles.panelTitle}><span className={styles.number}>05</span><h2>Geometria zaawansowana</h2></div>
+    <details className={styles.measurementHelp}><summary>Wysokość bloku i tłoka / automatyczny deck</summary>
+      <div className={styles.measurementBody}><div className={styles.measurementCalc}>
+        {input("blockHeight","Wysokość bloku od osi wału [mm]")}
+        {input("compressionHeight","Wysokość kompresyjna tłoka CH [mm]")}
+        <div className={styles.measurementRow}><span>Deck obliczony</span><strong>{format(deck,3)} mm</strong></div>
+        <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" style={{width:16,minHeight:16}} checked={a.linked} disabled={!geometryOK&&!a.linked} onChange={e=>{setA({...a,linked:e.target.checked});if(e.target.checked&&geometryOK)apply({...p,deckClearance:deck});}}/> Automatycznie przeliczaj deck</label>
+        <button type="button" className={styles.applyButton} disabled={!geometryOK} onClick={()=>apply({...p,deckClearance:deck})}>Zastosuj deck</button>
+        {!geometryOK&&<small>Uzupełnij oba wymiary. Dopuszczalny deck: −2 do +4 mm.</small>}
+        <small>Po ręcznej zmianie decku lub wyborze presetu powiązanie jest wyłączane.</small>
+      </div></div>
+    </details>
+    <details className={styles.measurementHelp}><summary>Squish / quench clearance</summary><div className={styles.measurementBody}>
+      <div className={styles.measurementRow}><span>Nominalny odstęp</span><strong>{format(nominalSquish(p),3)} mm</strong></div>
+      <div className={styles.measurementFormula}>Grubość uszczelki + deck clearance</div>
+      <small>Dotyczy płaskich powierzchni. Nie uwzględnia kopuły, kieszeni, kołysania tłoka, rozszerzalności ani rozciągania korbowodu. Sprawdź mechanicznie; brak uniwersalnego bezpiecznego minimum.</small>
+      {nominalSquish(p)<=0&&<div className={styles.warning}>Nominalny odstęp ≤ 0. Ryzyko kontaktu tłoka z głowicą.</div>}
+    </div></details>
+    <details className={styles.measurementHelp}><summary>Planowanie głowicy i bloku</summary><div className={styles.measurementBody}><div className={styles.measurementCalc}>
+      {input("blockCut","Zebranie bloku [mm]")}{input("headCut","Zebranie głowicy [mm]")}{input("chamberArea","Efektywne pole przekroju komory [mm²]")}
+      <div className={styles.measurementRow}><span>CR po obróbce</span><strong>{canMill?format(m.ratio):"—"} :1</strong></div>
+      <div className={styles.measurementRow}><span>Deck po obróbce</span><strong>{canMill?format(milled.deckClearance,3):"—"} mm</strong></div>
+      <button type="button" className={styles.applyButton} disabled={!canMill} onClick={()=>{setA({...a,linked:false,blockCut:"0",headCut:"0"});apply(milled);}}>Zastosuj szacunek</button>
+      <small>Szacunek liniowy: zmiana objętości głowicy = pole komory × zebranie / 1000. Pole zmienia się z głębokością; zmierz komorę po obróbce. Nie używaj pola cylindra zamiast pola komory bez uzasadnienia.</small>
+    </div></div></details>
+    <details className={styles.measurementHelp}><summary>Dynamiczny stopień sprężania (DCR)</summary><div className={styles.measurementBody}><div className={styles.measurementCalc}>
+      {input("ivc","Zamknięcie zaworu ssącego IVC [° po DMP / ABDC]")}
+      <div className={styles.measurementRow}><span>Geometryczny DCR</span><strong>{format(dcr)} :1</strong></div>
+      <small>0–180° wału po DMP. Użyj rzeczywistej fazy zamknięcia zaworu z karty wałka i zaznaczonej metody pomiaru. To model geometryczny, nie ciśnienie sprężania; nie uwzględnia boostu. Nie zmienia poglądowego rozrządu animacji.</small>
+    </div></div></details>
+  </section>;
+}
+
 function Field({ field, value, params, onChange }: { field: ConfigField; value: number; params: EngineParams; onChange: (value: number) => void }) {
   return <div className={styles.field}>
     <div className={styles.fieldHeader}>
       <label htmlFor={"cr-" + field.key}>{field.title}</label>
       <div className={styles.numberWrap}>
-        <input
-          id={"cr-" + field.key} type="number"
-          value={value} min={field.min} max={field.max} step={field.step}
-          onChange={e => {
-            const n = e.currentTarget.valueAsNumber;
-            if (Number.isFinite(n)) onChange(Math.max(field.min, Math.min(field.max, n)));
-          }}
-        />
+        <ExactNumber id={"cr-"+field.key} value={value} min={field.min} max={field.max} integer={field.key==="cylinders"} onChange={onChange}/>
         <span>{field.unit}</span>
       </div>
     </div>
@@ -372,6 +439,28 @@ export default function CrCalculatorPage() {
   const [active, setActive] = useState<NumericKey | null>(null);
   const [target, setTarget] = useState(9);
   const [note, setNote] = useState("");
+  const [advanced,setAdvanced]=useState<AdvancedSettings>({...DEFAULT_ADVANCED});
+  const [baseline,setBaseline]=useState<EngineParams|null>(null);
+  const [loaded,setLoaded]=useState(false);
+  useEffect(()=>{
+    try{const saved=localStorage.getItem("rpm-cr-project-v2");if(saved){const data=readProject(JSON.parse(saved));setParams(data.p);setPreset("custom");setBaseline(data.baseline);setAdvanced(data.adv);}}catch{/* Ignore obsolete/corrupt local data */}
+    setLoaded(true);
+  },[]);
+  useEffect(()=>{
+    if(!loaded)return;
+    try{localStorage.setItem("rpm-cr-project-v2",JSON.stringify({version:2,parameters:params,baseline,advanced}));}catch{/* storage unavailable */}
+  },[loaded,params,baseline,advanced]);
+  useEffect(()=>{
+    if(!advanced.linked)return;
+    const b=parseDecimal(advanced.blockHeight),h=parseDecimal(advanced.compressionHeight);
+    const d=geometryDeck(b,params.stroke,params.rodLength,h);
+    if(b>0&&h>0&&validEngineParams({...params,deckClearance:d})){
+      if(Math.abs(params.deckClearance-d)>1e-8)setParams(p=>({...p,deckClearance:d}));
+    }else{
+      setAdvanced(a=>({...a,linked:false}));setNote("Automatyczny deck wyłączony: geometria poza zakresem.");
+    }
+  },[advanced.linked,advanced.blockHeight,advanced.compressionHeight,params]);
+
   useEffect(() => {
     if (!running) return;
     let frame = 0, previous: number | undefined;
@@ -394,11 +483,13 @@ export default function CrCalculatorPage() {
   const change = (key: NumericKey, value: number) => {
     setPreset("custom");
     setActive(key);
+    if(key==="deckClearance")setAdvanced(a=>({...a,linked:false}));
     setParams(p => ({ ...p, [key]: value }));
     setNote("");
   };
   const selectPreset = (id: EnginePresetId) => {
     setPreset(id);
+    setAdvanced({...DEFAULT_ADVANCED});
     setActive(null);
     setParams({ ...PRESETS[id].params });
     setAngle(0);
@@ -414,7 +505,7 @@ export default function CrCalculatorPage() {
     setNote("Zastosowano obliczoną objętość denka tłoka. Wynik jest geometryczny.");
   };
   const save = () => {
-    const data = { app: "RPM Custom CR Calculator 2D", version: 1, parameters: params, result: { ratio: calc.ratio, swept: calc.swept, clearance: calc.clearance } };
+    const data = { app: "RPM Custom CR Calculator 2D", version: 2, parameters: params, baseline, advanced, result: { ratio: calc.ratio, swept: calc.swept, clearance: calc.clearance } };
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
@@ -423,6 +514,19 @@ export default function CrCalculatorPage() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setNote("Zapisano projekt JSON.");
   };
+  const importProject=async(file:File)=>{
+    try{
+      if(file.size>500000)throw Error("Plik jest zbyt duży.");
+      const data=readProject(JSON.parse(await file.text()));
+      setParams(data.p);setAdvanced(data.adv);setBaseline(data.baseline);setPreset("custom");setRunning(false);setAngle(0);setActive(null);
+      setNote("Wczytano projekt JSON.");
+    }catch(error){setNote(error instanceof Error?error.message:"Nie udało się wczytać projektu.");}
+  };
+  const applyGeometry=(p:EngineParams)=>{
+    if(!validEngineParams(p)||!calculateCompression(p).valid){setNote("Nieprawidłowa geometria.");return;}
+    setParams(p);setPreset("custom");setActive(null);
+  };
+  const baseCalc=baseline?calculateCompression(baseline):null;
   const cycle = angle % 720;
   const phase = cycle < 180 ? "PRACA" : cycle < 360 ? "WYDECH" : cycle < 540 ? "SSANIE" : "SPRĘŻANIE";
   const jump = (value: number) => { setRunning(false); setAngle(value); };
@@ -487,8 +591,9 @@ export default function CrCalculatorPage() {
                 <div className={styles.presetGrid}>
                   {group.versions.map(version => {
                     const id = (version.id === "m54b30" ? "m54" : version.id) as EnginePresetId;
-                    return <button key={id} type="button" className={preset === id ? styles.presetActive : styles.preset} onClick={() => selectPreset(id)} aria-pressed={preset === id}>{version.name}</button>;
+                    return <button key={id} type="button" className={preset === id ? styles.presetActive : styles.preset} onClick={() => selectPreset(id)} aria-pressed={preset === id}>{version.id==="2jz-ge"?"GE non-VVT-i":version.name}</button>;
                   })}
+                  {group.id==="2jz"&&<button type="button" className={preset==="2jz-ge-vvti"?styles.presetActive:styles.preset} onClick={()=>selectPreset("2jz-ge-vvti")} aria-pressed={preset==="2jz-ge-vvti"}>GE VVT-i</button>}
                 </div>
               </div>)}
               <div className={styles.presetGrid} style={{gridTemplateColumns:"1fr"}}>
@@ -502,7 +607,16 @@ export default function CrCalculatorPage() {
             <div className={styles.panelTitle}><span className={styles.number}>02</span><h2>Blok i mechanizm</h2></div>
             {dimensions.map(field => <Field key={field.key} field={field} value={params[field.key]} params={params} onChange={v => change(field.key, v)} />)}
           </section>
-          <button type="button" className={styles.saveButton} onClick={save}><Icon name="download" /> Pobierz konfigurację JSON</button>
+          <section className={styles.panel}>
+            <div className={styles.panelTitle}><h2>Projekt</h2></div>
+            <div className={styles.projectActions}>
+              <button type="button" className={styles.saveButton} onClick={save}><Icon name="download"/> Zapisz JSON</button>
+              <label className={styles.saveButton}>Wczytaj JSON<input type="file" accept=".json,application/json" onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void importProject(file);e.currentTarget.value="";}}/></label>
+              <button type="button" className={styles.saveButton} onClick={()=>{setRunning(false);window.print();}}>Raport / PDF</button>
+              <button type="button" className={styles.saveButton} onClick={()=>{selectPreset("m54");setBaseline(null);setNote("Przywrócono ustawienia domyślne.");}}>Reset projektu</button>
+            </div>
+            <p className={styles.helper}>Ostatni projekt zapisywany lokalnie w tej przeglądarce.</p>
+          </section>
           {note && <div className={styles.notice} role="status">{note}</div>}
         </aside>
 
@@ -555,6 +669,19 @@ export default function CrCalculatorPage() {
             <button type="button" className={styles.applyButton} onClick={applyTarget}>Zastosuj do projektu ↗</button>
             <p className={styles.helper}>Ujemny wynik oznacza kopułę. Rzeczywisty CR wymaga pomiaru głowicy, tłoka, uszczelki i wysokości tłoka w GMP.</p>
           </section>
+          <AdvancedGeometry p={params} a={advanced} setA={setAdvanced} apply={applyGeometry}/>
+          <section className={styles.panel}>
+            <div className={styles.panelTitle}><span className={styles.number}>06</span><h2>Porównanie A/B</h2></div>
+            <button type="button" className={styles.applyButton} onClick={()=>setBaseline({...params})}>Zapisz aktualny setup jako A</button>
+            {baseline&&baseCalc&&<div className={styles.measurementBody}>
+              <div className={styles.measurementRow}><span>Setup A / CR</span><strong>{format(baseCalc.ratio)} :1</strong></div>
+              <div className={styles.measurementRow}><span>Setup B / CR</span><strong>{format(calc.ratio)} :1</strong></div>
+              <div className={styles.measurementRow}><span>Różnica B − A</span><strong>{format(calc.ratio-baseCalc.ratio)}</strong></div>
+              {[...dimensions,...combustion].filter(f=>baseline[f.key]!==params[f.key]).map(f=><div key={f.key} className={styles.measurementRow}><span>{f.title}</span><strong>{format(baseline[f.key])} → {format(params[f.key])} {f.unit}</strong></div>)}
+              <button type="button" className={styles.saveButton} onClick={()=>{setAdvanced({...DEFAULT_ADVANCED});applyGeometry({...baseline});}}>Przywróć A do edycji</button>
+              <button type="button" className={styles.saveButton} onClick={()=>setBaseline(null)}>Wyczyść porównanie</button>
+            </div>}
+          </section>
           <div className={styles.assetInfo}>
             <strong>{active ? parameterNames[active] : "Geometria silnika"}</strong>
             <p>{active ? parameterHints[active] : "Zmień dowolny parametr, aby wyróżnić jego wpływ na przekrój i wynik CR."}</p>
@@ -564,6 +691,17 @@ export default function CrCalculatorPage() {
         </aside>
       </div>
 
+      <section className={styles.printReport}>
+        <div className={styles.printHeader}><img src="/optimized/logo.webp" alt="RPM Custom"/><div><h1>Raport geometrii silnika</h1><p>MotoLab / CR Calculator · konfiguracja poglądowa</p></div></div>
+        <div className={styles.printGrid}><div><h2>CR {format(calc.ratio)} : 1</h2><table><tbody>
+          {[...dimensions,...combustion].map(f=><tr key={f.key}><th>{f.title}</th><td>{format(params[f.key],3)} {f.unit}</td></tr>)}
+          <tr><th>Pojemność silnika</th><td>{format(calc.displacement,1)} cm³</td></tr><tr><th>Objętość w GMP</th><td>{format(calc.clearance)} cm³</td></tr>
+          <tr><th>Nominalny squish</th><td>{format(nominalSquish(params),3)} mm</td></tr>
+          {Number.isFinite(dynamicCompression(params,parseDecimal(advanced.ivc)))&&<tr><th>Geometryczny DCR</th><td>{format(dynamicCompression(params,parseDecimal(advanced.ivc)))} :1</td></tr>}
+          {baseCalc&&<tr><th>CR bazowy A</th><td>{format(baseCalc.ratio)} :1</td></tr>}
+        </tbody></table><p>CR = (Vₛ + Vc) / Vc. Dane wymagają potwierdzenia pomiarami; schemat nie sprawdza kolizji.</p></div>
+        <EngineBlueprint p={params} angle={0} showGas={false} technical={true} active={null}/></div>
+      </section>
       <footer className={styles.foot}>
         <div><strong>RPM CUSTOM // ENGINEERING TOOLS</strong><p>CR = (pojemność skokowa jednego cylindra + objętość nad tłokiem w GMP) / objętość nad tłokiem w GMP.</p></div>
         <p>Przekrój 2D korzysta z tych samych parametrów i kinematyki co kalkulator. Kształt komory, denka i rozrząd są poglądowe i nie zastępują pomiarów ani dokumentacji technicznej.</p>
