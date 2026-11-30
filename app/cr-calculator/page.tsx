@@ -9,6 +9,7 @@ import {
 } from "./model";
 import styles from "./cr-calculator.module.css";
 import StrokerBuilder from "./StrokerBuilder";
+import KinematicsAnalyzer from "./KinematicsAnalyzer";
 import { POWER_ENGINES } from "../lib/storefront-config";
 
 type NumericKey = keyof EngineParams;
@@ -695,6 +696,7 @@ export default function CrCalculatorPage() {
         </aside>
       </div>
 
+      <KinematicsAnalyzer params={params} baseline={baseline} angle={angle}/>
       <section className={styles.printReport}>
         <div className={styles.printHeader}><img src="/optimized/logo.webp" alt="RPM Custom"/><div><h1>Raport geometrii silnika</h1><p>MotoLab / CR Calculator · konfiguracja poglądowa</p></div></div>
         <div className={styles.printGrid}><div><h2>CR {format(calc.ratio)} : 1</h2><table><tbody>
