@@ -341,3 +341,7 @@ html:has(.rpm-admin-shell),body:has(.rpm-admin-shell){overflow:hidden}
 
 /* Standalone RPM OFFICE shell: global selectors belong in the global stylesheet. */
 @media(display-mode:standalone){.rpm-admin-office-shell .rpm-admin-nav,.rpm-admin-office-shell .rpm-admin-mobile-bar,.rpm-admin-office-shell .rpm-admin-desktop-bar,.rpm-admin-office-shell .rpm-admin-workspace-tabs,.rpm-admin-office-shell .rpm-admin-detail-tabs{display:none!important}.rpm-admin-office-shell{display:flex!important}.rpm-admin-office-shell .rpm-admin-main{width:100%;margin:0!important;flex:1;min-width:0;padding-top:env(safe-area-inset-top,0px)}}
+
+html[data-rpm-native="1"] .rpm-admin-office-shell :is(.rpm-admin-nav,.rpm-admin-mobile-bar,.rpm-admin-desktop-bar,.rpm-admin-workspace-tabs,.rpm-admin-detail-tabs){display:none!important}
+html[data-rpm-native="1"] .rpm-admin-office-shell{display:flex!important}
+html[data-rpm-native="1"] .rpm-admin-office-shell .rpm-admin-main{width:100%;margin:0!important;flex:1;min-width:0}
