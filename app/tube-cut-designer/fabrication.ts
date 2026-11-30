@@ -45,12 +45,12 @@ function elbowCheck(p:ElbowParams){
 }
 /** Flat intrados gauge: radial end faces locate start and selected cut. Inner edge ticks every 5 degrees. */
 function angleGauge(p:ElbowParams):Part{
- const ro=p.radius-p.diameter/2-p.clearance/2,ri=ro-p.gaugeWidth,a=rad(p.cut);
+ const ro=p.radius-p.diameter/2-p.clearance/2,ri=ro-p.gaugeWidth;
  const tickList=Array.from({length:Math.floor(p.cut/5)},(_,i)=>(i+1)*5).filter(v=>v<p.cut-.15);
  const angles=new Set<number>([0,p.cut]);for(let i=0;i<=Math.ceil(p.cut*4);i++)angles.add(p.cut*i/Math.ceil(p.cut*4));
  const half=Math.min(.65,180/Math.PI*.6/ri);
  for(const t of tickList)for(const d of [-half,0,half])if(t+d>0&&t+d<p.cut)angles.add(t+d);
- const values=[...angles].sort((a,b)=>a-b),vertices:V[]=[],triangles:V[]=[],groups:number[]=[];
+ const values=[...angles].sort((a,b)=>a-b).filter((v,i,a)=>i===0||v-a[i-1]>1e-8),vertices:V[]=[],triangles:V[]=[],groups:number[]=[];
  const face=(g:number,a:number,b:number,c:number)=>{triangles.push([a,b,c]);groups.push(g);};
  for(const t of values){const r=ri+Math.max(0,...tickList.map(v=>(v%10===0?2:1.2)*Math.max(0,1-Math.abs(t-v)/half))),c=Math.cos(rad(t)),s=Math.sin(rad(t));vertices.push([ro*c,ro*s,0],[r*c,r*s,0],[ro*c,ro*s,p.thickness],[r*c,r*s,p.thickness]);}
  for(let i=0;i<values.length-1;i++){const j=i*4,k=j+4;face(0,j,k,j+2);face(0,k,k+2,j+2);face(1,j+1,j+3,k+1);face(1,k+1,j+3,k+3);face(2,j,j+1,k);face(2,k,j+1,k+1);face(3,j+2,k+2,j+3);face(3,k+2,k+3,j+3);}
