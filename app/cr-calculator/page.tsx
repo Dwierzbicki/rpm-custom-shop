@@ -116,6 +116,29 @@ function ValveAssembly({ x, y, tilt, angle, peak, lift, maxLift, radius, color }
   </g>;
 }
 
+// Visual flow markers follow the same cubic curve as the port. They are
+// driven by crank angle, so pause and manual scrubbing also stop the flow.
+function FlowArrows({ points, angle, reverse, strength, color }: {
+  points: readonly [number,number][]; angle: number; reverse: boolean; strength: number; color: string;
+}) {
+  if (strength < .025) return null;
+  const [a,b,c,d] = points;
+  return <g fill={color} opacity={Math.min(1,.35+strength*.65)}>
+    {Array.from({length:5}, (_,i)=>{
+      const progress = ((angle/55+i/5)%1+1)%1;
+      const t = reverse ? 1-progress : progress, u=1-t;
+      const px=u**3*a[0]+3*u*u*t*b[0]+3*u*t*t*c[0]+t**3*d[0];
+      const py=u**3*a[1]+3*u*u*t*b[1]+3*u*t*t*c[1]+t**3*d[1];
+      const dx=3*u*u*(b[0]-a[0])+6*u*t*(c[0]-b[0])+3*t*t*(d[0]-c[0]);
+      const dy=3*u*u*(b[1]-a[1])+6*u*t*(c[1]-b[1])+3*t*t*(d[1]-c[1]);
+      return <g key={i} transform={`translate(${px} ${py}) rotate(${Math.atan2(dy,dx)*180/Math.PI+(reverse?180:0)})`}>
+        <path d="M-5 -2.6L2 0L-5 2.6L-2 0Z"/>
+        <path d="M-10 0H-5" stroke={color} strokeWidth="1.25" opacity=".65"/>
+      </g>;
+    })}
+  </g>;
+}
+
 function EngineBlueprint({ p, angle, showGas, technical, active }: {
   p: EngineParams; angle: number; showGas: boolean; technical: boolean; active: NumericKey | null;
 }) {
@@ -158,6 +181,16 @@ function EngineBlueprint({ p, angle, showGas, technical, active }: {
   const exhaustLift = maxLift * valveLiftFraction(angle,140,370);
   const valveRadius = Math.min(16, Math.max(6,half*.24));
   const gasPath = `${chamberPath} H ${x+gh} V ${deck} H ${right} V ${crown} H ${right-1} H ${x+half*.72} Q ${x} ${crown+2*crownDepth} ${x-half*.72} ${crown} H ${left} V ${deck} H ${x-gh} V ${gasketTop} Z`;
+  const cycle = ((angle%720)+720)%720;
+  const phaseIndex = Math.floor(cycle/180);
+  const phaseColors = ["#f3a24e","#d58d70","#66bce9","#8eaeed"];
+  const phaseColor = phaseColors[phaseIndex];
+  const burning = cycle < 50;
+  const spark = cycle > 711 || cycle < 5;
+  const flameRadius = Math.max(0, cycle/50) * Math.max(half*1.6, 48);
+  const compression = Math.max(0, (cycle-540)/180);
+  const intakeFlow = cycle>=360 && cycle<580 ? intakeLift/maxLift : 0;
+  const exhaustFlow = cycle>=140 && cycle<360 ? exhaustLift/maxLift : 0;
   const accent = (key: NumericKey) => active === key ? "#ff6079" : "#91a9be";
   const label = (key: NumericKey) => ({ fill: accent(key), fontWeight: active === key ? 800 : 500 });
   const callout = (key: NumericKey, px: number, py: number, tx: number, ty: number, title: string, value: string) => {
@@ -172,6 +205,10 @@ function EngineBlueprint({ p, angle, showGas, technical, active }: {
   return <svg viewBox="0 -105 520 650" role="img" aria-label="Animowany techniczny przekrój jednego cylindra z głowicą DOHC, zaworami, tłokiem i korbowodem"
     style={{ display:"block", width:"100%", height:"clamp(285px, 52svh, 580px)", fontFamily:"Arial, Helvetica, sans-serif", fontVariantNumeric:"tabular-nums" }}>
     <defs>
+      <clipPath id={uid+"gasClip"}><path d={gasPath}/></clipPath>
+      <linearGradient id={uid+"metal"} x1="0" x2="1" y1="0" y2="0"><stop stopColor="#354b5b"/><stop offset=".46" stopColor="#8295a3"/><stop offset=".53" stopColor="#657c8d"/><stop offset="1" stopColor="#3b5162"/></linearGradient>
+      <radialGradient id={uid+"flame"}><stop stopColor="#fff4cc" stopOpacity=".95"/><stop offset=".35" stopColor="#ffd06a" stopOpacity=".8"/><stop offset=".75" stopColor="#f27f38" stopOpacity=".42"/><stop offset="1" stopColor="#e95729" stopOpacity="0"/></radialGradient>
+      <linearGradient id={uid+"charge"} x1="0" y1="0" x2="0" y2="1"><stop stopColor={phaseColor} stopOpacity={phaseIndex===3 ? .24+compression*.25 : .4}/><stop offset="1" stopColor={phaseColor} stopOpacity=".13"/></linearGradient>
       <pattern id={uid+"grid"} width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#223140" strokeWidth=".6"/></pattern>
       <pattern id={uid+"hatch"} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><rect width="7" height="7" fill="#1e2b37"/><path d="M0 0V7" stroke="#425668" strokeWidth="1.2"/></pattern>
       <pattern id={uid+"gasket"} width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#b68e59"/><path d="M0 0L4 4" stroke="#e9c995" strokeWidth=".7"/></pattern>
@@ -189,7 +226,19 @@ function EngineBlueprint({ p, angle, showGas, technical, active }: {
       <rect x={Math.min(left-30,x-gh-10)} y={gasketTop} width={x-gh-Math.min(left-30,x-gh-10)} height={p.gasketThickness*scale}/>
       <rect x={x+gh} y={gasketTop} width={Math.max(right+30,x+gh+10)-(x+gh)} height={p.gasketThickness*scale}/>
     </g>
-    {showGas && <path d={gasPath} fill="#d49b4d" fillOpacity=".20" stroke="#d7a862" strokeWidth=".8"/>}
+    {showGas && <g>
+      <path d={gasPath} fill={`url(#${uid}charge)`} stroke={phaseColor} strokeOpacity=".7" strokeWidth=".8"/>
+      <g clipPath={`url(#${uid}gasClip)`}>
+        {Array.from({length:30},(_,i)=>{
+          const u=((i*37)%97)/97, v=((i*61)%89)/89;
+          const yy=roof+5+v*Math.max(1,crown-roof-8);
+          const drift=(phaseIndex===2?1:phaseIndex===1?-1:0)*((cycle%40)/40-.5)*8;
+          return <circle key={i} cx={left+4+u*(2*half-8)+drift} cy={yy} r={phaseIndex===3?1.2:1.55} fill={phaseColor} opacity={phaseIndex===3 ? .35+compression*.35 : .42}/>;
+        })}
+        {burning && <circle cx={x} cy={roof+5} r={Math.max(3,flameRadius)} fill={`url(#${uid}flame)`} opacity={1-cycle/65}/>}
+        {spark && <g stroke="#fff0b5" strokeWidth="1.5" strokeLinecap="round"><path d={`M${x-3} ${roof+1} l5 4 -4 3 6 3 M${x-9} ${roof+8} h4 M${x+6} ${roof+7} h4`}/></g>}
+      </g>
+    </g>}
     {/* Cross-section of one intake and one exhaust valve (other pair out of plane). */}
     {([-1,1] as const).map(side => {
       const sx = x + side*seatOffset;
@@ -197,12 +246,16 @@ function EngineBlueprint({ p, angle, showGas, technical, active }: {
       const portY = seatY - 25;
       const endX = sx + side*9*Math.sin(tiltRad);
       const endY = seatY - 9*Math.cos(tiltRad);
+      const points: [number,number][] = [[portX,portY],[portX-side*24,portY-5],[endX+side*24,endY-8],[endX,endY]];
       const port = `M${portX} ${portY} C${portX-side*24} ${portY-5} ${endX+side*24} ${endY-8} ${endX} ${endY}`;
+      const strength = side<0?intakeFlow:exhaustFlow;
       const color = side < 0 ? "#65b9e8" : "#ee9864";
       return <g key={side}>
         <path d={port} fill="none" stroke="#8fa3b5" strokeWidth={valveRadius*1.55+2}/>
         <path d={port} fill="none" stroke="#101c27" strokeWidth={valveRadius*1.55}/>
-        <path d={port} fill="none" stroke={color} strokeWidth="1" strokeDasharray="4 4" opacity=".8"/>
+        <path d={port} fill="none" stroke={color} strokeWidth={valveRadius*1.2} opacity={showGas ? .05+strength*.26 : .04}/>
+        {showGas && <FlowArrows points={points} angle={angle} reverse={side>0} strength={strength} color={color}/>}
+        <path d={`M${portX} ${portY-12} V${portY+12}`} stroke="#a8bac9" strokeWidth="2" fill="none"/>
       </g>;
     })}
     {/* Central spark plug: ceramic insulator, hex body and electrodes. */}
@@ -230,10 +283,10 @@ function EngineBlueprint({ p, angle, showGas, technical, active }: {
       <path d={`M${x-20} ${crankY-r} Q${x} ${crankY-r-16} ${x+20} ${crankY-r} L${x+30} ${crankY+Math.min(20,r)} Q${x} ${crankY+Math.min(34,r+10)} ${x-30} ${crankY+Math.min(20,r)} Z`} fill="#263745" stroke="#adbfcc" strokeWidth="1.3"/>
     </g>
     <circle cx={x} cy={crankY} r="13" fill="#101b25" stroke="#b3c2cf" strokeWidth="1.5"/><circle cx={x} cy={crankY} r="5" fill="#536b7d"/>
-    <path d={rodShape} fill="#425565" stroke={active==="rodLength"?"#ff6079":"#c3d0db"} strokeWidth="1.5"/>
+    <path d={rodShape} fill={`url(#${uid}metal)`} stroke={active==="rodLength"?"#ff6079":"#c3d0db"} strokeWidth="1.5"/>
     <path d={`M${x} ${pinY} L${cx} ${cy}`} stroke="#8195a5" strokeWidth="5"/>
     <circle cx={cx} cy={cy} r="15" fill="#293d4b" stroke="#c5d3dd" strokeWidth="1.5"/><circle cx={cx} cy={cy} r="8" fill="#111c26" stroke="#8197a9"/>
-    <path d={`${crownPath} V${crown+skirt} H${x+half*.68} L${x+half*.53} ${pinY+8} H${x-half*.53} L${x-half*.68} ${crown+skirt} H${left+1} Z`} fill="#65798a" stroke="#dbe4ec" strokeWidth="1.5"/>
+    <path d={`${crownPath} V${crown+skirt} H${x+half*.68} L${x+half*.53} ${pinY+8} H${x-half*.53} L${x-half*.68} ${crown+skirt} H${left+1} Z`} fill={`url(#${uid}metal)`} stroke="#dbe4ec" strokeWidth="1.5"/>
     {[5,10,15].map((v,i)=><g key={v} stroke={i===2?"#a8b8c5":"#101a23"} strokeWidth={i===2?2:2.5}><path d={`M${left+1} ${crown+v*scale} h${half*.22} M${right-1} ${crown+v*scale} h${-half*.22}`}/></g>)}
     <circle cx={x} cy={pinY} r="11" fill="#273a4a" stroke="#dce5ed" strokeWidth="1.4"/><circle cx={x} cy={pinY} r="6" fill="#101b24" stroke="#9fb4c5"/>
     <g stroke={accent("bore")} strokeWidth="1" fill="none">
@@ -251,9 +304,14 @@ function EngineBlueprint({ p, angle, showGas, technical, active }: {
       {callout("pistonCc",x,crown+crownDepth,13,254,"DENKO",format(p.pistonCc,1)+" cm³")}
       {callout("rodLength",(x+cx)/2,(pinY+cy)/2,13,355,"KORBOWÓD",format(p.rodLength,1)+" mm")}
     </>}
-    <g fill="#8095a8" fontSize="9" letterSpacing=".5"><text x="16" y="522">RPM CUSTOM / MOTOLAB</text><text x="504" y="522" textAnchor="end">GEOMETRIA POGLĄDOWA</text></g>
-    <path d="M16 507H504" stroke="#34495b"/>
-    {showGas && <g><rect x="16" y="535" width="8" height="5" fill="#d49b4d"/><text x="29" y="540" fill="#b1bac6" fontSize="9">OBJĘTOŚĆ NAD TŁOKIEM</text></g>}
+    <g fontSize="10" fontWeight="700">
+      {["PRACA","WYDECH","SSANIE","SPRĘŻANIE"].map((name,i)=><g key={name}>
+        <rect x={16+i*123} y="506" width="119" height="22" rx="4" fill={i===phaseIndex?phaseColors[i]:"#172432"} fillOpacity={i===phaseIndex ? .22 : 1} stroke={i===phaseIndex?phaseColors[i]:"#354959"} strokeWidth=".8"/>
+        <text x={75.5+i*123} y="520" textAnchor="middle" fill={i===phaseIndex?phaseColors[i]:"#8da3b7"}>{name}</text>
+      </g>)}
+      <rect x="16" y="533" width="488" height="2" fill="#34495b"/>
+      <circle cx={16+Math.min(720,angle)/720*488} cy="534" r="3" fill={phaseColor}/>
+    </g>
   </svg>;
 }
 
@@ -362,7 +420,7 @@ export default function CrCalculatorPage() {
               <input type="range" min="2" max="60" step="1" value={rpm} onChange={e=>setRpm(Number(e.currentTarget.value))} aria-label="Prędkość obrotowa animacji"/>
             </div>
             <div className={styles.toggles}>
-              <button type="button" aria-pressed={showGas} className={showGas?styles.toggleActive:""} onClick={()=>setShowGas(v=>!v)}>Objętość</button>
+              <button type="button" aria-pressed={showGas} className={showGas?styles.toggleActive:""} onClick={()=>setShowGas(v=>!v)}>Przepływ / zapłon</button>
               <button type="button" aria-pressed={technical} className={technical?styles.toggleActive:""} onClick={()=>setTechnical(v=>!v)}>Wymiary</button>
             </div>
           </div>
@@ -374,7 +432,7 @@ export default function CrCalculatorPage() {
           <div className={styles.assetInfo}>
             <strong>{active ? parameterNames[active] : "Geometria silnika"}</strong>
             <p>{active ? parameterHints[active] : "Zmień dowolny parametr, aby wyróżnić jego wpływ na przekrój i wynik CR."}</p>
-            <p>Głowica DOHC: w płaszczyźnie przekroju widoczny jeden zawór ssący i jeden wydechowy. Wałki obracają się z połową prędkości wału. Wznios i fazy rozrządu są przykładowe (nie są danymi seryjnego silnika). Geometria nie służy do sprawdzania kolizji ani luzów.</p>
+            <p>Głowica DOHC: w płaszczyźnie przekroju widoczny jeden zawór ssący i jeden wydechowy. Wałki obracają się z połową prędkości wału. Wznios i fazy rozrządu są przykładowe (nie są danymi seryjnego silnika). Kolory mieszanki, spalanie i strzałki przepływu są ilustracją czterech suwów, a nie symulacją CFD ani ciśnienia. Geometria nie służy do sprawdzania kolizji ani luzów.</p>
             {(params.gasketBore<params.bore || params.gasketThickness+params.deckClearance<=0) && <p className={styles.assetError}>Uwaga: sprawdź średnicę uszczelki oraz luz tłok–głowica. Obliczony CR nie potwierdza poprawności montażu.</p>}
           </div>
         </section>
