@@ -68,6 +68,31 @@ export function createGuide(p:GuideParams):GuideMesh{
  if(!Number.isFinite(volume)||volume<=0||[...edges.values()].some(v=>v!==8))throw Error("MESH");
  return {vertices,triangles,height:p.grip+max-min,outer:outer*2,inner:inner*2,depth:max-min,volume,profile};
 }
+/** Nominal cut runners, for assembly preview only. No Boolean union or weld geometry. */
+export function mergeAssembly(p:GuideParams,wall=2){
+ if(p.mode!=="merge"||!Number.isFinite(wall)||wall<=0||wall>=p.diameter/2)throw Error("PARAMETERS");
+ createGuide(p);
+ const a=p.angle*Math.PI/180,N=360,rad=p.diameter/2;
+ const outer=Array.from({length:N},(_,i)=>mergeProfile(p,i*Math.PI*2/N));
+ const inner=Array.from({length:N},(_,i)=>mergeProfile({...p,diameter:p.diameter-2*wall},i*Math.PI*2/N));
+ const end=Math.max(...outer,...inner)+Math.max(p.diameter,25);
+ const pieces=Array.from({length:p.count},(_,k)=>{
+  const phi=k*Math.PI*2/p.count,c=Math.cos(phi),d=Math.sin(phi),vertices:V[]=[],triangles:V[]=[];
+  for(let ring=0;ring<4;ring++)for(let i=0;i<N;i++){
+   const t=i*Math.PI*2/N,r=ring<2?rad:rad-wall,s=ring%2?end:(ring<2?outer[i]:inner[i]);
+   const x=s*Math.sin(a)+r*Math.cos(t)*Math.cos(a),y=r*Math.sin(t),z=s*Math.cos(a)-r*Math.cos(t)*Math.sin(a);
+   vertices.push([x*c-y*d,x*d+y*c,z]);
+  }
+  for(let i=0;i<N;i++){
+   const j=(i+1)%N,ob=i,pb=j,ot=N+i,pt=N+j,ib=2*N+i,jb=2*N+j,it=3*N+i,jt=3*N+j;
+   triangles.push([ob,pb,ot],[pb,pt,ot],[ib,it,jb],[jb,it,jt],[ib,jb,ob],[jb,pb,ob],[it,ot,jt],[jt,ot,pt]);
+  }
+  return {vertices,triangles};
+ });
+ // A positive value means the outer nominal runner surfaces cannot reach the collector axis at this plane.
+ const centralGap=p.fullMerge?0:Math.max(0,(p.outletPlane??20)*Math.tan(a)-rad/Math.cos(a));
+ return {pieces,centralGap,wall};
+}
 export function guideStl(m:GuideMesh):ArrayBuffer{
  const buf=new ArrayBuffer(84+m.triangles.length*50),dv=new DataView(buf);
  const title=new TextEncoder().encode("RPM CUSTOM - marking jig - millimetres");new Uint8Array(buf).set(title);

@@ -55,3 +55,5 @@
 - 2026-11-30 | Wzornik szyszki: tryb płaskiego wylotu przycina matematyczny zbieg płaszczyzną Z względem wspólnego punktu osi runnerów (domyślnie +20 mm). Zachowano pełny zbieg. Nie jest to średnica okrągłego wylotu. Default 6-1, OD42.4, 20°, grip12. W KODZIE.
 
 - 2026-11-30 | Wzornik kompaktowy: domyślnie pełna tuleja ustalająca 15 mm, 6-1 OD42.4, kąt20°, płaszczyzna +90 mm, wysokość ok.49.08 mm. Akcja dopasowania wysokości przelicza płaszczyznę wylotu jawnie i odrzuca zanik profilu zbiegu (<5% obwodu). Zmienia geometrię docelowego kolektora; nie jest to skracanie niezmienionego profilu. W KODZIE.
+
+- 2026-11-30 | Tube Cut: opcjonalny podgląd złożenia nominalnych dociętych runnerów w symetrycznym układzie (osobne powierzchnie, bez spoin i bez króćca wylotowego). Wykrywa centralną wolną przestrzeń na płaszczyźnie wylotu; nie zmienia eksportu wzornika. W KODZIE.
