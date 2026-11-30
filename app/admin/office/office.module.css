@@ -85,3 +85,35 @@
 /* Private documentation: mobile-first capture and compact material/cost lists. */
 .resourceDialog{width:min(650px,100%)}.resourceDialog .heading>div{min-width:0}.resourceDialog .heading small{display:block;max-width:100%;overflow-wrap:anywhere;font-size:11px;color:var(--rpm-color-muted)}.resourceTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:16px}.office .resourceTabs button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:75px;border:1px solid var(--office-border);background:var(--office-field);border-radius:8px;font-size:12px;padding:8px 4px}.office .resourceTabs button[aria-pressed=true]{border-color:var(--rpm-color-accent);color:var(--rpm-color-text)}.resourceTabs small{font-size:11px}.resourceUpload{display:grid;grid-template-columns:1fr 1fr;gap:9px}.resourceFile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px 10px;min-height:96px;border:1px dashed var(--office-border);border-radius:9px;background:var(--office-field);color:var(--rpm-color-text);font-size:14px;cursor:pointer;overflow:hidden}.resourceFile svg{color:var(--rpm-color-accent-hover)}.resourceFile input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.resourceFile:has(input:disabled){opacity:.5}.resourceFile:focus-within{outline:2px solid var(--rpm-color-accent)}.resourceHint{font-size:12px;line-height:1.55;color:var(--rpm-color-muted);margin:10px 0}.resourcePhotos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px}.office .resourcePhotos button{aspect-ratio:1;display:block;padding:0;overflow:hidden;border:1px solid var(--office-border);border-radius:8px;background:var(--office-field)}.resourcePhotos img{width:100%;height:100%;object-fit:cover}.resourcePreview{padding:9px;border:1px solid var(--office-border);border-radius:9px}.resourcePreview img{width:100%;max-height:55dvh;object-fit:contain;display:block}.resourcePreview .actions{margin-top:9px}.resourcePair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.resourceList{display:grid;gap:8px;margin-top:15px}.resourceList article{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px;border:1px solid var(--office-border);border-radius:8px;background:var(--office-field);min-width:0}.resourceList article>div{display:grid;gap:4px;min-width:0}.resourceList strong{font-size:13px;overflow-wrap:anywhere}.resourceList small{font-size:11px}.office .resourceList select{max-width:132px;font-size:12px;min-height:42px;padding:5px}.office .resourceList button{width:38px;min-height:42px;padding:6px}.resourceDialog .jobActionForm button[type=submit]{min-height:44px}
 @media(max-width:700px){.office .resourceList select{font-size:16px;max-width:120px}.resourceList article{gap:5px;padding:8px}.resourceList strong{font-size:12px}.resourcePhotos{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Native iOS date/time controls have an intrinsic width. Keep every field inside
+   its own grid track, including nested details and quick-action forms. */
+.office .dialog,.office .dialog form,.office .quickSection,.office .quickMore,
+.office .form,.office .jobActionForm,.office .resourcePair,.office .voicePreview{
+ box-sizing:border-box;min-width:0;max-width:100%;
+}
+.office .dialog label{min-width:0;max-width:100%;overflow-wrap:anywhere}
+:global(.rpm-admin-shell) .office .dialog :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea){
+ box-sizing:border-box;min-width:0;max-width:100%;width:100%;margin-inline:0;
+}
+:global(.rpm-admin-shell) .office .dialog :is(input[type=date],input[type=time],input[type=datetime-local]){
+ display:block;appearance:none;-webkit-appearance:none;min-inline-size:0;inline-size:100%;max-inline-size:100%;text-align:start;
+}
+.office .dialog :is(input[type=date],input[type=time],input[type=datetime-local])::-webkit-date-and-time-value{
+ min-width:0;max-width:100%;text-align:left;
+}
+.office .dialog :is(input[type=date],input[type=time],input[type=datetime-local])::-webkit-datetime-edit{
+ min-width:0;padding:0;
+}
+.office .jobActionForm{grid-template-columns:minmax(0,1fr)}
+.office .resourcePair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.office .dialogFooter button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:700px){
+ .office .form{grid-template-columns:minmax(0,1fr)}
+ .office .dialog{min-width:0;max-width:100%;overflow-x:hidden}
+ .office .quickDateActions button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+ :global(.rpm-admin-shell) .office .dialog :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select){font-size:16px;min-height:44px}
+ .office .dialogFooter .primary{min-width:0;flex:1 1 0}
+ .office .dialog>.heading>div{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:360px){.office .resourcePair{grid-template-columns:minmax(0,1fr)}.office .dialogFooter .primary{flex-basis:100%}}
