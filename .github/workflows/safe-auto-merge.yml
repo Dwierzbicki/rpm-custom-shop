@@ -1,0 +1,78 @@
+name: Safe RPM auto-merge
+on:
+  workflow_run:
+    workflows: ["Validate", "RPM Office checks"]
+    types: [completed]
+  workflow_dispatch:
+  schedule:
+    - cron: '17,47 * * * *'
+
+# This privileged workflow never checks out or executes pull request code.
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+concurrency:
+  group: rpm-safe-merge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: github.repository == 'Dwierzbicki/rpm-custom-shop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Merge eligible, fully validated pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Only same-repository, owner-authored feature/fix branches.
+          # Workflow/security configuration changes remain manual.
+          numbers=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&base=main&per_page=100" --jq '.[] | select(.draft == false and .user.login == "Dwierzbicki" and .author_association == "OWNER" and .head.repo.full_name == "Dwierzbicki/rpm-custom-shop" and (.head.ref | test("^(feature|fix)/"))) | .number')
+          for number in $numbers; do
+            pr=$(gh api "repos/$GH_REPO/pulls/$number")
+            if ! jq -e '.state == "open" and .draft == false and .mergeable == true and .mergeable_state == "clean" and .base.ref == "main" and .user.login == "Dwierzbicki" and .author_association == "OWNER" and .head.repo.full_name == "Dwierzbicki/rpm-custom-shop" and (.head.ref | test("^(feature|fix)/"))' <<<"$pr" >/dev/null; then
+              echo "PR #$number is not clean/eligible."
+              continue
+            fi
+            sha=$(jq -r '.head.sha' <<<"$pr")
+            base=$(jq -r '.base.sha' <<<"$pr")
+            # Refuse stale branches: CI must cover the current main base.
+            behind=$(gh api "repos/$GH_REPO/compare/$base...$sha" --jq '.behind_by')
+            if [[ "$behind" != "0" ]]; then
+              echo "PR #$number must be updated against main."
+              continue
+            fi
+            protected=$(gh api --paginate "repos/$GH_REPO/pulls/$number/files?per_page=100" --jq '.[] | select((.filename | startswith(".github/")) or ((.previous_filename // "") | startswith(".github/"))) | .filename')
+            if [[ -n "$protected" ]]; then
+              echo "PR #$number changes GitHub configuration; manual review required."
+              continue
+            fi
+            reviews=$(gh api --paginate "repos/$GH_REPO/pulls/$number/reviews?per_page=100" --jq '.[] | select(.state == "CHANGES_REQUESTED") | .id')
+            if [[ -n "$reviews" ]]; then
+              echo "PR #$number has a change request; manual review required."
+              continue
+            fi
+            ok=true
+            for workflow in validate.yml office-check.yml; do
+              runs=$(gh api "repos/$GH_REPO/actions/workflows/$workflow/runs?event=pull_request&head_sha=$sha&per_page=100")
+              if ! jq -e --arg sha "$sha" --arg base "$base" --argjson number "$number" '
+                [.workflow_runs[] | select(.head_sha == $sha and .event == "pull_request" and any(.pull_requests[]?; .number == $number and .base.sha == $base))] |
+                sort_by(.run_number, .run_attempt) | last |
+                .status == "completed" and .conclusion == "success"
+              ' <<<"$runs" >/dev/null; then
+                echo "PR #$number awaits $workflow for its exact head and base."
+                ok=false
+              fi
+            done
+            [[ "$ok" == true ]] || continue
+            # Recheck the base just before merge. The merge API also enforces head SHA.
+            current_base=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')
+            [[ "$current_base" == "$base" ]] || continue
+            result=$(gh api --method PUT "repos/$GH_REPO/pulls/$number/merge" -f sha="$sha" -f merge_method=merge)
+            jq -e '.merged == true' <<<"$result" >/dev/null
+            echo "Merged PR #$number."
+          done
