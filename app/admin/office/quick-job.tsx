@@ -14,7 +14,7 @@ export default function QuickJob({clients,statuses,sources,onClose,onSaved,seed}
   if(!seed){try{const raw=sessionStorage.getItem(DRAFT);if(raw){const d=JSON.parse(raw);if(Date.now()-d.savedAt<86400000&&d.job&&d.client){setMode(d.mode==='existing'?'existing':'new');setClientId(typeof d.clientId==='string'?d.clientId:'');setClient(d.client);setJob({status:statuses[0],...d.job});setDraftRestored(true)}else sessionStorage.removeItem(DRAFT)}}catch{}}
   setDraftReady(true);
  },[]);
- useEffect(()=>{if(!draftReady||seed||busy)return;try{sessionStorage.setItem(DRAFT,JSON.stringify({mode,clientId,client,job,savedAt:Date.now()}))}catch{}},[draftReady,mode,clientId,client,job,seed,busy]);
+ useEffect(()=>{if(!draftReady||seed||busy)return;try{if(!clientId&&!Object.values(client).some(v=>v.trim())&&!Object.entries(job).some(([k,v])=>k!=='status'&&v.trim()&&v!=='{}'&&v!=='[]')&&job.status===statuses[0]){sessionStorage.removeItem(DRAFT);return}sessionStorage.setItem(DRAFT,JSON.stringify({mode,clientId,client,job,savedAt:Date.now()}))}catch{}},[draftReady,mode,clientId,client,job,seed,busy]);
  const clearDraft=()=>{try{sessionStorage.removeItem(DRAFT)}catch{}};
 
  const alarms=[['0','W momencie wydarzenia'],['15','15 min wcześniej'],['60','Godzinę wcześniej'],['1440','Dzień wcześniej'],['none','Bez alertu']];
