@@ -396,7 +396,7 @@ export default function CrCalculatorPage() {
         </div>
       </section>
 
-      <div className={styles.dashboard}>
+      <div className={styles.dashboard+" "+styles.workspace}>
         <section className={styles.stageColumn} aria-label="Techniczny przekrój cylindra">
           <div className={styles.stage}>
             <div className={styles.stageTop}>
@@ -430,15 +430,25 @@ export default function CrCalculatorPage() {
             <input type="range" min="0" max="720" step="1" value={angle} onChange={e=>jump(Number(e.currentTarget.value))} aria-label="Ręczny kąt wału korbowego"/>
             <div className={styles.angleStops}><span>0° GMP</span><span>180° DMP</span><span>360° GMP</span><span>540° DMP</span><span>720° GMP</span></div>
           </div>
-          <div className={styles.assetInfo}>
-            <strong>{active ? parameterNames[active] : "Geometria silnika"}</strong>
-            <p>{active ? parameterHints[active] : "Zmień dowolny parametr, aby wyróżnić jego wpływ na przekrój i wynik CR."}</p>
-            <details><summary>Założenia i ograniczenia wizualizacji</summary><p>Głowica DOHC: w płaszczyźnie przekroju widoczny jeden zawór ssący i jeden wydechowy. Wałki obracają się z połową prędkości wału. Wznios i fazy rozrządu są przykładowe (nie są danymi seryjnego silnika). Kolory mieszanki, spalanie i strzałki przepływu są ilustracją czterech suwów, a nie symulacją CFD ani ciśnienia. Geometria nie służy do sprawdzania kolizji ani luzów.</p></details>
-            {(params.gasketBore<params.bore || params.gasketThickness+params.deckClearance<=0) && <p className={styles.assetError}>Uwaga: sprawdź średnicę uszczelki oraz luz tłok–głowica. Obliczony CR nie potwierdza poprawności montażu.</p>}
-          </div>
         </section>
 
-        <aside className={styles.controls}>
+        <aside className={styles.inputColumn} aria-label="Wybór silnika i geometria bloku">
+          <section className={styles.panel}>
+            <div className={styles.panelTitle}><span className={styles.number}>01</span><h2>Wybierz silnik</h2></div>
+            <div className={styles.presetGrid}>
+              {(Object.keys(PRESETS) as EnginePresetId[]).map(id => <button key={id} type="button" className={preset === id ? styles.presetActive : styles.preset} onClick={() => selectPreset(id)} aria-pressed={preset === id}>{PRESETS[id].label}</button>)}
+            </div>
+            <p className={styles.helper}>Przekrój przedstawia jeden cylinder. Pole „Liczba cylindrów” wpływa na pojemność obliczeniową całego silnika. Presety są przykładowe — przed budową zmierz elementy.</p>
+          </section>
+          <section className={styles.panel}>
+            <div className={styles.panelTitle}><span className={styles.number}>02</span><h2>Blok i mechanizm</h2></div>
+            {dimensions.map(field => <Field key={field.key} field={field} value={params[field.key]} onChange={v => change(field.key, v)} />)}
+          </section>
+          <button type="button" className={styles.saveButton} onClick={save}><Icon name="download" /> Pobierz konfigurację JSON</button>
+          {note && <div className={styles.notice} role="status">{note}</div>}
+        </aside>
+
+        <aside className={styles.resultColumn} aria-label="Wyniki CR, komora spalania i docelowy stopień sprężania">
           <section className={styles.resultCard}>
             <div className={styles.resultEyebrow}>GEOMETRYCZNY STOPIEŃ SPRĘŻANIA</div>
             <div className={styles.resultValue}>{calc.valid ? format(calc.ratio) : "—"}<span>:1</span></div>
@@ -453,17 +463,6 @@ export default function CrCalculatorPage() {
             {!calc.valid && <div className={styles.warning}>Nieprawidłowa geometria. Sprawdź długość korbowodu i całkowitą objętość komory.</div>}
           </section>
 
-          <section className={styles.panel}>
-            <div className={styles.panelTitle}><span className={styles.number}>01</span><h2>Wybierz silnik</h2></div>
-            <div className={styles.presetGrid}>
-              {(Object.keys(PRESETS) as EnginePresetId[]).map(id => <button key={id} type="button" className={preset === id ? styles.presetActive : styles.preset} onClick={() => selectPreset(id)} aria-pressed={preset === id}>{PRESETS[id].label}</button>)}
-            </div>
-            <p className={styles.helper}>Przekrój przedstawia jeden cylinder. Pole „Liczba cylindrów” wpływa na pojemność obliczeniową całego silnika. Presety są przykładowe — przed budową zmierz elementy.</p>
-          </section>
-          <section className={styles.panel}>
-            <div className={styles.panelTitle}><span className={styles.number}>02</span><h2>Blok i mechanizm</h2></div>
-            {dimensions.map(field => <Field key={field.key} field={field} value={params[field.key]} onChange={v => change(field.key, v)} />)}
-          </section>
           <section className={styles.panel}>
             <div className={styles.panelTitle}><span className={styles.number}>03</span><h2>Komora spalania</h2></div>
             {combustion.map(field => <Field key={field.key} field={field} value={params[field.key]} onChange={v => change(field.key, v)} />)}
@@ -481,8 +480,12 @@ export default function CrCalculatorPage() {
             <button type="button" className={styles.applyButton} onClick={applyTarget}>Zastosuj do projektu ↗</button>
             <p className={styles.helper}>Ujemny wynik oznacza kopułę. Rzeczywisty CR wymaga pomiaru głowicy, tłoka, uszczelki i wysokości tłoka w GMP.</p>
           </section>
-          <button type="button" className={styles.saveButton} onClick={save}><Icon name="download" /> Pobierz konfigurację JSON</button>
-          {note && <div className={styles.notice} role="status">{note}</div>}
+          <div className={styles.assetInfo}>
+            <strong>{active ? parameterNames[active] : "Geometria silnika"}</strong>
+            <p>{active ? parameterHints[active] : "Zmień dowolny parametr, aby wyróżnić jego wpływ na przekrój i wynik CR."}</p>
+            <details><summary>Założenia i ograniczenia wizualizacji</summary><p>Głowica DOHC: w płaszczyźnie przekroju widoczny jeden zawór ssący i jeden wydechowy. Wałki obracają się z połową prędkości wału. Wznios i fazy rozrządu są przykładowe (nie są danymi seryjnego silnika). Kolory mieszanki, spalanie i strzałki przepływu są ilustracją czterech suwów, a nie symulacją CFD ani ciśnienia. Geometria nie służy do sprawdzania kolizji ani luzów.</p></details>
+            {(params.gasketBore<params.bore || params.gasketThickness+params.deckClearance<=0) && <p className={styles.assetError}>Uwaga: sprawdź średnicę uszczelki oraz luz tłok–głowica. Obliczony CR nie potwierdza poprawności montażu.</p>}
+          </div>
         </aside>
       </div>
 
