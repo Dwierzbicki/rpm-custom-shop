@@ -159,3 +159,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-11-30 | FAB-X-BEND: test zamkniętego gniazda, płaskiej podstawy, zgodności toroidalnej powierzchni, wspólnej płaszczyzny i lustrzanego złożenia, dodatniego okna przepływu, dynamicznych limitów. RWD/druk/pasowanie NOT RUN.
 
 - 2026-11-30 | FAB-X-BED: footprint rzeczywistej siatki, otoczka wypukła i obrót XY co 0.25°, zachowanie płaskiej podstawy oraz wymiarów, eksport STL/3MF obrócony tylko gdy potrzebny. Regresja OD76.1 CLR152.2 90°: model >256 mm w osi, mieści się obrócony 45°. Pole nominalne bez stref wyłączonych i brim. Slicer/RWD NOT RUN.
+
+- 2026-11-30 | TUBE-MERGE-BORE: screenshot regressions 5/6/8-1 OD42.4 20° wall2, old planes 71.5/89.2/125.3 rejected; common bore limit, minimum feasible height, steel wall variation, no automatic angle/OD change. Physical fit and RWD NOT RUN.

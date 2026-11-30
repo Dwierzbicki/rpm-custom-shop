@@ -69,3 +69,5 @@
 - 2026-11-30 | Fabrication Studio X-Pipe v1: cztery proste odcinki identycznego OD/ścianki, osie współpłaszczyznowe, 15–90° kąta przecięcia, dokładne płaszczyzny podziału, jeden wzornik z naprzemiennym obrotem 180°, 1440 segmentów, STL/3MF, podgląd wzornika/odcinka/złożenia. Współdzielone dynamiczne limity Y. Nie obejmuje dwóch kolan z wyciętymi oknami ani różnych średnic. W KODZIE.
 
 - 2026-11-30 | X-Pipe Mandrel Bend v1: dwa identyczne lustrzane kolana 60–120°, wspólna płaszczyzna cięcia od ekstradosu, drukowane otwarte gniazdo toroidalne z płaską podstawą, dynamiczne limity głębokości, pole wewnętrznego okna liczone numerycznie. Cztery widoki, STL/3MF tylko gniazda. Brak śrub i zamkniętego zacisku, fizyczny test wymagany. W KODZIE.
+
+- 2026-11-30 | Merge geometry priority: flat outlet bounded by (runner inner radius minus up to 0.5 mm radial reserve)/sin(angle), in addition to wedge coverage. Steel wall is a manufacturing input; height is secondary and increases when 50 mm cannot fit. No automatic angle/OD change. This is a conservative common-bore criterion, not a circular transition or proof of physical fit. W KODZIE.

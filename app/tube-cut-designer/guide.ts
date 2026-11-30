@@ -3,8 +3,8 @@ import {calculateCut} from "./model";
 export const GUIDE_SEGMENTS=1440;
 const TAU=2*Math.PI;
 const thetaAt=(i:number)=>i*TAU/GUIDE_SEGMENTS;
-export type GuideParams={mode:"merge"|"saddle"|"miter";diameter:number;main:number;angle:number;count:number;offset:number;clearance:number;thickness:number;grip:number;outletPlane?:number;fullMerge?:boolean};
-export const DEFAULT_GUIDE:GuideParams={mode:"merge",diameter:42.4,main:60.3,angle:20,count:6,offset:0,clearance:.4,thickness:3,grip:15,outletPlane:90,fullMerge:false};
+export type GuideParams={mode:"merge"|"saddle"|"miter";diameter:number;main:number;angle:number;count:number;offset:number;clearance:number;thickness:number;grip:number;outletPlane?:number;fullMerge?:boolean;mergeWall?:number};
+export const DEFAULT_GUIDE:GuideParams={mode:"merge",diameter:42.4,main:60.3,angle:20,count:6,offset:0,clearance:.4,thickness:3,grip:15,outletPlane:54.6,fullMerge:false,mergeWall:2};
 type V=[number,number,number];
 export type GuideMesh={vertices:V[];triangles:V[];height:number;outer:number;inner:number;depth:number;volume:number;profile:number[]};
 export function nominalCut(p:GuideParams,radius:number,t:number){
@@ -37,12 +37,22 @@ export function mergeCoverage(p:GuideParams){
  if(p.fullMerge)return 1;
  return Array.from({length:GUIDE_SEGMENTS},(_,i)=>thetaAt(i)).filter(t=>mergeCut(p.diameter,p.count,p.angle,t)>=mergeProfile(p,t)-1e-7).length/GUIDE_SEGMENTS;
 }
-/** Exact extrema of the sampled clipped profile, keeping at least 5% of the merge. */
+/** Conservative common-outlet criterion: the nominal inner cylinder must
+ * reach the collector axis at the outlet plane, with a radial reserve.
+ * This does not guarantee a circular outer boundary or physical weld fit.
+ */
+export function mergeBoreLimit(p:GuideParams){
+ const inner=p.diameter/2-(p.mergeWall??2);
+ if(!Number.isFinite(inner)||inner<=0)return 0;
+ const reserve=Math.min(.5,inner*.25);
+ return Math.max(0,Math.floor(((inner-reserve)/Math.sin(p.angle*Math.PI/180)+1e-9)*10)/10);
+}
+/** Exact extrema of the sampled profile, constrained by the inner bore. */
 export function mergeOutletAnalysis(p:GuideParams){
  const a=p.angle*Math.PI/180,c=Math.cos(a),r=p.diameter/2,q=r*Math.sin(a);
  const samples=Array.from({length:GUIDE_SEGMENTS},(_,i)=>{const t=thetaAt(i);return [mergeCut(p.diameter,p.count,p.angle,t),q*Math.cos(t)] as const;});
  const thresholds=samples.map(([w,x])=>w*c-x).sort((a,b)=>b-a);
- const max=Math.max(0,Math.min(200,Math.floor((thresholds[Math.ceil(.05*GUIDE_SEGMENTS)-1]+1e-9)*10)/10));
+ const max=Math.max(0,Math.min(200,mergeBoreLimit(p),Math.floor((thresholds[Math.ceil(.05*GUIDE_SEGMENTS)-1]+1e-9)*10)/10));
  const best=Math.max(0,Math.min(max,Math.max(...samples.map(v=>v[0]))*c-q));
  const height=(z:number)=>{let lo=Infinity,hi=-Infinity;for(const [w,x] of samples){const v=Math.max(w,(z+x)/c);lo=Math.min(lo,v);hi=Math.max(hi,v);}return p.grip+hi-lo;};
  return {max,best,minHeight:height(best),height};
@@ -67,18 +77,19 @@ export function compactOutlet(p:GuideParams,target:number):number|null{
  */
 export function reconcileMergeOutlet(p:GuideParams,target:number,refit=false):GuideParams{
  if(p.mode!=="merge"||p.fullMerge||![p.diameter,p.angle,p.grip].every(Number.isFinite)||p.diameter<15||p.diameter>150||p.angle<5||p.angle>45||p.grip<8||p.grip>50||![2,3,4,5,6,8].includes(p.count))return p;
- const z=p.outletPlane??20,valid=Number.isFinite(z)&&z>=0&&z<=200&&mergeCoverage(p)>=.05;
+ const z=p.outletPlane??20,analysis=mergeOutletAnalysis(p),valid=Number.isFinite(z)&&z>=0&&z<=analysis.max+1e-8&&mergeCoverage(p)>=.05;
  if(valid&&!refit)return p;
  const fitted=compactOutlet(p,target);
  if(fitted!==null)return {...p,outletPlane:fitted};
- if(valid)return p;
- // Preserve a real merge even if the requested compact height is impossible.
- return {...p,outletPlane:0};
+ // Preserve a real common outlet even if the requested height is impossible.
+ return {...p,outletPlane:analysis.best};
 }
 export function createGuide(p:GuideParams):GuideMesh{
  if(![p.diameter,p.main,p.angle,p.count,p.offset,p.clearance,p.thickness,p.grip].every(Number.isFinite)||p.diameter<15||p.diameter>150||p.clearance<0||p.clearance>2||p.thickness<1.5||p.thickness>8||p.grip<8||p.grip>50)throw Error("PARAMETERS");
  if(p.mode==="merge"&&(![2,3,4,5,6,8].includes(p.count)||p.angle<5||p.angle>45||!Number.isFinite(p.outletPlane??20)||(p.outletPlane??20)<0||(p.outletPlane??20)>200))throw Error("PARAMETERS");
  if(p.mode!=="merge"&&(!["saddle","miter"].includes(p.mode)||p.angle<15||p.angle>90))throw Error("PARAMETERS");
+ if(p.mode==="merge"&&(!Number.isFinite(p.mergeWall??2)||(p.mergeWall??2)<.5||(p.mergeWall??2)>=p.diameter/2||(p.mergeWall??2)>8))throw Error("PARAMETERS");
+ if(p.mode==="merge"&&!p.fullMerge&&(p.outletPlane??20)>mergeBoreLimit(p)+1e-8)throw Error("OUTLET_GAP");
  if(p.mode==="merge"&&!p.fullMerge&&mergeCoverage(p)<.05)throw Error("OUTLET_ONLY");
  const N=GUIDE_SEGMENTS,inner=(p.diameter+p.clearance)/2,outer=inner+p.thickness;
  if(p.mode!=="merge")calculateCut({mode:p.mode,main:p.main,branch:p.diameter,angle:p.angle,offset:p.mode==="miter"?0:p.offset,allowance:0,wall:1});
@@ -103,9 +114,9 @@ export function createGuide(p:GuideParams):GuideMesh{
  return {vertices,triangles,height:p.grip+max-min,outer:outer*2,inner:inner*2,depth:max-min,volume,profile};
 }
 /** Nominal cut runners, for assembly preview only. No Boolean union or weld geometry. */
-export function mergeAssembly(p:GuideParams,wall=2){
+export function mergeAssembly(p:GuideParams,wall=p.mergeWall??2){
  if(p.mode!=="merge"||!Number.isFinite(wall)||wall<=0||wall>=p.diameter/2)throw Error("PARAMETERS");
- createGuide(p);
+ createGuide({...p,mergeWall:wall});
  const a=p.angle*Math.PI/180,N=GUIDE_SEGMENTS,rad=p.diameter/2;
  const outer=Array.from({length:N},(_,i)=>mergeProfile(p,i*Math.PI*2/N));
  const inner=Array.from({length:N},(_,i)=>mergeProfile({...p,diameter:p.diameter-2*wall},i*Math.PI*2/N));
@@ -125,12 +136,13 @@ export function mergeAssembly(p:GuideParams,wall=2){
  });
  // A positive value means the outer nominal runner surfaces cannot reach the collector axis at this plane.
  const centralGap=p.fullMerge?0:Math.max(0,(p.outletPlane??20)*Math.tan(a)-rad/Math.cos(a));
- return {pieces,centralGap,wall};
+ const boreGap=p.fullMerge?0:Math.max(0,(p.outletPlane??20)*Math.tan(a)-(rad-wall)/Math.cos(a));
+ return {pieces,centralGap,boreGap,wall};
 }
 /** Steel tube after cutting, in its own axis coordinates, for all jig modes. */
-export function cutRunner(p:GuideParams,wall=2){
+export function cutRunner(p:GuideParams,wall=p.mergeWall??2){
  if(!Number.isFinite(wall)||wall<.5||wall>8||wall>=p.diameter/2)throw Error("PARAMETERS");
- const jig=createGuide(p),N=GUIDE_SEGMENTS,r=p.diameter/2;
+ const jig=createGuide(p.mode==="merge"?{...p,mergeWall:wall}:p),N=GUIDE_SEGMENTS,r=p.diameter/2;
  const cut=(radius:number,t:number)=>nominalCut(p,radius,t);
  const outer=Array.from({length:N},(_,i)=>cut(r,i*Math.PI*2/N)),inner=Array.from({length:N},(_,i)=>cut(r-wall,i*Math.PI*2/N));
  const start=Math.min(...outer,...inner),end=Math.max(...outer,...inner)+Math.max(p.diameter,25);
