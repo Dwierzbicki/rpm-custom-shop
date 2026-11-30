@@ -14,7 +14,7 @@
     "fmic:worker": "node scripts/fmic-worker.cjs",
     "fmic:benchmark": "node scripts/fmic-benchmark.mjs",
     "power-builder:research": "node scripts/power-builder-research.mjs",
-    "test:tube": "node --test tests/tube-cut.test.mjs",
+    "test:tube": "node --test tests/tube-cut.test.mjs tests/tube-guide.test.mjs",
     "test:cam": "node --test tests/cam-*.test.mjs"
   },
   "dependencies": {

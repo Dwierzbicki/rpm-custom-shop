@@ -49,3 +49,5 @@
 - 2026-11-26 | VAR-BATCH v2 W KODZIE: explicit batch max100, page size 20/50/100, category prefix filter via validated JSON path and SQL parameters, live active reduction via storefront variant validation CTE scoped to selected rule (unfiltered by search/category). Revert batch only unchanged present approved snapshots; same locks and index/trigger requirement, transaction checks membership removed before commit. No schema or production decision changes.
 
 - 2026-11-30 | Tube Cut Designer: /tube-cut-designer, client-only model matematyczny przecięcia cylindrów, rozwinięcie PDF/SVG 1:1, A4/A3 z kafelkowaniem, podgląd projekcyjny 3D. Link HP i wspólna nawigacja MotoLab. Bez bazy/API. W KODZIE; szablon powierzchni zewnętrznej, bez kompensacji rzazu/ukosu. Wymaga kontroli 50 mm po wydruku.
+
+- 2026-11-30 | Tube Cut Designer: domyślny tryb drukowanych tulei traserskich (szyszka symetryczna 2/3/4/5/6/8-1, siodełko, cięcie skośne), wspólny podgląd siatki WebGL/STL/3MF, luz średnicowy i płaska podstawa. Papierowy PDF/SVG zachowany jako druga zakładka. Brak gotowej geometrii wylotu szyszki i kompensacji rzazu. W KODZIE.

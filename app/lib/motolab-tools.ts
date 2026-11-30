@@ -5,6 +5,6 @@ export const MOTOLAB_TOOLS=[
  {id:'itb',name:'ITB Designer',href:'/itb-designer',pl:'Projektowanie dolotu',en:'Intake design'},
  {id:'hardware',name:'Engine Hardware',href:'/engine-hardware',pl:'Zestawy montażowe silnika',en:'Engine fastener sets'},
  {id:'cam',name:'CAM Studio',href:'/cam-studio',pl:'Ścieżki CNC (alpha)',en:'CNC toolpaths (alpha)'},
- {id:'tube',name:'Tube Cut Designer',href:'/tube-cut-designer',pl:'Szablony cięcia rur 1:1',en:'Full-scale tube cutting templates'}
+ {id:'tube',name:'Tube Cut Designer',href:'/tube-cut-designer',pl:'Wzorniki warsztatowe 3D',en:'3D printable workshop jigs'}
 ] as const;
 export type MotoLabToolId=typeof MOTOLAB_TOOLS[number]['id'];

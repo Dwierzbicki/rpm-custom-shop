@@ -6,9 +6,11 @@ import MotoLabNavigation from "../components/storefront/MotoLabNavigation";
 import {useStorefrontLanguage} from "../components/storefront/hooks/useStorefrontLanguage";
 import {DEFAULT_CUT,calculateCut,templateSvg,templatePdf,tileLayout,previewFaces,type CutParams} from "./model";
 import styles from "./tube.module.css";
+import GuidePanel from "./guide-panel";
 function save(content:string,mime:string,name:string){const url=URL.createObjectURL(new Blob([content],{type:mime}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 export default function TubeCutDesigner(){
  const {lang}=useStorefrontLanguage(),tr=(pl:string,en:string)=>lang==="en"?en:pl;
+ const [tab,setTab]=useState<"guide"|"paper">("guide");
  const [p,setP]=useState<CutParams>({...DEFAULT_CUT}),[format,setFormat]=useState<"A4"|"A3">("A4"),[rotation,setRotation]=useState(35);
  const result=useMemo(()=>{try{return {cut:calculateCut(p),error:""};}catch(e){return {cut:null,error:e instanceof Error?e.message:"PARAMETERS"};}},[p]);
  const cut=result.cut,faces=useMemo(()=>cut?previewFaces(p,rotation):[],[p,rotation,cut]);
@@ -21,7 +23,9 @@ export default function TubeCutDesigner(){
  {key:"allowance",label:tr("Naddatek osiowy materiału","Axial material allowance"),min:0,max:10,step:.1,unit:"mm"}];
  const stem="RPM_TUBE_"+p.branch+"_"+p.angle+"deg";
  return <><StandaloneStorefrontHeader/><MotoLabNavigation active="tube"/><main className={styles.root}>
- <header className={styles.heading}><div><small>RPM CUSTOM / FABRICATION</small><h1>Tube Cut <em>Designer.</em></h1><p>{tr("Projektuj połączenia rur i drukuj szablony warsztatowe w skali 1:1.","Design tube joints and print full-scale fabrication templates.")}</p></div><span className={styles.tag}>MOTOLAB · WORKSHOP</span></header>
+ <header className={styles.heading}><div><small>RPM CUSTOM / FABRICATION</small><h1>Tube Cut <em>Designer.</em></h1><p>{tr("Projektuj fizyczne wzorniki do druku 3D oraz szablony warsztatowe 1:1.","Design printable 3D marking jigs and full-scale fabrication templates.")}</p></div><span className={styles.tag}>MOTOLAB · WORKSHOP</span></header>
+ <div className={styles.tabs}><button aria-pressed={tab==="guide"} onClick={()=>setTab("guide")}>{tr("Wzorniki 3D","3D marking jigs")}</button><button aria-pressed={tab==="paper"} onClick={()=>setTab("paper")}>{tr("Szablony papierowe 1:1","Paper templates 1:1")}</button></div>
+ <div hidden={tab!=="guide"}><GuidePanel lang={lang}/></div><div hidden={tab!=="paper"}>
  <div className={styles.layout}><aside className={styles.panel}><h2>{tr("Parametry cięcia","Cut parameters")}</h2><div className={styles.segment}>{(["saddle","miter"] as const).map(mode=><button type="button" key={mode} aria-pressed={p.mode===mode} onClick={()=>setP(v=>({...v,mode,offset:mode==="miter"?0:v.offset}))}>{mode==="saddle"?tr("Siodełko","Fishmouth"):tr("Cięcie skośne","Miter")}</button>)}</div>
  {fields.filter(f=>p.mode==="saddle"||!["main","offset"].includes(f.key)).map(f=><label className={styles.field} key={f.key}><span>{f.label}</span><div><input type="number" aria-label={f.label} min={f.min} max={f.max} step={f.step} value={Number.isFinite(p[f.key])?p[f.key]:""} onChange={e=>setP(v=>({...v,[f.key]:e.target.value===""?NaN:Number(e.target.value)}))}/><small>{f.unit}</small></div></label>)}
  <div className={styles.presets}>{[38,42.4,48.3,60.3,76.1].map(d=><button key={d} onClick={()=>setP(v=>({...v,branch:d}))}>Ø {d}</button>)}</div><button className={styles.secondary} onClick={()=>setP({...DEFAULT_CUT})}><RotateCcw size={15}/> {tr("Przywróć domyślne","Reset defaults")}</button>
@@ -38,6 +42,6 @@ export default function TubeCutDesigner(){
  <button disabled={!cut} className={styles.primary} onClick={()=>save(templatePdf(p,format),"application/pdf",stem+".pdf")}><Download size={18}/> PDF 1:1</button>
  <button disabled={!cut} className={styles.secondary} onClick={()=>save(templateSvg(p),"image/svg+xml",stem+".svg")}><Download size={16}/> SVG 1:1</button>
  <button disabled={!cut} className={styles.secondary} onClick={()=>save(JSON.stringify(p,null,2),"application/json",stem+".json")}><Download size={16}/> JSON</button>
- <h3>{tr("Jak użyć?","How to use?")}</h3><ol className={styles.steps}><li>{tr("Drukuj w skali 100%, bez dopasowania.","Print at 100%, no fit to page.")}</li><li>{tr("Zmierz odcinek kontrolny 50 mm na PDF.","Measure the 50 mm PDF calibration line.")}</li><li>{tr("Sklej arkusze z zakładką 10 mm i owiń rurę.","Join pages with 10 mm overlap and wrap the tube.")}</li><li>{tr("Odrysuj linię, wytnij i sprawdź pasowanie.","Trace, cut and check fit.")}</li></ol><p className={styles.hint}>{tr("Szablon dotyczy powierzchni zewnętrznej. Uwzględnij rzaz, ukosowanie i szczelinę spawalniczą ręcznie. Podgląd poglądowy, nie CAD.","Template follows the outer surface. Account for kerf, bevel and weld gap manually. Preview is illustrative, not CAD.")}</p></aside></div>
+ <h3>{tr("Jak użyć?","How to use?")}</h3><ol className={styles.steps}><li>{tr("Drukuj w skali 100%, bez dopasowania.","Print at 100%, no fit to page.")}</li><li>{tr("Zmierz odcinek kontrolny 50 mm na PDF.","Measure the 50 mm PDF calibration line.")}</li><li>{tr("Sklej arkusze z zakładką 10 mm i owiń rurę.","Join pages with 10 mm overlap and wrap the tube.")}</li><li>{tr("Odrysuj linię, wytnij i sprawdź pasowanie.","Trace, cut and check fit.")}</li></ol><p className={styles.hint}>{tr("Szablon dotyczy powierzchni zewnętrznej. Uwzględnij rzaz, ukosowanie i szczelinę spawalniczą ręcznie. Podgląd poglądowy, nie CAD.","Template follows the outer surface. Account for kerf, bevel and weld gap manually. Preview is illustrative, not CAD.")}</p></aside></div></div>
  <footer className={styles.footer}><Scissors size={16}/> RPM CUSTOM · WORKSHOP TOOLS</footer></main></>;
 }

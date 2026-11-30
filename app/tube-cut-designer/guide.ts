@@ -1,0 +1,63 @@
+import {calculateCut} from "./model";
+export type GuideParams={mode:"merge"|"saddle"|"miter";diameter:number;main:number;angle:number;count:number;offset:number;clearance:number;thickness:number;grip:number};
+export const DEFAULT_GUIDE:GuideParams={mode:"merge",diameter:42.4,main:60.3,angle:15,count:6,offset:0,clearance:.4,thickness:3,grip:15};
+type V=[number,number,number];
+export type GuideMesh={vertices:V[];triangles:V[];height:number;outer:number;inner:number;depth:number;volume:number;profile:number[]};
+export function mergeCut(diameter:number,count:number,angle:number,theta:number){
+ const a=angle*Math.PI/180,r=diameter/2;
+ // Runner axis (sin(a),0,cos(a)), local radial basis (cos(a),0,-sin(a)), (0,1,0).
+ // The two neighbouring radial bisector planes bound the runner's retained wedge.
+ const cot=count===2?0:1/Math.tan(Math.PI/count);
+ return r*(-Math.cos(theta)*Math.cos(a)+Math.abs(Math.sin(theta))*cot)/Math.sin(a);
+}
+export function createGuide(p:GuideParams):GuideMesh{
+ if(![p.diameter,p.main,p.angle,p.count,p.offset,p.clearance,p.thickness,p.grip].every(Number.isFinite)||p.diameter<15||p.diameter>150||p.clearance<0||p.clearance>2||p.thickness<1.5||p.thickness>8||p.grip<8||p.grip>50)throw Error("PARAMETERS");
+ if(p.mode==="merge"&&(![2,3,4,5,6,8].includes(p.count)||p.angle<5||p.angle>45))throw Error("PARAMETERS");
+ if(p.mode!=="merge"&&(!["saddle","miter"].includes(p.mode)||p.angle<15||p.angle>90))throw Error("PARAMETERS");
+ const N=360,inner=(p.diameter+p.clearance)/2,outer=inner+p.thickness;
+ const cut=p.mode==="merge"?null:calculateCut({mode:p.mode,main:p.main,branch:p.diameter,angle:p.angle,offset:p.mode==="miter"?0:p.offset,allowance:0,wall:1});
+ const raw=Array.from({length:N},(_,i)=>cut?cut.points[i*2].s:mergeCut(p.diameter,p.count,p.angle,i*2*Math.PI/N));
+ const max=Math.max(...raw),min=Math.min(...raw),profile=raw.map(v=>p.grip+max-v);
+ const vertices:V[]=[],triangles:V[]=[];
+ for(let ring=0;ring<4;ring++)for(let i=0;i<N;i++){const t=i*2*Math.PI/N,r=ring<2?inner:outer,z=ring%2?profile[i]:0;vertices.push([r*Math.cos(t),r*Math.sin(t),z]);}
+ for(let i=0;i<N;i++){
+  const j=(i+1)%N,ib=i,jb=j,it=N+i,jt=N+j,ob=2*N+i,pb=2*N+j,ot=3*N+i,pt=3*N+j;
+  triangles.push([ob,pb,ot],[pb,pt,ot],[ib,it,jb],[jb,it,jt],[ib,jb,ob],[jb,pb,ob],[it,ot,jt],[jt,ot,pt]);
+ }
+ let volume=0;const edges=new Map<string,number>();
+ const edge=(a:number,b:number)=>{const k=Math.min(a,b)+":"+Math.max(a,b);edges.set(k,(edges.get(k)??0)+(a<b?5:3));};
+ for(const [a,b,c] of triangles){
+  const A=vertices[a],B=vertices[b],C=vertices[c];
+  volume+=(A[0]*(B[1]*C[2]-B[2]*C[1])+A[1]*(B[2]*C[0]-B[0]*C[2])+A[2]*(B[0]*C[1]-B[1]*C[0]))/6;
+  edge(a,b);edge(b,c);edge(c,a);
+ }
+ if(!Number.isFinite(volume)||volume<=0||[...edges.values()].some(v=>v!==8))throw Error("MESH");
+ return {vertices,triangles,height:p.grip+max-min,outer:outer*2,inner:inner*2,depth:max-min,volume,profile};
+}
+export function guideStl(m:GuideMesh):ArrayBuffer{
+ const buf=new ArrayBuffer(84+m.triangles.length*50),dv=new DataView(buf);
+ const title=new TextEncoder().encode("RPM CUSTOM - marking jig - millimetres");new Uint8Array(buf).set(title);
+ dv.setUint32(80,m.triangles.length,true);
+ m.triangles.forEach(([a,b,c],i)=>{
+  const A=m.vertices[a],B=m.vertices[b],C=m.vertices[c],u=B.map((v,j)=>v-A[j]),v=C.map((v,j)=>v-A[j]);
+  const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n);
+  const off=84+i*50;[...n.map(x=>x/l),...A,...B,...C].forEach((x,j)=>dv.setFloat32(off+j*4,x,true));
+ });
+ return buf;
+}
+function crc32(data:Uint8Array){let c=0xffffffff;for(const b of data){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
+export function guide3mf(m:GuideMesh):ArrayBuffer{
+ const enc=new TextEncoder(),files=[
+  ["[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'],
+  ["_rels/.rels",'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel" Target="/3D/3dmodel.model"/></Relationships>'],
+  ["3D/3dmodel.model",'<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><object id="1" type="model" name="RPM Custom marking jig"><mesh><vertices>'+m.vertices.map(([x,y,z])=>'<vertex x="'+x.toFixed(5)+'" y="'+y.toFixed(5)+'" z="'+z.toFixed(5)+'"/>').join("")+'</vertices><triangles>'+m.triangles.map(([a,b,c])=>'<triangle v1="'+a+'" v2="'+b+'" v3="'+c+'"/>').join("")+'</triangles></mesh></object></resources><build><item objectid="1"/></build></model>']
+ ];
+ const chunks:Uint8Array[]=[],central:Uint8Array[]=[];let offset=0;
+ for(const [name,xml] of files){const n=enc.encode(name),data=enc.encode(xml),crc=crc32(data);
+  const h=new Uint8Array(30+n.length),v=new DataView(h.buffer);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint32(14,crc,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,n.length,true);h.set(n,30);
+  const d=new Uint8Array(46+n.length),w=new DataView(d.buffer);w.setUint32(0,0x02014b50,true);w.setUint16(4,20,true);w.setUint16(6,20,true);w.setUint32(16,crc,true);w.setUint32(20,data.length,true);w.setUint32(24,data.length,true);w.setUint16(28,n.length,true);w.setUint32(42,offset,true);d.set(n,46);
+  chunks.push(h,data);central.push(d);offset+=h.length+data.length;
+ }
+ const size=central.reduce((a,b)=>a+b.length,0),end=new Uint8Array(22),v=new DataView(end.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,files.length,true);v.setUint16(10,files.length,true);v.setUint32(12,size,true);v.setUint32(16,offset,true);
+ const out=new Uint8Array(offset+size+22);let at=0;for(const part of [...chunks,...central,end]){out.set(part,at);at+=part.length;}return out.buffer;
+}
