@@ -1,6 +1,7 @@
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../../lib/db';
 import {syncOfficeCalendar} from '../../../lib/office-icloud';
+import {cleanProduction} from '../../../lib/office-production';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export const maxDuration=60;
@@ -45,7 +46,7 @@ function amount(v:unknown){const s=str(v,14).replace(',','.');if(!s)return '';if
 function ident(v:unknown){if(typeof v!=='number'||!Number.isInteger(v)||v<1||v>2147483647)throw Error('Nieprawidłowy identyfikator');return v}
 function clean(kind:string,d:Record<string,unknown>){
  if(kind==='client')return {name:required(d.name),phone:str(d.phone,80),email:str(d.email,254),source:str(d.source,100),vehicle:str(d.vehicle,300),contact:str(d.contact,500),notes:str(d.notes)};
- if(kind==='job'){const status=required(d.status,80);if(!statuses.includes(status))throw Error('Nieprawidłowy status');return {title:required(d.title),status,vehicle:str(d.vehicle,300),due:date(d.due),dueTime:calendarTime(d.dueTime),dueAlarm:calendarAlarm(d.dueAlarm),followup:date(d.followup),followupTime:calendarTime(d.followupTime),followupAlarm:calendarAlarm(d.followupAlarm),followupDone:d.followupDone==='1'?'1':'0',price:amount(d.price),deposit:amount(d.deposit),notes:str(d.notes)}}
+ if(kind==='job'){const status=required(d.status,80);if(!statuses.includes(status))throw Error('Nieprawidłowy status');return {title:required(d.title),status,vehicle:str(d.vehicle,300),due:date(d.due),dueTime:calendarTime(d.dueTime),dueAlarm:calendarAlarm(d.dueAlarm),followup:date(d.followup),followupTime:calendarTime(d.followupTime),followupAlarm:calendarAlarm(d.followupAlarm),followupDone:d.followupDone==='1'?'1':'0',price:amount(d.price),deposit:amount(d.deposit),notes:str(d.notes),...cleanProduction(d)}}
  if(kind==='contact')return {title:required(d.title),channel:str(d.channel,100),date:required(date(d.date),10),due:date(d.due),dueTime:calendarTime(d.dueTime),dueAlarm:calendarAlarm(d.dueAlarm),done:d.done==='1'?'1':'0',notes:str(d.notes)};
  if(kind==='note')return {title:required(d.title),notes:str(d.notes),due:date(d.due),dueTime:calendarTime(d.dueTime),dueAlarm:calendarAlarm(d.dueAlarm),done:d.done==='1'?'1':'0'};
  if(kind==='price')return {title:required(d.title),category:str(d.category,100),price:amount(d.price),unit:str(d.unit,80),notes:str(d.notes)};
