@@ -10,13 +10,18 @@ function appleUrl(value:string|URL|Request){
  if(url.protocol!=='https:'||url.username||url.password||url.port&&url.port!=='443'||!/^([a-z0-9-]+-)?caldav\.icloud\.com$/i.test(url.hostname))throw Error('Niedozwolony adres CalDAV');
  return url;
 }
-export async function syncOfficeCalendar(){
+export async function syncOfficeCalendar({waitForLock=false}:{waitForLock?:boolean}={}){
  if(!iCloudConfigured())return {status:'disabled',count:0};
  const db=getDbPool(),connection=await db.connect();
  let locked=false;
  try{
-  const lock=await connection.query('SELECT pg_try_advisory_lock(72662102) AS locked');locked=lock.rows[0].locked;
-  if(!locked)return {status:'busy',count:0};
+  const lockDeadline=Date.now()+(waitForLock?8000:0);
+  do{
+   const lock=await connection.query('SELECT pg_try_advisory_lock(72662102) AS locked');locked=lock.rows[0].locked;
+   if(locked)break;
+   if(Date.now()>=lockDeadline)return {status:'busy',count:0};
+   await new Promise(resolve=>setTimeout(resolve,250));
+  }while(!locked);
   await connection.query('CREATE TABLE IF NOT EXISTS rpm_office_calendar_identity (id integer PRIMARY KEY CHECK(id=1), namespace uuid NOT NULL)');
   await connection.query('INSERT INTO rpm_office_calendar_identity(id,namespace) VALUES(1,$1) ON CONFLICT(id) DO NOTHING',[randomUUID()]);
   const id=await connection.query('SELECT namespace FROM rpm_office_calendar_identity WHERE id=1');
