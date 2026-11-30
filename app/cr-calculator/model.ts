@@ -10,7 +10,7 @@ export type EngineParams = {
   cylinders: number;
 };
 
-export type EnginePresetId = "m50b20" | "m50b25" | "m50b30-stroker" | "m52b20" | "m52b25" | "m52b25tu" | "m52b28" | "m54b22" | "m54b25" | "m54" | "2jz-gte" | "2jz-ge" | "custom";
+export type EnginePresetId = "m50b20" | "m50b25" | "m50b30-stroker" | "m52b20" | "m52b25" | "m52b25tu" | "m52b28" | "m54b22" | "m54b25" | "m54" | "2jz-gte" | "2jz-ge" | "2jz-ge-vvti" | "custom";
 
 type EnginePreset = { label: string; params: EngineParams; note?: string };
 
@@ -21,10 +21,7 @@ type EnginePreset = { label: string; params: EngineParams; note?: string };
 // https://www.bmwman.ru/en/3er/E46_g/power/engine-6/tehnicheskie-dannye
 // https://www.eatsleepboost.lt/tech-info/bmw-tech-info/bmw-engine-bore-stroke-and-rod-lengths/
 // https://www.nsbconcept.com/en/5l-24v-m50b25tu-with-vanos/147823-forged-connecting-rods-bmw-2-5l-24v-m50b25-m52b25-single-vanos-for-forged-pistons-1.html
-function exampleBmw(bore: number, stroke: number, rodLength: number, referenceCR: number): EngineParams {
-  const chamber = bore === 80 ? 35 : 45;
-  const gasketBore = bore + 1;
-  const gasketThickness = 1.7;
+function exampleBmw(bore: number, stroke: number, rodLength: number, referenceCR: number, chamber = bore === 80 ? 35 : 45, gasketBore = bore + 1, gasketThickness = 1.7): EngineParams {
   const swept = Math.PI * bore ** 2 / 4 * stroke / 1000;
   const gasket = Math.PI * gasketBore ** 2 / 4 * gasketThickness / 1000;
   return { bore, stroke, rodLength, chamber, gasketBore, gasketThickness,
@@ -43,17 +40,23 @@ export const PRESETS: Record<EnginePresetId, EnginePreset> = {
   m54b25: { label: "BMW M54B25", params: exampleBmw(84, 75, 140, 10.5), note: "Przykład na seryjnej długości 140 mm; zestawy tuningowe mogą się różnić." },
   m54: {
     label: "BMW M54B30",
-    params: { bore: 84, stroke: 89.6, rodLength: 135, chamber: 45, gasketBore: 85, gasketThickness: 1.7, deckClearance: 0, pistonCc: 0, cylinders: 6 },
+    params: exampleBmw(84, 89.6, 135, 10.2),
+    note: "Nominalne CR 10,2:1 (BMW TIS); objętości składowe są przykładowe, nie pomiarowe.",
   },
   "2jz-ge": {
-    label: "Toyota 2JZ-GE",
-    params: { bore: 86, stroke: 86, rodLength: 142, chamber: 45, gasketBore: 87, gasketThickness: 1.3, deckClearance: 0, pistonCc: 2, cylinders: 6 },
-    note: "Przykładowa geometria GE; wersje VVT-i i non-VVT-i mogą się różnić.",
+    label: "Toyota 2JZ-GE non-VVT-i",
+    params: exampleBmw(86, 86, 142, 10, 45, 87, 1.3),
+    note: "Przykład GE non-VVT-i, nominalne CR 10,0. Sprawdź wersję i pomiary.",
+  },
+  "2jz-ge-vvti": {
+    label: "Toyota 2JZ-GE VVT-i",
+    params: exampleBmw(86, 86, 142, 10.5, 45, 87, 1.3),
+    note: "Przykład GE VVT-i, nominalne CR 10,5; zależnie od rynku i wersji.",
   },
   "2jz-gte": {
     label: "Toyota 2JZ-GTE",
-    params: { bore: 86, stroke: 86, rodLength: 142, chamber: 47, gasketBore: 87, gasketThickness: 1.3, deckClearance: 0, pistonCc: 8, cylinders: 6 },
-    note: "Przykładowa geometria GTE; nie jest to pomiar fabrycznego tłoka ani głowicy.",
+    params: exampleBmw(86, 86, 142, 8.5, 47, 87, 1.3),
+    note: "Nominalne CR 8,5:1 (Toyota Supra); geometria komory i denka jest przykładowa.",
   },
   custom: {
     label: "Własny silnik",
@@ -69,7 +72,7 @@ export function calculateCompression(p: EngineParams) {
   const gasket = Math.PI * p.gasketBore * p.gasketBore / 4 * p.gasketThickness / 1000;
   const deck = cylinderArea * p.deckClearance / 1000;
   const clearance = p.chamber + gasket + deck + p.pistonCc;
-  const valid = Number.isFinite(clearance) && clearance > 0 && p.bore > 0 && p.stroke > 0 && p.rodLength > p.stroke / 2;
+  const valid = validEngineParams(p) && Number.isFinite(clearance) && clearance > 0;
   return {
     swept,
     gasket,
@@ -97,4 +100,31 @@ export function requiredPistonCc(p: EngineParams, targetRatio: number) {
   if (!Number.isFinite(targetRatio) || targetRatio <= 1) return NaN;
   const c = calculateCompression(p);
   return c.swept / (targetRatio - 1) - p.chamber - c.gasket - c.deck;
+}
+
+// Shared input bounds for import, validation and the UI.
+export const PARAM_BOUNDS: Record<keyof EngineParams, readonly [number, number]> = {
+  bore:[45,130],stroke:[40,130],rodLength:[90,230],cylinders:[1,12],chamber:[15,120],
+  pistonCc:[-30,40],gasketBore:[45,135],gasketThickness:[.3,5],deckClearance:[-2,4],
+};
+export function validEngineParams(value: unknown): value is EngineParams {
+  if(!value || typeof value !== "object") return false;
+  const p=value as EngineParams;
+  return (Object.keys(PARAM_BOUNDS) as (keyof EngineParams)[]).every(k=>
+    typeof p[k]==="number" && Number.isFinite(p[k]) && p[k]>=PARAM_BOUNDS[k][0] && p[k]<=PARAM_BOUNDS[k][1]
+  ) && Number.isInteger(p.cylinders) && p.rodLength>p.stroke/2;
+}
+export function geometryDeck(blockHeight:number, stroke:number, rodLength:number, compressionHeight:number) {
+  return blockHeight-stroke/2-rodLength-compressionHeight;
+}
+export function nominalSquish(p:EngineParams) { return p.gasketThickness+p.deckClearance; }
+// IVC is in crankshaft degrees after intake BDC (ABDC); the geometric DCR
+// approximation ignores pressure waves, leakage, valve ramp and boost.
+export function dynamicCompression(p:EngineParams, ivcAbdc:number) {
+  const c=calculateCompression(p);
+  if(!c.valid||!Number.isFinite(ivcAbdc)||ivcAbdc<0||ivcAbdc>180)return NaN;
+  return volumeAtAngle(p,180+ivcAbdc)/c.clearance;
+}
+export function milledParams(p:EngineParams, blockCut:number, headCut:number, chamberArea:number):EngineParams {
+  return {...p,deckClearance:p.deckClearance-blockCut,chamber:p.chamber-headCut*chamberArea/1000};
 }
