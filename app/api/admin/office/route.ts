@@ -63,6 +63,35 @@ export async function POST(request:Request){
  try{if(!origin||!host||new URL(origin).host!==host)return response({error:'Niedozwolone pochodzenie'},403)}catch{return response({error:'Niedozwolone pochodzenie'},403)}
  if(!(request.headers.get('content-type')??'').includes('application/json'))return response({error:'Wymagany JSON'},415);
  let body;try{const raw=await request.text();if(raw.length>40000)return response({error:'Za długi wpis'},413);body=JSON.parse(raw)}catch{return response({error:'Nieprawidłowe dane'},400)}
+ if(body?.action==='job-action'){
+  let id:number,patch:Record<string,string>,expected:Record<string,string>,sync=false;
+  try{
+   id=ident(body.id);const d=body.data,old=body.previous;
+   if(!d||typeof d!=='object'||!old||typeof old!=='object')throw Error('Nieprawidłowe dane');
+   if(body.operation==='payment'){
+    const previous=amount(old.deposit),received=amount(d.received);
+    if(!received||Number(received)<=0)throw Error('Podaj dodatnią kwotę wpłaty');
+    const total=Math.round(Number(previous||0)*100)+Math.round(Number(received)*100);
+    patch={deposit:amount((total/100).toFixed(2))};expected={deposit:str(old.deposit,14),status:required(old.status,80)};
+    if(expected.status==='Anulowane')throw Error('Zlecenie jest anulowane');
+   }else if(body.operation==='deadline'){
+    patch={due:date(d.due),dueTime:calendarTime(d.dueTime),dueAlarm:calendarAlarm(d.dueAlarm)};
+    expected={due:str(old.due,10),dueTime:str(old.dueTime,5),dueAlarm:str(old.dueAlarm,5),status:required(old.status,80)};sync=true;
+    if(['Anulowane','Zakończone'].includes(expected.status))throw Error('Zlecenie jest zamknięte');
+   }else if(body.operation==='note'){
+    const original=str(old.notes),addition=required(d.notes,5000);
+    const combined=[original,addition].filter(Boolean).join('\n\n');
+    if(combined.length>5000)throw Error('Limit notatek zlecenia. Zapisz osobną notatkę.');
+    patch={notes:combined};expected={notes:original};
+   }else throw Error('Nieprawidłowa operacja');
+  }catch(e){return response({error:e instanceof Error?e.message:'Nieprawidłowe dane'},400)}
+  try{
+   await init();
+   const result=await getDbPool().query("UPDATE rpm_office_entries SET data=data || $1::jsonb,updated_at=now() WHERE id=$2 AND kind='job' AND NOT EXISTS (SELECT 1 FROM jsonb_each_text($3::jsonb) AS e(key,value) WHERE COALESCE(data->>e.key,'')<>e.value) RETURNING id",[JSON.stringify(patch),id,JSON.stringify(expected)]);
+   if(!result.rowCount)return response({error:'Zlecenie zmieniło się w międzyczasie. Sprawdź aktualne dane przed ponownym zapisem.'},409);
+   return response({id,calendarSync:sync?await syncAfterWrite('job'):undefined});
+  }catch{return response({error:'Nie udało się zapisać szybkiej akcji'},503)}
+ }
  if(body?.action==='status'){
   let id:number,status:string,previous:string;
   try{id=ident(body.id);status=required(body.status,80);previous=required(body.previous,80);if(!statuses.includes(status)||!statuses.includes(previous))throw Error('Nieprawidłowy status')}catch(e){return response({error:e instanceof Error?e.message:'Nieprawidłowe dane'},400)}
