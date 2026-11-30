@@ -24,10 +24,14 @@ export default function GuidePanel({lang}:{lang:"pl"|"en"}){
  const changeView=(v:"jig"|"cut"|"assembly")=>{setView(v);setCamera("iso");setCameraRevision(n=>n+1);};
  const mergeBounds=useMemo(()=>p.mode==="merge"?mergeLimits(p):null,[p.mode,p.count,p.diameter,p.angle,p.grip]);
  const updateGeometry=(patch:Partial<GuideParams>,refit=false)=>{
-  const next=normalizeGuideMode({...p,...patch}),adjusted=reconcileMergeOutlet(next,target,refit);
+  const next=normalizeGuideMode({...p,...patch});
+  const bounds=next.mode==="merge"&&!next.fullMerge?mergeLimits(next):null;
+  const wanted=bounds?bounded(target,bounds.target,50):target;
+  const adjusted=reconcileMergeOutlet(next,wanted,refit);
+  if(bounds){adjusted.outletPlane=bounded(adjusted.outletPlane??20,bounds.outlet,0);setTarget(wanted);}
   setP(adjusted);
   setPipeWall(w=>bounded(w,steelWallRange(adjusted.diameter),2));
-  if(adjusted.outletPlane!==next.outletPlane)setCompactMessage(tr("Automatycznie przeliczono płaszczyznę wylotu dla nowych parametrów. Sprawdź wysokość i złożenie szyszki — zmieniła się geometria cięcia.","Outlet plane automatically recalculated for the new parameters. Check jig height and assembly — cut geometry has changed."));
+  if(adjusted.outletPlane!==next.outletPlane||wanted!==target)setCompactMessage(tr("Automatycznie przeliczono płaszczyznę wylotu dla nowych parametrów. Sprawdź wysokość i złożenie szyszki — zmieniła się geometria cięcia.","Outlet plane automatically recalculated for the new parameters. Check jig height and assembly — cut geometry has changed."));
   else setCompactMessage("");
  };
  const fields:{key:Exclude<keyof GuideParams,"mode"|"count"|"fullMerge"|"outletPlane">;label:string;min:number;max:number;step:number;unit:string}[]=[

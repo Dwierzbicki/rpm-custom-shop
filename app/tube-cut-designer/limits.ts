@@ -1,4 +1,4 @@
-import {GUIDE_SEGMENTS,mergeCut,mergeProfile,type GuideParams} from "./guide";
+import {mergeOutletAnalysis,type GuideParams} from "./guide";
 import type {ElbowParams,PieParams,YParams} from "./fabrication";
 import type {CutParams} from "./model";
 export type Range={min:number;max:number};
@@ -6,25 +6,17 @@ const up=(n:number)=>Math.ceil((n-1e-9)*10)/10;
 const down=(n:number)=>Math.floor((n+1e-9)*10)/10;
 export function bounded(value:number,range:Range,fallback:number){return Number.isFinite(value)?Math.min(range.max,Math.max(range.min,value)):fallback;}
 export function mergeLimits(p:GuideParams){
- const a=p.angle*Math.PI/180,r=p.diameter/2,c=Math.cos(a),q=r*Math.sin(a);
- const samples=Array.from({length:GUIDE_SEGMENTS},(_,i)=>{const t=i*2*Math.PI/GUIDE_SEGMENTS;return {w:mergeCut(p.diameter,p.count,p.angle,t),x:q*Math.cos(t)};});
- const thresholds=samples.map(v=>v.w*c-v.x).sort((a,b)=>b-a);
- const max=Math.max(0,Math.min(200,down(thresholds[Math.ceil(.05*GUIDE_SEGMENTS)-1])));
- // Maximum of all profiles changes slope at this intersection. Before it height
- // is nonincreasing; after it height is nondecreasing.
- const z=Math.max(0,Math.min(max,Math.max(...samples.map(v=>v.w))*c-q));
- const h=samples.map((_,i)=>mergeProfile({...p,fullMerge:false,outletPlane:z},i*2*Math.PI/GUIDE_SEGMENTS));
- const minHeight=up(p.grip+Math.max(...h)-Math.min(...h));
- return {outlet:{min:0,max},target:{min:Math.max(20,minHeight),max:Math.max(250,minHeight)}};
+ const a=mergeOutletAnalysis(p),minHeight=up(a.minHeight);
+ return {outlet:{min:0,max:a.max},target:{min:Math.max(20,minHeight),max:Math.max(250,minHeight)}};
 }
 export function guideRange(p:GuideParams,key:string,base:Range):Range{
  const offset=Math.abs(p.offset);
  if(p.mode==="saddle"){
-  if(key==="diameter")return {...base,max:Math.min(base.max,down(p.main-2*offset))};
-  if(key==="main")return {...base,min:Math.max(base.min,up(p.diameter+2*offset))};
+  if(key==="diameter")return {min:base.min,max:Math.min(base.max,down(p.main-2*offset))};
+  if(key==="main")return {max:base.max,min:Math.max(base.min,up(p.diameter+2*offset))};
   if(key==="offset"){const max=down(Math.max(0,(p.main-p.diameter)/2));return {min:-max,max};}
  }
- return base;
+ return {min:base.min,max:base.max};
 }
 export function paperRange(p:CutParams,key:string,base:Range):Range{
  let min=base.min,max=base.max;
@@ -57,8 +49,8 @@ export function pieRange(p:PieParams,key:string,base:Range):Range{
 }
 export function yRange(p:YParams,key:string,base:Range):Range{
  if(key==="wall")return steelWallRange(p.diameter);
- if(key==="diameter")return {...base,min:Math.max(base.min,up(2*p.wall+.1))};
- return base;
+ if(key==="diameter")return {max:base.max,min:Math.max(base.min,up(2*p.wall+.1))};
+ return {min:base.min,max:base.max};
 }
 export function normalizeGuideMode(p:GuideParams):GuideParams{
  if(p.mode!=="saddle")return p;

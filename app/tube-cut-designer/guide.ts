@@ -37,24 +37,29 @@ export function mergeCoverage(p:GuideParams){
  if(p.fullMerge)return 1;
  return Array.from({length:GUIDE_SEGMENTS},(_,i)=>thetaAt(i)).filter(t=>mergeCut(p.diameter,p.count,p.angle,t)>=mergeProfile(p,t)-1e-7).length/GUIDE_SEGMENTS;
 }
-/** Find a flat outlet plane giving a target jig height. Never substitute a plain miter for a merge. */
+/** Exact extrema of the sampled clipped profile, keeping at least 5% of the merge. */
+export function mergeOutletAnalysis(p:GuideParams){
+ const a=p.angle*Math.PI/180,c=Math.cos(a),r=p.diameter/2,q=r*Math.sin(a);
+ const samples=Array.from({length:GUIDE_SEGMENTS},(_,i)=>{const t=thetaAt(i);return [mergeCut(p.diameter,p.count,p.angle,t),q*Math.cos(t)] as const;});
+ const thresholds=samples.map(([w,x])=>w*c-x).sort((a,b)=>b-a);
+ const max=Math.max(0,Math.min(200,Math.floor((thresholds[Math.ceil(.05*GUIDE_SEGMENTS)-1]+1e-9)*10)/10));
+ const best=Math.max(0,Math.min(max,Math.max(...samples.map(v=>v[0]))*c-q));
+ const height=(z:number)=>{let lo=Infinity,hi=-Infinity;for(const [w,x] of samples){const v=Math.max(w,(z+x)/c);lo=Math.min(lo,v);hi=Math.max(hi,v);}return p.grip+hi-lo;};
+ return {max,best,minHeight:height(best),height};
+}
+/** First flat outlet that fits the requested height, never removes the merge entirely. */
 export function compactOutlet(p:GuideParams,target:number):number|null{
  if(p.mode!=="merge"||!Number.isFinite(target)||target<=p.grip||![p.diameter,p.angle,p.grip].every(Number.isFinite)||p.diameter<15||p.diameter>150||p.angle<5||p.angle>45||p.grip<8||p.grip>50||![2,3,4,5,6,8].includes(p.count))return null;
- const a=p.angle*Math.PI/180,c=Math.cos(a),r=p.diameter/2;
- const samples=Array.from({length:GUIDE_SEGMENTS},(_,i)=>{const t=thetaAt(i);return [mergeCut(p.diameter,p.count,p.angle,t),r*Math.sin(a)*Math.cos(t)] as const;});
- const h=(z:number)=>{let lo=Infinity,hi=-Infinity;for(const [w,x] of samples){const v=Math.max(w,(z+x)/c);lo=Math.min(lo,v);hi=Math.max(hi,v);}return p.grip+hi-lo;};
- let prev=0;
- for(let z=0;z<=200;z++){
-   if(h(z)<=target){
-     let lo=prev,hi=z;
-     for(let i=0;i<24;i++){const mid=(lo+hi)/2;if(h(mid)<=target)hi=mid;else lo=mid;}
-     const plane=Math.ceil(hi*10)/10;
-     if(mergeCoverage({...p,fullMerge:false,outletPlane:plane})<.05)return null;
-     return plane;
-   }
-   prev=z;
- }
- return null;
+ const a=mergeOutletAnalysis(p);
+ if(a.minHeight>target+1e-8)return null;
+ if(a.height(0)<=target)return 0;
+ let lo=0,hi=a.best;
+ for(let i=0;i<32;i++){const mid=(lo+hi)/2;if(a.height(mid)<=target)hi=mid;else lo=mid;}
+ const rounded=Math.ceil(hi*10)/10;
+ if(rounded<=a.max&&a.height(rounded)<=target+1e-8)return rounded;
+ const fine=Math.ceil(hi*100)/100;
+ if(fine<=a.max&&a.height(fine)<=target+1e-8)return fine;
+ return hi;
 }
 /** Refit only after an explicit configuration change or when the old outlet is no longer usable.
  * Invalid numeric inputs are left untouched for normal validation. A manual outlet edit
