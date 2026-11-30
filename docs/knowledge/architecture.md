@@ -51,3 +51,5 @@
 - 2026-11-30 | Tube Cut Designer: /tube-cut-designer, client-only model matematyczny przecięcia cylindrów, rozwinięcie PDF/SVG 1:1, A4/A3 z kafelkowaniem, podgląd projekcyjny 3D. Link HP i wspólna nawigacja MotoLab. Bez bazy/API. W KODZIE; szablon powierzchni zewnętrznej, bez kompensacji rzazu/ukosu. Wymaga kontroli 50 mm po wydruku.
 
 - 2026-11-30 | Tube Cut Designer: domyślny tryb drukowanych tulei traserskich (szyszka symetryczna 2/3/4/5/6/8-1, siodełko, cięcie skośne), wspólny podgląd siatki WebGL/STL/3MF, luz średnicowy i płaska podstawa. Papierowy PDF/SVG zachowany jako druga zakładka. Brak gotowej geometrii wylotu szyszki i kompensacji rzazu. W KODZIE.
+
+- 2026-11-30 | Wzornik szyszki: tryb płaskiego wylotu przycina matematyczny zbieg płaszczyzną Z względem wspólnego punktu osi runnerów (domyślnie +20 mm). Zachowano pełny zbieg. Nie jest to średnica okrągłego wylotu. Default 6-1, OD42.4, 20°, grip12. W KODZIE.

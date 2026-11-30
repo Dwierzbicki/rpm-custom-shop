@@ -135,3 +135,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-11-30 | TUBE-01–04: tests/tube-cut.test.mjs — równanie przecięcia, domknięcie obwodu, offset, miter, naddatek, kafelkowanie PDF, link HP. RWD: profile 360/390/768/1024/1280/1920, zmiana parametrów, eksport, brak overflow; ręczny pomiar 50 mm i próbka warsztatowa. NOT RUN dla przeglądarek i wydruku.
 
 - 2026-11-30 | TUBE-GUIDE: testy geometrii, warunku płaszczyzn szyszki, szczelności, skali STL/3MF i blokady nieprawidłowych danych. RWD / Bambu Studio / próbka rzeczywista: NOT RUN do potwierdzenia. Wzornik zdjąć przed cięciem/spawaniem.
+
+- 2026-11-30 | TUBE-GUIDE-OUTLET: regresja z widoku użytkownika (6-1 Ø42.4, 15°, grip15: pełna wysokość 256.56 mm); płaszczyzna odcięcia, nierówności obu powierzchni i skrócenie modelu. RWD/druk i pasowanie: NOT RUN.

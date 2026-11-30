@@ -1,6 +1,6 @@
 import {calculateCut} from "./model";
-export type GuideParams={mode:"merge"|"saddle"|"miter";diameter:number;main:number;angle:number;count:number;offset:number;clearance:number;thickness:number;grip:number};
-export const DEFAULT_GUIDE:GuideParams={mode:"merge",diameter:42.4,main:60.3,angle:15,count:6,offset:0,clearance:.4,thickness:3,grip:15};
+export type GuideParams={mode:"merge"|"saddle"|"miter";diameter:number;main:number;angle:number;count:number;offset:number;clearance:number;thickness:number;grip:number;outletPlane?:number;fullMerge?:boolean};
+export const DEFAULT_GUIDE:GuideParams={mode:"merge",diameter:42.4,main:60.3,angle:20,count:6,offset:0,clearance:.4,thickness:3,grip:12,outletPlane:20,fullMerge:false};
 type V=[number,number,number];
 export type GuideMesh={vertices:V[];triangles:V[];height:number;outer:number;inner:number;depth:number;volume:number;profile:number[]};
 export function mergeCut(diameter:number,count:number,angle:number,theta:number){
@@ -10,13 +10,24 @@ export function mergeCut(diameter:number,count:number,angle:number,theta:number)
  const cot=count===2?0:1/Math.tan(Math.PI/count);
  return r*(-Math.cos(theta)*Math.cos(a)+Math.abs(Math.sin(theta))*cot)/Math.sin(a);
 }
+/** Cut each runner at the first retained point of the wedge AND the collector outlet plane.
+ * Outlet plane Z is measured from the virtual common intersection of all runner axes.
+ * Positive Z moves toward the runners. The guide traces the nominal pipe surface.
+ */
+export function mergeProfile(p:GuideParams,theta:number){
+ const wedge=mergeCut(p.diameter,p.count,p.angle,theta);
+ if(p.fullMerge)return wedge;
+ const a=p.angle*Math.PI/180,r=p.diameter/2;
+ const plane=((p.outletPlane??20)+r*Math.sin(a)*Math.cos(theta))/Math.cos(a);
+ return Math.max(wedge,plane);
+}
 export function createGuide(p:GuideParams):GuideMesh{
  if(![p.diameter,p.main,p.angle,p.count,p.offset,p.clearance,p.thickness,p.grip].every(Number.isFinite)||p.diameter<15||p.diameter>150||p.clearance<0||p.clearance>2||p.thickness<1.5||p.thickness>8||p.grip<8||p.grip>50)throw Error("PARAMETERS");
- if(p.mode==="merge"&&(![2,3,4,5,6,8].includes(p.count)||p.angle<5||p.angle>45))throw Error("PARAMETERS");
+ if(p.mode==="merge"&&(![2,3,4,5,6,8].includes(p.count)||p.angle<5||p.angle>45||!Number.isFinite(p.outletPlane??20)||(p.outletPlane??20)<0||(p.outletPlane??20)>200))throw Error("PARAMETERS");
  if(p.mode!=="merge"&&(!["saddle","miter"].includes(p.mode)||p.angle<15||p.angle>90))throw Error("PARAMETERS");
  const N=360,inner=(p.diameter+p.clearance)/2,outer=inner+p.thickness;
  const cut=p.mode==="merge"?null:calculateCut({mode:p.mode,main:p.main,branch:p.diameter,angle:p.angle,offset:p.mode==="miter"?0:p.offset,allowance:0,wall:1});
- const raw=Array.from({length:N},(_,i)=>cut?cut.points[i*2].s:mergeCut(p.diameter,p.count,p.angle,i*2*Math.PI/N));
+ const raw=Array.from({length:N},(_,i)=>cut?cut.points[i*2].s:mergeProfile(p,i*2*Math.PI/N));
  const max=Math.max(...raw),min=Math.min(...raw),profile=raw.map(v=>p.grip+max-v);
  const vertices:V[]=[],triangles:V[]=[];
  for(let ring=0;ring<4;ring++)for(let i=0;i<N;i++){const t=i*2*Math.PI/N,r=ring<2?inner:outer,z=ring%2?profile[i]:0;vertices.push([r*Math.cos(t),r*Math.sin(t),z]);}
