@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {surfacePlan} from '../app/cam-studio/surface-plan.mjs';
+import {simulateStock,stockFrame} from '../app/cam-studio/stock-simulation.mjs';
+import {makeTimeline} from '../app/cam-studio/cam-workspace.mjs';
+const mesh=[0,0,0,10,0,0,0,10,5,10,0,0,10,10,5,0,10,5];
+const p={width:20,length:20,height:10,bottom:0,diameter:2,step:1,clearance:5,feed:300,plunge:100,rpm:5000,origin:'center',strategy:'rough',allowance:1,stepDown:2};
+test('roughing uses constant cutting levels and bounded step down',()=>{const r=surfacePlan(mesh,p);assert.ok(r.layers>1);const levels=[...new Set(r.segments.filter(s=>!s.rapid&&s.a[2]===s.b[2]).map(s=>s.b[2]))].sort((a,b)=>b-a);assert.ok(levels[0]>=-p.stepDown);assert.ok(levels.slice(1).every((v,i)=>levels[i]-v<=p.stepDown+1e-8));assert.ok(r.segments.every(s=>s.b[2]>=-p.height+p.allowance));assert.doesNotMatch(r.gcode,/^M[34](?:\s|$)/m);});
+test('roughing rejects invalid allowance and excessive layer count',()=>{assert.throws(()=>surfacePlan(mesh,{...p,allowance:-1}));assert.throws(()=>surfacePlan(mesh,{...p,stepDown:.001}));});
+test('height map removes material monotonically and supports reverse scrubbing',()=>{const r=surfacePlan(mesh,p),t=makeTimeline(r.segments,p,1000),s=simulateStock(r.segments,t,p);assert.equal(s.frames[0].removed,0);assert.ok(s.frames.at(-1).removed>0);assert.ok(s.frames.every((f,i)=>!i||f.removed>=s.frames[i-1].removed));assert.ok(s.frames.at(-1).heights.every(z=>z<=0&&z>=-p.height));assert.equal(stockFrame(s,0,t.seconds),s.frames[0]);assert.equal(stockFrame(s,t.seconds,t.seconds),s.frames.at(-1));});
+test('rapid movement does not remove material',()=>{const s=simulateStock([{a:[0,0,0],b:[0,0,-5],rapid:true}],{seconds:1,ends:[1]},p);assert.equal(s.frames.at(-1).removed,0);});

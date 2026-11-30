@@ -36,6 +36,7 @@ export function setupIssue(size,p,machine){
  const fit=stockFit(size,p);
  if(!fit.ok)return fit.message;
  if(![p.diameter,p.step,p.clearance,p.feed,p.plunge,p.rpm].every(v=>Number.isFinite(v)&&v>0))return 'Wszystkie parametry narzędzia i ruchu muszą być dodatnie.';
+ if(p.strategy==='rough'&&(!Number.isFinite(p.stepDown)||p.stepDown<=0||Math.ceil(p.height/p.stepDown)>120||!Number.isFinite(p.allowance)||p.allowance<0))return 'Ustaw dodatni krok Z (maks. 120 warstw) i naddatek ≥ 0.';
  if(p.step>p.diameter)return 'Krok XY nie może przekraczać średnicy frezu.';
  if(p.diameter>=Math.min(p.width,p.length))return 'Frez jest zbyt duży względem półfabrykatu.';
  const nx=Math.ceil(p.width/p.step),ny=Math.ceil(p.length/p.step);

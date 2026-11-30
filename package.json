@@ -9,12 +9,13 @@
     "test": "node --test tests/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "fmic:sku-search": "node scripts/fmic-search.mjs",
-    "prebuild": "npm run test:tube && node scripts/optimize-storefront-images.mjs",
+    "prebuild": "npm run test:tube && npm run test:cam && node scripts/optimize-storefront-images.mjs",
     "predev": "node scripts/optimize-storefront-images.mjs",
     "fmic:worker": "node scripts/fmic-worker.cjs",
     "fmic:benchmark": "node scripts/fmic-benchmark.mjs",
     "power-builder:research": "node scripts/power-builder-research.mjs",
-    "test:tube": "node --test tests/tube-cut.test.mjs"
+    "test:tube": "node --test tests/tube-cut.test.mjs",
+    "test:cam": "node --test tests/cam-*.test.mjs"
   },
   "dependencies": {
     "next": "^15.5.0",
