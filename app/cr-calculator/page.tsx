@@ -194,16 +194,16 @@ function EngineBlueprint({ p, angle, showGas, technical, active }: {
   const accent = (key: NumericKey) => active === key ? "#ff6079" : "#91a9be";
   const label = (key: NumericKey) => ({ fill: accent(key), fontWeight: active === key ? 800 : 500 });
   const callout = (key: NumericKey, px: number, py: number, tx: number, ty: number, title: string, value: string) => {
-    const end = tx < x ? tx+104 : tx-8;
+    const end = tx < x ? tx+100 : tx-8;
     return <g stroke={accent(key)} strokeWidth=".85">
-      <path d={`M${px} ${py} L${end} ${ty-4} H${tx < x ? tx : tx+92}`} fill="none" />
+      <path d={`M${px} ${py} L${end} ${ty-4} H${tx < x ? tx : tx+96}`} fill="none" />
       <circle cx={px} cy={py} r="2" fill={accent(key)} stroke="none"/>
       <text x={tx} y={ty-8} stroke="none" fontSize="10" {...label(key)}>{title}</text>
       <text x={tx} y={ty+7} stroke="none" fontSize="12" fill="#e1e9f1">{value}</text>
     </g>;
   };
-  return <svg viewBox="0 -105 520 650" role="img" aria-label="Animowany techniczny przekrój jednego cylindra z głowicą DOHC, zaworami, tłokiem i korbowodem"
-    style={{ display:"block", width:"100%", height:"clamp(285px, 52svh, 580px)", fontFamily:"Arial, Helvetica, sans-serif", fontVariantNumeric:"tabular-nums" }}>
+  return <svg viewBox="0 -135 520 680" role="img" aria-label="Animowany techniczny przekrój jednego cylindra z głowicą DOHC, zaworami, tłokiem i korbowodem"
+    style={{ fontFamily:"Arial, Helvetica, sans-serif", fontVariantNumeric:"tabular-nums" }}>
     <defs>
       <clipPath id={uid+"gasClip"}><path d={gasPath}/></clipPath>
       <linearGradient id={uid+"metal"} x1="0" x2="1" y1="0" y2="0"><stop stopColor="#354b5b"/><stop offset=".46" stopColor="#8295a3"/><stop offset=".53" stopColor="#657c8d"/><stop offset="1" stopColor="#3b5162"/></linearGradient>
@@ -213,9 +213,9 @@ function EngineBlueprint({ p, angle, showGas, technical, active }: {
       <pattern id={uid+"hatch"} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><rect width="7" height="7" fill="#1e2b37"/><path d="M0 0V7" stroke="#425668" strokeWidth="1.2"/></pattern>
       <pattern id={uid+"gasket"} width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#b68e59"/><path d="M0 0L4 4" stroke="#e9c995" strokeWidth=".7"/></pattern>
     </defs>
-    <rect y="-105" width="520" height="650" fill="#0c141e"/>
-    <rect y="-105" width="520" height="650" fill={`url(#${uid}grid)`}/>
-    <g fill="#647b91" fontSize="9" letterSpacing="1.4"><text x="16" y="-89">PRZEKRÓJ A–A / 01</text><text x="504" y="-89" textAnchor="end">SCHEMAT KINEMATYCZNY</text></g>
+    <rect y="-135" width="520" height="680" fill="#0c141e"/>
+    <rect y="-135" width="520" height="680" fill={`url(#${uid}grid)`}/>
+    <g fill="#647b91" fontSize="9" letterSpacing="1.4"><text x="16" y="-119">PRZEKRÓJ A–A / 01</text><text x="504" y="-119" textAnchor="end">SCHEMAT KINEMATYCZNY</text></g>
     <path d={`M${x} -77 V${crankY+r+24}`} stroke="#64788b" strokeWidth=".75" strokeDasharray="9 3 2 3"/>
     <g fill={`url(#${uid}hatch)`} stroke="#a9bac9" strokeWidth="1.3">
       <path d={`M${headLeft} ${headTop+16} L${headLeft+14} ${headTop} H${headRight-14} L${headRight} ${headTop+16} V${gasketTop-18} L${right+30} ${gasketTop-9} V${gasketTop} H${right} Q ${right-half*.15} ${roof} ${x} ${roof} Q ${left+half*.15} ${roof} ${left} ${gasketTop} H${left-30} V${gasketTop-9} L${headLeft} ${gasketTop-18} Z`}/>
@@ -268,14 +268,14 @@ function EngineBlueprint({ p, angle, showGas, technical, active }: {
     <ValveAssembly x={x-seatOffset} y={seatY} tilt={-tilt} angle={angle} peak={465} lift={intakeLift} maxLift={maxLift} radius={valveRadius} color="#65b9e8"/>
     <ValveAssembly x={x+seatOffset} y={seatY} tilt={tilt} angle={angle} peak={255} lift={exhaustLift} maxLift={maxLift} radius={valveRadius} color="#ee9864"/>
     <g fontSize="10" fontWeight="700">
-      <text x="15" y="-64" fill="#65b9e8">SSĄCY</text>
-      <text x="15" y="-49" fill="#d3e1ec">{intakeLift>.05 ? format(intakeLift/scale,1)+" mm" : "ZAMKNIĘTY"}</text>
-      <path d={`M15 -43 H95 L${x-camOffset} ${camY}`} fill="none" stroke="#65b9e8" strokeWidth=".8"/>
-      <text x="505" y="-64" textAnchor="end" fill="#ee9864">WYDECHOWY</text>
-      <text x="505" y="-49" textAnchor="end" fill="#d3e1ec">{exhaustLift>.05 ? format(exhaustLift/scale,1)+" mm" : "ZAMKNIĘTY"}</text>
-      <path d={`M505 -43 H425 L${x+camOffset} ${camY}`} fill="none" stroke="#ee9864" strokeWidth=".8"/>
-      <text x={x} y="-64" textAnchor="middle" fill="#9eb3c5" fontSize="9" letterSpacing=".8">DOHC · WAŁ/WAŁEK 2:1</text>
-      <text x={x} y="-50" textAnchor="middle" fill="#d1dce5">{format(angle/2,0)}° WAŁKI</text>
+      <text x="15" y="-94" fill="#65b9e8">SSĄCY</text>
+      <text x="15" y="-79" fill="#d3e1ec">{intakeLift>.05 ? format(intakeLift/scale,1)+" mm" : "ZAMKNIĘTY"}</text>
+      <path d={`M15 -73 H95 L${x-camOffset} ${camY}`} fill="none" stroke="#65b9e8" strokeWidth=".8"/>
+      <text x="505" y="-94" textAnchor="end" fill="#ee9864">WYDECHOWY</text>
+      <text x="505" y="-79" textAnchor="end" fill="#d3e1ec">{exhaustLift>.05 ? format(exhaustLift/scale,1)+" mm" : "ZAMKNIĘTY"}</text>
+      <path d={`M505 -73 H425 L${x+camOffset} ${camY}`} fill="none" stroke="#ee9864" strokeWidth=".8"/>
+      <text x={x} y="-94" textAnchor="middle" fill="#9eb3c5" fontSize="9" letterSpacing=".8">DOHC · WAŁ/WAŁEK 2:1</text>
+      <text x={x} y="-79" textAnchor="middle" fill="#d1dce5">{format(angle/2,0)}° WAŁKI</text>
     </g>
     <path d={`M${left-9} ${tdc} H${right+35} M${left-9} ${bdc} H${right+35}`} stroke="#8ba1b4" strokeWidth=".8" strokeDasharray="6 4" fill="none"/>
     <circle cx={x} cy={crankY} r={r} fill="none" stroke="#506779" strokeDasharray="4 4"/>
@@ -297,10 +297,10 @@ function EngineBlueprint({ p, angle, showGas, technical, active }: {
     <g fontSize="10" fill="#a9bbcb"><text x={right+50} y={tdc+3}>GMP</text><text x={right+50} y={bdc+3}>DMP</text></g>
     <text transform={`translate(${right+36} ${(tdc+bdc)/2}) rotate(-90)`} textAnchor="middle" fontSize="11" {...label("stroke")} paintOrder="stroke" stroke="#0c141e" strokeWidth="3">SKOK {format(p.stroke,1)} mm</text>
     {technical && <>
-      {callout("chamber",x,roof+6,13,48,"KOMORA",format(p.chamber,1)+" cm³")}
-      {callout("gasketThickness",left-12,(deck+gasketTop)/2,13,93,"USZCZELKA",format(p.gasketThickness,2)+" mm")}
-      {callout("gasketBore",x+gh,gasketTop,411,76,"OTWÓR USZCZ.", "Ø "+format(p.gasketBore,1))}
-      {callout("deckClearance",left,tdc,13,150,"DECK / GMP",format(p.deckClearance,2)+" mm")}
+      {callout("chamber",x,roof+6,13,40,"KOMORA",format(p.chamber,1)+" cm³")}
+      {callout("gasketThickness",left-12,(deck+gasketTop)/2,13,94,"USZCZELKA",format(p.gasketThickness,2)+" mm")}
+      {callout("gasketBore",x+gh,gasketTop,411,96,"OTWÓR USZCZ.", "Ø "+format(p.gasketBore,1))}
+      {callout("deckClearance",left,tdc,13,153,"DECK / GMP",format(p.deckClearance,2)+" mm")}
       {callout("pistonCc",x,crown+crownDepth,13,254,"DENKO",format(p.pistonCc,1)+" cm³")}
       {callout("rodLength",(x+cx)/2,(pinY+cy)/2,13,355,"KORBOWÓD",format(p.rodLength,1)+" mm")}
     </>}
@@ -398,16 +398,17 @@ export default function CrCalculatorPage() {
 
       <div className={styles.dashboard}>
         <section className={styles.stageColumn} aria-label="Techniczny przekrój cylindra">
-          <div className={styles.stage} style={{height:"auto",minHeight:0,maxHeight:"none",background:"#0c141e",borderRadius:12}}>
-            <div className={styles.stageTop} style={{position:"relative",background:"#101824",padding:"12px 14px"}}>
+          <div className={styles.stage}>
+            <div className={styles.stageTop}>
               <span className={styles.stageTag}>TECHNICAL VIEW / 2D</span>
               <span className={styles.stageTopRight}>JEDEN CYLINDER · 720°</span>
             </div>
             <EngineBlueprint p={params} angle={angle} showGas={showGas} technical={technical} active={active}/>
-            <div className={styles.stageHUD} style={{position:"relative",padding:"8px",background:"#101824"}}>
+            <div className={styles.stageHUD}>
               <div className={styles.hudMetric}><small>SUW / {format(angle,0)}°</small><strong>{phase}</strong></div>
               <div className={styles.hudMetric}><small>RUCH TŁOKA</small><strong>{format(travel,1)} <span>mm</span></strong></div>
-              <div className={styles.hudMetric}><small>CR / OBJĘTOŚĆ</small><strong>{calc.valid ? format(calc.ratio) : "—"} <span>:1</span></strong><div style={{fontSize:11,color:"#9db0c3"}}>{calc.valid ? format(volume,1) : "—"} cm³</div></div>
+              <div className={styles.hudMetric}><small>OBJĘTOŚĆ CHWILOWA</small><strong>{calc.valid ? format(volume,1) : "—"} <span>cm³</span></strong></div>
+              <div className={styles.hudMetric}><small>STOPIEŃ SPRĘŻANIA</small><strong>{calc.valid ? format(calc.ratio) : "—"} <span>:1</span></strong></div>
             </div>
           </div>
           <div className={styles.player}>
@@ -432,7 +433,7 @@ export default function CrCalculatorPage() {
           <div className={styles.assetInfo}>
             <strong>{active ? parameterNames[active] : "Geometria silnika"}</strong>
             <p>{active ? parameterHints[active] : "Zmień dowolny parametr, aby wyróżnić jego wpływ na przekrój i wynik CR."}</p>
-            <p>Głowica DOHC: w płaszczyźnie przekroju widoczny jeden zawór ssący i jeden wydechowy. Wałki obracają się z połową prędkości wału. Wznios i fazy rozrządu są przykładowe (nie są danymi seryjnego silnika). Kolory mieszanki, spalanie i strzałki przepływu są ilustracją czterech suwów, a nie symulacją CFD ani ciśnienia. Geometria nie służy do sprawdzania kolizji ani luzów.</p>
+            <details><summary>Założenia i ograniczenia wizualizacji</summary><p>Głowica DOHC: w płaszczyźnie przekroju widoczny jeden zawór ssący i jeden wydechowy. Wałki obracają się z połową prędkości wału. Wznios i fazy rozrządu są przykładowe (nie są danymi seryjnego silnika). Kolory mieszanki, spalanie i strzałki przepływu są ilustracją czterech suwów, a nie symulacją CFD ani ciśnienia. Geometria nie służy do sprawdzania kolizji ani luzów.</p></details>
             {(params.gasketBore<params.bore || params.gasketThickness+params.deckClearance<=0) && <p className={styles.assetError}>Uwaga: sprawdź średnicę uszczelki oraz luz tłok–głowica. Obliczony CR nie potwierdza poprawności montażu.</p>}
           </div>
         </section>
@@ -444,8 +445,8 @@ export default function CrCalculatorPage() {
             <div className={styles.resultCaption}>COMPRESSION RATIO <span>CR</span></div>
             <div className={styles.resultLine} />
             <div className={styles.resultStats}>
-              <div><small>OBJĘTOŚĆ SKOKOWA</small><strong>{format(calc.displacement / 1000, 3)} l</strong></div>
-              <div><small>JEDEN CYLINDER</small><strong>{format(calc.swept, 1)} cm³</strong></div>
+              <div><small>POJEMNOŚĆ SILNIKA</small><strong>{format(calc.displacement / 1000, 3)} l</strong></div>
+              <div><small>POJEMNOŚĆ CYLINDRA</small><strong>{format(calc.swept, 1)} cm³</strong></div>
               <div><small>OBJĘTOŚĆ W GMP</small><strong>{calc.valid ? format(calc.clearance, 2) : "—"} cm³</strong></div>
               <div><small>OBJĘTOŚĆ USZCZELKI</small><strong>{format(calc.gasket, 2)} cm³</strong></div>
             </div>
