@@ -137,3 +137,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-11-30 | TUBE-GUIDE: testy geometrii, warunku płaszczyzn szyszki, szczelności, skali STL/3MF i blokady nieprawidłowych danych. RWD / Bambu Studio / próbka rzeczywista: NOT RUN do potwierdzenia. Wzornik zdjąć przed cięciem/spawaniem.
 
 - 2026-11-30 | TUBE-GUIDE-OUTLET: regresja z widoku użytkownika (6-1 Ø42.4, 15°, grip15: pełna wysokość 256.56 mm); płaszczyzna odcięcia, nierówności obu powierzchni i skrócenie modelu. RWD/druk i pasowanie: NOT RUN.
+
+- 2026-11-30 | TUBE-GUIDE-COMPACT: regresja domyślnej wysokości 45–50 mm, tuleja 15 mm, przeliczenie wylotu do 50 mm przy 15°, blokada niemal całkowitego zaniku zbiegu; test fizyczny i RWD NOT RUN.

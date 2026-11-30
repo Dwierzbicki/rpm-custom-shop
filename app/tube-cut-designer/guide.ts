@@ -1,6 +1,6 @@
 import {calculateCut} from "./model";
 export type GuideParams={mode:"merge"|"saddle"|"miter";diameter:number;main:number;angle:number;count:number;offset:number;clearance:number;thickness:number;grip:number;outletPlane?:number;fullMerge?:boolean};
-export const DEFAULT_GUIDE:GuideParams={mode:"merge",diameter:42.4,main:60.3,angle:20,count:6,offset:0,clearance:.4,thickness:3,grip:12,outletPlane:20,fullMerge:false};
+export const DEFAULT_GUIDE:GuideParams={mode:"merge",diameter:42.4,main:60.3,angle:20,count:6,offset:0,clearance:.4,thickness:3,grip:15,outletPlane:90,fullMerge:false};
 type V=[number,number,number];
 export type GuideMesh={vertices:V[];triangles:V[];height:number;outer:number;inner:number;depth:number;volume:number;profile:number[]};
 export function mergeCut(diameter:number,count:number,angle:number,theta:number){
@@ -21,10 +21,33 @@ export function mergeProfile(p:GuideParams,theta:number){
  const plane=((p.outletPlane??20)+r*Math.sin(a)*Math.cos(theta))/Math.cos(a);
  return Math.max(wedge,plane);
 }
+/** Fraction of nominal circumference controlled by the merge planes. */
+export function mergeCoverage(p:GuideParams){
+ if(p.fullMerge)return 1;
+ return Array.from({length:360},(_,i)=>i*Math.PI/180).filter(t=>mergeCut(p.diameter,p.count,p.angle,t)>=mergeProfile(p,t)-1e-7).length/360;
+}
+/** Find a flat outlet plane giving a target jig height. Never substitute a plain miter for a merge. */
+export function compactOutlet(p:GuideParams,target:number):number|null{
+ if(p.mode!=="merge"||!Number.isFinite(target)||target<=p.grip||![p.diameter,p.angle,p.grip].every(Number.isFinite)||p.diameter<15||p.diameter>150||p.angle<5||p.angle>45||p.grip<8||p.grip>50||![2,3,4,5,6,8].includes(p.count))return null;
+ const h=(z:number)=>{const a=Array.from({length:360},(_,i)=>mergeProfile({...p,fullMerge:false,outletPlane:z},i*Math.PI/180));return p.grip+Math.max(...a)-Math.min(...a);};
+ let prev=0;
+ for(let z=0;z<=200;z++){
+   if(h(z)<=target){
+     let lo=prev,hi=z;
+     for(let i=0;i<24;i++){const mid=(lo+hi)/2;if(h(mid)<=target)hi=mid;else lo=mid;}
+     const plane=Math.ceil(hi*10)/10;
+     if(mergeCoverage({...p,fullMerge:false,outletPlane:plane})<.05)return null;
+     return plane;
+   }
+   prev=z;
+ }
+ return null;
+}
 export function createGuide(p:GuideParams):GuideMesh{
  if(![p.diameter,p.main,p.angle,p.count,p.offset,p.clearance,p.thickness,p.grip].every(Number.isFinite)||p.diameter<15||p.diameter>150||p.clearance<0||p.clearance>2||p.thickness<1.5||p.thickness>8||p.grip<8||p.grip>50)throw Error("PARAMETERS");
  if(p.mode==="merge"&&(![2,3,4,5,6,8].includes(p.count)||p.angle<5||p.angle>45||!Number.isFinite(p.outletPlane??20)||(p.outletPlane??20)<0||(p.outletPlane??20)>200))throw Error("PARAMETERS");
  if(p.mode!=="merge"&&(!["saddle","miter"].includes(p.mode)||p.angle<15||p.angle>90))throw Error("PARAMETERS");
+ if(p.mode==="merge"&&!p.fullMerge&&mergeCoverage(p)<.05)throw Error("OUTLET_ONLY");
  const N=360,inner=(p.diameter+p.clearance)/2,outer=inner+p.thickness;
  const cut=p.mode==="merge"?null:calculateCut({mode:p.mode,main:p.main,branch:p.diameter,angle:p.angle,offset:p.mode==="miter"?0:p.offset,allowance:0,wall:1});
  const raw=Array.from({length:N},(_,i)=>cut?cut.points[i*2].s:mergeProfile(p,i*2*Math.PI/N));
