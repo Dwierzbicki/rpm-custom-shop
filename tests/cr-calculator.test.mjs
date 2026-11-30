@@ -43,3 +43,36 @@ test('CR geometry and input validation',()=>{
  const milled=m.milledParams(p,.2,.3,4000);
  near(milled.deckClearance,p.deckClearance-.2);near(milled.chamber,p.chamber-1.2);
 });
+
+const componentSource=readFileSync(new URL('../app/lib/engine-components.ts',import.meta.url),'utf8');
+const componentModule=ts.transpileModule(componentSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext},reportDiagnostics:true});
+assert.equal(componentModule.diagnostics?.filter(d=>d.category===ts.DiagnosticCategory.Error).length,0);
+const modelUrl='data:text/javascript;base64,'+Buffer.from(outputText).toString('base64');
+const componentOutput=componentModule.outputText.replace(/(['"])\.\.\/cr-calculator\/model\1/g,JSON.stringify(modelUrl));
+const components=await import('data:text/javascript;base64,'+Buffer.from(componentOutput).toString('base64'));
+test('Component catalog validation',()=>{
+ const rows=components.COMPONENT_SEED;
+ assert.ok(rows.length>=26);
+ assert.ok(components.validateComponents(rows));
+ assert.equal(components.validateComponents([...rows,rows[0]]),false);
+ assert.equal(components.validateComponents([{...rows[0],dimension:NaN}]),false);
+ assert.equal(components.validateComponents([{...rows[0],status:'unverified',source:''}]),true);
+ assert.equal(components.validateComponents([{...rows[0],source:''}]),false);
+});
+for(const [id,bore,stroke,rod,block,ch,expected] of [
+ ['M50B25',84,75,135,210,37.3,2493.8],
+ ['M52B28',84,84,135,210,32.8,2793.05],
+ ['M50B30 example',84,89.6,135,210,30,2979.26],
+ ['2JZ example',86,86,142,219,33.8,2997.34],
+]){
+ test('Stroker geometry: '+id,()=>{
+  const base={...m.PRESETS.m54.params,gasketBore:bore+1};
+  const setup={bore,stroke,rodLength:rod,blockHeight:block,compressionHeight:ch,pistonCc:0};
+  const result=components.strokerGeometry(base,setup);
+  assert.ok(result.valid);
+  near(result.deck,.2);near(result.calc.displacement,expected,.02);
+  assert.equal(components.strokerGeometry(base,{...setup,pistonCc:NaN}).valid,false);
+  assert.equal(components.strokerGeometry(base,{...setup,compressionHeight:ch+2}).valid,false);
+  assert.equal(components.strokerGeometry({...base,gasketBore:bore-1},setup).valid,false);
+ });
+}
