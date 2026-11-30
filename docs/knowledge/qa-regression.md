@@ -151,3 +151,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-11-30 | FAB-Y: nominalna powierzchnia cięcia na wspólnych płaszczyznach podziału, zgodność promienia sąsiedniej rury i wzorników z rurą, walidacja siatki i parametrów. Fizyczne pasowanie, RWD NOT RUN.
 
 - 2026-11-30 | TUBE-MERGE-SWITCH: regresja ze zrzutu użytkownika: 6-1 -> 2-1, OD42.4, 20°, wylot +90 mm pozostawiał OUTLET_ONLY. Automatyczne dopasowanie płaszczyzny przy zmianie liczby runnerów, powrocie do płaskiego wylotu, i naprawa niezgodnego wylotu po zmianie parametrów; manualna edycja wylotu bez automatycznej zmiany. Test przejść 2/3/4/5/6/8 i niemożliwego celu. RWD i druk NOT RUN.
+
+- 2026-11-30 | FAB-LIMITS: wspólne pola z dynamicznym zakresem, korekta po zatwierdzeniu, nieaktywne niezgodne presety; limity zbiegu, siodełka/offsetu, CLR, grubości, kąta kolana, liczby segmentów. Testy granic i parsowania TSX. Brak gwarancji wydruku i pasowania, gabaryt P1S pozostaje ostrzeżeniem. RWD NOT RUN.

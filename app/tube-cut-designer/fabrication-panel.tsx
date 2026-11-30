@@ -6,6 +6,8 @@ import {guideStl,guide3mf} from "./guide";
 import {ELBOW_DEFAULT,PIE_DEFAULT,elbowParts,elbowPreview,pieParts,piePreview,type ElbowParams,type PieParams,type Surface} from "./fabrication";
 import type {GuideCamera} from "./guide-scene";
 import styles from "./tube.module.css";
+import BoundedField from "./bounded-field";
+import {bounded,elbowRange,pieRange} from "./limits";
 const Scene=dynamic(()=>import("./guide-scene"),{ssr:false,loading:()=> <div className={styles.guideLoading}>3D…</div>});
 const download=(m:Surface,format:"stl"|"3mf",name:string)=>{const url=URL.createObjectURL(new Blob([format==="stl"?guideStl(m):guide3mf(m)],{type:"model/"+format}));const a=document.createElement("a");a.href=url;a.download=name+"."+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 type Field={key:string;pl:string;en:string;min:number;max:number;step:number;unit?:string};
@@ -19,14 +21,16 @@ export default function FabricationPanel({lang,mode}:{lang:"pl"|"en";mode:"elbow
  const ep=useMemo(()=>{if(!isElbow)return null;try{return elbowParts(elbow);}catch{return null;}},[elbow,isElbow]);
  const pp=useMemo(()=>{if(isElbow)return null;try{return pieParts(pie);}catch{return null;}},[pie,isElbow]);
  const model=useMemo(()=>{try{if(isElbow&&ep){if(view==="cut"||view==="stock")return {mesh:ep.sleeve,steel:[elbowPreview(elbow,view==="stock")]};return {mesh:view==="gauge"?ep.gauge:ep.sleeve,steel:undefined};}if(pp)return {mesh:pp.jig,steel:view==="assembly"?piePreview(pie):undefined};}catch{}return null;},[isElbow,ep,pp,view,elbow,pie]);
- const update=(key:string,value:number)=>{if(isElbow)setElbow(v=>({...v,[key]:value,...(key==="bend"&&Number.isFinite(value)&&v.cut>value?{cut:value}:{})}));else setPie(v=>({...v,[key]:value}));};
+ const range=(key:string)=>{const f=fields.find(v=>v.key===key)!;return isElbow?elbowRange(elbow,key,f):pieRange(pie,key,f);};
+ const allowed=(key:string,value:number)=>{const r=range(key);return value>=r.min-1e-9&&value<=r.max+1e-9;};
+ const update=(key:string,value:number)=>{value=bounded(value,range(key),(p as unknown as Record<string,number>)[key]);if(key==="count")value=Math.round(value);if(isElbow)setElbow(v=>({...v,[key]:value,...(key==="bend"&&Number.isFinite(value)&&v.cut>value?{cut:value}:{})}));else setPie(v=>({...v,[key]:value}));};
  const choose=(v:string)=>{setView(v);setCamera("iso");setRevision(n=>n+1);};
  const stem="RPM_"+mode+"_OD"+p.diameter+"_CLR"+p.radius+(isElbow?"_"+elbow.cut+"deg":"_"+pie.angle+"deg_"+pie.count+"seg");
  const activePrint=ep?(view==="gauge"?ep.gauge:ep.sleeve):pp?.jig;
  return <div className={styles.layout}><aside className={styles.panel}><h2>{isElbow?tr("Kolanko / parametry","Elbow / parameters"):tr("Pie Cut / parametry","Pie Cut / parameters")}</h2>
- {fields.map(f=><label key={f.key} className={styles.field}><span>{tr(f.pl,f.en)}</span><div><input type="number" min={f.min} max={f.max} step={f.step} value={Number.isFinite((p as unknown as Record<string,number>)[f.key])?(p as unknown as Record<string,number>)[f.key]:""} onChange={e=>update(f.key,e.target.value===""?NaN:Number(e.target.value))}/><small>{f.unit??"mm"}</small></div></label>)}
- <div className={styles.presets}>{[33.7,38,42.4,48.3,50.8,60.3,63.5,76.1].map(d=><button key={d} onClick={()=>update("diameter",d)}>Ø {d}</button>)}</div>
- <div className={styles.segment}>{[1,1.5,2].map(n=><button key={n} onClick={()=>update("radius",p.diameter*n)}>{n}D CLR</button>)}</div>
+ {fields.map(f=><BoundedField key={f.key} label={tr(f.pl,f.en)} value={(p as unknown as Record<string,number>)[f.key]} {...range(f.key)} step={f.step} unit={f.unit??"mm"} lang={lang} onCommit={v=>update(f.key,v)}/>)}
+ <div className={styles.presets}>{[33.7,38,42.4,48.3,50.8,60.3,63.5,76.1].map(d=><button key={d} disabled={!allowed("diameter",d)} onClick={()=>update("diameter",d)}>Ø {d}</button>)}</div>
+ <div className={styles.segment}>{[1,1.5,2].map(n=><button key={n} disabled={!allowed("radius",p.diameter*n)} onClick={()=>update("radius",p.diameter*n)}>{n}D CLR</button>)}</div>
  {isElbow&&<div className={styles.presets}>{[15,22.5,30,45,60,90].filter(a=>a<=elbow.bend).map(a=><button key={a} onClick={()=>update("cut",a)}>{a}°</button>)}</div>}
  <button className={styles.secondary} onClick={()=>{setElbow({...ELBOW_DEFAULT});setPie({...PIE_DEFAULT});choose("sleeve");}}><RotateCcw size={15}/>{tr("Przywróć domyślne","Reset defaults")}</button>
  <p className={styles.hint}>{tr("CLR to promień osi rury, a nie promień wewnętrzny. Zmierz rzeczywiste kolano przed drukiem.","CLR is the tube centreline radius, not the inner radius. Measure the actual bend before printing.")}</p></aside>

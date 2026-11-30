@@ -6,6 +6,8 @@ import {guideStl,guide3mf} from "./guide";
 import {Y_DEFAULT,yParts,yPreview,type YParams,type Surface} from "./fabrication";
 import type {GuideCamera} from "./guide-scene";
 import styles from "./tube.module.css";
+import BoundedField from "./bounded-field";
+import {yRange} from "./limits";
 const Scene=dynamic(()=>import("./guide-scene"),{ssr:false,loading:()=> <div className={styles.guideLoading}>3D…</div>});
 const download=(m:Surface,format:"stl"|"3mf",name:string)=>{const url=URL.createObjectURL(new Blob([format==="stl"?guideStl(m):guide3mf(m)],{type:"model/"+format}));const a=document.createElement("a");a.href=url;a.download=name+"."+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 export default function YPanel({lang}:{lang:"pl"|"en"}){
@@ -22,7 +24,7 @@ export default function YPanel({lang}:{lang:"pl"|"en"}){
  {key:"thickness",pl:"Grubość wzornika",en:"Jig thickness",min:1.5,max:8,step:.1,unit:"mm"}];
  const stem="RPM_Y_OD"+p.diameter+"_"+p.angle+"deg";
  return <div className={styles.layout}><aside className={styles.panel}><h2>Y-Pipe / 2-1</h2><p className={styles.hint}>{tr("Symetryczne połączenie trzech prostych rur o identycznej średnicy. Kąt między odnogami to dwukrotność kąta jednej odnogi.","Symmetric joint of three straight equal-OD tubes. Included branch angle is twice the single branch angle.")}</p>
- {fields.map(f=><label key={f.key} className={styles.field}><span>{tr(f.pl,f.en)}</span><div><input type="number" min={f.min} max={f.max} step={f.step} value={Number.isFinite(p[f.key])?p[f.key]:""} onChange={e=>setP(v=>({...v,[f.key]:e.target.value===""?NaN:Number(e.target.value)}))}/><small>{f.unit}</small></div></label>)}
+ {fields.map(f=><BoundedField key={f.key} label={tr(f.pl,f.en)} value={p[f.key]} {...yRange(p,f.key,f)} step={f.step} unit={f.unit} lang={lang} onCommit={n=>setP(v=>({...v,[f.key]:n}))}/>)}
  <div className={styles.presets}>{[38,42.4,48.3,50.8,60.3,63.5,76.1].map(d=><button key={d} onClick={()=>setP(v=>({...v,diameter:d}))}>Ø {d}</button>)}</div>
  <button className={styles.secondary} onClick={()=>{setP({...Y_DEFAULT});setView("assembly");setCamera("iso");setRevision(n=>n+1);}}><RotateCcw size={15}/>{tr("Przywróć domyślne","Reset defaults")}</button></aside>
  <section className={styles.panel}><div className={styles.panelTitle}><h2>{tr("Wzorniki i gotowe złożenie","Jigs and assembled joint")}</h2><small>3D / HQ</small></div>
