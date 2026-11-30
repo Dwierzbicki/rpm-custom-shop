@@ -22,6 +22,6 @@ export function cleanResource(kind:unknown,data:unknown):Record<string,string|nu
   if(!materialStatuses.some(s=>s===status)||!/^\d{1,8}([.,]\d{1,3})?$/.test(quantity)||Number(quantity.replace(',','.'))<=0)throw Error('Nieprawidłowa ilość lub status');
   return {title,quantity:quantity.replace(',','.'),unit:str(d.unit,30)||'szt.',status};
  }
- if(kind==='cost')return {title,cents:costCents(d.amount),category:str(d.category,30,true)==='Usługa zewnętrzna'?'Usługa zewnętrzna':'Materiał'};
+ if(kind==='cost'){const category=str(d.category,30,true);if(!['Materiał','Usługa zewnętrzna'].includes(category))throw Error('Nieprawidłowa kategoria kosztu');return {title,cents:costCents(d.amount),category}}
  throw Error('Nieprawidłowy rodzaj wpisu');
 }
