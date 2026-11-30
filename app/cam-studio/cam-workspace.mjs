@@ -1,7 +1,10 @@
 export const FLAT_TOOLS=[2,3,4,6,8,10,12,16].map(diameter=>({id:'flat-'+diameter,diameter,name:'Frez płaski Ø '+diameter+' mm'}));
 export const DEFAULT_MACHINE={name:'Profil własny',x:300,y:200,z:120,rapid:1500};
-export function checkTravel(p,m){
+export function validateMachine(m){
  if(![m.x,m.y,m.z,m.rapid].every(v=>Number.isFinite(v)&&v>0))throw Error('Uzupełnij dodatnie zakresy osi i posuw szybki maszyny.');
+}
+export function checkTravel(p,m){
+ validateMachine(m);
  if(p.width>m.x||p.length>m.y||p.height+p.clearance>m.z)throw Error('Półfabrykat lub wysokość bezpieczna przekracza zadeklarowany zakres osi maszyny.');
 }
 export function makeTimeline(segments,p,rapid){
@@ -16,4 +19,32 @@ export function pointAt(segments,timeline,time){
  while(lo<hi){const m=(lo+hi)>>1;if(timeline.ends[m]<t)lo=m+1;else hi=m;}
  const start=lo?timeline.ends[lo-1]:0,end=timeline.ends[lo],f=end>start?(t-start)/(end-start):1;
  const s=segments[lo];return s.a.map((v,i)=>v+(s.b[i]-v)*f);
+}
+
+export function stockFit(size,p){
+ if(!size||size.length!==3||!size.every(v=>Number.isFinite(v)&&v>0))return {ok:false,message:'Wczytaj poprawny model 3D.'};
+ if(![p.width,p.length,p.height,p.bottom].every(Number.isFinite)||p.width<=0||p.length<=0||p.height<=0||p.bottom<0)return {ok:false,message:'Uzupełnij dodatnie wymiary półfabrykatu i naddatek ≥ 0.'};
+ const delta=[p.width-size[0],p.length-size[1],p.height-p.bottom-size[2]];
+ if(delta.some(v=>v<0))return {ok:false,message:'Model nie mieści się w półfabrykacie po uwzględnieniu naddatku.',delta};
+ return {ok:true,message:'Model mieści się w półfabrykacie.',delta};
+}
+export function suggestStock(size,bottom){
+ if(!size||!size.every(v=>Number.isFinite(v)&&v>0)||!Number.isFinite(bottom)||bottom<0)throw Error('Nieprawidłowa geometria lub naddatek.');
+ return {width:Math.ceil(size[0]+10),length:Math.ceil(size[1]+10),height:Math.ceil(size[2]+bottom+5)};
+}
+export function setupIssue(size,p,machine){
+ const fit=stockFit(size,p);
+ if(!fit.ok)return fit.message;
+ if(![p.diameter,p.step,p.clearance,p.feed,p.plunge,p.rpm].every(v=>Number.isFinite(v)&&v>0))return 'Wszystkie parametry narzędzia i ruchu muszą być dodatnie.';
+ if(p.step>p.diameter)return 'Krok XY nie może przekraczać średnicy frezu.';
+ if(p.diameter>=Math.min(p.width,p.length))return 'Frez jest zbyt duży względem półfabrykatu.';
+ const nx=Math.ceil(p.width/p.step),ny=Math.ceil(p.length/p.step);
+ if(nx>240||ny>240||nx*ny>36000)return 'Siatka jest za gęsta. Zwiększ krok XY.';
+ try{checkTravel(p,machine)}catch(e){return e.message;}
+ return '';
+}
+export function formatDuration(seconds){
+ if(!Number.isFinite(seconds)||seconds<0)return '—';
+ const total=Math.round(seconds),h=Math.floor(total/3600),m=Math.floor(total/60)%60,s=total%60;
+ return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':');
 }
