@@ -53,3 +53,6 @@ test('mandrel X nominal cut mirrors exactly and internal opening is positive',()
 });
 
 test('mandrel X groove remains manifold at minimum and maximum permitted cut',()=>{for(const cut of [bx.bendXRange(bx.BEND_X_DEFAULT,'cut').min,bx.bendXRange(bx.BEND_X_DEFAULT,'cut').max]){const p={...bx.BEND_X_DEFAULT,cut},m=bx.bendXJig(p);assert.ok(m.volume>0);assert.ok(Math.abs(m.height-(p.base+(p.diameter+p.clearance)/2))<1e-7);}});
+
+const printFit=load('print-fit',()=>{throw Error('unexpected import')});
+test('mandrel X 76.1 mm CLR 152.2 fits P1S after rotation without scaling',()=>{const p={...bx.BEND_X_DEFAULT,diameter:76.1,radius:152.2},m=bx.bendXJig(p),f=printFit.flatPrintFit(m),q=printFit.orientForPrint(m,f);assert.ok(m.depth>256);assert.ok(f.fits);assert.ok(Math.abs(f.angle-45)<.26);assert.ok(f.width<197&&f.depth<197);assert.equal(q.vertices.length,m.vertices.length);assert.equal(q.triangles,m.triangles);const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));assert.ok(Math.abs(dist(m.vertices[0],m.vertices[1000])-dist(q.vertices[0],q.vertices[1000]))<1e-7);assert.equal(printFit.flatPrintFit({vertices:[[0,0,0],[300,0,0],[300,300,10],[0,300,10]],triangles:[]}).fits,false);assert.equal(printFit.flatPrintFit({vertices:[[0,0,0],[20,20,257]],triangles:[]}).fits,false);});

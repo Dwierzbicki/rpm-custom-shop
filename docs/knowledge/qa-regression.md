@@ -157,3 +157,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-11-30 | FAB-X: test 15/40/90°, wspólne płaszczyzny i promienie sąsiednich rur, profil wzornika zgodny po obrocie 180°, eksport, topologia, granice. RWD i fizyczne pasowanie NOT RUN.
 
 - 2026-11-30 | FAB-X-BEND: test zamkniętego gniazda, płaskiej podstawy, zgodności toroidalnej powierzchni, wspólnej płaszczyzny i lustrzanego złożenia, dodatniego okna przepływu, dynamicznych limitów. RWD/druk/pasowanie NOT RUN.
+
+- 2026-11-30 | FAB-X-BED: footprint rzeczywistej siatki, otoczka wypukła i obrót XY co 0.25°, zachowanie płaskiej podstawy oraz wymiarów, eksport STL/3MF obrócony tylko gdy potrzebny. Regresja OD76.1 CLR152.2 90°: model >256 mm w osi, mieści się obrócony 45°. Pole nominalne bez stref wyłączonych i brim. Slicer/RWD NOT RUN.
