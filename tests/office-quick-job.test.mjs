@@ -4,9 +4,10 @@ import ts from 'typescript';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const code=ts.transpileModule(readFileSync(new URL('../app/api/admin/office/route.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const production={};vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../app/lib/office-production.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:production});
 function setup({failJob=false,failSync=false,conflict=false}={}){
  const calls=[],syncs=[];const conn={query:async(sql,params)=>{calls.push({sql,params});if(sql.startsWith('UPDATE rpm_office_entries SET data=data ||')||sql.startsWith('UPDATE rpm_office_entries SET data=jsonb_set'))return conflict?{rows:[],rowCount:0}:{rows:[{id:35}],rowCount:1};if(sql.startsWith('INSERT INTO rpm_office_clients'))return {rows:[{id:21}],rowCount:1};if(sql.startsWith('INSERT INTO rpm_office_entries')){if(failJob)throw Error('test failure');return {rows:[{id:35}],rowCount:1}}return {rows:[],rowCount:0}},release(){}};
- const exports={};vm.runInNewContext(code,{exports,URL,require(name){if(name==='next/server')return {NextResponse:{json:(data,{status})=>({data,status})}};if(name==='../../../lib/office-icloud')return {syncOfficeCalendar:async()=>{syncs.push(calls.at(-1)?.sql);if(failSync)throw Error('iCloud offline');return {status:'synced',count:1}}};if(name==='../../../lib/db')return {getDbPool:()=>({connect:async()=>conn,query:conn.query})};throw Error(name)}});
+ const exports={};vm.runInNewContext(code,{exports,URL,require(name){if(name==='next/server')return {NextResponse:{json:(data,{status})=>({data,status})}};if(name==='../../../lib/office-icloud')return {syncOfficeCalendar:async()=>{syncs.push(calls.at(-1)?.sql);if(failSync)throw Error('iCloud offline');return {status:'synced',count:1}}};if(name==='../../../lib/office-production')return production;if(name==='../../../lib/db')return {getDbPool:()=>({connect:async()=>conn,query:conn.query})};throw Error(name)}});
  return {post:exports.POST,calls,syncs};
 }
 const req=(body,origin='https://rpmcustom.pl')=>new Request('https://rpmcustom.pl/api/admin/office',{method:'POST',headers:{origin,host:'rpmcustom.pl','content-type':'application/json'},body:JSON.stringify(body)});
@@ -48,4 +49,10 @@ test('quick note appends instead of replacing existing notes; stale edits are re
  assert.equal(r.status,200);assert.deepEqual(JSON.parse(a.calls.at(-1).params[0]),{notes:'M54 T4\n\n6 EGT'});assert.deepEqual(JSON.parse(a.calls.at(-1).params[2]),{notes:'M54 T4'});
  const b=setup({conflict:true});assert.equal((await b.post(req({action:'job-action',operation:'note',id:35,previous:{notes:'Old'},data:{notes:'New'}}))).status,409);
  const c=setup();assert.equal((await c.post(req({action:'job-action',operation:'payment',id:35,previous:{deposit:'0',status:'W trakcie'},data:{received:'-1'}}))).status,400);assert.equal(c.calls.length,0);
+});
+
+test('quick job persists valid production fields and excludes unknown keys',async()=>{
+ const a=setup(),r=await a.post(req({action:'quick',clientId:15,data:{...job,template:'turbo',specification:JSON.stringify({'Flansza turbo':'T4','Nieznane':'x'}),checklist:JSON.stringify(['Spawanie','Nieznany etap'])}}));
+ assert.equal(r.status,200);const entry=a.calls.find(x=>x.sql.startsWith('INSERT INTO rpm_office_entries')).params[1];assert.equal(entry.template,'turbo');assert.deepEqual(JSON.parse(entry.specification),{'Flansza turbo':'T4'});assert.deepEqual(JSON.parse(entry.checklist),['Spawanie']);
+ const b=setup();assert.equal((await b.post(req({action:'quick',clientId:15,data:{...job,template:'invalid'}}))).status,400);assert.equal(b.calls.length,0);
 });
