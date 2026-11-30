@@ -8,6 +8,7 @@ import {
   pistonTravel, validEngineParams, geometryDeck, nominalSquish, dynamicCompression, milledParams, type EngineParams, type EnginePresetId,
 } from "./model";
 import styles from "./cr-calculator.module.css";
+import StrokerBuilder from "./StrokerBuilder";
 import { POWER_ENGINES } from "../lib/storefront-config";
 
 type NumericKey = keyof EngineParams;
@@ -672,6 +673,7 @@ export default function CrCalculatorPage() {
             <p className={styles.helper}>Ujemny wynik oznacza kopułę. Rzeczywisty CR wymaga pomiaru głowicy, tłoka, uszczelki i wysokości tłoka w GMP.</p>
           </section>
           <AdvancedGeometry p={params} a={advanced} setA={setAdvanced} apply={applyGeometry}/>
+          <StrokerBuilder base={params} apply={(p,b,h)=>{applyGeometry(p);setAdvanced(a=>({...a,blockHeight:String(b),compressionHeight:String(h),linked:true}));setNote("Przeniesiono geometrię strokera do CR.");}}/>
           <section className={styles.panel}>
             <div className={styles.panelTitle}><span className={styles.number}>06</span><h2>Porównanie A/B</h2></div>
             <button type="button" className={styles.applyButton} onClick={()=>setBaseline({...params})}>Zapisz aktualny setup jako A</button>
