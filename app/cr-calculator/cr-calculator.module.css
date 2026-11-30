@@ -474,3 +474,33 @@
 .measurementBody small{font-size:11px;color:#9eb0c4;line-height:1.5}
 .measurementBody a{color:#a6c8e0}
 .resultCard .measurementHelp{margin-top:14px;padding-top:10px}
+
+/* Project management and dedicated print document */
+.projectActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.projectActions .saveButton{position:relative;min-width:0;padding:9px 5px;text-align:center;font-size:11px;line-height:1.35;min-height:44px;cursor:pointer}
+.projectActions label:focus-within{outline:2px solid #f98a9d;outline-offset:3px}
+.projectActions label input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.measurementRow strong{white-space:normal;text-align:right;max-width:62%}
+.measurementCalc input[type=checkbox]{accent-color:#ed4968;padding:0;flex-shrink:0}
+.page .applyButton:disabled{opacity:.45;cursor:not-allowed}
+.printReport{display:none}
+@media print{
+ @page{size:A4 portrait;margin:13mm}
+ .page{background:#fff!important;color:#18222c!important;min-height:0}
+ .page>*:not(.container){display:none!important}
+ .page .container{width:100%;max-width:none;padding:0;margin:0}
+ .page .container>*:not(.printReport){display:none!important}
+ .printReport{display:block;color:#18222c;font-family:Arial,sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .printHeader{display:flex;align-items:center;gap:15px;border-bottom:2px solid #d94761;padding-bottom:12px;margin-bottom:16px}
+ .printHeader img{width:120px;height:auto;background:#111720;padding:8px;border-radius:4px}
+ .printHeader h1{font-size:20px;margin:0 0 4px}
+ .printHeader p{font-size:11px;margin:0;color:#526373}
+ .printGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+ .printGrid>div{min-width:0}
+ .printGrid h2{font-size:23px;margin:0 0 12px;color:#a62643}
+ .printGrid table{width:100%;border-collapse:collapse;font-size:10px}
+ .printGrid th,.printGrid td{padding:7px 4px;border-bottom:1px solid #d3dae0;text-align:left;vertical-align:top}
+ .printGrid td{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+ .printGrid p{font-size:10px;line-height:1.5}
+ .printGrid>svg{width:100%;height:auto;max-height:215mm}
+}
