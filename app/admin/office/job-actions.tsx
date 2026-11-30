@@ -5,17 +5,17 @@ import styles from './office.module.css';
 type Data=Record<string,string>;
 type Job={id:number;data:Data;client_id?:number};
 export type JobOperation='payment'|'deadline'|'note';
-type Props={job:Job;client?:{id:number;data:Data};statuses:string[];busy:boolean;onClose:()=>void;onEdit:()=>void;onVoice:()=>void;onContact:()=>void;onMove:(id:number,status:string)=>Promise<void>;onPatch:(job:Job,operation:JobOperation,data:Data)=>Promise<boolean>};
+type Props={job:Job;client?:{id:number;data:Data};statuses:string[];busy:boolean;error:string;initialNote?:string;onClose:()=>void;onEdit:()=>void;onVoice:()=>void;onContact:()=>void;onMove:(id:number,status:string)=>Promise<boolean>;onPatch:(job:Job,operation:JobOperation,data:Data)=>Promise<boolean>};
 const money=(n:number)=>n.toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
 function safeContact(raw:string){try{const u=new URL(raw);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password?u.href:''}catch{return ''}}
-export default function JobActions({job,client,statuses,busy,onClose,onEdit,onVoice,onContact,onMove,onPatch}:Props){
- const [action,setAction]=useState<JobOperation|'status'|null>(null),[received,setReceived]=useState(''),[due,setDue]=useState(''),[dueTime,setDueTime]=useState('09:00'),[dueAlarm,setDueAlarm]=useState('15'),[notes,setNotes]=useState(''),[next,setNext]=useState(job.data.status),[pending,setPending]=useState(false);
+export default function JobActions({job,client,statuses,busy,error,initialNote,onClose,onEdit,onVoice,onContact,onMove,onPatch}:Props){
+ const [action,setAction]=useState<JobOperation|'status'|null>(initialNote?'note':null),[received,setReceived]=useState(''),[due,setDue]=useState(''),[dueTime,setDueTime]=useState('09:00'),[dueAlarm,setDueAlarm]=useState('15'),[notes,setNotes]=useState(initialNote||''),[next,setNext]=useState(job.data.status),[pending,setPending]=useState(false);
  const lock=useRef(false),d=job.data,closed=['Zakończone','Anulowane'].includes(d.status),phone=(client?.data.phone||'').replace(/[^+0-9]/g,''),profile=safeContact(client?.data.contact||''),email=client?.data.email,price=Number(d.price||0),paid=Number(d.deposit||0),balance=Math.max(0,price-paid),working=busy||pending;
- function start(kind:JobOperation|'status'){setReceived('');setDue(d.due||'');setDueTime(d.dueTime||'09:00');setDueAlarm(d.dueAlarm||'15');setNotes('');setNext(d.status);setAction(kind)}
+ function start(kind:JobOperation|'status'){if(action&&action!==kind&&!window.confirm('Odrzucić niezapisane zmiany?'))return;setReceived('');setDue(d.due||'');setDueTime(d.dueTime||'09:00');setDueAlarm(d.dueAlarm||'15');setNotes('');setNext(d.status);setAction(kind)}
  const abandon=()=>{if(action&&!window.confirm('Odrzucić niezapisane zmiany?'))return;onClose()};
  const dateShortcut=(days:number)=>{const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const date=new Date(today+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+days);setDue(date.toISOString().slice(0,10))};
  async function save(){if(lock.current||working||!action)return;lock.current=true;setPending(true);try{
-  if(action==='status'){if(next!==d.status){await onMove(job.id,next);setAction(null)}}
+  if(action==='status'){if(next!==d.status){if(await onMove(job.id,next))setAction(null)}}
   else {const data:Data=action==='payment'?{received}:action==='deadline'?{due,dueTime,dueAlarm}:{notes};if(await onPatch(job,action,data))setAction(null)}
  }finally{lock.current=false;setPending(false)}}
  const valid=action==='payment'?/^\d{1,8}([.,]\d{1,2})?$/.test(received.trim())&&Number(received.replace(',','.'))>0:action==='note'?!!notes.trim():action==='status'?next!==d.status:true;
@@ -34,6 +34,7 @@ export default function JobActions({job,client,statuses,busy,onClose,onEdit,onVo
  {profile&&<a href={profile} target="_blank" rel="noopener noreferrer"><MessageSquare size={23}/><span>Profil klienta</span></a>}
  {email&&<a href={'mailto:'+email}><Mail size={23}/><span>E-mail</span></a>}
  <button type="button" disabled={working} onClick={()=>{if(!action||window.confirm('Odrzucić niezapisane zmiany?'))onEdit()}}><Pencil size={23}/><span>Edytuj wszystko</span></button></div>
+ {error&&<p role="alert" className={styles.error}>{error}</p>}
  {action&&<form className={styles.jobActionForm} onSubmit={e=>{e.preventDefault();void save()}}><h2>{action==='payment'?'Dodaj otrzymaną wpłatę':action==='deadline'?'Termin realizacji':action==='note'?'Dopisz notatkę':'Zmień status'}</h2>
  {action==='payment'&&<><label>Kwota otrzymana (PLN)<input inputMode="decimal" required value={received} onChange={e=>setReceived(e.target.value)} placeholder="0,00"/></label>{d.price&&balance>0&&<button type="button" onClick={()=>setReceived(balance.toFixed(2))}>Całe pozostałe saldo: {money(balance)}</button>}<small>Kwota zostanie dodana do już otrzymanych wpłat, nie zastąpi ich.</small></>}
  {action==='deadline'&&<><label>Data<input type="date" value={due} onChange={e=>setDue(e.target.value)}/></label><div className={styles.quickDateActions}>{[['Dzisiaj',0],['Jutro',1],['Za tydzień',7]].map(([label,days])=><button type="button" key={label} onClick={()=>dateShortcut(Number(days))}>{label}</button>)}</div>{due&&<><label>Godzina<input type="time" required value={dueTime} onChange={e=>setDueTime(e.target.value)}/></label><label>Alert<select value={dueAlarm} onChange={e=>setDueAlarm(e.target.value)}>{[['none','Bez alertu'],['0','W momencie wydarzenia'],['15','15 min wcześniej'],['60','Godzinę wcześniej'],['1440','Dzień wcześniej'],['10080','Tydzień wcześniej']].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label></>}</>}
