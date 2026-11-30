@@ -161,3 +161,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-11-30 | FAB-X-BED: footprint rzeczywistej siatki, otoczka wypukła i obrót XY co 0.25°, zachowanie płaskiej podstawy oraz wymiarów, eksport STL/3MF obrócony tylko gdy potrzebny. Regresja OD76.1 CLR152.2 90°: model >256 mm w osi, mieści się obrócony 45°. Pole nominalne bez stref wyłączonych i brim. Slicer/RWD NOT RUN.
 
 - 2026-11-30 | TUBE-MERGE-BORE: screenshot regressions 5/6/8-1 OD42.4 20° wall2, old planes 71.5/89.2/125.3 rejected; common bore limit, minimum feasible height, steel wall variation, no automatic angle/OD change. Physical fit and RWD NOT RUN.
+
+- 2026-11-30 | FAB-RUNNER: test połączeń osi i końców dla prostego + 90° + 45° z obrotem 90°, długości, zamknięta siatka i orientacja, promienie, walidacja, STL i parsowanie TSX. RWD 360/390, 768/1024, 1280/1920 oraz fizyczny wydruk NOT RUN; ręcznie sprawdzić dodawanie, obrót, zmianę kolejności, usuwanie, zapis/wczytanie i brak overflow na każdym profilu.

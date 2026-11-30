@@ -3,3 +3,5 @@
 .runnerGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}.warning{font-size:12px;line-height:1.55;padding:10px;border:1px solid var(--rpm-color-accent);color:#ff9bad;border-radius:6px}.guideViewport canvas{touch-action:none}
 
 .rangeHint{color:var(--rpm-color-muted);font-size:10px;font-weight:400;font-variant-numeric:tabular-nums;line-height:1.35}.field .rangeHint{display:block}
+
+.runnerList{display:grid;gap:6px;margin:10px 0}.runnerList button{text-align:left;display:grid;gap:4px;min-width:0}.runnerList small{font-size:11px;color:var(--rpm-color-muted);font-weight:400}.stockRow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;padding:8px 0;border-bottom:1px solid var(--rpm-color-border)}.stockRow strong{white-space:nowrap}.tabs button{flex:1 1 150px}.metrics strong{overflow-wrap:anywhere}

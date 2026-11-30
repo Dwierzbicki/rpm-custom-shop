@@ -58,3 +58,29 @@ const printFit=load('print-fit',()=>{throw Error('unexpected import')});
 test('mandrel X 76.1 mm CLR 152.2 fits P1S after rotation without scaling',()=>{const p={...bx.BEND_X_DEFAULT,diameter:76.1,radius:152.2},m=bx.bendXJig(p),f=printFit.flatPrintFit(m),q=printFit.orientForPrint(m,f);assert.ok(m.depth>256);assert.ok(f.fits);assert.ok(Math.abs(f.angle-45)<.26);assert.ok(f.width<197&&f.depth<197);assert.equal(q.vertices.length,m.vertices.length);assert.equal(q.triangles,m.triangles);const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));assert.ok(Math.abs(dist(m.vertices[0],m.vertices[1000])-dist(q.vertices[0],q.vertices[1000]))<1e-7);assert.equal(printFit.flatPrintFit({vertices:[[0,0,0],[300,0,0],[300,300,10],[0,300,10]],triangles:[]}).fits,false);assert.equal(printFit.flatPrintFit({vertices:[[0,0,0],[20,20,257]],triangles:[]}).fits,false);});
 
 test('collector limits follow actual steel wall and reject undersized height requests',()=>{for(const count of [2,3,4,5,6,8])for(const mergeWall of [1,2,4,8]){const p={...guide.DEFAULT_GUIDE,count,mergeWall},b=limits.mergeLimits(p),z=guide.compactOutlet(p,b.target.min);assert.notEqual(z,null);assert.ok(b.outlet.max<=guide.mergeBoreLimit(p));assert.ok(z*Math.sin(p.angle*Math.PI/180)<=p.diameter/2-mergeWall-.5+1e-7);assert.ok(guide.createGuide({...p,outletPlane:z}).height<=b.target.min+1e-7);}});
+
+const runner=load('runner',()=>{throw Error('unexpected import')});
+test('runner 90 and 45 degrees snap exactly with local axial roll and correct material lengths',()=>{
+ const p={diameter:42.4,wall:2,segments:[{kind:'straight',length:40,roll:0,radius:63.6},{kind:'90',length:40,roll:0,radius:60},{kind:'45',length:40,roll:90,radius:60}]},r=runner.buildRunner(p);
+ assert.ok(Math.abs(r.length-(40+60*Math.PI/2+60*Math.PI/4))<1e-8);
+ assert.deepEqual(r.segments[0].end.p,[0,0,40]);
+ const near=(a,b)=>assert.ok(Math.hypot(...a.map((v,i)=>v-b[i]))<1e-7);
+ near(r.segments[1].end.p,[60,0,100]);near(r.segments[1].end.t,[1,0,0]);
+ near(r.end.p,[60+60*Math.SQRT1_2,60*(1-Math.SQRT1_2),100]);near(r.end.t,[Math.SQRT1_2,Math.SQRT1_2,0]);
+ for(let i=1;i<r.segments.length;i++){near(r.segments[i-1].end.p,r.segments[i].start.p);near(r.segments[i-1].end.t,r.segments[i].start.t);}
+ assert.equal(r.straight,40);assert.equal(r.stock.length,3);assert.equal(r.possibleContacts.length,0);
+});
+test('runner mockup parts have finite closed outward oriented HQ meshes and exact bore',()=>{
+ const p=runner.DEFAULT_RUNNER;
+ for(let k=0;k<p.segments.length;k++){
+  const m=runner.standaloneRunnerPart(p,k),edges=new Map();let volume=0;
+  for(const [a,b,c] of m.triangles){const A=m.vertices[a],B=m.vertices[b],C=m.vertices[c];assert.ok([...A,...B,...C].every(Number.isFinite));const u=B.map((v,j)=>v-A[j]),v=C.map((v,j)=>v-A[j]);assert.ok(Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])>1e-10);volume+=(A[0]*(B[1]*C[2]-B[2]*C[1])+A[1]*(B[2]*C[0]-B[0]*C[2])+A[2]*(B[0]*C[1]-B[1]*C[0]))/6;for(const [i,j] of [[a,b],[b,c],[c,a]]){const key=Math.min(i,j)*m.vertices.length+Math.max(i,j);edges.set(key,(edges.get(key)??0)+(i<j?5:3));}}
+  assert.ok(volume>0);assert.ok([...edges.values()].every(v=>v===8));assert.ok(Math.abs(Math.hypot(...m.vertices[0].slice(0,2))-p.diameter/2)<1e-8);assert.ok(Math.abs(Math.hypot(...m.vertices[m.vertices.length/2].slice(0,2))-(p.diameter/2-p.wall))<1e-8);
+  assert.equal(guide.guideStl(m).byteLength,84+50*m.triangles.length);
+ }
+ assert.equal(runner.validRunner({...p,segments:Array(13).fill(p.segments[0])}),false);
+ assert.equal(runner.validRunner({...p,wall:30}),false);
+ assert.ok(runner.validRunner(runner.normalizeRunner({...p,diameter:150})));
+ assert.equal(runner.buildRunner({...p,segments:[]}).length,0);
+});
+test('runner TSX parses',()=>{const source=fs.readFileSync(new URL('../app/tube-cut-designer/runner-panel.tsx',import.meta.url),'utf8');const r=ts.transpileModule(source,{fileName:'runner-panel.tsx',compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});assert.deepEqual((r.diagnostics??[]).filter(d=>d.category===ts.DiagnosticCategory.Error),[]);});
