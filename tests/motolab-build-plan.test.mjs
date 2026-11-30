@@ -67,7 +67,7 @@ test('alternative selection is scoped to slot and engine; choosing own part remo
  assert.equal(plan.selectedPart(ic,{intercooler:'own'}),undefined);
  assert.equal(plan.partOptions(inj).length,2);
  assert.equal(plan.selectedPart(inj,{injectors:'injectors1500'}),'injectors1500');
- for(const s of plan.buildParts('m50b30-stroker',1,'drift','recommended','petrol').filter(s=>!['intake-manifold','turbo-insulation','exhaust-wrap'].includes(s.id)))assert.equal(plan.partOptions(s).length,0);
+ for(const s of plan.buildParts('m50b30-stroker',1,'drift','recommended','petrol').filter(s=>!['intake-manifold','turbo-insulation','exhaust-wrap','exhaust-pipes','exhaust-bends','exhaust-flex','exhaust-vband'].includes(s.id)))assert.equal(plan.partOptions(s).length,0);
  assert.equal(plan.alternatives.injectors1500.verification,undefined);
 });
 
@@ -126,8 +126,8 @@ test('build cards and alternative products link to exact catalog SKU, and purcha
  assert.ok(view.includes('href={productPath(q.name,q.sku)}'));
  assert.ok(view.includes('href={productPath(p.name,p.sku)}'));
  assert.ok(view.includes("choose(slot.id,'own')"));
- assert.ok(view.includes('Usuń z zestawu'));
- assert.ok(view.includes('Przywróć'));
+ assert.ok(view.includes("tr('Pomiń','Skip')"));
+ assert.ok(view.includes("choose(slot.id,'default')"));assert.ok(view.includes('Przywróć'));
 });
 
 test('dyno CSV uses explicit units and rejects duplicate, unordered or invalid samples',()=>{
@@ -229,7 +229,8 @@ test('complete build keeps heat protection and installation requirements visible
  for(const family of config.POWER_ENGINES)for(const v of family.versions)for(const tier of ['budget','recommended','premium']){
   const slots=plan.buildParts(v.id,0,'drift',tier,'petrol',profile);
   assert.equal(new Set(slots.map(s=>s.id)).size,slots.length);
-  for(const id of ['boost-control','fuel-fittings','turbo-water','wideband','spark-plugs','heat-sleeve-oil','heat-sleeve-fuel','heat-sleeve-wiring','heat-sleeve-vacuum','heat-wrap-ties']){
+  assert.ok(!slots.some(s=>s.id==='fuel-fittings'),'generic fitting slot must not duplicate explicit fuel fittings');
+  for(const id of ['boost-control','fuel-end-feed-straight','fuel-end-feed-45','fuel-end-feed-90','fuel-end-return-straight','fuel-end-return-45','fuel-end-return-90','fuel-port-adapters','turbo-water','wideband','spark-plugs','heat-sleeve-oil','heat-sleeve-fuel','heat-sleeve-wiring','heat-sleeve-vacuum','heat-wrap-ties']){
    const slot=slots.find(s=>s.id===id);assert.ok(slot?.planNote,id);
    assert.equal(plan.selectedPart(slot,{}),undefined);
    assert.equal(plan.selectedPart(slot,{[id]:'own'}),undefined);
