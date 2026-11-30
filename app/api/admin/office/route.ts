@@ -1,0 +1,98 @@
+import {NextResponse} from 'next/server';
+import {getDbPool} from '../../../lib/db';
+export const runtime='nodejs';
+export const dynamic='force-dynamic';
+const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
+const response=(data:unknown,status=200)=>NextResponse.json(data,{status,headers});
+const statuses=['Nowe zapytanie','Do wyceny','Oczekuje na decyzję','Oczekuje na zaliczkę','Zaplanowane','W trakcie','Oczekuje na części','Gotowe do odbioru','Zakończone','Anulowane'];
+const kinds=['job','note','price','contact'] as const;
+let ready:Promise<void>|undefined;
+function init(){
+ if(!ready)ready=(async()=>{
+  const db=getDbPool(),c=await db.connect();
+  try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(72662101)');
+   await c.query(`CREATE TABLE IF NOT EXISTS rpm_office_clients (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    data jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE TABLE IF NOT EXISTS rpm_office_entries (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    kind text NOT NULL CHECK(kind IN ('job','note','price','contact')),
+    client_id integer REFERENCES rpm_office_clients(id) ON DELETE RESTRICT,
+    data jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+   );
+   DO $migration$ BEGIN
+    IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='rpm_office_entries'::regclass AND conname='rpm_office_entries_kind_check' AND pg_get_constraintdef(oid) NOT LIKE '%contact%') THEN
+     ALTER TABLE rpm_office_entries DROP CONSTRAINT rpm_office_entries_kind_check;
+     ALTER TABLE rpm_office_entries ADD CONSTRAINT rpm_office_entries_kind_check CHECK(kind IN ('job','note','price','contact'));
+    END IF;
+   END $migration$;
+   CREATE INDEX IF NOT EXISTS rpm_office_entries_client_idx ON rpm_office_entries(client_id);
+   CREATE INDEX IF NOT EXISTS rpm_office_entries_kind_idx ON rpm_office_entries(kind);`);
+   await c.query('COMMIT');
+  }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+ })().catch(e=>{ready=undefined;throw e});
+ return ready;
+}
+function str(v:unknown,max=5000){if(v===undefined||v===null)return '';if(typeof v!=='string'||v.length>max)throw Error('Nieprawidłowa długość pola');return v.trim()}
+function required(v:unknown,max=200){const s=str(v,max);if(!s)throw Error('Uzupełnij wymagane pola');return s}
+function date(v:unknown){const s=str(v,10);if(!s)return '';if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||!Number.isFinite(Date.parse(s))||new Date(s).toISOString().slice(0,10)!==s)throw Error('Nieprawidłowa data');return s}
+function amount(v:unknown){const s=str(v,14).replace(',','.');if(!s)return '';if(!/^\d{1,8}(\.\d{1,2})?$/.test(s))throw Error('Nieprawidłowa kwota');return Number(s).toFixed(2)}
+function ident(v:unknown){if(typeof v!=='number'||!Number.isInteger(v)||v<1||v>2147483647)throw Error('Nieprawidłowy identyfikator');return v}
+function clean(kind:string,d:Record<string,unknown>){
+ if(kind==='client')return {name:required(d.name),phone:str(d.phone,80),email:str(d.email,254),source:str(d.source,100),vehicle:str(d.vehicle,300),contact:str(d.contact,500),notes:str(d.notes)};
+ if(kind==='job'){const status=required(d.status,80);if(!statuses.includes(status))throw Error('Nieprawidłowy status');return {title:required(d.title),status,vehicle:str(d.vehicle,300),due:date(d.due),followup:date(d.followup),followupDone:d.followupDone==='1'?'1':'0',price:amount(d.price),deposit:amount(d.deposit),notes:str(d.notes)}}
+ if(kind==='contact')return {title:required(d.title),channel:str(d.channel,100),date:required(date(d.date),10),due:date(d.due),done:d.done==='1'?'1':'0',notes:str(d.notes)};
+ if(kind==='note')return {title:required(d.title),notes:str(d.notes),due:date(d.due),done:d.done==='1'?'1':'0'};
+ if(kind==='price')return {title:required(d.title),category:str(d.category,100),price:amount(d.price),unit:str(d.unit,80),notes:str(d.notes)};
+ throw Error('Nieprawidłowy rodzaj wpisu');
+}
+export async function GET(){try{await init();const db=getDbPool();const [clients,entries]=await Promise.all([db.query('SELECT * FROM rpm_office_clients ORDER BY updated_at DESC,id DESC'),db.query('SELECT * FROM rpm_office_entries ORDER BY updated_at DESC,id DESC')]);return response({clients:clients.rows,entries:entries.rows})}catch{return response({error:'Nie udało się odczytać RPM OFFICE'},503)}}
+export async function POST(request:Request){
+ const origin=request.headers.get('origin'),host=request.headers.get('host');
+ try{if(!origin||!host||new URL(origin).host!==host)return response({error:'Niedozwolone pochodzenie'},403)}catch{return response({error:'Niedozwolone pochodzenie'},403)}
+ if(!(request.headers.get('content-type')??'').includes('application/json'))return response({error:'Wymagany JSON'},415);
+ let body;try{const raw=await request.text();if(raw.length>40000)return response({error:'Za długi wpis'},413);body=JSON.parse(raw)}catch{return response({error:'Nieprawidłowe dane'},400)}
+ if(body?.action==='quick'){
+  let job:ReturnType<typeof clean>,client:ReturnType<typeof clean>|undefined,clientId:number|null=null;
+  try{
+   if(!body.data||typeof body.data!=='object'||Array.isArray(body.data))throw Error('Uzupełnij zlecenie');
+   job=clean('job',body.data);
+   if(body.clientId!=null)clientId=ident(body.clientId);
+   else {if(!body.client||typeof body.client!=='object'||Array.isArray(body.client))throw Error('Uzupełnij klienta');client=clean('client',body.client)}
+  }catch(e){return response({error:e instanceof Error?e.message:'Nieprawidłowe dane'},400)}
+  try{
+   await init();const c=await getDbPool().connect();
+   try{
+    await c.query('BEGIN');
+    if(clientId===null){const result=await c.query('INSERT INTO rpm_office_clients(data) VALUES($1) RETURNING id',[client]);clientId=result.rows[0].id}
+    const result=await c.query("INSERT INTO rpm_office_entries(kind,client_id,data) VALUES('job',$1,$2) RETURNING id",[clientId,job]);
+    await c.query('COMMIT');return response({id:result.rows[0].id,clientId});
+   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
+  }catch(e){return response({error:(e as {code?:string})?.code==='23503'?'Klient nie istnieje':'Nie udało się zapisać szybkiego zlecenia'},503)}
+ }
+ let kind:string,id:number|null,clientId:number|null,data:ReturnType<typeof clean>|undefined,action:string;
+ try{
+  if(!body||typeof body!=='object')throw Error('Nieprawidłowe dane');
+  kind=body.kind;action=body.action;
+  if(kind!=='client'&&!kinds.includes(kind as typeof kinds[number]))throw Error('Nieprawidłowy rodzaj wpisu');
+  if(action!=='save'&&action!=='delete')throw Error('Nieprawidłowa operacja');
+  id=body.id==null?null:ident(body.id);clientId=action==='save'&&(kind==='job'||kind==='contact')?ident(body.clientId):null;
+  if(action==='delete'&&id===null)throw Error('Brak identyfikatora');
+  if(action==='save'){if(!body.data||typeof body.data!=='object'||Array.isArray(body.data))throw Error('Nieprawidłowe dane');data=clean(kind,body.data)}
+ }catch(e){return response({error:e instanceof Error?e.message:'Nieprawidłowe dane'},400)}
+ try{
+  await init();const db=getDbPool();let result;
+  if(kind==='client'){
+   if(action==='delete')result=await db.query('DELETE FROM rpm_office_clients WHERE id=$1 RETURNING id',[id]);
+   else if(id===null)result=await db.query('INSERT INTO rpm_office_clients(data) VALUES($1) RETURNING id',[data]);
+   else result=await db.query('UPDATE rpm_office_clients SET data=$1,updated_at=now() WHERE id=$2 RETURNING id',[data,id]);
+  }else{
+   if(action==='delete')result=await db.query('DELETE FROM rpm_office_entries WHERE id=$1 AND kind=$2 RETURNING id',[id,kind]);
+   else if(id===null)result=await db.query('INSERT INTO rpm_office_entries(kind,client_id,data) VALUES($1,$2,$3) RETURNING id',[kind,clientId,data]);
+   else result=await db.query('UPDATE rpm_office_entries SET client_id=$1,data=$2,updated_at=now() WHERE id=$3 AND kind=$4 RETURNING id',[clientId,data,id,kind]);
+  }
+  if(!result.rowCount)return response({error:'Nie znaleziono wpisu'},404);
+  return response({id:result.rows[0].id});
+ }catch(e){if((e as {code?:string})?.code==='23503')return response({error:'Klient nie istnieje lub ma powiązane zlecenia albo kontakty. Najpierw usuń powiązania.'},409);return response({error:'Nie udało się zapisać zmiany'},503)}
+}
