@@ -25,10 +25,10 @@ export default function JobResources({jobId,title,price,initial,onClose}:{jobId:
  const lock=useRef(false),endpoint='/api/admin/office/job-resources?job='+jobId;
  const photoUrl=(id:number)=>endpoint+'&photo='+id;
  async function load(){const r=await fetch(endpoint,{cache:'no-store'});const v=await r.json();if(!r.ok)throw Error(v.error||'Błąd odczytu');setItems(v.items)}
- useEffect(()=>{load().catch(e=>setError(e.message)).finally(()=>setLoading(false))},[jobId]);
+ useEffect(()=>{load().then(()=>setLoading(false)).catch(e=>setError(e.message))},[jobId]);
  async function mutate(data:Record<string,unknown>|Blob){if(lock.current)return false;lock.current=true;setBusy(true);setError('');try{
  const photo=data instanceof Blob;
- const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':photo?'image/jpeg':'application/json'},body:photo?data:JSON.stringify(data)});
+ const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':photo?'image/jpeg':'application/json'},body:data instanceof Blob?data:JSON.stringify(data)});
  const v=await r.json();if(!r.ok){if(r.status===409)await load();throw Error(v.error||'Błąd zapisu')}
  try{await load()}catch{setError('Zapisano, lecz nie odświeżono listy. Odśwież przed kolejnym zapisem.');setLoading(true)}
  return true;
