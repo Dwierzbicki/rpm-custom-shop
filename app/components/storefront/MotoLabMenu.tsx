@@ -1,10 +1,10 @@
 'use client';
 import {useEffect,useId,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {ChevronDown,ArrowRight,Wrench,Settings2,Package,Hexagon} from 'lucide-react';
+import {ChevronDown,ArrowRight,Wrench,Settings2,Package,Hexagon,Scissors} from 'lucide-react';
 import {MOTOLAB_TOOLS} from '../../lib/motolab-tools';
 import './motolab-menu.css';
-const icons={power:Wrench,cr:Settings2,itb:Package,hardware:Hexagon,cam:Settings2};
+const icons={power:Wrench,cr:Settings2,itb:Package,hardware:Hexagon,cam:Settings2,tube:Scissors};
 export default function MotoLabMenu({lang}:{lang:'pl'|'en'}){
  const id=useId(),trigger=useRef<HTMLButtonElement>(null),panel=useRef<HTMLElement>(null);
  const [open,setOpen]=useState(false),[placement,setPlacement]=useState({left:12,top:0,width:264,maxHeight:240});
