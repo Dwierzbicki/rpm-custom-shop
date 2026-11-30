@@ -36,9 +36,16 @@ export function templatePdf(p:CutParams,format:"A4"|"A3"){
   const cmd=["0 G 0.6 w","q",f(10*k)+" "+f(20*k)+" "+f(t.usableW*k)+" "+f(t.usableH*k)+" re W n"];
   cmd.push(xy(0,0)+" m "+xy(c.perimeter+10,0)+" l "+xy(c.perimeter+10,c.height)+" l "+xy(0,c.height)+" l h S");
   cmd.push("[3 2] 0 d "+xy(c.perimeter,0)+" m "+xy(c.perimeter,c.height)+" l S [] 0 d");
+  // Registration guides at tile overlap boundaries, clipped to the printable frame.
+  cmd.push("0.65 G 0.3 w [2 2] 0 d");
+  if(col>0)cmd.push(xy(ox+10,oy)+" m "+xy(ox+10,oy+t.usableH)+" l S");
+  if(col<t.cols-1)cmd.push(xy(ox+t.usableW-10,oy)+" m "+xy(ox+t.usableW-10,oy+t.usableH)+" l S");
+  if(row>0)cmd.push(xy(ox,oy+10)+" m "+xy(ox+t.usableW,oy+10)+" l S");
+  if(row<t.rows-1)cmd.push(xy(ox,oy+t.usableH-10)+" m "+xy(ox+t.usableW,oy+t.usableH-10)+" l S");
+  cmd.push("0 G 0.6 w [] 0 d");
   cmd.push(c.points.map((v,i)=>xy(v.x,v.y)+(i?" l":" m")).join("\n")+" S Q");
   const text=(x:number,y:number,v:string)=>"BT /F1 9 Tf "+f(x*k)+" "+f(y*k)+" Td ("+v+") Tj ET";
-  cmd.push(text(10,t.height-9,"RPM CUSTOM | TUBE CUT | "+format+" | OD "+p.branch+" mm | "+(row+1)+"/"+t.rows+" x "+(col+1)+"/"+t.cols));
+  cmd.push(text(10,t.height-9,"RPM CUSTOM | "+p.mode.toUpperCase()+" | "+format+" | OD "+p.branch+" mm | "+p.angle+" deg | R"+(row+1)+"/"+t.rows+" C"+(col+1)+"/"+t.cols));
   cmd.push(text(10,14,"Print actual size 100% - no fit. Keep above cut line. Tab: 10 mm. Tile overlap: 10 mm."));
   cmd.push(f(10*k)+" "+f(7*k)+" m "+f(60*k)+" "+f(7*k)+" l S",text(65,5,"50 mm check"));
   const stream=cmd.join("\n")+"\n";
@@ -58,13 +65,14 @@ export function previewFaces(p:CutParams,rotation:number){
  const faces:{v:V[];color:string;depth:number}[]=[];
  const add=(v:V[],color:string)=>{const pv=v.map(project);faces.push({v:pv,color,depth:pv.reduce((a,b)=>a+b[2],0)/pv.length});};
  const main=(x:number,t:number):V=>[x,R*Math.sin(t),R*Math.cos(t)];
- const length=Math.max(p.main,p.branch)*1.6+Math.abs(c.max-c.min);
+ const intersections=c.points.map(v=>v.s*Math.cos(a)-r*Math.cos(v.theta)*Math.sin(a));
+ const left=Math.min(...intersections)-p.main*.75,right=Math.max(...intersections)+p.main*.75,length=right-left;
  const branch=(s:number,t:number,rad=r):V=>[s*Math.cos(a)-rad*Math.cos(t)*Math.sin(a),p.offset+rad*Math.sin(t),s*Math.sin(a)+rad*Math.cos(t)*Math.cos(a)];
  const finish=c.max+Math.max(p.branch*.8,20);
  for(let i=0;i<72;i++){
   const t=i*Math.PI/36,u=(i+1)*Math.PI/36,shade=Math.round(85+65*(.5+.5*Math.cos(t+yaw)));
   const color="rgb("+shade+","+(shade+8)+","+(shade+18)+")";
-  if(p.mode==="saddle")for(let j=0;j<12;j++){const x=-length/2+j*length/12,X=x+length/12;add([main(x,t),main(X,t),main(X,u),main(x,u)],color);}
+  if(p.mode==="saddle")for(let j=0;j<12;j++){const x=left+j*length/12,X=x+length/12;add([main(x,t),main(X,t),main(X,u),main(x,u)],color);}
   const s=c.points[i*10].s-p.allowance,e=c.points[(i+1)*10].s-p.allowance;
   add([branch(s,t),branch(finish,t),branch(finish,u),branch(e,u)],color);
   add([branch(finish,t),branch(finish,u),branch(finish,u,r-p.wall),branch(finish,t,r-p.wall)],"#b4bbc5");
