@@ -2,25 +2,12 @@
 import MotoLabNavigation from '../components/storefront/MotoLabNavigation';
 import StandaloneStorefrontHeader from '../components/storefront/StandaloneStorefrontHeader';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import dynamic from "next/dynamic";
+import { useEffect, useMemo, useState, useId } from "react";
 import {
   PRESETS, calculateCompression, requiredPistonCc, volumeAtAngle,
   pistonTravel, type EngineParams, type EnginePresetId,
 } from "./model";
-import type { R6View, R6Mode } from "./r6-cutaway-scene";
 import styles from "./cr-calculator.module.css";
-import RealEngineViewer, { REAL_ENGINE_MODELS, type RealEngineModelId } from "./real-engine-viewer";
-
-const ReferenceScene = dynamic(() => import("./reference-engine-scene"), {
-  ssr: false,
-  loading: () => <div className={styles.loading}><span className={styles.loadingSpinner} />Wczytywanie modelu GLB…</div>,
-});
-
-const Scene = dynamic(() => import("./r6-cutaway-scene"), {
-  ssr: false,
-  loading: () => <div className={styles.loading}><span className={styles.loadingSpinner} />Inicjalizacja silnika 3D…</div>,
-});
 
 type NumericKey = keyof EngineParams;
 type ConfigField = { key: NumericKey; title: string; min: number; max: number; step: number; unit: string; hint?: string };
@@ -70,71 +57,155 @@ function Icon({ name }: { name: "play" | "pause" | "reset" | "download" }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 6M4 4v7h7" /></svg>;
 }
 
+
+const parameterNames: Record<NumericKey, string> = {
+  bore: "Średnica cylindra", stroke: "Skok tłoka", rodLength: "Długość korbowodu",
+  cylinders: "Liczba cylindrów", chamber: "Komora spalania", pistonCc: "Denko tłoka",
+  gasketBore: "Średnica uszczelki", gasketThickness: "Grubość uszczelki", deckClearance: "Położenie tłoka w GMP",
+};
+const parameterHints: Record<NumericKey, string> = {
+  bore: "Zmienia pojemność skokową oraz objętość wynikającą z położenia tłoka w GMP.",
+  stroke: "Większy skok zwiększa pojemność skokową przy tej samej średnicy cylindra.",
+  rodLength: "Wpływa na przebieg ruchu tłoka, ale nie na geometryczny CR przy stałym deck clearance.",
+  cylinders: "Zmienia pojemność całego silnika, nie stopień sprężania jednego cylindra.",
+  chamber: "Większa komora w głowicy obniża CR.",
+  pistonCc: "Wklęsłe denko zwiększa objętość w GMP; wypukłe ją zmniejsza.",
+  gasketBore: "Większa średnica otworu uszczelki zwiększa jej objętość.",
+  gasketThickness: "Grubsza uszczelka zwiększa objętość w GMP i obniża CR.",
+  deckClearance: "Tłok niżej względem płaszczyzny bloku zwiększa objętość w GMP.",
+};
+
+function EngineBlueprint({ p, angle, showGas, technical, active }: {
+  p: EngineParams; angle: number; showGas: boolean; technical: boolean; active: NumericKey | null;
+}) {
+  const uid = useId();
+  const x = 260, deck = 124;
+  // Common linear scale for bore, stroke, rod and gasket. Pin height / skirt
+  // are illustrative because the calculator has no compression-height input.
+  const scale = Math.min(1.6, 370 / (p.rodLength + p.stroke + 58), 188 / Math.max(p.bore, p.gasketBore));
+  const half = p.bore * scale / 2, gh = p.gasketBore * scale / 2;
+  const left = x - half, right = x + half, gasketTop = deck - p.gasketThickness * scale;
+  const tdc = deck + p.deckClearance * scale, bdc = tdc + p.stroke * scale;
+  const crown = tdc + pistonTravel(p, angle) * scale;
+  const pinHeight = 24 * scale, skirt = 38 * scale;
+  const pinY = crown + pinHeight;
+  const r = p.stroke * scale / 2;
+  const crankY = tdc + pinHeight + p.rodLength * scale + r;
+  const radians = angle * Math.PI / 180;
+  const cx = x + r * Math.sin(radians), cy = crankY - r * Math.cos(radians);
+  const rodDx = cx - x, rodDy = cy - pinY, rodDistance = Math.hypot(rodDx, rodDy) || 1;
+  const nx = rodDy / rodDistance, ny = -rodDx / rodDistance;
+  const rodShape = `M ${x+nx*8} ${pinY+ny*8} L ${cx+nx*13} ${cy+ny*13} L ${cx-nx*13} ${cy-ny*13} L ${x-nx*8} ${pinY-ny*8} Z`;
+  const chamberDepth = Math.max(10, Math.min(74, p.chamber * 1000 / (Math.PI * p.bore ** 2 / 4 * .70) * scale));
+  const roof = gasketTop - chamberDepth;
+  const crownDepth = Math.max(-18, Math.min(18, p.pistonCc * 1000 / (Math.PI * p.bore ** 2 / 4 * .56) * scale));
+  const crownPath = `M ${left+1} ${crown} H ${x-half*.72} Q ${x} ${crown+2*crownDepth} ${x+half*.72} ${crown} H ${right-1}`;
+  const chamberPath = `M ${left} ${gasketTop} Q ${left+half*.15} ${roof} ${x} ${roof} Q ${right-half*.15} ${roof} ${right} ${gasketTop}`;
+  const gasPath = `${chamberPath} H ${x+gh} V ${deck} H ${right} V ${crown} H ${right-1} H ${x+half*.72} Q ${x} ${crown+2*crownDepth} ${x-half*.72} ${crown} H ${left} V ${deck} H ${x-gh} V ${gasketTop} Z`;
+  const accent = (key: NumericKey) => active === key ? "#ff6079" : "#91a9be";
+  const label = (key: NumericKey) => ({ fill: accent(key), fontWeight: active === key ? 800 : 500 });
+  const callout = (key: NumericKey, px: number, py: number, tx: number, ty: number, title: string, value: string) => {
+    const end = tx < x ? tx+104 : tx-8;
+    return <g stroke={accent(key)} strokeWidth=".85">
+      <path d={`M${px} ${py} L${end} ${ty-4} H${tx < x ? tx : tx+92}`} fill="none" />
+      <circle cx={px} cy={py} r="2" fill={accent(key)} stroke="none"/>
+      <text x={tx} y={ty-8} stroke="none" fontSize="10" {...label(key)}>{title}</text>
+      <text x={tx} y={ty+7} stroke="none" fontSize="12" fill="#e1e9f1">{value}</text>
+    </g>;
+  };
+  return <svg viewBox="0 0 520 545" role="img" aria-label="Animowany techniczny przekrój jednego cylindra z tłokiem i korbowodem"
+    style={{ display:"block", width:"100%", height:"clamp(265px, 48svh, 530px)", fontFamily:"Arial, Helvetica, sans-serif", fontVariantNumeric:"tabular-nums" }}>
+    <defs>
+      <pattern id={uid+"grid"} width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#223140" strokeWidth=".6"/></pattern>
+      <pattern id={uid+"hatch"} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(42)"><rect width="7" height="7" fill="#1e2b37"/><path d="M0 0V7" stroke="#425668" strokeWidth="1.2"/></pattern>
+      <pattern id={uid+"gasket"} width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#b68e59"/><path d="M0 0L4 4" stroke="#e9c995" strokeWidth=".7"/></pattern>
+    </defs>
+    <rect width="520" height="545" fill="#0c141e"/>
+    <rect width="520" height="545" fill={`url(#${uid}grid)`}/>
+    <g fill="#647b91" fontSize="9" letterSpacing="1.4"><text x="16" y="20">PRZEKRÓJ A–A / 01</text><text x="504" y="20" textAnchor="end">SCHEMAT KINEMATYCZNY</text></g>
+    <path d={`M${x} 30 V${crankY+r+24}`} stroke="#64788b" strokeWidth=".75" strokeDasharray="9 3 2 3"/>
+    <g fill={`url(#${uid}hatch)`} stroke="#a9bac9" strokeWidth="1.3">
+      <path d={`M${left-30} 38 H${right+30} V${gasketTop} H${right} Q ${right-half*.15} ${roof} ${x} ${roof} Q ${left+half*.15} ${roof} ${left} ${gasketTop} H${left-30} Z`}/>
+      <path d={`M${left-23} ${deck} H${left} V${bdc+skirt+9} H${left-11} V${bdc+skirt+21} H${left-23} Z`}/>
+      <path d={`M${right+23} ${deck} H${right} V${bdc+skirt+9} H${right+11} V${bdc+skirt+21} H${right+23} Z`}/>
+    </g>
+    <g stroke="#c3a97b" strokeWidth=".8" fill={`url(#${uid}gasket)`}>
+      <rect x={Math.min(left-30,x-gh-10)} y={gasketTop} width={x-gh-Math.min(left-30,x-gh-10)} height={p.gasketThickness*scale}/>
+      <rect x={x+gh} y={gasketTop} width={Math.max(right+30,x+gh+10)-(x+gh)} height={p.gasketThickness*scale}/>
+    </g>
+    {showGas && <path d={gasPath} fill="#d49b4d" fillOpacity=".20" stroke="#d7a862" strokeWidth=".8"/>}
+    <path d={`M${left-9} ${tdc} H${right+35} M${left-9} ${bdc} H${right+35}`} stroke="#8ba1b4" strokeWidth=".8" strokeDasharray="6 4" fill="none"/>
+    <circle cx={x} cy={crankY} r={r} fill="none" stroke="#506779" strokeDasharray="4 4"/>
+    <g transform={`rotate(${angle} ${x} ${crankY})`}>
+      <path d={`M${x-20} ${crankY-r} Q${x} ${crankY-r-16} ${x+20} ${crankY-r} L${x+30} ${crankY+Math.min(20,r)} Q${x} ${crankY+Math.min(34,r+10)} ${x-30} ${crankY+Math.min(20,r)} Z`} fill="#263745" stroke="#adbfcc" strokeWidth="1.3"/>
+    </g>
+    <circle cx={x} cy={crankY} r="13" fill="#101b25" stroke="#b3c2cf" strokeWidth="1.5"/><circle cx={x} cy={crankY} r="5" fill="#536b7d"/>
+    <path d={rodShape} fill="#425565" stroke={active==="rodLength"?"#ff6079":"#c3d0db"} strokeWidth="1.5"/>
+    <path d={`M${x} ${pinY} L${cx} ${cy}`} stroke="#8195a5" strokeWidth="5"/>
+    <circle cx={cx} cy={cy} r="15" fill="#293d4b" stroke="#c5d3dd" strokeWidth="1.5"/><circle cx={cx} cy={cy} r="8" fill="#111c26" stroke="#8197a9"/>
+    <path d={`${crownPath} V${crown+skirt} H${x+half*.68} L${x+half*.53} ${pinY+8} H${x-half*.53} L${x-half*.68} ${crown+skirt} H${left+1} Z`} fill="#65798a" stroke="#dbe4ec" strokeWidth="1.5"/>
+    {[5,10,15].map((v,i)=><g key={v} stroke={i===2?"#a8b8c5":"#101a23"} strokeWidth={i===2?2:2.5}><path d={`M${left+1} ${crown+v*scale} h${half*.22} M${right-1} ${crown+v*scale} h${-half*.22}`}/></g>)}
+    <circle cx={x} cy={pinY} r="11" fill="#273a4a" stroke="#dce5ed" strokeWidth="1.4"/><circle cx={x} cy={pinY} r="6" fill="#101b24" stroke="#9fb4c5"/>
+    <g stroke={accent("bore")} strokeWidth="1" fill="none">
+      <path d={`M${left} ${deck+5} V${deck+28} M${right} ${deck+5} V${deck+28} M${left} ${deck+23} H${right} m-6 -3 l6 3 -6 3 M${left+6} ${deck+20} l-6 3 6 3`}/>
+    </g>
+    <text x={x} y={deck+20} textAnchor="middle" fontSize="11" {...label("bore")} paintOrder="stroke" stroke="#0c141e" strokeWidth="3">Ø {format(p.bore,1)} mm</text>
+    <g stroke={accent("stroke")} strokeWidth="1" fill="none"><path d={`M${right+28} ${tdc} H${right+49} M${right+28} ${bdc} H${right+49} M${right+43} ${tdc} V${bdc} m-3 -6 l3 6 3 -6 M${right+40} ${tdc+6} l3 -6 3 6`}/></g>
+    <g fontSize="10" fill="#a9bbcb"><text x={right+50} y={tdc+3}>GMP</text><text x={right+50} y={bdc+3}>DMP</text></g>
+    <text transform={`translate(${right+36} ${(tdc+bdc)/2}) rotate(-90)`} textAnchor="middle" fontSize="11" {...label("stroke")} paintOrder="stroke" stroke="#0c141e" strokeWidth="3">SKOK {format(p.stroke,1)} mm</text>
+    {technical && <>
+      {callout("chamber",x,roof+6,13,48,"KOMORA",format(p.chamber,1)+" cm³")}
+      {callout("gasketThickness",left-12,(deck+gasketTop)/2,13,93,"USZCZELKA",format(p.gasketThickness,2)+" mm")}
+      {callout("gasketBore",x+gh,gasketTop,411,76,"OTWÓR USZCZ.", "Ø "+format(p.gasketBore,1))}
+      {callout("deckClearance",left,tdc,13,150,"DECK / GMP",format(p.deckClearance,2)+" mm")}
+      {callout("pistonCc",x,crown+crownDepth,13,254,"DENKO",format(p.pistonCc,1)+" cm³")}
+      {callout("rodLength",(x+cx)/2,(pinY+cy)/2,13,355,"KORBOWÓD",format(p.rodLength,1)+" mm")}
+    </>}
+    <g fill="#8095a8" fontSize="9" letterSpacing=".5"><text x="16" y="522">RPM CUSTOM / MOTOLAB</text><text x="504" y="522" textAnchor="end">GEOMETRIA POGLĄDOWA</text></g>
+    <path d="M16 507H504" stroke="#34495b"/>
+    {showGas && <g><rect x="16" y="535" width="8" height="5" fill="#d49b4d"/><text x="29" y="540" fill="#b1bac6" fontSize="9">OBJĘTOŚĆ NAD TŁOKIEM</text></g>}
+  </svg>;
+}
+
 export default function CrCalculatorPage() {
-  const [sceneType, setSceneType] = useState<"reference" | "animated">("reference");
-  const [referenceId, setReferenceId] = useState<RealEngineModelId>("2jz");
-  const [modelStatus, setModelStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [localGlb, setLocalGlb] = useState<string | null>(null);
-  const [localGlbName, setLocalGlbName] = useState("");
-  const localGlbRef = useRef<string | null>(null);
-  const onModelStatus = useCallback((status: "loading" | "ready" | "error") => setModelStatus(status), []);
-  useEffect(() => () => {
-    if (localGlbRef.current) URL.revokeObjectURL(localGlbRef.current);
-  }, []);
-  const handleLocalModel = (file: File | undefined) => {
-    if (!file) return;
-    if (!file.name.toLowerCase().endsWith(".glb")) {
-      setModelStatus("error");
-      return;
-    }
-    if (file.size > 35 * 1024 * 1024) {
-      setModelStatus("error");
-      return;
-    }
-    if (localGlbRef.current) URL.revokeObjectURL(localGlbRef.current);
-    const url = URL.createObjectURL(file);
-    localGlbRef.current = url;
-    setLocalGlb(url);
-    setLocalGlbName(file.name);
-  };
-  const chooseReference = (id: RealEngineModelId) => {
-    setReferenceId(id);
-    if (localGlbRef.current) URL.revokeObjectURL(localGlbRef.current);
-    localGlbRef.current = null;
-    setLocalGlb(null);
-    setLocalGlbName("");
-  };
   const [preset, setPreset] = useState<EnginePresetId>("m54");
   const [params, setParams] = useState<EngineParams>({ ...PRESETS.m54.params });
-  const [running, setRunning] = useState(true);
-  const [rpm, setRpm] = useState(18);
+  const [running, setRunning] = useState(false);
+  const [rpm, setRpm] = useState(12);
   const [angle, setAngle] = useState(0);
-  const [view, setView] = useState<R6View>("front");
-  const [mode, setMode] = useState<R6Mode>("complete");
-  const [selectedCylinder, setSelectedCylinder] = useState(1);
-  const [focusCylinder, setFocusCylinder] = useState(false);
-  const [xray, setXray] = useState(false);
+  const [technical, setTechnical] = useState(true);
   const [showGas, setShowGas] = useState(true);
+  const [active, setActive] = useState<NumericKey | null>(null);
   const [target, setTarget] = useState(9);
   const [note, setNote] = useState("");
+  useEffect(() => {
+    if (!running) return;
+    let frame = 0, previous: number | undefined;
+    const tick = (now: number) => {
+      if (previous !== undefined) {
+        const delta = Math.min(now - previous, 100);
+        setAngle(a => (a + delta * rpm * 360 / 60000) % 720);
+      }
+      previous = now;
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [running, rpm]);
   const calc = useMemo(() => calculateCompression(params), [params]);
-  const referenceAsset = REAL_ENGINE_MODELS[referenceId];
-  // 1–5–3–6–2–4, power TDC every 120 crankshaft degrees.
-  const firingAngles = [0, 480, 240, 600, 120, 360] as const;
-  const crankOffsets = [0, 240, 120, 120, 240, 0] as const;
-  const selectedPhase = ((angle - firingAngles[selectedCylinder - 1]) % 720 + 720) % 720;
-  const selectedCrankAngle = angle + crankOffsets[selectedCylinder - 1];
-  const volume = useMemo(() => volumeAtAngle(params, selectedCrankAngle), [params, selectedCrankAngle]);
-  const travel = useMemo(() => pistonTravel(params, selectedCrankAngle), [params, selectedCrankAngle]);
+  const volume = volumeAtAngle(params, angle);
+  const travel = pistonTravel(params, angle);
   const targetPistonCc = useMemo(() => requiredPistonCc(params, target), [params, target]);
 
   const change = (key: NumericKey, value: number) => {
     setPreset("custom");
+    setActive(key);
     setParams(p => ({ ...p, [key]: value }));
     setNote("");
   };
   const selectPreset = (id: EnginePresetId) => {
     setPreset(id);
+    setActive(null);
     setParams({ ...PRESETS[id].params });
     setAngle(0);
     setRunning(false);
@@ -149,7 +220,7 @@ export default function CrCalculatorPage() {
     setNote("Zastosowano obliczoną objętość denka tłoka. Wynik jest geometryczny.");
   };
   const save = () => {
-    const data = { app: "RPM Custom CR Calculator 3D", version: 1, parameters: params, result: { ratio: calc.ratio, swept: calc.swept, clearance: calc.clearance } };
+    const data = { app: "RPM Custom CR Calculator 2D", version: 1, parameters: params, result: { ratio: calc.ratio, swept: calc.swept, clearance: calc.clearance } };
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
@@ -158,15 +229,9 @@ export default function CrCalculatorPage() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setNote("Zapisano projekt JSON.");
   };
-  const angleUpdate = (a: number) => setAngle(a);
-  const phase = selectedPhase < 180 ? "PRACA" : selectedPhase < 360 ? "WYDECH" : selectedPhase < 540 ? "SSANIE" : "SPRĘŻANIE";
-  const views: { id: R6View; text: string }[] = [
-    { id: "perspective", text: "Izometria" },
-    { id: "front", text: "Przekrój" },
-    { id: "side", text: "Bok" },
-    { id: "top", text: "Góra" },
-  ];
-
+  const cycle = angle % 720;
+  const phase = cycle < 180 ? "PRACA" : cycle < 360 ? "WYDECH" : cycle < 540 ? "SSANIE" : "SPRĘŻANIE";
+  const jump = (value: number) => { setRunning(false); setAngle(value); };
   return <main className={styles.page}>
     <StandaloneStorefrontHeader/>
 
@@ -176,118 +241,52 @@ export default function CrCalculatorPage() {
         <div className={styles.kicker}><span className={styles.liveDot} /> MOTOLAB / ENGINE SIMULATION / 001</div>
         <div className={styles.heroTitle}>
           <div>
-            <h1>CR <em>Calculator</em> <span>3D.</span></h1>
-            <p>Obejrzyj szczegółowe modele 2JZ-GTE i BMW R6 albo prawdziwy skan silnika. Osobno uruchom animowany przekrój 720° z interaktywnym kalkulatorem stopnia sprężania.</p>
+            <h1>CR <em>Calculator</em> <span>2D.</span></h1>
+            <p>Techniczny przekrój cylindra, rzeczywista kinematyka tłoka i korbowodu oraz obliczenia geometrycznego stopnia sprężania. Zmień wymiary i obserwuj ich wpływ na silnik.</p>
           </div>
           <div className={styles.heroStamp}>ENGINE<br />LAB<span>01 / 03</span></div>
         </div>
       </section>
 
       <div className={styles.dashboard}>
-        <section className={styles.stageColumn} aria-label="Model 3D i animacja R6">
-          <div className={styles.sceneTabs} role="group" aria-label="Wybierz rodzaj modelu">
-            <button type="button" aria-pressed={sceneType === "reference"} className={sceneType === "reference" ? styles.sceneTabActive : ""}
-              onClick={() => setSceneType("reference")}>Realistyczne silniki · 3D</button>
-            <button type="button" aria-pressed={sceneType === "animated"} className={sceneType === "animated" ? styles.sceneTabActive : ""}
-              onClick={() => setSceneType("animated")}>Animowany przekrój · 720°</button>
+        <section className={styles.stageColumn} aria-label="Techniczny przekrój cylindra">
+          <div className={styles.stage} style={{height:"auto",minHeight:0,maxHeight:"none",background:"#0c141e",borderRadius:12}}>
+            <div className={styles.stageTop} style={{position:"relative",background:"#101824",padding:"12px 14px"}}>
+              <span className={styles.stageTag}>TECHNICAL VIEW / 2D</span>
+              <span className={styles.stageTopRight}>JEDEN CYLINDER · 720°</span>
+            </div>
+            <EngineBlueprint p={params} angle={angle} showGas={showGas} technical={technical} active={active}/>
+            <div className={styles.stageHUD} style={{position:"relative",padding:"8px",background:"#101824"}}>
+              <div className={styles.hudMetric}><small>SUW / {format(angle,0)}°</small><strong>{phase}</strong></div>
+              <div className={styles.hudMetric}><small>RUCH TŁOKA</small><strong>{format(travel,1)} <span>mm</span></strong></div>
+              <div className={styles.hudMetric}><small>CR / OBJĘTOŚĆ</small><strong>{calc.valid ? format(calc.ratio) : "—"} <span>:1</span></strong><div style={{fontSize:11,color:"#9db0c3"}}>{calc.valid ? format(volume,1) : "—"} cm³</div></div>
+            </div>
           </div>
-          {sceneType === "reference" && <div className={styles.referencePicker} role="group" aria-label="Wybierz model silnika">
-            {(Object.keys(REAL_ENGINE_MODELS) as RealEngineModelId[]).map(id =>
-              <button type="button" key={id}
-                aria-pressed={referenceId === id && !localGlb}
-                className={referenceId === id && !localGlb ? styles.referencePickerActive : ""}
-                onClick={() => chooseReference(id)}>{REAL_ENGINE_MODELS[id].label}</button>)}
-          </div>}
-          <div className={styles.stage}>
-            <div className={styles.stageTop}>
-              <span className={styles.stageTag}><span className={styles.pulse} /> {sceneType === "reference" ? (localGlb ? "WŁASNY PLIK GLB · 3D" : referenceAsset.scanned ? "PRAWDZIWY SKAN SILNIKA · 3D" : "REALISTYCZNY MODEL SILNIKA · 3D") : "LIVE / R6 CUTAWAY 3D"}</span>
-              <span className={styles.stageTopRight}>{sceneType === "reference" ? (localGlb ? "PLIK LOKALNY" : "SKETCHFAB · CC BY") : "SZEŚĆ CYLINDRÓW · 24 ZAWORY"}</span>
+          <div className={styles.player}>
+            <button type="button" className={styles.playButton} onClick={() => setRunning(v=>!v)}><Icon name={running?"pause":"play"}/>{running?"PAUZA":"START"}</button>
+            <div className={styles.cameraViews} role="group" aria-label="Położenie tłoka">
+              <button type="button" onClick={()=>jump(0)}>GMP</button><button type="button" onClick={()=>jump(180)}>DMP</button>
             </div>
-            <div className={styles.canvasWrap}>
-              {sceneType === "reference"
-                ? (localGlb
-                  ? <ReferenceScene src={localGlb} view={view} onStatus={onModelStatus} />
-                  : <RealEngineViewer model={referenceId} />)
-                : <Scene params={params} running={running} rpm={rpm} angle={angle} onAngle={angleUpdate}
-                    view={view} mode={mode} selectedCylinder={selectedCylinder} focusCylinder={focusCylinder}
-                    xray={xray} showGas={showGas} />}
-            </div>
-            {sceneType === "animated" ? <div className={styles.stageHUD}>
-              <div className={styles.hudMetric}><small>CYLINDER {selectedCylinder} · SUW</small><strong>{phase}</strong></div>
-              <div className={styles.hudMetric}><small>PRZEMIESZCZENIE TŁOKA</small><strong>{format(travel, 1)} <span>mm</span></strong></div>
-              <div className={styles.hudMetric}><small>OBJĘTOŚĆ W CYLINDRZE</small><strong>{calc.valid ? format(volume, 1) : "—"} <span>cm³</span></strong></div>
-            </div> : localGlb ? <div className={styles.assetHud}>
-              <strong>{modelStatus === "ready" ? "WŁASNY MODEL WCZYTANY" : modelStatus === "error" ? "BŁĄD PLIKU GLB" : "WCZYTYWANIE PLIKU…"}</strong>
-              <span>{localGlbName}</span>
-            </div> : null}
-          </div>
-          <div className={styles.cameraBar}>
-            {(sceneType === "animated" || !!localGlb) ? <>
-              <div className={styles.cameraViews} role="group" aria-label="Widok kamery">
-                {views.map(item => <button key={item.id} className={view === item.id ? styles.cameraActive : ""} type="button" aria-pressed={view === item.id} onClick={() => setView(item.id)}>{sceneType === "reference" && item.id === "front" ? "Przód" : item.text}</button>)}
-              </div>
-              <div className={styles.cameraHelp}>Przeciągnij, aby obrócić · Dwa palce, aby przybliżyć</div>
-            </> : <div className={styles.cameraExternal}>Obracaj silnik palcem · przybliżaj dwoma palcami · pełny ekran w odtwarzaczu 3D</div>}
-          </div>
-          {sceneType === "reference" && <div className={styles.assetInfo}>
-            <strong>{localGlb ? "Twój model GLB" : referenceAsset.title}</strong>
-            <p>{localGlb
-              ? "Model wczytany z tego urządzenia — widok statyczny. Plik nie jest wysyłany na serwer ani powiązany z wymiarami kalkulatora."
-              : referenceAsset.description}</p>
-            <p>Modele 3D służą do oglądania budowy zewnętrznej. <b>Nie reagują na suwaki CR.</b> Pełen obrót wału i ruch tłoków dostępny jest w zakładce „Animowany przekrój · 720°”.</p>
-            {!localGlb && <p className={styles.modelCredit}>Autor: <b>{referenceAsset.creator}</b> · Sketchfab · licencja CC BY (wymagane uznanie autorstwa). Wizualizacja od zewnętrznego dostawcy; jeśli nie działa w przeglądarce, otwórz ją w Sketchfab.</p>}
-            {localGlb && modelStatus === "error" && <p className={styles.assetError}>Nie udało się wczytać GLB. Sprawdź format i spróbuj ponownie.</p>}
-            <div className={styles.assetActions}>
-              <label className={styles.assetUpload}>Wczytaj własny plik .GLB
-                <input type="file" accept=".glb,model/gltf-binary" onChange={e => handleLocalModel(e.currentTarget.files?.[0])} />
-              </label>
-              {!localGlb && <a href={referenceAsset.source} target="_blank" rel="noopener noreferrer">Otwórz model u autora ↗</a>}
-              {localGlb && <button type="button" onClick={() => chooseReference(referenceId)}>Wróć do modelu online</button>}
-            </div>
-          </div>}
-          {sceneType === "animated" && <div className={styles.r6Toolbar}>
-            <div className={styles.r6ModeRow} role="group" aria-label="Widok przekroju silnika">
-              {([
-                { id: "complete", text: "Cały silnik" },
-                { id: "bottom", text: "Dół silnika" },
-                { id: "head", text: "Głowica" },
-              ] as const).map(item =>
-                <button key={item.id} type="button" aria-pressed={mode === item.id}
-                  className={mode === item.id ? styles.r6Selected : ""}
-                  onClick={() => { setMode(item.id); if (item.id === "head") setFocusCylinder(false); }}>
-                  {item.text}
-                </button>)}
-            </div>
-            <div className={styles.r6CylinderRow}>
-              <span>CYLINDER</span>
-              {Array.from({ length: 6 }, (_, i) => <button type="button" key={i + 1}
-                aria-label={"Wybierz cylinder " + (i + 1)} aria-pressed={selectedCylinder === i + 1}
-                className={selectedCylinder === i + 1 ? styles.r6Selected : ""}
-                onClick={() => setSelectedCylinder(i + 1)}>{i + 1}</button>)}
-              <button type="button" aria-pressed={focusCylinder} onClick={() => { setFocusCylinder(f => !f); if (mode === "head") setMode("complete"); }}
-                className={focusCylinder ? styles.r6Selected : ""}>ZOOM</button>
-            </div>
-            <span className={styles.r6Firing}>KOLEJNOŚĆ ZAPŁONU: 1–5–3–6–2–4</span>
-          </div>}
-          {sceneType === "animated" && <div className={styles.player}>
-            <button type="button" className={styles.playButton} onClick={() => setRunning(v => !v)} aria-label={running ? "Zatrzymaj animację" : "Uruchom animację"}>
-              <Icon name={running ? "pause" : "play"} /> {running ? "PAUZA" : "START"}
-            </button>
-            <button type="button" className={styles.iconButton} onClick={() => { setRunning(false); setAngle(0); }} title="Ustaw GMP" aria-label="Ustaw GMP"><Icon name="reset" /></button>
             <div className={styles.speedControl}>
               <div><span>TEMPO ANIMACJI</span><strong>{rpm} obr./min</strong></div>
-              <input type="range" min="2" max="60" step="1" value={rpm} onChange={e => setRpm(Number(e.currentTarget.value))} aria-label="Prędkość obrotowa animacji" />
+              <input type="range" min="2" max="60" step="1" value={rpm} onChange={e=>setRpm(Number(e.currentTarget.value))} aria-label="Prędkość obrotowa animacji"/>
             </div>
             <div className={styles.toggles}>
-              <button type="button" aria-pressed={showGas} className={showGas ? styles.toggleActive : ""} onClick={() => setShowGas(v => !v)}>Komora</button>
-              <button type="button" aria-pressed={xray} className={xray ? styles.toggleActive : ""} onClick={() => setXray(v => !v)}>X-RAY</button>
+              <button type="button" aria-pressed={showGas} className={showGas?styles.toggleActive:""} onClick={()=>setShowGas(v=>!v)}>Objętość</button>
+              <button type="button" aria-pressed={technical} className={technical?styles.toggleActive:""} onClick={()=>setTechnical(v=>!v)}>Wymiary</button>
             </div>
-          </div>}
-          {sceneType === "animated" && <div className={styles.manual}>
-            <div className={styles.manualLabel}><span>RĘCZNY OBRÓT WAŁU · PEŁNY CYKL 4-SUWOWY</span><strong>{format(angle, 0)}°</strong></div>
-            <input type="range" min="0" max="720" step="1" value={angle} onChange={e => { setRunning(false); setAngle(Number(e.currentTarget.value)); }} aria-label="Ręczny kąt wału korbowego" />
+          </div>
+          <div className={styles.manual}>
+            <div className={styles.manualLabel}><span>RĘCZNY OBRÓT WAŁU · 4 SUWY</span><strong>{format(angle,0)}°</strong></div>
+            <input type="range" min="0" max="720" step="1" value={angle} onChange={e=>jump(Number(e.currentTarget.value))} aria-label="Ręczny kąt wału korbowego"/>
             <div className={styles.angleStops}><span>0° GMP</span><span>180° DMP</span><span>360° GMP</span><span>540° DMP</span><span>720° GMP</span></div>
-          </div>}
+          </div>
+          <div className={styles.assetInfo}>
+            <strong>{active ? parameterNames[active] : "Geometria silnika"}</strong>
+            <p>{active ? parameterHints[active] : "Zmień dowolny parametr, aby wyróżnić jego wpływ na przekrój i wynik CR."}</p>
+            <p>Kontur komory, denko i wysokość sworznia są poglądowe; kalkulator nie sprawdza kolizji mechanicznych ani luzu zaworowego.</p>
+            {(params.gasketBore<params.bore || params.gasketThickness+params.deckClearance<=0) && <p className={styles.assetError}>Uwaga: sprawdź średnicę uszczelki oraz luz tłok–głowica. Obliczony CR nie potwierdza poprawności montażu.</p>}
+          </div>
         </section>
 
         <aside className={styles.controls}>
@@ -310,7 +309,7 @@ export default function CrCalculatorPage() {
             <div className={styles.presetGrid}>
               {(Object.keys(PRESETS) as EnginePresetId[]).map(id => <button key={id} type="button" className={preset === id ? styles.presetActive : styles.preset} onClick={() => selectPreset(id)} aria-pressed={preset === id}>{PRESETS[id].label}</button>)}
             </div>
-            <p className={styles.helper}>Model 3D przedstawia zawsze układ R6. Pole „Liczba cylindrów” wpływa na pojemność obliczeniową całego silnika. Presety są przykładowe — przed budową zmierz elementy.</p>
+            <p className={styles.helper}>Przekrój przedstawia jeden cylinder. Pole „Liczba cylindrów” wpływa na pojemność obliczeniową całego silnika. Presety są przykładowe — przed budową zmierz elementy.</p>
           </section>
           <section className={styles.panel}>
             <div className={styles.panelTitle}><span className={styles.number}>02</span><h2>Blok i mechanizm</h2></div>
@@ -340,7 +339,7 @@ export default function CrCalculatorPage() {
 
       <footer className={styles.foot}>
         <div><strong>RPM CUSTOM // ENGINEERING TOOLS</strong><p>CR = (pojemność skokowa jednego cylindra + objętość nad tłokiem w GMP) / objętość nad tłokiem w GMP.</p></div>
-        <p>Modele zewnętrzne: 2JZ-GTE (autoNgraphic), M52 (Lauri Grekula), skan silnika (Ele.Gpro), Sketchfab, CC BY. Nie są połączone z obliczeniami CR. Przekrój 720° jest osobną, uproszczoną wizualizacją ruchomego mechanizmu.</p>
+        <p>Przekrój 2D korzysta z tych samych parametrów i kinematyki co kalkulator. Kształt komory oraz denka jest poglądowy i nie zastępuje pomiarów ani dokumentacji technicznej.</p>
       </footer>
     </div>
   </main>;
