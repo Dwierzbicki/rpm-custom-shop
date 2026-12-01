@@ -17,9 +17,9 @@ export function parseResearchResponse(response:any){
  if(parts.some((p:any)=>p.type==='refusal'))return {...rejected,...usage};
  const sources=new Map<string,ResearchSource>();
  const text=parts.filter((p:any)=>p.type==='output_text').map((p:any)=>{
-  let value=String(p.text??'');
-  // Replace annotated spans with numbered source links rendered separately by the UI.
-  const annotations=(p.annotations??[]).filter((a:any)=>a.type==='url_citation').sort((a:any,b:any)=>b.start_index-a.start_index);
+  const value=String(p.text??'');
+  // Preserve the text and collect only actual citation annotations, not model-invented URLs.
+  const annotations=(p.annotations??[]).filter((a:any)=>a.type==='url_citation');
   for(const a of annotations){try{const u=new URL(a.url);if(u.protocol!=='https:'||u.username||u.password)continue;
    sources.set(u.href,{url:u.href,title:String(a.title??'').slice(0,300)});
   }catch{}}
