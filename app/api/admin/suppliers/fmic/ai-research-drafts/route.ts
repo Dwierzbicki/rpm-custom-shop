@@ -38,6 +38,8 @@ export async function POST(request:Request){
  const key=process.env.RPM_CATALOG_AI_KEY;if(action!=='generate'||confirm!=='GENERATE_RESEARCH_ONE'||!key)return reply({error:'Wymagany klucz i zgoda na płatne wywołanie'},400);
  const client=await db.connect();let product:ResearchProduct;
  try{await client.query('BEGIN');await client.query('SELECT pg_advisory_xact_lock(27391,13)');
+ const active=await client.query("SELECT 1 FROM rpm_fmic_ai_research_drafts WHERE phase='requested' AND created_at>NOW()-interval '100 seconds' LIMIT 1");
+ if(active.rowCount){await client.query('ROLLBACK');return reply({error:'Inny research jest w trakcie. Nie uruchamiamy równoległych płatnych zapytań.'},409)}
  const count=Number((await client.query('SELECT count(*) FROM rpm_fmic_ai_research_drafts')).rows[0].count);
  if(count>=researchLimit){await client.query('ROLLBACK');return reply({error:'Wyczerpano limit pilotażu'},409)}
  const row=(await client.query<ResearchProduct>(`SELECT ${cols} FROM rpm_fmic_catalog c WHERE c.sku=$1 AND c.available AND c.mapping_status IN ('exact','normalized','manual') AND cardinality(c.target_category)>=2 AND length(c.name) BETWEEN 5 AND 500 AND ${missing}`,[sku])).rows[0];
