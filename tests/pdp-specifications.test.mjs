@@ -42,3 +42,21 @@ test('additional specifications omit only identical facts already displayed abov
  assert.equal(groups.flatMap(g=>g.fields).length,3);
  assert.deepEqual(m.exports.additionalProductSpecifications(groups,data),[]);
 });
+
+
+test('technical facts come first and product identifiers last, including text-only AI specs',()=>{
+ const rows=[{label:'Producent',value:'Kavalier'},{label:'Numer producenta',value:'165_2002_0131'},{label:'EAN',value:'4260666647230'},{label:'Rozmiar',value:'41 x 41 cm'},{label:'Gramatura',value:'350 g/m²'},{label:'Materiał włókna',value:'80% poliester, 20% poliamid'}];
+ const sorted=m.exports.orderProductFields(rows,['Detailing','Akcesoria']);
+ assert.deepEqual(sorted.map(r=>r.label),['Rozmiar','Gramatura','Materiał włókna','Producent','Numer producenta','EAN']);
+ assert.equal(rows[0].label,'Producent');
+});
+test('spacer data uses mechanical dimensions first; unknown and conflicting facts remain',()=>{
+ const rows=[{key:'ean',label:'EAN',value:'001'},{key:'center_bore',label:'Otwór centrujący',value:'110 mm'},{key:'pcd',label:'Rozstaw śrub',value:'6x139,7'},{key:'spacer_thickness',label:'Grubość dystansu',value:'30 mm'},{key:'center_bore',label:'Otwór centrujący',value:'106 mm'},{key:'custom',label:'Nieznany parametr',value:'wartość'}];
+ const ordered=m.exports.orderProductFields(rows,['Hamulce i koła','Dystanse kół']);
+ assert.deepEqual(ordered.map(r=>r.value),['30 mm','6x139,7','110 mm','106 mm','wartość','001']);
+ assert.ok(!m.exports.productPresentation(rows,['Dystanse kół']).highlights.some(f=>f.key==='ean'));
+});
+test('identifiers alone never become purchase highlights',()=>{
+ const fields=[{key:'manufacturer',label:'Producent',value:'Bosch'},{key:'mpn',label:'Numer producenta',value:'ABC'},{key:'ean',label:'EAN',value:'123'}];
+ assert.equal(m.exports.productPresentation(fields,[]).highlights.length,0);
+});
