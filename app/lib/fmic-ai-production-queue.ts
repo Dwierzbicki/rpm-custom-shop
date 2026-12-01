@@ -15,7 +15,8 @@ export async function productionStatus(){
  await setupProductionResearch();const db=getDbPool();
  const run=(await db.query("SELECT id::text,state,category,requested_count,write_copy,created_at,heartbeat,last_error FROM rpm_ai_production_runs ORDER BY id DESC LIMIT 1")).rows[0]??null;
  const counts=run?(await db.query("SELECT state,count(*)::int AS n FROM rpm_ai_production_items WHERE run_id=$1 GROUP BY state",[run.id])).rows:[];
- return {run,counts:Object.fromEntries(counts.map(r=>[r.state,r.n])),configured:!!process.env.RPM_CATALOG_AI_KEY};
+ const current=run?(await db.query("SELECT i.sku,i.writer_state,i.started_at,a.product->>'name' AS name,a.live,a.progress_at FROM rpm_ai_production_items i LEFT JOIN rpm_fmic_ai_research_drafts a ON a.sku=i.sku WHERE i.run_id=$1 AND i.state='running' LIMIT 1",[run.id])).rows[0]??null:null;
+ return {run,current,counts:Object.fromEntries(counts.map(r=>[r.state,r.n])),configured:!!process.env.RPM_CATALOG_AI_KEY};
 }
 export async function enqueueProduction(count:number,category:string,writeCopy:boolean){
  if(!productionBatchSizes.some(n=>n===count)||typeof category!=='string'||category.length>120||typeof writeCopy!=='boolean')throw Error('Nieprawidłowa partia produkcyjna');
@@ -38,7 +39,7 @@ export async function controlProduction(action:string,id:string){
   await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(27391,13)');
   const state=action==='resume'?'running':action==='pause'?'paused':'cancelled';
   const expected=action==='resume'?['paused']:action==='pause'?['running']:['running','paused'];
-  const r=await c.query("UPDATE rpm_ai_production_runs SET state=$2 WHERE id=$1 AND state=ANY($3::text[]) RETURNING id",[id,state,expected]);
+  const r=await c.query("UPDATE rpm_ai_production_runs SET state=$2,last_error=CASE WHEN $2='running' THEN NULL ELSE last_error END WHERE id=$1 AND state=ANY($3::text[]) RETURNING id",[id,state,expected]);
   if(!r.rowCount)throw Error('Stan partii uległ zmianie');
   if(action==='cancel')await c.query("UPDATE rpm_ai_production_items SET state='cancelled',finished_at=NOW() WHERE run_id=$1 AND state='queued'",[id]);
   await c.query('COMMIT');
@@ -80,9 +81,11 @@ export async function productionResearchTick(){
    if(!response.ok||!response.body)throw Error('HTTP '+response.status);
    const completed=await consumeResearchStream(response.body,async progress=>{await c.query("UPDATE rpm_fmic_ai_research_drafts SET live=$2::jsonb,progress_at=NOW() WHERE sku=$1 AND phase='requested'",[job!.sku,JSON.stringify(progress)]);await c.query("UPDATE rpm_ai_production_runs SET heartbeat=NOW() WHERE id=$1",[job!.id])});
    const archive=researchArchive(completed);const result=parseResearchResponse(completed);
+   const incomplete=completed.status!=='completed';
    await c.query('BEGIN');
    await c.query("UPDATE rpm_fmic_ai_research_drafts SET phase=$2,description=$3,report=$4,sources=$5::jsonb,input_tokens=$6,output_tokens=$7,intelligence=$8::jsonb,intro=$9,technical=$10::jsonb,diagnostic=$11,archive=$12::jsonb,progress_at=NOW() WHERE sku=$1 AND phase='requested'",[job.sku,result.phase,result.description,result.report,JSON.stringify(result.sources),result.inputTokens,result.outputTokens,JSON.stringify(result.intelligence),result.intro,JSON.stringify(result.technical),result.diagnostic,JSON.stringify(archive)]);
    await c.query('COMMIT');
+   if(incomplete)throw Error('AI_INCOMPLETE');
    let phase=result.phase;
    // Research is durable before copywriting starts. One optional no-web call,
    // only for sourced, non-conflicting specifications and an active approved run.
@@ -116,8 +119,8 @@ export async function productionResearchTick(){
    await c.query('ROLLBACK').catch(()=>{});const message=e instanceof Error?e.message:'';
    const diagnostic=/^HTTP \d{3}$/.test(message)?'API '+message:'Niepotwierdzony wynik API lub błąd zapisu';
    await c.query('BEGIN');
-   await c.query("UPDATE rpm_fmic_ai_research_drafts SET phase='failed',diagnostic=$2,progress_at=NOW() WHERE sku=$1 AND phase='requested'",[job.sku,diagnostic]);
-   await c.query("UPDATE rpm_ai_production_items SET state='failed',writer_state=CASE WHEN writer_state='running' THEN 'failed' ELSE writer_state END,finished_at=NOW() WHERE run_id=$1 AND sku=$2 AND state='running'",[job.id,job.sku]);
+   await c.query("UPDATE rpm_fmic_ai_research_drafts SET phase=CASE WHEN phase='requested' THEN 'failed' ELSE phase END,diagnostic=left(concat_ws(' · ',NULLIF(diagnostic,''),$2),4000),progress_at=NOW() WHERE sku=$1 AND phase IN ('requested','specs','rejected')",[job.sku,diagnostic]);
+   await c.query("UPDATE rpm_ai_production_items SET state=CASE WHEN EXISTS(SELECT 1 FROM rpm_fmic_ai_research_drafts a WHERE a.sku=$2 AND a.phase IN ('specs','review')) THEN (SELECT a.phase FROM rpm_fmic_ai_research_drafts a WHERE a.sku=$2) ELSE 'failed' END,writer_state=CASE WHEN writer_state='running' THEN 'failed' ELSE writer_state END,finished_at=NOW() WHERE run_id=$1 AND sku=$2 AND state='running'",[job.id,job.sku]);
    await c.query("UPDATE rpm_ai_production_runs SET state=CASE WHEN state='running' THEN 'paused' ELSE state END,last_error=$2 WHERE id=$1",[job.id,diagnostic]);await c.query('COMMIT');
   }
  }catch(e){await c.query('ROLLBACK').catch(()=>{});console.error('[AI production queue] tick failed')}finally{if(locked)await c.query('SELECT pg_advisory_unlock(27391,19)').catch(()=>{});c.release()}
