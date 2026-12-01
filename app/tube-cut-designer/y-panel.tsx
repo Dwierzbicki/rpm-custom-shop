@@ -9,8 +9,10 @@ import styles from "./tube.module.css";
 import BoundedField from "./bounded-field";
 import {yRange} from "./limits";
 import YReducerPanel from "./y-reducer-panel";
+import PrintFitInfo from "./print-fit-info";
+import {workshopPrintMesh} from "./print-fit";
 const Scene=dynamic(()=>import("./guide-scene"),{ssr:false,loading:()=> <div className={styles.guideLoading}>3D…</div>});
-const download=(m:Surface,format:"stl"|"3mf",name:string)=>{const url=URL.createObjectURL(new Blob([format==="stl"?guideStl(m):guide3mf(m)],{type:"model/"+format}));const a=document.createElement("a");a.href=url;a.download=name+"."+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+const download=(m:Surface,format:"stl"|"3mf",name:string)=>{m=workshopPrintMesh(m);const url=URL.createObjectURL(new Blob([format==="stl"?guideStl(m):guide3mf(m)],{type:"model/"+format}));const a=document.createElement("a");a.href=url;a.download=name+"."+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 function StandardYPanel({lang}:{lang:"pl"|"en"}){
  const tr=(pl:string,en:string)=>lang==="en"?en:pl;
  const [p,setP]=useState<YParams>({...Y_DEFAULT}),[view,setView]=useState("assembly"),[camera,setCamera]=useState<GuideCamera>("iso"),[revision,setRevision]=useState(0);
@@ -35,7 +37,7 @@ function StandardYPanel({lang}:{lang:"pl"|"en"}){
  <p className={styles.hint}>{tr("Obie odnogi używają tego samego wzornika, obróconego odpowiednio na rurze. Wylot ma osobny wzornik. Nominalne płaszczyzny cięcia są wspólne dla sąsiednich rur. Podgląd bez spoin, rzazu i szczeliny technologicznej.","Both branches use the same jig, clocked appropriately on the tube. Outlet uses its own jig. Adjacent tubes share nominal cut planes. Preview excludes welds, kerf and fit-up gap.")}</p>
  </section><aside className={styles.panel}><h2>{tr("Wymiary i eksport","Dimensions & export")}</h2>
  {parts&&<><div className={styles.metrics}>{[[tr("Kąt między odnogami","Included branch angle"),parts.included,"°"],[tr("Wzornik odnogi – wysokość","Branch jig height"),parts.branch.height,"mm"],[tr("Wzornik wylotu – wysokość","Outlet jig height"),parts.outlet.height,"mm"]].map(([label,v,u])=><div key={String(label)}><small>{label}</small><strong>{Number(v).toFixed(2)} {u}</strong></div>)}</div>
- {([["branch",parts.branch],["outlet",parts.outlet]] as const).map(([name,m])=><div key={name}><h3>{name==="branch"?tr("Odnoga × 2","Branch × 2"):tr("Wylot × 1","Outlet × 1")}</h3><p className={styles.hint}>{m.triangles.length.toLocaleString()} {tr("trójkątów","triangles")} · {(m.volume/1000).toFixed(2)} cm³</p>{[m.width,m.depth,m.height].some(x=>x>256)&&<p className={styles.warning}>{tr("Model przekracza gabaryt P1S.","Model exceeds P1S envelope.")}</p>}<button className={styles.primary} onClick={()=>download(m,"3mf",stem+"_"+name)}><Download size={16}/>3MF</button><button className={styles.secondary} onClick={()=>download(m,"stl",stem+"_"+name)}>STL</button></div>)}</>}
+ {([["branch",parts.branch],["outlet",parts.outlet]] as const).map(([name,m])=><div key={name}><h3>{name==="branch"?tr("Odnoga × 2","Branch × 2"):tr("Wylot × 1","Outlet × 1")}</h3><p className={styles.hint}>{m.triangles.length.toLocaleString()} {tr("trójkątów","triangles")} · {(m.volume/1000).toFixed(2)} cm³</p><PrintFitInfo mesh={m} lang={lang}/><button className={styles.primary} onClick={()=>download(m,"3mf",stem+"_"+name)}><Download size={16}/>3MF</button><button className={styles.secondary} onClick={()=>download(m,"stl",stem+"_"+name)}>STL</button></div>)}</>}
  <p className={styles.hint}>{tr("Wzorniki służą wyłącznie do trasowania na zimno. Zdejmij przed cięciem i spawaniem. Sprawdź pasowanie na próbce. Kolanka oraz różne średnice nie są jeszcze obsługiwane.","Cold marking only. Remove before cutting and welding. Verify fit on scrap. Bent tubes and mixed diameters are not yet supported.")}</p></aside></div>;
 }
 

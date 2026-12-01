@@ -114,3 +114,25 @@ test('mixed Y collector has matching nominal merge seams, oval and circular rims
   assert.ok(parts.pattern.maxError<1e-5&&parts.branch.volume>0);
  }
 });
+
+test('linked CLR follows tube diameter and manual mode retains measured radius',()=>{
+ const p=fab.ELBOW_DEFAULT;
+ const q=limits.linkedDiameter(p,76.1,1.5);
+ assert.equal(q.diameter,76.1);assert.equal(q.radius,114.2);
+ assert.equal(limits.linkedDiameter(p,76.1,"manual").radius,p.radius);
+ assert.equal(limits.linkedDiameter(p,150,"manual"),null);
+ assert.ok(fab.elbowParts(q).sleeve.volume>0);
+});
+test('elbow fit sleeve reaches the selected cut plane and preserves radial clearance',()=>{
+ const p={...fab.ELBOW_DEFAULT,diameter:76.1,radius:114.2,cut:45};
+ const a=fab.elbowSleeveFit(p,0),b=fab.elbowSleeveFit(p,1);
+ assert.equal(a.vertices.length,b.vertices.length);
+ for(let i=0;i<b.vertices.length;i+=113){
+  const [x,y,z]=b.vertices[i],rho=Math.hypot(p.radius-x,z);
+  const radial=Math.hypot(rho-p.radius,y);
+  assert.ok(Math.abs(radial-(p.diameter+p.clearance)/2)<1e-7||Math.abs(radial-(p.diameter+p.clearance)/2-p.thickness)<1e-7);
+ }
+ const angles=b.vertices.map(([x,,z])=>Math.atan2(z,p.radius-x)*180/Math.PI);
+ assert.ok(Math.abs(Math.max(...angles)-p.cut)<1e-7);
+ assert.throws(()=>fab.elbowSleeveFit(p,1.1));
+});

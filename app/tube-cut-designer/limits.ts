@@ -56,3 +56,18 @@ export function normalizeGuideMode(p:GuideParams):GuideParams{
  if(p.mode!=="saddle")return p;
  return {...p,main:Math.max(p.main,p.diameter),offset:bounded(p.offset,guideRange({...p,main:Math.max(p.main,p.diameter)},"offset",{min:-150,max:150}),0)};
 }
+
+export type ClrMode=1|1.5|2|"manual";
+export const clrRadius=(diameter:number,mode:Exclude<ClrMode,"manual">)=>Math.round(diameter*mode*10+1e-8)/10;
+export function linkedDiameter<T extends ElbowParams|PieParams>(p:T,diameter:number,mode:ClrMode):T|null{
+ const candidate={...p,diameter,radius:mode==="manual"?p.radius:clrRadius(diameter,mode)};
+ const range="bend" in candidate?elbowRange(candidate,"diameter",{min:15,max:150}):pieRange(candidate,"diameter",{min:15,max:150});
+ const radii="bend" in candidate?elbowRange(candidate,"radius",{min:10,max:300}):pieRange(candidate,"radius",{min:10,max:300});
+ return diameter>=range.min-1e-8&&diameter<=range.max+1e-8&&candidate.radius>=radii.min-1e-8&&candidate.radius<=radii.max+1e-8?candidate:null;
+}
+export function linkedDiameterRange(p:ElbowParams|PieParams,mode:ClrMode):Range{
+ const normal="bend" in p?elbowRange(p,"diameter",{min:15,max:150}):pieRange(p,"diameter",{min:15,max:150});
+ if(mode==="manual")return normal;
+ const min=Math.max(15,up(2*p.wall+.1),"bend" in p?up((p.clearance/2+Math.max(p.thickness+.1,p.gaugeWidth+2))/(mode-.5)+.1):15);
+ return {min,max:Math.min(150,down(300/mode))};
+}

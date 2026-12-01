@@ -36,3 +36,11 @@ export function orientForPrint(m:Surface,fit:ReturnType<typeof flatPrintFit>):Su
  const t=fit.angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
  return {...m,vertices:m.vertices.map(([x,y,z])=>[x*c-y*s-fit.minX,x*s+y*c-fit.minY,z-fit.minZ])};
 }
+
+const fitCache=new WeakMap<Surface,ReturnType<typeof flatPrintFit>>();
+export function workshopPrintFit(m:Surface){
+ let fit=fitCache.get(m);
+ if(!fit){fit=flatPrintFit(m);fitCache.set(m,fit);}
+ return fit;
+}
+export function workshopPrintMesh(m:Surface){return orientForPrint(m,workshopPrintFit(m));}
