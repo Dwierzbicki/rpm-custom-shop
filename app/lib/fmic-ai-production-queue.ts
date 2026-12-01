@@ -1,14 +1,20 @@
 import {getDbPool} from './db';
-import {researchRequest,parseResearchResponse,researchArchive,writerRequest,parseWriterResponse,type ResearchProduct} from './fmic-ai-research-drafts';
+import {researchRequest,researchTier,writerModel,parseResearchResponse,researchArchive,writerRequest,parseWriterResponse,type ResearchProduct} from './fmic-ai-research-drafts';
 import {researchReviewIssues} from './product-intelligence';
 import {consumeResearchStream} from './fmic-ai-live';
+// Standard list prices, USD. Estimates ignore caching discounts and reserve all permitted search calls.
+export function estimatedResearchUsd(model:string,input:number,output:number,searchCalls:number){
+ const mini=model===writerModel;
+ return Math.max(0,input)*(mini?0.75:2.5)/1e6+Math.max(0,output)*(mini?4.5:15)/1e6+Math.max(0,searchCalls)*0.01;
+}
+export function productionDailyBudget(){const n=Number(process.env.RPM_AI_DAILY_BUDGET_USD??'2');return Number.isFinite(n)&&n>=0&&n<=1000?n:2}
 export const productionBatchSizes=[10,20,50,100] as const;
 export const productionMissing="NOT EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.sku=c.sku) AND NOT EXISTS(SELECT 1 FROM rpm_fmic_enrichment e WHERE e.sku=c.sku AND NULLIF(trim(e.data->>'description'),'') IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM rpm_fmic_ai_research_drafts a WHERE a.sku=c.sku)";
 const eligible="c.available AND c.mapping_status IN ('exact','normalized','manual') AND cardinality(c.target_category)>=2 AND length(c.name) BETWEEN 5 AND 500 AND "+productionMissing;
 const columns="c.sku,c.name,c.target_category,c.mapping_status,c.data->>'brand' AS brand,c.data->>'mpn' AS mpn,c.data->>'ean' AS ean";
 let setupPromise:Promise<unknown>|undefined;
 export async function setupProductionResearch(){
- if(!setupPromise)setupPromise=getDbPool().query("CREATE TABLE IF NOT EXISTS rpm_ai_production_runs(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,state text NOT NULL CHECK(state IN ('running','paused','done','cancelled')),created_at timestamptz NOT NULL DEFAULT NOW(),category text NOT NULL DEFAULT '',requested_count int NOT NULL CHECK(requested_count BETWEEN 1 AND 100),heartbeat timestamptz,last_error text); CREATE TABLE IF NOT EXISTS rpm_ai_production_items(run_id bigint NOT NULL REFERENCES rpm_ai_production_runs(id),sku text NOT NULL,state text NOT NULL DEFAULT 'queued' CHECK(state IN ('queued','running','specs','review','rejected','failed','skipped','cancelled')),started_at timestamptz,finished_at timestamptz,PRIMARY KEY(run_id,sku)); ALTER TABLE rpm_ai_production_runs ADD COLUMN IF NOT EXISTS write_copy boolean NOT NULL DEFAULT false; ALTER TABLE rpm_ai_production_items ADD COLUMN IF NOT EXISTS writer_started_at timestamptz; ALTER TABLE rpm_ai_production_items ADD COLUMN IF NOT EXISTS writer_state text; CREATE INDEX IF NOT EXISTS rpm_ai_production_items_sku_idx ON rpm_ai_production_items(sku) WHERE started_at IS NOT NULL; CREATE INDEX IF NOT EXISTS rpm_ai_production_items_state_idx ON rpm_ai_production_items(run_id,state,sku); CREATE UNIQUE INDEX IF NOT EXISTS rpm_ai_production_one_open ON rpm_ai_production_runs((1)) WHERE state IN ('running','paused');").catch(e=>{setupPromise=undefined;throw e});
+ if(!setupPromise)setupPromise=getDbPool().query("CREATE TABLE IF NOT EXISTS rpm_ai_production_runs(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,state text NOT NULL CHECK(state IN ('running','paused','done','cancelled')),created_at timestamptz NOT NULL DEFAULT NOW(),category text NOT NULL DEFAULT '',requested_count int NOT NULL CHECK(requested_count BETWEEN 1 AND 100),heartbeat timestamptz,last_error text); CREATE TABLE IF NOT EXISTS rpm_ai_production_items(run_id bigint NOT NULL REFERENCES rpm_ai_production_runs(id),sku text NOT NULL,state text NOT NULL DEFAULT 'queued' CHECK(state IN ('queued','running','specs','review','rejected','failed','skipped','cancelled')),started_at timestamptz,finished_at timestamptz,PRIMARY KEY(run_id,sku)); ALTER TABLE rpm_ai_production_runs ADD COLUMN IF NOT EXISTS write_copy boolean NOT NULL DEFAULT false; ALTER TABLE rpm_ai_production_items ADD COLUMN IF NOT EXISTS writer_started_at timestamptz; ALTER TABLE rpm_ai_production_items ADD COLUMN IF NOT EXISTS writer_state text; ALTER TABLE rpm_ai_production_items ADD COLUMN IF NOT EXISTS research_model text; ALTER TABLE rpm_ai_production_items ADD COLUMN IF NOT EXISTS estimated_usd numeric(12,6); ALTER TABLE rpm_ai_production_items ADD COLUMN IF NOT EXISTS writer_estimated_usd numeric(12,6); CREATE INDEX IF NOT EXISTS rpm_ai_production_items_sku_idx ON rpm_ai_production_items(sku) WHERE started_at IS NOT NULL; CREATE INDEX IF NOT EXISTS rpm_ai_production_items_state_idx ON rpm_ai_production_items(run_id,state,sku); CREATE UNIQUE INDEX IF NOT EXISTS rpm_ai_production_one_open ON rpm_ai_production_runs((1)) WHERE state IN ('running','paused');").catch(e=>{setupPromise=undefined;throw e});
  await setupPromise;
 }
 export async function productionStatus(){
@@ -16,7 +22,8 @@ export async function productionStatus(){
  const run=(await db.query("SELECT id::text,state,category,requested_count,write_copy,created_at,heartbeat,last_error FROM rpm_ai_production_runs ORDER BY id DESC LIMIT 1")).rows[0]??null;
  const counts=run?(await db.query("SELECT state,count(*)::int AS n FROM rpm_ai_production_items WHERE run_id=$1 GROUP BY state",[run.id])).rows:[];
  const current=run?(await db.query("SELECT i.sku,i.writer_state,i.started_at,a.product->>'name' AS name,a.live,a.progress_at FROM rpm_ai_production_items i LEFT JOIN rpm_fmic_ai_research_drafts a ON a.sku=i.sku WHERE i.run_id=$1 AND i.state='running' LIMIT 1",[run.id])).rows[0]??null:null;
- return {run,current,counts:Object.fromEntries(counts.map(r=>[r.state,r.n])),configured:!!process.env.RPM_CATALOG_AI_KEY};
+ const costs=(await db.query("SELECT COALESCE(sum(COALESCE(estimated_usd,0)+COALESCE(writer_estimated_usd,0)),0)::float8 AS today,count(*) FILTER(WHERE estimated_usd IS NULL)::int AS untracked FROM rpm_ai_production_items WHERE started_at >= date_trunc('day',NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'")).rows[0];
+ return {budget:{limit:productionDailyBudget(),today:costs.today,untracked:costs.untracked},run,current,counts:Object.fromEntries(counts.map(r=>[r.state,r.n])),configured:!!process.env.RPM_CATALOG_AI_KEY};
 }
 export async function enqueueProduction(count:number,category:string,writeCopy:boolean){
  if(!productionBatchSizes.some(n=>n===count)||typeof category!=='string'||category.length>120||typeof writeCopy!=='boolean')throw Error('Nieprawidłowa partia produkcyjna');
@@ -76,9 +83,13 @@ export async function productionResearchTick(shouldStop:()=>boolean=()=>false){
   if(!next){await c.query("UPDATE rpm_ai_production_runs SET state='done' WHERE id=$1",[run.id]);await c.query('COMMIT');return}
   const product=(await c.query<ResearchProduct>("SELECT "+columns+" FROM rpm_fmic_catalog c WHERE c.sku=$1 AND "+eligible,[next.sku])).rows[0];
   if(!product){await c.query("UPDATE rpm_ai_production_items SET state='skipped',finished_at=NOW() WHERE run_id=$1 AND sku=$2",[run.id,next.sku]);await c.query('COMMIT');return}
+  const tier=researchTier(product);
+  const reserve=tier.model===writerModel?0.10:0.25;
+  const daily=(await c.query("SELECT COALESCE(sum(COALESCE(estimated_usd,0)+COALESCE(writer_estimated_usd,0)),0)::float8 AS used FROM rpm_ai_production_items WHERE started_at >= date_trunc('day',NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'")).rows[0]?.used??0;
+  if(daily+reserve>productionDailyBudget()){await c.query("UPDATE rpm_ai_production_runs SET state='paused',last_error='Osiągnięto dzienny budżet szacunkowy AI (UTC)' WHERE id=$1",[run.id]);await c.query('COMMIT');return}
   const reserved=await c.query("INSERT INTO rpm_fmic_ai_research_drafts(sku,product,phase,live,progress_at) VALUES($1,$2::jsonb,'requested',jsonb_build_object('stage','connecting','searches',0,'characters',0,'message','Łączenie z OpenAI'),NOW()) ON CONFLICT DO NOTHING",[next.sku,JSON.stringify(product)]);
   if(!reserved.rowCount){await c.query("UPDATE rpm_ai_production_items SET state='skipped',finished_at=NOW() WHERE run_id=$1 AND sku=$2",[run.id,next.sku]);await c.query('COMMIT');return}
-  await c.query("UPDATE rpm_ai_production_items SET state='running',started_at=NOW() WHERE run_id=$1 AND sku=$2",[run.id,next.sku]);await c.query('COMMIT');
+  await c.query("UPDATE rpm_ai_production_items SET state='running',started_at=NOW(),research_model=$3,estimated_usd=$4 WHERE run_id=$1 AND sku=$2",[run.id,next.sku,tier.model,reserve]);await c.query('COMMIT');
   job={id:run.id,sku:next.sku,product};
   try{
    const response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.RPM_CATALOG_AI_KEY,'Content-Type':'application/json'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(150000),body:JSON.stringify({...researchRequest(product),stream:true})});
@@ -88,6 +99,7 @@ export async function productionResearchTick(shouldStop:()=>boolean=()=>false){
    const incomplete=(completed as {status?:string}).status!=='completed';
    await c.query('BEGIN');
    await c.query("UPDATE rpm_fmic_ai_research_drafts SET phase=$2,description=$3,report=$4,sources=$5::jsonb,input_tokens=$6,output_tokens=$7,intelligence=$8::jsonb,intro=$9,technical=$10::jsonb,diagnostic=$11,archive=$12::jsonb,progress_at=NOW() WHERE sku=$1 AND phase='requested'",[job.sku,result.phase,result.description,result.report,JSON.stringify(result.sources),result.inputTokens,result.outputTokens,JSON.stringify(result.intelligence),result.intro,JSON.stringify(result.technical),result.diagnostic,JSON.stringify(archive)]);
+   if(!incomplete&&result.inputTokens>0)await c.query("UPDATE rpm_ai_production_items SET estimated_usd=$3 WHERE run_id=$1 AND sku=$2",[job.id,job.sku,estimatedResearchUsd(tier.model,result.inputTokens,result.outputTokens,tier.maxCalls)]);
    await c.query('COMMIT');
    if(incomplete)throw Error('AI_INCOMPLETE');
    let phase=result.phase;
@@ -97,9 +109,12 @@ export async function productionResearchTick(shouldStop:()=>boolean=()=>false){
     await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(27391,13)');
     const permitted=(await c.query("SELECT state='running' AS running FROM rpm_ai_production_runs WHERE id=$1 FOR UPDATE",[job.id])).rows[0]?.running;
     const unchanged=(await c.query("SELECT 1 FROM rpm_fmic_catalog c JOIN rpm_fmic_ai_research_drafts a ON a.sku=c.sku WHERE c.sku=$1 AND c.available AND a.phase='specs' AND c.name=a.product->>'name' AND to_jsonb(c.target_category)=a.product->'target_category' AND c.mapping_status=a.product->>'mapping_status' AND COALESCE(c.data->>'brand','')=COALESCE(a.product->>'brand','') AND COALESCE(c.data->>'mpn','')=COALESCE(a.product->>'mpn','') AND COALESCE(c.data->>'ean','')=COALESCE(a.product->>'ean','') AND NOT EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.sku=c.sku)",[job.sku])).rowCount;
-    const startWriter=permitted&&unchanged&&!shouldStop();
+    const writerDaily=(await c.query("SELECT COALESCE(sum(COALESCE(estimated_usd,0)+COALESCE(writer_estimated_usd,0)),0)::float8 AS used FROM rpm_ai_production_items WHERE started_at >= date_trunc('day',NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'")).rows[0]?.used??0;
+    const writerBudget=writerDaily+0.02<=productionDailyBudget();
+    const startWriter=permitted&&unchanged&&!shouldStop()&&writerBudget;
+    if(permitted&&!writerBudget)await c.query("UPDATE rpm_ai_production_runs SET state='paused',last_error='Osiągnięto dzienny budżet szacunkowy AI; specyfikacja zachowana' WHERE id=$1",[job.id]);
     if(startWriter){
-     await c.query("UPDATE rpm_ai_production_items SET writer_state='running',writer_started_at=NOW() WHERE run_id=$1 AND sku=$2",[job.id,job.sku]);
+     await c.query("UPDATE rpm_ai_production_items SET writer_state='running',writer_started_at=NOW(),writer_estimated_usd=0.02 WHERE run_id=$1 AND sku=$2",[job.id,job.sku]);
      await c.query("UPDATE rpm_fmic_ai_research_drafts SET live=jsonb_build_object('stage','writing-copy','message','Pisanie opisu bez ponownego researchu'),progress_at=NOW() WHERE sku=$1",[job.sku]);
     }
     await c.query('COMMIT');
@@ -113,7 +128,7 @@ export async function productionResearchTick(shouldStop:()=>boolean=()=>false){
       if(updated.rowCount)phase='review';
      }
      await c.query("UPDATE rpm_fmic_ai_research_drafts SET input_tokens=input_tokens+$2,output_tokens=output_tokens+$3,progress_at=NOW() WHERE sku=$1",[job.sku,written.inputTokens,written.outputTokens]);
-     await c.query("UPDATE rpm_ai_production_items SET writer_state=$3 WHERE run_id=$1 AND sku=$2",[job.id,job.sku,phase==='review'?'review':'rejected']);
+     await c.query("UPDATE rpm_ai_production_items SET writer_state=$3,writer_estimated_usd=CASE WHEN $4>0 THEN $5 ELSE writer_estimated_usd END WHERE run_id=$1 AND sku=$2",[job.id,job.sku,phase==='review'?'review':'rejected',written.inputTokens,estimatedResearchUsd(writerModel,written.inputTokens,written.outputTokens,0)]);
      await c.query('COMMIT');
     }
    }
