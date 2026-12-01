@@ -27,7 +27,7 @@ export function parseResearchResponse(response:any){
   }catch{}}
   return value;
  }).join('\n');
- const cleaned=text.replace(/^\s*```(?:text|markdown)?\s*\n/i,'').replace(/\n```\s*$/,'');
+ const cleaned=text.replace(/^\s*```(?:text|markdown)\s*\n/i,'').replace(/\r\n/g,'\n');
  const match=/^\s*(?:#{1,4}\s*)?(?:\*\*)?OPIS_RPM(?:\*\*)?\s*:?\s*\n([\s\S]*?)\n\s*(?:#{1,4}\s*)?(?:\*\*)?RAPORT_ZRODEL(?:\*\*)?\s*:?\s*\n([\s\S]+?)\n\s*(?:#{1,4}\s*)?(?:\*\*)?SPECYFIKACJA_JSON(?:\*\*)?\s*:?\s*\n([\s\S]+)$/u.exec(cleaned);
  if(!match)return {...rejected,...usage,diagnostic:'Brak wymaganych sekcji odpowiedzi',report:text.slice(0,16000),sources:[...sources.values()].slice(0,30)};
  const description=match[1].trim(),report=match[2].trim().slice(0,16000);
@@ -41,4 +41,17 @@ export function parseResearchResponse(response:any){
  const accepted=!!(searched&&safe&&sources.size&&intelligenceCount(intelligence)>0);
  const diagnostic=issues.join(' · ').slice(0,4000);
  return {...usage,diagnostic,phase:accepted?'review':'rejected',description:accepted&&intelligence?description+'\n\n'+intelligenceText(intelligence):'',intro:accepted?description:'',technical:accepted&&intelligence?intelligenceTechnical(description,intelligence):null,intelligence:accepted&&intelligence?intelligence:emptyIntelligence(),report:accepted?report:(report+'\n\nDane do ręcznej weryfikacji (nie do publikacji):\n'+match[3]).slice(0,16000),sources:[...sources.values()].slice(0,30)};
+}
+
+
+/** Keep only final user-visible answer text and real source annotations.
+ * No reasoning, credentials, or full tool payloads are persisted. */
+export function researchArchive(response:any){
+ const output=Array.isArray(response?.output)?response.output:[];
+ const messages=output.filter((o:any)=>o.type==='message').flatMap((o:any)=>Array.isArray(o.content)?o.content:[]);
+ const parts=messages.filter((p:any)=>p.type==='output_text');
+ const text=parts.map((p:any)=>String(p.text??'')).join('\n');
+ const annotations=parts.flatMap((p:any)=>Array.isArray(p.annotations)?p.annotations:[]).filter((a:any)=>a.type==='url_citation'&&typeof a.url==='string').slice(0,100).map((a:any)=>({type:'url_citation',url:a.url.slice(0,3000),title:String(a.title??'').slice(0,300)}));
+ if(!text||text.length>64000)return null;
+ return {status:response.status,usage:{input_tokens:response.usage?.input_tokens,output_tokens:response.usage?.output_tokens},output:[...output.filter((o:any)=>o.type==='web_search_call'&&o.status==='completed').slice(0,4).map(()=>({type:'web_search_call',status:'completed'})),{type:'message',content:[...messages.filter((p:any)=>p.type==='refusal').slice(0,1).map(()=>({type:'refusal'})),{type:'output_text',text,annotations}]}]};
 }
