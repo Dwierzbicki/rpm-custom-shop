@@ -46,3 +46,24 @@
 .rpm-ai-report-sources{display:grid;gap:7px;margin:12px 0}
 .rpm-ai-report-sources a{padding:10px 12px;border:1px solid var(--bo-border,#39424f);border-radius:8px;overflow-wrap:anywhere}
 @media(max-width:600px){.rpm-description-section{padding:12px}.rpm-description-spec-table>div{gap:8px;padding:9px 3px}.rpm-description-section h3{font-size:15px}}
+
+/* Customer-facing product content: use the card width without a narrow inset column. */
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-pdp-copy{width:100%;max-width:none}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-description-formatted{max-width:112ch;line-height:1.75;font-size:15px}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-description-formatted p{margin:0 0 12px}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-description-formatted p:last-child{margin-bottom:0}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-pdp-expand{margin-top:12px}
+.rpm-description-section .rpm-description-spec-table>div{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);padding:11px 8px;align-items:baseline}
+.rpm-description-spec-table dt{font-size:14px}
+.rpm-description-spec-table dd{font-size:15px;font-weight:600}
+.rpm-description-section.is-notes:not(.is-caution){border-color:var(--rpm-color-border,#343b46);background:rgba(127,140,160,.045)}
+.rpm-description-section.is-notes:not(.is-caution) h3 svg{color:inherit;opacity:.7}
+.rpm-description-section.is-notes .rpm-description-section-list li{background:transparent}
+.rpm-description-section.is-notes:not(.is-caution) .rpm-description-section-list li::before{background:currentColor;opacity:.6}
+.rpm-pdp-structured-description{margin:12px 0}
+.rpm-description-sections{gap:10px}
+@media(max-width:600px){
+ .fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-description-formatted{font-size:14px;max-width:none}
+ .rpm-description-section .rpm-description-spec-table>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:9px 3px}
+ .rpm-description-spec-table dt,.rpm-description-spec-table dd{font-size:13px}
+}

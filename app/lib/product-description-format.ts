@@ -111,3 +111,41 @@ export function specificationRows(items:string[]){
  });
  return rows.every(row=>row!==null)?rows as {label:string;value:string}[]:null;
 }
+
+
+// Compare only the same labelled fact and the same value. Different values must
+// remain visible for verification, rather than silently selecting one.
+export type DisplayFact={label:string;value:string;key?:string};
+function factLabel(fact:DisplayFact){
+ const label=fact.label.trim().toLocaleLowerCase('pl-PL');
+ if(fact.key==='ean'||/^(ean|kod ean)$/.test(label))return 'ean';
+ if(fact.key==='mpn'||fact.key==='manufacturer_part_number'||/^(numer producenta|numer katalogowy \(mpn\)|mpn)$/.test(label))return 'mpn';
+ if(fact.key==='manufacturer'||label==='producent')return 'manufacturer';
+ return label;
+}
+export function sameDisplayFact(a:DisplayFact,b:DisplayFact){
+ return factLabel(a)===factLabel(b)&&normalize(a.value)===normalize(b.value);
+}
+export function sectionSpecificationFacts(sections:DescriptionSection[]):DisplayFact[]{
+ return sections.filter(s=>s.kind==='specs').flatMap(s=>specificationRows(s.items)??[]);
+}
+export function withoutDisplayedSpecifications(sections:DescriptionSection[],shown:DisplayFact[]){
+ const seen=[...shown];
+ return sections.map(section=>{
+  if(section.kind!=='specs')return section;
+  const items=section.items.filter(item=>{
+   const row=specificationRows([item])?.[0];
+   if(!row)return true;
+   if(seen.some(f=>sameDisplayFact(f,row)))return false;
+   seen.push(row);return true;
+  });
+  return {...section,items};
+ }).filter(section=>section.items.length);
+}
+export function isCautionNote(value:string){
+ return /(?:^|\s)(?:uwaga\b|ostrzeżenie\b|nie\s+stosowa(?:ć|c)|niebezpieczeństwo\b|ryzyko\b|zagrożenie\b|nie\s+montowa(?:ć|c)|wyłącznie\b)/iu.test(value);
+}
+export function storefrontDescriptionPreview(blocks:DescriptionBlock[]){
+ const length=blocks.reduce((sum,b)=>sum+(b.kind==='list'?b.items.join(' ').length:b.text.length),0);
+ return length<=700?{blocks,expandable:false}:productDescriptionPreview(blocks);
+}
