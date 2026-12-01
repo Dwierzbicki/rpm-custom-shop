@@ -70,3 +70,19 @@
 .rpm-ai-empty{padding:12px;color:var(--bo-muted,#b9c3cf);font-size:13px}
 @media(max-width:900px){.rpm-ai-split{grid-template-columns:minmax(0,1fr)}.rpm-ai-result-list{max-height:200px}.rpm-ai-detail-content{max-height:55vh}}
 @media(max-width:600px){.rpm-admin-shell .admin-page .rpm-ai-workspace{padding:10px;gap:10px}.rpm-ai-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.rpm-ai-metrics strong{font-size:17px}.rpm-ai-batch-progress{grid-template-columns:minmax(0,1fr)}.rpm-ai-search input{min-height:44px}.rpm-admin-shell .admin-page .rpm-ai-workspace :is(.primary,.outline){min-height:44px}.rpm-ai-actions{width:100%}.rpm-ai-actions button{flex:1 1 auto}.rpm-ai-table{max-height:45vh}.rpm-ai-detail{padding:10px}.rpm-ai-spec-group dl>div{grid-template-columns:minmax(65px,.8fr) minmax(0,1.3fr) 24px;padding:8px;gap:6px}}
+
+/* Result cards must keep intrinsic height inside the bounded scroll area.
+   The flex default shrink:1 and inherited button sizing caused overlapping text. */
+.rpm-admin-shell .admin-page .rpm-ai-result-list{display:grid;grid-auto-rows:max-content;align-content:start;gap:6px;padding:8px;overflow-x:hidden}
+.rpm-admin-shell .admin-page .rpm-ai-result-list>button.rpm-ai-result-item{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;align-content:start;align-items:start;justify-items:start;gap:5px;flex:none;box-sizing:border-box;width:100%;height:auto;min-height:0;max-height:none;padding:11px 12px;line-height:1.45;white-space:normal;overflow:visible}
+.rpm-admin-shell .admin-page .rpm-ai-result-item>strong{display:block;width:100%;font-size:13px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+.rpm-admin-shell .admin-page .rpm-ai-result-item>small{display:block;width:100%;font-size:12px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+.rpm-admin-shell .admin-page .rpm-ai-result-item>.rpm-ai-phase,.rpm-admin-shell .admin-page .rpm-ai-detail>header>.rpm-ai-phase{width:fit-content;max-width:100%;justify-self:start;align-self:start;line-height:1.4;white-space:normal}
+.rpm-admin-shell .admin-page .rpm-ai-split{grid-template-columns:minmax(260px,34%) minmax(0,1fr);align-items:stretch}
+.rpm-admin-shell .admin-page .rpm-ai-result-list,.rpm-admin-shell .admin-page .rpm-ai-detail{height:clamp(340px,59vh,660px);box-sizing:border-box;max-height:none;min-height:0}
+.rpm-admin-shell .admin-page .rpm-ai-detail>header,.rpm-admin-shell .admin-page .rpm-ai-detail>.rpm-ai-tabs,.rpm-admin-shell .admin-page .rpm-ai-detail>footer,.rpm-admin-shell .admin-page .rpm-ai-detail>.rpm-ai-diagnostic{flex:none}
+.rpm-admin-shell .admin-page .rpm-ai-detail-content{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto}
+.rpm-ai-detail-content .rpm-ai-empty{padding:10px 4px;line-height:1.55}
+.rpm-ai-workspace .rpm-ai-source-list{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.rpm-ai-source-list a{display:block;padding:9px 10px;border:1px solid var(--bo-border,#394150);border-radius:7px;color:var(--bo-text,#edf1f7);overflow-wrap:anywhere;font-size:13px}
+@media(max-width:900px){.rpm-admin-shell .admin-page .rpm-ai-split{grid-template-columns:minmax(0,1fr)}.rpm-admin-shell .admin-page .rpm-ai-result-list{height:auto;max-height:240px}.rpm-admin-shell .admin-page .rpm-ai-detail{height:auto;min-height:260px;max-height:none}.rpm-admin-shell .admin-page .rpm-ai-detail-content{flex:auto;max-height:55vh}}
