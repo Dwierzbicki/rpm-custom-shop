@@ -1,5 +1,5 @@
 import {profiles,generateDescription,type CatalogInput} from './rpm-description-engine';
-import {emptyIntelligence,parseIntelligence,intelligenceCount,intelligenceText,specificationKeys} from './product-intelligence';
+import {emptyIntelligence,parseIntelligence,intelligenceCount,intelligenceText,intelligenceTechnical,specificationKeys} from './product-intelligence';
 export const researchLimit=10;
 export const researchModel='gpt-5.4';
 export type ResearchProduct=CatalogInput&{mpn:string|null;ean:string|null};
@@ -11,7 +11,7 @@ export function researchRequest(row:ResearchProduct){
  input:JSON.stringify({name:row.name,brand:row.brand??'',sku:row.sku,mpn:row.mpn,ean:row.ean,category:row.target_category,facts,allowedKeys:specificationKeys})};
 }
 export function parseResearchResponse(response:any){
- const rejected={phase:'rejected',description:'',intro:'',report:'',intelligence:emptyIntelligence(),sources:[] as ResearchSource[],inputTokens:0,outputTokens:0};
+ const rejected={phase:'rejected',description:'',intro:'',technical:null,report:'',intelligence:emptyIntelligence(),sources:[] as ResearchSource[],inputTokens:0,outputTokens:0};
  const usage={inputTokens:Number.isSafeInteger(response?.usage?.input_tokens)?Math.max(0,response.usage.input_tokens):0,outputTokens:Number.isSafeInteger(response?.usage?.output_tokens)?Math.max(0,response.usage.output_tokens):0};
  if(response?.status!=='completed'||!Array.isArray(response.output)||!response.output.some((o:any)=>o.type==='web_search_call'&&o.status==='completed'))return {...rejected,...usage};
  const parts=response.output.filter((o:any)=>o.type==='message').flatMap((o:any)=>o.content??[]);
@@ -33,5 +33,5 @@ export function parseResearchResponse(response:any){
  let intelligence;
  try{intelligence=parseIntelligence(JSON.parse(match[3]),[...sources.keys()])}catch{intelligence=null}
  const accepted=!!(safe&&sources.size&&intelligence&&intelligenceCount(intelligence)>0);
- return {...usage,phase:accepted?'review':'rejected',description:accepted&&intelligence?description+'\n\n'+intelligenceText(intelligence):'',intro:accepted?description:'',intelligence:accepted&&intelligence?intelligence:emptyIntelligence(),report,sources:[...sources.values()].slice(0,30)};
+ return {...usage,phase:accepted?'review':'rejected',description:accepted&&intelligence?description+'\n\n'+intelligenceText(intelligence):'',intro:accepted?description:'',technical:accepted&&intelligence?intelligenceTechnical(description,intelligence):null,intelligence:accepted&&intelligence?intelligence:emptyIntelligence(),report,sources:[...sources.values()].slice(0,30)};
 }
