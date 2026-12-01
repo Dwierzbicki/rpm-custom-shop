@@ -86,3 +86,5 @@
 .rpm-ai-workspace .rpm-ai-source-list{display:grid;gap:7px;margin:0;padding:0;list-style:none}
 .rpm-ai-source-list a{display:block;padding:9px 10px;border:1px solid var(--bo-border,#394150);border-radius:7px;color:var(--bo-text,#edf1f7);overflow-wrap:anywhere;font-size:13px}
 @media(max-width:900px){.rpm-admin-shell .admin-page .rpm-ai-split{grid-template-columns:minmax(0,1fr)}.rpm-admin-shell .admin-page .rpm-ai-result-list{height:auto;max-height:240px}.rpm-admin-shell .admin-page .rpm-ai-detail{height:auto;min-height:260px;max-height:none}.rpm-admin-shell .admin-page .rpm-ai-detail-content{flex:auto;max-height:55vh}}
+
+.rpm-admin-shell .admin-page .rpm-ai-recovery{display:flex;align-items:center;justify-content:space-between;flex:none;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--bo-muted)}

@@ -1,7 +1,7 @@
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../../../../lib/db';
 import {setupEnrichment} from '../../../../../lib/fmic-enrichment';
-import {researchLimit,researchModel,researchRequest,parseResearchResponse,type ResearchProduct} from '../../../../../lib/fmic-ai-research-drafts';
+import {researchLimit,researchModel,researchRequest,parseResearchResponse,researchArchive,recoverSavedResearch,type ResearchProduct} from '../../../../../lib/fmic-ai-research-drafts';
 import {consumeResearchStream} from '../../../../../lib/fmic-ai-live';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -13,11 +13,11 @@ const missing="NOT EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.
 let setupPromise:Promise<unknown>|undefined;
 async function setup(){if(!setupPromise)setupPromise=(async()=>{await setupEnrichment();return getDbPool().query(`CREATE TABLE IF NOT EXISTS rpm_fmic_ai_research_drafts (
  sku text PRIMARY KEY,product jsonb NOT NULL,phase text NOT NULL,description text NOT NULL DEFAULT '',report text NOT NULL DEFAULT '',sources jsonb NOT NULL DEFAULT '[]',input_tokens integer NOT NULL DEFAULT 0,output_tokens integer NOT NULL DEFAULT 0,created_at timestamptz NOT NULL DEFAULT NOW()
- ); ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intelligence jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intro text; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS technical jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS live jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS progress_at timestamptz; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS diagnostic text NOT NULL DEFAULT '';`)})().catch(e=>{setupPromise=undefined;throw e});await setupPromise}
+ ); ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intelligence jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intro text; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS technical jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS live jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS progress_at timestamptz; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS diagnostic text NOT NULL DEFAULT ''; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS archive jsonb;`)})().catch(e=>{setupPromise=undefined;throw e});await setupPromise}
 export async function GET(request:Request){
  try{await setup();const db=getDbPool(),q=(new URL(request.url).searchParams.get('q')??'').trim().slice(0,120);
  if(new URL(request.url).searchParams.get('live')==='1'){const live=(await db.query('SELECT sku,product->>\'name\' AS name,phase,created_at,progress_at,live,diagnostic FROM rpm_fmic_ai_research_drafts ORDER BY created_at DESC')).rows;return reply({live})}
- const drafts=(await db.query('SELECT sku,product,phase,description,report,sources,input_tokens,output_tokens,intelligence,intro,created_at,progress_at,live FROM rpm_fmic_ai_research_drafts ORDER BY created_at DESC')).rows;
+ const drafts=(await db.query('SELECT sku,product,phase,description,report,sources,input_tokens,output_tokens,intelligence,intro,created_at,progress_at,live,diagnostic,(archive IS NOT NULL) AS has_archive FROM rpm_fmic_ai_research_drafts ORDER BY created_at DESC')).rows;
  const candidates=(await db.query<ResearchProduct>(`WITH pool AS (SELECT ${cols},row_number() OVER(PARTITION BY c.target_category[1] ORDER BY c.sku) AS n FROM rpm_fmic_catalog c WHERE c.available AND c.mapping_status IN ('exact','normalized','manual') AND cardinality(c.target_category)>=2 AND length(c.name) BETWEEN 5 AND 500 AND ($1='' OR strpos(lower(c.name),lower($1))>0 OR strpos(lower(c.sku),lower($1))>0) AND ${missing} AND NOT EXISTS(SELECT 1 FROM rpm_fmic_ai_research_drafts a WHERE a.sku=c.sku)) SELECT sku,name,target_category,mapping_status,brand,mpn,ean FROM pool ORDER BY n,target_category[1],sku LIMIT 20`,[q])).rows;
  return reply({configured:!!process.env.RPM_CATALOG_AI_KEY,limit:researchLimit,model:researchModel,candidates,drafts});
  }catch{return reply({error:'Błąd odczytu AI Research'},500)}
@@ -26,6 +26,16 @@ export async function POST(request:Request){
  try{const origin=request.headers.get('origin'),host=request.headers.get('host');if(!origin||!host||new URL(origin).host!==host)return reply({error:'Niedozwolone pochodzenie'},403);
  const {action,sku,confirm}=await request.json();if(typeof sku!=='string'||!sku||sku.length>120)return reply({error:'Nieprawidłowe SKU'},400);
  await setup();const db=getDbPool();
+ if(action==='recover'){
+  if(confirm!=='RECOVER_LOCAL_ONLY')return reply({error:'Wymagane potwierdzenie lokalnej analizy'},400);
+  const old=(await db.query("SELECT phase,archive,report,sources,live,input_tokens,output_tokens FROM rpm_fmic_ai_research_drafts WHERE sku=$1 AND phase='rejected'",[sku])).rows[0];
+  if(!old)return reply({error:'Brak odrzuconego wyniku do analizy'},409);
+  const result=recoverSavedResearch(old);
+  if(!result||result.phase!=='review')return reply({ok:true,recovered:false,diagnostic:result?.diagnostic||'Brak kompletnej zapisanej odpowiedzi i cytowań. Nie można odzyskać danych bez nowego researchu.'});
+  const updated=await db.query("UPDATE rpm_fmic_ai_research_drafts SET phase='review',description=$2,report=$3,sources=$4::jsonb,intelligence=$5::jsonb,intro=$6,technical=$7::jsonb,diagnostic=$8,progress_at=NOW() WHERE sku=$1 AND phase='rejected' RETURNING sku",[sku,result.description,result.report,JSON.stringify(result.sources),JSON.stringify(result.intelligence),result.intro,JSON.stringify(result.technical),('Odzyskano lokalnie. Wymaga ręcznej weryfikacji. '+result.diagnostic).slice(0,4000)]);
+  if(!updated.rowCount)return reply({error:'Wynik zmienił się podczas analizy'},409);
+  return reply({ok:true,recovered:true});
+ }
  if(action==='save'){
   if(confirm!=='SAVE_REVIEWED_RESEARCH')return reply({error:'Wymagane potwierdzenie weryfikacji'},400);
   const inserted=await db.query(`INSERT INTO rpm_fmic_product_descriptions(sku,description,brand,published,publication_origin,intelligence,technical)
@@ -51,6 +61,8 @@ export async function POST(request:Request){
  try{const response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(150000),body:JSON.stringify({...researchRequest(product),stream:true})});
  if(!response.ok||!response.body)throw Error('HTTP '+response.status);
  const completed=await consumeResearchStream(response.body,async progress=>{await db.query("UPDATE rpm_fmic_ai_research_drafts SET live=$2::jsonb,progress_at=NOW() WHERE sku=$1 AND phase='requested'",[sku,JSON.stringify(progress)])});
+ const archive=researchArchive(completed);
+ if(archive)await db.query('UPDATE rpm_fmic_ai_research_drafts SET archive=$2::jsonb WHERE sku=$1',[sku,JSON.stringify(archive)]);
  const result=parseResearchResponse(completed);
  await db.query('UPDATE rpm_fmic_ai_research_drafts SET phase=$2,description=$3,report=$4,sources=$5::jsonb,input_tokens=$6,output_tokens=$7,intelligence=$8::jsonb,intro=$9,technical=$10::jsonb,diagnostic=$11,progress_at=NOW() WHERE sku=$1',[sku,result.phase,result.description,result.report,JSON.stringify(result.sources),result.inputTokens,result.outputTokens,JSON.stringify(result.intelligence),result.intro,JSON.stringify(result.technical),result.diagnostic]);
  return reply({ok:true,phase:result.phase,diagnostic:result.diagnostic});

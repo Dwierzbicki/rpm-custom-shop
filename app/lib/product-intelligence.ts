@@ -8,7 +8,8 @@ const labels:Record<string,string>={
  rod_length:'Długość korbowodu',rod_type:'Profil korbowodu',pin_diameter:'Średnica sworznia',big_end:'Średnica stopy',bolt_type:'Śruby korbowodowe',piston_bore:'Średnica tłoka',compression_height:'Wysokość kompresyjna',compression:'Stopień sprężania',
  core_dimensions:'Wymiary rdzenia',overall_dimensions:'Wymiary całkowite',pipe_size:'Wymiary przyłączy',bend:'Kąt',wall_thickness:'Grubość ścianki',material:'Materiał',hardness:'Twardość',color:'Kolor',mount_position:'Pozycja montażowa',diagram:'Schemat montażowy',package_quantity:'Liczba sztuk w opakowaniu',vehicle_quantity:'Liczba sztuk na samochód',
  voltage:'Napięcie',connector:'Złącze',mpn:'Numer producenta',ean:'EAN',flow:'Wydajność wtryskiwacza',pump_flow:'Wydajność pompy',reference_pressure:'Ciśnienie referencyjne',impedance:'Impedancja',fuel:'Rodzaj paliwa',pressure:'Ciśnienie',temperature:'Temperatura',oil_rows:'Liczba rzędów',wastegate_mm:'Średnica zaworu wastegate',pcd:'Rozstaw śrub',center_bore:'Otwór centrujący',spacer_thickness:'Grubość dystansu',
- diameter:'Średnica',length:'Długość',thread:'Gwint',weight:'Masa',volume:'Pojemność',viscosity:'Lepkość',manufacturer:'Producent',brake_disc_dimensions:'Wymiary tarczy',disc_thickness:'Grubość tarczy',tooth_count:'Liczba zębów',size:'Rozmiar'
+ diameter:'Średnica',length:'Długość',thread:'Gwint',weight:'Masa',volume:'Pojemność',viscosity:'Lepkość',manufacturer:'Producent',brake_disc_dimensions:'Wymiary tarczy',disc_thickness:'Grubość tarczy',tooth_count:'Liczba zębów',size:'Rozmiar',
+ sensor_type:'Typ czujnika',sensor_position:'Pozycja czujnika',pin_count:'Liczba pinów',wire_count:'Liczba przewodów',cable_length:'Długość przewodu',signal_type:'Typ sygnału',mounting_type:'Typ mocowania',pad_diameter:'Średnica pada',pad_thickness:'Grubość pada',pad_attachment:'Mocowanie pada',cut_rating:'Siła cięcia (skala producenta)',gloss_rating:'Poziom połysku (skala producenta)',polishing_stage:'Etap polerowania',recommended_pad:'Zalecany pad',surface_type:'Rodzaj powierzchni',application_method:'Metoda aplikacji',density:'Gęstość',fiber_material:'Materiał włókna',fabric_weight:'Gramatura',pad_material:'Materiał pada',spacer_type:'Typ dystansu',bolt_pattern:'Rozstaw mocowania',bolt_length:'Długość śruby',bolt_quantity:'Liczba śrub',drive_type:'Typ napędu',axle:'Oś',side:'Strona montażu'
 };
 export const specificationKeys=Object.keys(labels);
 const clean=(x:unknown,max:number)=>typeof x==='string'&&x.trim().length<=max&&!/[\u0000-\u001f<>]/.test(x)?x.trim():'';
@@ -66,7 +67,7 @@ export function recoverIntelligence(raw:unknown,sourceUrls:readonly string[]){
   for(const entry of list.slice(0,60)){
    const single={...emptyIntelligence(),[group]:[entry]};
    const parsed=parseIntelligence(single,sourceUrls);
-   if(!parsed){issues.push('Pominięto nieprawidłowe pole: '+group);continue}
+   if(!parsed){const key=group==='fields'&&entry&&typeof entry==='object'?clean(entry.key,64):'';issues.push('Pominięto nieprawidłowe pole: '+group+(key?' / '+key:'')+' (nieobsługiwany klucz, wartość lub brak zgodnego cytowania)');continue}
    const field=parsed[group][0],id=group==='fields'?field.key:field.value.toLocaleLowerCase('pl-PL');
    const previous=candidates.get(id);
    if(previous&&previous.value.toLocaleLowerCase('pl-PL')!==field.value.toLocaleLowerCase('pl-PL')){conflicts.add(id);continue}
