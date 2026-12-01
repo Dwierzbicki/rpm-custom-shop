@@ -30,7 +30,8 @@ export function parseResearchResponse(response:any){
  const cleaned=text.replace(/^\s*```(?:text|markdown)\s*\n/i,'').replace(/\r\n/g,'\n');
  const match=/^\s*(?:#{1,4}\s*)?(?:\*\*)?OPIS_RPM(?:\*\*)?\s*:?\s*\n([\s\S]*?)\n\s*(?:#{1,4}\s*)?(?:\*\*)?RAPORT_ZRODEL(?:\*\*)?\s*:?\s*\n([\s\S]+?)\n\s*(?:#{1,4}\s*)?(?:\*\*)?SPECYFIKACJA_JSON(?:\*\*)?\s*:?\s*\n([\s\S]+)$/u.exec(cleaned);
  if(!match)return {...rejected,...usage,diagnostic:'Brak wymaganych sekcji odpowiedzi',report:text.slice(0,16000),sources:[...sources.values()].slice(0,30)};
- const description=match[1].trim(),report=match[2].trim().slice(0,16000);
+ // Remove only link markup that exactly references an actual citation.
+ const description=match[1].replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\n]+)\)/g,(original,label,url)=>{try{return sources.has(new URL(url).href)?'':original}catch{return original}}).replace(/[ \t]+([.,;:])/g,'$1').replace(/[ \t]{2,}/g,' ').trim(),report=match[2].trim().slice(0,16000);
  const safe=description.length>=60&&description.length<=5000&&!/BRAK_DANYCH|https?:\/\/|<[^>]*>|\[.*?\]\(|cite/iu.test(description);
  let intelligence=emptyIntelligence(),issues:string[]=[];
  try{const json=match[3].trim().replace(/^```(?:json)?\s*\n/i,'').replace(/\n```\s*$/,'');const recovered=recoverIntelligence(JSON.parse(json),[...sources.keys()]);intelligence=recovered.data;issues=recovered.issues}catch{issues.push('Nieprawidłowy JSON specyfikacji')}
@@ -54,4 +55,16 @@ export function researchArchive(response:any){
  const annotations=parts.flatMap((p:any)=>Array.isArray(p.annotations)?p.annotations:[]).filter((a:any)=>a.type==='url_citation'&&typeof a.url==='string').slice(0,100).map((a:any)=>({type:'url_citation',url:a.url.slice(0,3000),title:String(a.title??'').slice(0,300)}));
  if(!text||text.length>64000)return null;
  return {status:response.status,usage:{input_tokens:response.usage?.input_tokens,output_tokens:response.usage?.output_tokens},output:[...output.filter((o:any)=>o.type==='web_search_call'&&o.status==='completed').slice(0,4).map(()=>({type:'web_search_call',status:'completed'})),{type:'message',content:[...messages.filter((p:any)=>p.type==='refusal').slice(0,1).map(()=>({type:'refusal'})),{type:'output_text',text,annotations}]}]};
+}
+
+
+/** Old rejected reports may contain the entire final answer. Recover only
+ * those that retain explicit section markers, genuine stored citations and a
+ * recorded completed search. Never infer facts from prose or reconstruct data
+ * that the old pipeline discarded. */
+export function recoverSavedResearch(row:{phase:string;archive?:unknown;report?:string;sources?:ResearchSource[];live?:{searches?:number}|null;input_tokens?:number;output_tokens?:number}){
+ if(row.phase!=='rejected')return null;
+ if(row.archive)return parseResearchResponse(row.archive);
+ if(!row.report||!/\bOPIS_RPM\b/u.test(row.report)||!/\bRAPORT_ZRODEL\b/u.test(row.report)||!/\bSPECYFIKACJA_JSON\b/u.test(row.report)||!Array.isArray(row.sources)||!row.sources.length||!(Number(row.live?.searches)>0))return null;
+ return parseResearchResponse({status:'completed',usage:{input_tokens:row.input_tokens,output_tokens:row.output_tokens},output:[{type:'web_search_call',status:'completed'},{type:'message',content:[{type:'output_text',text:row.report,annotations:row.sources.map(s=>({type:'url_citation',url:s.url,title:s.title}))}]}]});
 }
