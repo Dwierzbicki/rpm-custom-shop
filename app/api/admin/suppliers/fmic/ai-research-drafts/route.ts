@@ -1,8 +1,9 @@
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../../../../lib/db';
 import {setupEnrichment} from '../../../../../lib/fmic-enrichment';
-import {researchLimit,researchModel,researchRequest,parseResearchResponse,researchArchive,recoverSavedResearch,type ResearchProduct} from '../../../../../lib/fmic-ai-research-drafts';
+import {researchLimit,researchModel,researchRequest,parseResearchResponse,researchArchive,recoverSavedResearch,writerLimit,writerRequest,parseWriterResponse,type ResearchProduct} from '../../../../../lib/fmic-ai-research-drafts';
 import {consumeResearchStream} from '../../../../../lib/fmic-ai-live';
+import {parseIntelligence,intelligenceCount} from '../../../../../lib/product-intelligence';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export const maxDuration=180;
@@ -13,14 +14,15 @@ const missing="NOT EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.
 let setupPromise:Promise<unknown>|undefined;
 async function setup(){if(!setupPromise)setupPromise=(async()=>{await setupEnrichment();return getDbPool().query(`CREATE TABLE IF NOT EXISTS rpm_fmic_ai_research_drafts (
  sku text PRIMARY KEY,product jsonb NOT NULL,phase text NOT NULL,description text NOT NULL DEFAULT '',report text NOT NULL DEFAULT '',sources jsonb NOT NULL DEFAULT '[]',input_tokens integer NOT NULL DEFAULT 0,output_tokens integer NOT NULL DEFAULT 0,created_at timestamptz NOT NULL DEFAULT NOW()
- ); ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intelligence jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intro text; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS technical jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS live jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS progress_at timestamptz; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS diagnostic text NOT NULL DEFAULT ''; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS archive jsonb; CREATE TABLE IF NOT EXISTS rpm_fmic_ai_research_control(id integer PRIMARY KEY CHECK(id=1),attempt_limit integer NOT NULL CHECK(attempt_limit IN (10,15))); INSERT INTO rpm_fmic_ai_research_control(id,attempt_limit) VALUES(1,10) ON CONFLICT DO NOTHING;`)})().catch(e=>{setupPromise=undefined;throw e});await setupPromise}
+ ); ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intelligence jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intro text; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS technical jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS live jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS progress_at timestamptz; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS diagnostic text NOT NULL DEFAULT ''; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS archive jsonb; CREATE TABLE IF NOT EXISTS rpm_fmic_ai_research_control(id integer PRIMARY KEY CHECK(id=1),attempt_limit integer NOT NULL CHECK(attempt_limit IN (10,15))); INSERT INTO rpm_fmic_ai_research_control(id,attempt_limit) VALUES(1,10) ON CONFLICT DO NOTHING; CREATE TABLE IF NOT EXISTS rpm_fmic_ai_writer_attempts(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,sku text NOT NULL,state text NOT NULL,created_at timestamptz NOT NULL DEFAULT NOW(),input_tokens integer,output_tokens integer);`)})().catch(e=>{setupPromise=undefined;throw e});await setupPromise}
 export async function GET(request:Request){
  try{await setup();const db=getDbPool(),q=(new URL(request.url).searchParams.get('q')??'').trim().slice(0,120);
  if(new URL(request.url).searchParams.get('live')==='1'){const live=(await db.query('SELECT sku,product->>\'name\' AS name,phase,created_at,progress_at,live,diagnostic FROM rpm_fmic_ai_research_drafts ORDER BY created_at DESC')).rows;return reply({live})}
  const drafts=(await db.query('SELECT a.sku,a.product,a.phase,a.description,a.report,a.sources,a.input_tokens,a.output_tokens,a.intelligence,a.intro,a.created_at,a.progress_at,a.live,a.diagnostic,(a.archive IS NOT NULL) AS has_archive,(d.sku IS NOT NULL) AS has_saved_description,COALESCE(d.published,false) AS published FROM rpm_fmic_ai_research_drafts a LEFT JOIN rpm_fmic_product_descriptions d ON d.sku=a.sku ORDER BY a.created_at DESC')).rows;
  const candidates=(await db.query<ResearchProduct>(`WITH pool AS (SELECT ${cols},row_number() OVER(PARTITION BY c.target_category[1] ORDER BY c.sku) AS n FROM rpm_fmic_catalog c WHERE c.available AND c.mapping_status IN ('exact','normalized','manual') AND cardinality(c.target_category)>=2 AND length(c.name) BETWEEN 5 AND 500 AND ($1='' OR strpos(lower(c.name),lower($1))>0 OR strpos(lower(c.sku),lower($1))>0) AND ${missing} AND NOT EXISTS(SELECT 1 FROM rpm_fmic_ai_research_drafts a WHERE a.sku=c.sku)) SELECT sku,name,target_category,mapping_status,brand,mpn,ean FROM pool ORDER BY n,target_category[1],sku LIMIT 20`,[q])).rows;
  const limit=Number((await db.query('SELECT attempt_limit FROM rpm_fmic_ai_research_control WHERE id=1')).rows[0]?.attempt_limit??researchLimit);
- return reply({configured:!!process.env.RPM_CATALOG_AI_KEY,limit,model:researchModel,candidates,drafts});
+ const writerStats=(await db.query("SELECT count(*)::int AS used,count(*) FILTER(WHERE state='requested' AND created_at>NOW()-interval '100 seconds')::int AS active FROM rpm_fmic_ai_writer_attempts")).rows[0];
+ return reply({writerLimit,writerUsed:writerStats.used,writerActive:writerStats.active>0,configured:!!process.env.RPM_CATALOG_AI_KEY,limit,model:researchModel,candidates,drafts});
  }catch{return reply({error:'Błąd odczytu AI Research'},500)}
 }
 export async function POST(request:Request){
@@ -39,10 +41,46 @@ export async function POST(request:Request){
   const old=(await db.query("SELECT phase,archive,report,sources,live,input_tokens,output_tokens FROM rpm_fmic_ai_research_drafts WHERE sku=$1 AND phase='rejected'",[sku])).rows[0];
   if(!old)return reply({error:'Brak odrzuconego wyniku do analizy'},409);
   const result=recoverSavedResearch(old);
-  if(!result||result.phase!=='review')return reply({ok:true,recovered:false,diagnostic:result?.diagnostic||'Brak kompletnej zapisanej odpowiedzi i cytowań. Nie można odzyskać danych bez nowego researchu.'});
-  const updated=await db.query("UPDATE rpm_fmic_ai_research_drafts SET phase='review',description=$2,report=$3,sources=$4::jsonb,intelligence=$5::jsonb,intro=$6,technical=$7::jsonb,diagnostic=$8,progress_at=NOW() WHERE sku=$1 AND phase='rejected' RETURNING sku",[sku,result.description,result.report,JSON.stringify(result.sources),JSON.stringify(result.intelligence),result.intro,JSON.stringify(result.technical),('Odzyskano lokalnie. Wymaga ręcznej weryfikacji. '+result.diagnostic).slice(0,4000)]);
+  if(!result||!['review','specs'].includes(result.phase))return reply({ok:true,recovered:false,diagnostic:result?.diagnostic||'Brak kompletnej zapisanej odpowiedzi i cytowań. Nie można odzyskać danych bez nowego researchu.'});
+  const updated=await db.query("UPDATE rpm_fmic_ai_research_drafts SET phase=$9,description=$2,report=$3,sources=$4::jsonb,intelligence=$5::jsonb,intro=$6,technical=$7::jsonb,diagnostic=$8,progress_at=NOW() WHERE sku=$1 AND phase='rejected' RETURNING sku",[sku,result.description,result.report,JSON.stringify(result.sources),JSON.stringify(result.intelligence),result.intro,JSON.stringify(result.technical),('Odzyskano lokalnie. Wymaga ręcznej weryfikacji. '+result.diagnostic).slice(0,4000),result.phase]);
   if(!updated.rowCount)return reply({error:'Wynik zmienił się podczas analizy'},409);
-  return reply({ok:true,recovered:true});
+  return reply({ok:true,recovered:true,phase:result.phase});
+ }
+ if(action==='write'){
+  const key=process.env.RPM_CATALOG_AI_KEY;
+  if(confirm!=='WRITE_WITHOUT_WEB'||!key)return reply({error:'Wymagany klucz i potwierdzenie płatnego pisania opisu'},400);
+  const client=await db.connect();let attempt:string,product:ResearchProduct,data:NonNullable<ReturnType<typeof parseIntelligence>>;
+  try{
+   await client.query('BEGIN');await client.query('SELECT pg_advisory_xact_lock(27391,13)');
+   const active=(await client.query("SELECT EXISTS(SELECT 1 FROM rpm_fmic_ai_research_drafts WHERE phase='requested' AND created_at>NOW()-interval '190 seconds') OR EXISTS(SELECT 1 FROM rpm_fmic_ai_writer_attempts WHERE state='requested' AND created_at>NOW()-interval '100 seconds') AS busy")).rows[0]?.busy;
+   if(active){await client.query('ROLLBACK');return reply({error:'Inne zadanie AI jest aktywne'},409)}
+   const used=Number((await client.query('SELECT count(*) FROM rpm_fmic_ai_writer_attempts')).rows[0].count);
+   if(used>=writerLimit){await client.query('ROLLBACK');return reply({error:'Wyczerpano osobny limit pisania opisów'},409)}
+   const row=(await client.query(`SELECT a.product,a.intelligence,a.sources FROM rpm_fmic_ai_research_drafts a JOIN rpm_fmic_catalog c ON c.sku=a.sku WHERE a.sku=$1 AND a.phase='specs' AND c.available AND c.name=a.product->>'name' AND to_jsonb(c.target_category)=a.product->'target_category' AND c.mapping_status=a.product->>'mapping_status' AND COALESCE(c.data->>'brand','')=COALESCE(a.product->>'brand','') AND COALESCE(c.data->>'mpn','')=COALESCE(a.product->>'mpn','') AND COALESCE(c.data->>'ean','')=COALESCE(a.product->>'ean','') AND ${missing} FOR UPDATE OF a`,[sku])).rows[0];
+   const checked=row&&Array.isArray(row.sources)?parseIntelligence(row.intelligence,row.sources.map((s:{url:string})=>s.url)):null;
+   if(!row||!checked||!intelligenceCount(checked)){await client.query('ROLLBACK');return reply({error:'Brak aktualnych parametrów z przypisanymi źródłami lub produkt ma już opis'},409)}
+   product=row.product;data=checked;
+   attempt=(await client.query("INSERT INTO rpm_fmic_ai_writer_attempts(sku,state) VALUES($1,'requested') RETURNING id",[sku])).rows[0].id;
+   await client.query('COMMIT');
+  }catch(e){await client.query('ROLLBACK').catch(()=>{});throw e}finally{client.release()}
+  try{
+   const response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(60000),body:JSON.stringify(writerRequest(product,data))});
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const result=parseWriterResponse(await response.json(),data);
+   const finish=await db.connect();
+   try{
+    await finish.query('BEGIN');
+    const changed=result.ok?await finish.query("UPDATE rpm_fmic_ai_research_drafts SET phase='review',description=$2,intro=$3,technical=$4::jsonb,progress_at=NOW() WHERE sku=$1 AND phase='specs' AND intelligence=$5::jsonb AND NOT EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.sku=$1) RETURNING sku",[sku,result.description,result.intro,JSON.stringify(result.technical),JSON.stringify(data)]):null;
+    const ok=!!changed?.rowCount;
+    await finish.query("UPDATE rpm_fmic_ai_writer_attempts SET state=$2,input_tokens=$3,output_tokens=$4 WHERE id=$1",[attempt,ok?'review':'rejected',result.inputTokens,result.outputTokens]);
+    await finish.query("UPDATE rpm_fmic_ai_research_drafts SET input_tokens=input_tokens+$2,output_tokens=output_tokens+$3 WHERE sku=$1",[sku,result.inputTokens,result.outputTokens]);
+    await finish.query('COMMIT');
+    return reply({ok:true,phase:ok?'review':'specs',diagnostic:ok?'Opis gotowy do weryfikacji':'Nie przyjęto opisu. Parametry i źródła pozostały zapisane.'});
+   }catch(e){await finish.query('ROLLBACK').catch(()=>{});throw e}finally{finish.release()}
+  }catch(e){
+   await db.query("UPDATE rpm_fmic_ai_writer_attempts SET state='failed' WHERE id=$1 AND state='requested'",[attempt]).catch(()=>{});
+   return reply({error:'Niepotwierdzony wynik pisania opisu. Parametry zachowano. Brak automatycznego ponowienia.'},502);
+  }
  }
  if(action==='save'){
   if(confirm!=='SAVE_REVIEWED_RESEARCH')return reply({error:'Wymagane potwierdzenie weryfikacji'},400);
@@ -57,7 +95,8 @@ export async function POST(request:Request){
  const client=await db.connect();let product:ResearchProduct;
  try{await client.query('BEGIN');await client.query('SELECT pg_advisory_xact_lock(27391,13)');
  const active=await client.query("SELECT 1 FROM rpm_fmic_ai_research_drafts WHERE phase='requested' AND created_at>NOW()-interval '190 seconds' LIMIT 1");
- if(active.rowCount){await client.query('ROLLBACK');return reply({error:'Inny research jest w trakcie. Nie uruchamiamy równoległych płatnych zapytań.'},409)}
+ const writing=await client.query("SELECT 1 FROM rpm_fmic_ai_writer_attempts WHERE state='requested' AND created_at>NOW()-interval '100 seconds' LIMIT 1");
+ if(active.rowCount||writing.rowCount){await client.query('ROLLBACK');return reply({error:'Inny research jest w trakcie. Nie uruchamiamy równoległych płatnych zapytań.'},409)}
  const count=Number((await client.query('SELECT count(*) FROM rpm_fmic_ai_research_drafts')).rows[0].count);
  const limit=Number((await client.query('SELECT attempt_limit FROM rpm_fmic_ai_research_control WHERE id=1')).rows[0]?.attempt_limit??researchLimit);
  if(count>=limit){await client.query('ROLLBACK');return reply({error:'Wyczerpano limit pilotażu'},409)}
