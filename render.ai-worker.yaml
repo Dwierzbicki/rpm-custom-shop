@@ -1,0 +1,28 @@
+services:
+  - type: worker
+    name: rpm-ai-research-worker
+    runtime: node
+    repo: https://github.com/Dwierzbicki/rpm-custom-shop
+    branch: main
+    region: frankfurt
+    plan: 0.5c-512mb
+    numInstances: 1
+    autoDeployTrigger: 'off'
+    maxShutdownDelaySeconds: 300
+    buildCommand: npm ci --include=dev
+    startCommand: npm run ai:worker
+    envVars:
+      - key: RPM_AI_WORKER_MODE
+        value: external
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromService:
+          type: web
+          name: rpm-custom-shop
+          envVarKey: DATABASE_URL
+      - key: RPM_CATALOG_AI_KEY
+        fromService:
+          type: web
+          name: rpm-custom-shop
+          envVarKey: RPM_CATALOG_AI_KEY
