@@ -51,3 +51,32 @@ export function intelligenceTechnical(intro:string,data:ProductIntelligence){
  const extra=intelligenceText({...data,fields:[]});
  return {intro:extra?intro+'\n\n'+extra:intro,fields:data.fields.map(({key,label,value})=>({key,label,value})),warranty:''};
 }
+
+
+/** Keep individually valid rows, never pick a winner among conflicting values.
+ * Invalid or unrecognized rows remain in the private diagnostic report. */
+export function recoverIntelligence(raw:unknown,sourceUrls:readonly string[]){
+ const data=emptyIntelligence(),issues:string[]=[];
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return {data,issues:['Nieprawidłowy obiekt specyfikacji']};
+ const groups=Object.keys(data) as (keyof ProductIntelligence)[];
+ for(const group of groups){
+  const list=(raw as Record<string,unknown>)[group];
+  if(!Array.isArray(list)){issues.push('Brak tablicy: '+group);continue}
+  const candidates=new Map<string,EvidenceField>(),conflicts=new Set<string>();
+  for(const entry of list.slice(0,60)){
+   const single={...emptyIntelligence(),[group]:[entry]};
+   const parsed=parseIntelligence(single,sourceUrls);
+   if(!parsed){issues.push('Pominięto nieprawidłowe pole: '+group);continue}
+   const field=parsed[group][0],id=group==='fields'?field.key:field.value.toLocaleLowerCase('pl-PL');
+   const previous=candidates.get(id);
+   if(previous&&previous.value.toLocaleLowerCase('pl-PL')!==field.value.toLocaleLowerCase('pl-PL')){conflicts.add(id);continue}
+   if(!previous)candidates.set(id,field);
+  }
+  for(const [id,field] of candidates){
+   if(conflicts.has(id)){issues.push('Sprzeczne wartości: '+field.label);continue}
+   data[group].push(field);
+   if(intelligenceCount(data)>100||intelligenceText(data).length>24000){data[group].pop();issues.push('Limit rozmiaru specyfikacji');break}
+  }
+ }
+ return {data,issues:issues.slice(0,100)};
+}
