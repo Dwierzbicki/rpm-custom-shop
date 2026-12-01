@@ -2,6 +2,7 @@ import {NextResponse} from 'next/server';
 import {getDbPool} from '../../../../../lib/db';
 import {setupEnrichment} from '../../../../../lib/fmic-enrichment';
 import {researchLimit,researchModel,researchRequest,parseResearchResponse,researchArchive,recoverSavedResearch,writerLimit,writerRequest,parseWriterResponse,type ResearchProduct} from '../../../../../lib/fmic-ai-research-drafts';
+import {setupProductionResearch,productionStatus,enqueueProduction,controlProduction} from '../../../../../lib/fmic-ai-production-queue';
 import {consumeResearchStream} from '../../../../../lib/fmic-ai-live';
 import {parseIntelligence,intelligenceCount,researchReviewIssues} from '../../../../../lib/product-intelligence';
 export const runtime='nodejs';
@@ -18,6 +19,7 @@ async function setup(){if(!setupPromise)setupPromise=(async()=>{await setupEnric
 export async function GET(request:Request){
  try{await setup();const db=getDbPool(),q=(new URL(request.url).searchParams.get('q')??'').trim().slice(0,120);
  if(new URL(request.url).searchParams.get('live')==='1'){const live=(await db.query('SELECT sku,product->>\'name\' AS name,phase,created_at,progress_at,live,diagnostic FROM rpm_fmic_ai_research_drafts ORDER BY created_at DESC')).rows;const writer=(await db.query("SELECT count(*)::int AS used,count(*) FILTER(WHERE state='requested' AND created_at>NOW()-interval '100 seconds')::int AS active FROM rpm_fmic_ai_writer_attempts")).rows[0];return reply({live,writerUsed:writer.used,writerActive:writer.active>0})}
+ if(new URL(request.url).searchParams.get('production')==='1')return reply(await productionStatus());
  const drafts=(await db.query('SELECT a.sku,a.product,a.phase,a.description,a.report,a.sources,a.input_tokens,a.output_tokens,a.intelligence,a.intro,a.created_at,a.progress_at,a.live,a.diagnostic,(a.archive IS NOT NULL) AS has_archive,(d.sku IS NOT NULL) AS has_saved_description,COALESCE(d.published,false) AS published FROM rpm_fmic_ai_research_drafts a LEFT JOIN rpm_fmic_product_descriptions d ON d.sku=a.sku ORDER BY a.created_at DESC')).rows;
  const candidates=(await db.query<ResearchProduct>(`WITH pool AS (SELECT ${cols},row_number() OVER(PARTITION BY c.target_category[1] ORDER BY c.sku) AS n FROM rpm_fmic_catalog c WHERE c.available AND c.mapping_status IN ('exact','normalized','manual') AND cardinality(c.target_category)>=2 AND length(c.name) BETWEEN 5 AND 500 AND ($1='' OR strpos(lower(c.name),lower($1))>0 OR strpos(lower(c.sku),lower($1))>0) AND ${missing} AND NOT EXISTS(SELECT 1 FROM rpm_fmic_ai_research_drafts a WHERE a.sku=c.sku)) SELECT sku,name,target_category,mapping_status,brand,mpn,ean FROM pool ORDER BY n,target_category[1],sku LIMIT 20`,[q])).rows;
  const limit=Number((await db.query('SELECT attempt_limit FROM rpm_fmic_ai_research_control WHERE id=1')).rows[0]?.attempt_limit??researchLimit);
@@ -27,8 +29,17 @@ export async function GET(request:Request){
 }
 export async function POST(request:Request){
  try{const origin=request.headers.get('origin'),host=request.headers.get('host');if(!origin||!host||new URL(origin).host!==host)return reply({error:'Niedozwolone pochodzenie'},403);
- const {action,sku,confirm}=await request.json();
- await setup();const db=getDbPool();
+ const body=await request.json();const {action,sku,confirm}=body;
+ await setup();await setupProductionResearch();const db=getDbPool();
+ if(action==='production-enqueue'){
+  if(confirm!=='AUTHORIZE_PRODUCTION_RESEARCH')return reply({error:'Wymagana zgoda na płatną partię'},400);
+  const {count,category}=body;
+  try{return reply(await enqueueProduction(count,category))}catch(e){return reply({error:e instanceof Error?e.message:'Błąd kolejki'},409)}
+ }
+ if(action==='production-control'){
+  if(confirm!=='CONTROL_PRODUCTION_RESEARCH')return reply({error:'Wymagane potwierdzenie'},400);
+  try{await controlProduction(body.command,body.runId);return reply({ok:true})}catch(e){return reply({error:e instanceof Error?e.message:'Błąd kolejki'},409)}
+ }
  if(action==='extend-limit'){
   if(confirm!=='EXTEND_PILOT_BY_FIVE')return reply({error:'Wymagane potwierdzenie dodatkowych pięciu prób'},400);
   const extended=await db.query('UPDATE rpm_fmic_ai_research_control SET attempt_limit=15 WHERE id=1 AND attempt_limit=10 RETURNING attempt_limit');
