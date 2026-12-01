@@ -37,3 +37,36 @@ test('result cards cannot shrink or clip overlapping metadata in scroll list',()
  assert.match(ui,/Brak zapisanego powodu odrzucenia/);
  assert.match(ui,/AiResearchReport report="" sources=\{d\.sources\}/);
 });
+
+
+test('editor reads research by SKU even when rejected and keeps evidence outside public description',()=>{
+ const api=read('app/api/admin/suppliers/fmic/enrichment/route.ts');
+ const ui=read('app/admin/suppliers/FmicEnrichment.tsx');
+ assert.match(api,/SELECT a\.phase,a\.report,a\.sources,a\.description/);
+ assert.match(api,/item\.research=evidence\?\?null/);
+ assert.match(api,/AS identity_matches/);
+ assert.match(ui,/if\(!draft\?\.description\.trim\(\)\)\{if\(current\.research\)/);
+ assert.match(ui,/AiResearchReport report=\{product\.research\.report/);
+ assert.match(ui,/product\.research\.phase==='review'&&product\.research\.identity_matches===true/);
+ assert.match(ui,/Raport i źródła nie są częścią publicznego opisu/);
+});
+test('selection is independent of budget but generation and extension are guarded',()=>{
+ const ui=read('app/admin/suppliers/AiResearchDrafts.tsx');
+ const api=read('app/api/admin/suppliers/fmic/ai-research-drafts/route.ts');
+ assert.match(ui,/const chosen=selectResearchBatch\(selected,state\?\.candidates\.map\(p=>p\.sku\)\?\?\[\],researchBatchSize\)/);
+ assert.match(ui,/chosen\.length>remaining/);
+ assert.match(ui,/chosen\.length>=researchBatchSize/);
+ assert.match(api,/attempt_limit IN \(10,15\)/);
+ assert.match(api,/WHERE id=1 AND attempt_limit=10 RETURNING attempt_limit/);
+ assert.match(api,/if\(count>=limit\)/);
+ const extension=api.slice(api.indexOf("if(action==='extend-limit')"),api.indexOf("if(action==='recover')"));
+ assert.doesNotMatch(extension,/fetch\(/);
+});
+test('saved descriptions and publication are distinct from research review status',()=>{
+ const ui=read('app/admin/suppliers/AiResearchDrafts.tsx');
+ const api=read('app/api/admin/suppliers/fmic/ai-research-drafts/route.ts');
+ assert.match(api,/LEFT JOIN rpm_fmic_product_descriptions d ON d\.sku=a\.sku/);
+ assert.match(api,/AS has_saved_description/);
+ assert.match(ui,/d\.published\?'Opublikowany':d\.has_saved_description\?'Zapisany szkic'/);
+ assert.match(ui,/d\.phase==='review'&&!d\.has_saved_description/);
+});
