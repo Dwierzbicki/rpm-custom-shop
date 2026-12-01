@@ -1,6 +1,6 @@
 // Conservative original descriptions; no supplier requests, no AI, no guessed fitment.
 export const profiles=[
- {id:'silicone',label:'Łączniki silikonowe',categories:['Łączniki silikonowe'],title:/^(?:kolank[oa]|redukcja|łącznik|rura|przewód|trójnik)\s/i,body:'Element silikonowy do wykonania połączenia przewodów. Dobierz wymiar, kształt i warunki pracy do swojej instalacji.'},
+ {id:'silicone',label:'Łączniki silikonowe',categories:['Łączniki silikonowe'],title:/^(?:kolank[oa]|redukcja|łącznik|rura|przewód|trójnik)\s/i,body:'Łączniki silikonowe umożliwiają łączenie odcinków orurowania, również tam, gdzie sztywne elementy nie mogą być połączone bezpośrednio.'},
  {id:'metal',label:'Rury i kolanka metalowe',categories:['Kolanka i rury aluminiowe','Kolanka i rury nierdzewne'],title:/^(?:kolank[oa]|rur[ay]|redukcja|trójnik)\s/i,body:'Element do wykonania orurowania. Przed zakupem sprawdź wymiary, materiał oraz sposób połączenia z pozostałymi elementami.'},
  {id:'clamp',label:'Obejmy',categories:['Obejmy T-Clamp','Obejmy mini SGB','Obejmy SGB','Obejmy ślimakowe','Obejmy Constant Tension'],title:/^(?:obejma|opaska)\s/i,body:'Obejma do mocowania połączenia. Dobierz zakres zacisku do zewnętrznego wymiaru montowanego przewodu.'},
  {id:'turbo',label:'Turbosprężarki tuningowe',categories:['Turbosprężarki tuningowe'],title:/^(?:turbosprężarka|turbo(?:sprężarka)?|turbocharger)\s/i,body:'Turbosprężarka do konfiguracji układu doładowania. Przy doborze sprawdź charakterystykę przepływu, mocowanie, przyłącza i wymagania smarowania.'},
@@ -46,6 +46,20 @@ export function generateDescription(row:CatalogInput,id:ProfileId):Generated|nul
  if(id==='silicone')add('Kolor',one(/\b(czerwony|czarny|niebieski|biały|zielony|żółty|różowy|black|red|blue)\b/giu));
  if(!facts.length)return null;
  const brand=typeof row.brand==='string'?row.brand.trim().slice(0,200):'';
- const description=p.body+'\n\nDane techniczne:\n'+facts.map(f=>'- '+f.label+': '+f.value).join('\n')+'\n\nPozostałe parametry i zgodność z konkretnym zastosowaniem wymagają potwierdzenia przed zakupem.';
+ const fact=(label:string)=>facts.find(f=>f.label===label)?.value;
+ let intro:string=p.body;
+ if(id==='silicone'){
+  const angle=fact('Kąt podany w nazwie'),size=fact('Wymiar podany w nazwie')?.replace(/\s*mm$/i,' mm');
+  const bend=/^kolank[oa]\s/i.test(n),reducer=/redukcyj|^redukcja\s/i.test(n);
+  const title=bend?(reducer?'Silikonowe kolanko redukcyjne':'Kolanko silikonowe'):reducer?'Redukcja silikonowa':/^trójnik\s/i.test(n)?'Trójnik silikonowy':/^łącznik\s/i.test(n)?'Łącznik silikonowy':/^rura\s/i.test(n)?'Rura silikonowa':'Przewód silikonowy';
+  const variant=[angle&&bend?angle:'',size??''].filter(Boolean).join(' – ');
+  if(bend){
+   intro=title+(variant?' '+variant:'')+' pozwala zmienić kierunek przebiegu orurowania bez wykonywania dodatkowego zakrętu ze sztywnej rury. '+(reducer?'Kształt redukcyjny służy do połączenia odcinków o różnych średnicach. ':'')+(angle==='45°'?'Kąt 45° jest przydatny przy omijaniu elementów w komorze silnika, gdy kolano 90° byłoby zbyt dużą zmianą kierunku.':angle==='90°'?'Kąt 90° sprawdza się przy zmianie kierunku o ćwierć obrotu, na przykład przy prowadzeniu orurowania wokół elementów komory silnika.':'Przy planowaniu przebiegu przewodów uwzględnij miejsce na oba końce kolanka i obejmy.');
+  }else if(reducer)intro=title+(variant?' '+variant:'')+' umożliwia przejście pomiędzy odcinkami orurowania o różnych średnicach. Przy doborze porównaj wymiary obu końców z króćcami, które chcesz połączyć.';
+  else if(/^trójnik\s/i.test(n))intro=title+(variant?' '+variant:'')+' umożliwia wykonanie odgałęzienia od głównego przewodu. Przed zakupem sprawdź wymiar głównego przelotu oraz bocznego przyłącza.';
+  else intro=title+(variant?' '+variant:'')+' służy do połączenia odcinków przewodów. Przy projektowaniu orurowania uwzględnij długość nasunięcia na króćce i miejsce na obejmy.';
+  intro+=' Przed użyciem w układzie dolotowym lub doładowania potwierdź dopuszczalne ciśnienie i temperaturę dla tego wariantu.';
+ }
+ const description=intro+'\n\nDane techniczne:\n'+facts.map(f=>'- '+f.label+': '+f.value).join('\n')+(id==='silicone'?'':'\n\nPozostałe parametry i zgodność z konkretnym zastosowaniem wymagają potwierdzenia przed zakupem.');
  return {profile:id,description,facts,brand};
 }
