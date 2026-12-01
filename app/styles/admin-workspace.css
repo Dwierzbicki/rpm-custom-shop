@@ -397,3 +397,33 @@ html:has(.rpm-admin-shell),body:has(.rpm-admin-shell){overflow:hidden}
  .rpm-admin-shell .admin-page :is(.rpm-settings-card,.rpm-overview-section,.admin-editor-head) h2{font-size:18px}
 }
 @media(prefers-reduced-motion:reduce){.rpm-admin-shell :is(.primary,.outline,.reset),.rpm-login-page .primary{transition:none}}
+
+/* Consistent section headers and action groups, including empty states.
+   Scope visual rules to admin pages so storefront components are unaffected. */
+.rpm-admin-shell .admin-page .rpm-admin-section-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:0;flex-wrap:wrap}
+.rpm-admin-shell .admin-page .rpm-admin-section-heading>div{flex:1 1 200px;min-width:0}
+.rpm-admin-shell .admin-page .rpm-admin-section-heading h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;font-size:20px;line-height:1.35}
+.rpm-admin-shell .admin-page .rpm-admin-section-heading p{margin:5px 0 0;color:var(--bo-muted);font-size:14px;line-height:1.5}
+.rpm-admin-shell .admin-page .rpm-admin-section-heading>.primary{align-self:center;flex:none}
+.rpm-admin-shell .admin-page .rpm-admin-section-count{font-size:12px;font-weight:600;line-height:1.4;padding:3px 8px;border-radius:6px;background:var(--bo-field);color:var(--bo-muted);font-variant-numeric:tabular-nums}
+.rpm-admin-shell .admin-page .rpm-admin-section-actions{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px;padding-top:14px;border-top:1px solid var(--bo-border)}
+.rpm-admin-shell .admin-page .rpm-admin-section-actions>.primary{align-self:auto}
+.rpm-admin-shell .admin-page .rpm-admin-empty-state{display:flex;align-items:center;gap:14px;padding:20px 16px;background:var(--bo-field);border:1px dashed var(--bo-border);border-radius:var(--bo-control-radius);min-width:0}
+.rpm-admin-shell .admin-page .rpm-admin-empty-state>svg{color:var(--bo-muted);flex:none}
+.rpm-admin-shell .admin-page .rpm-admin-empty-state>div{min-width:0}
+.rpm-admin-shell .admin-page .rpm-admin-empty-state strong{font-weight:600;font-size:15px}
+.rpm-admin-shell .admin-page .rpm-admin-empty-state p{margin:4px 0 0;color:var(--bo-muted);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.rpm-admin-shell .admin-page .rpm-admin-card-tabs{gap:6px}
+.rpm-admin-shell .admin-page .rpm-admin-card-tabs>button.outline:not([aria-pressed=true]){background:var(--bo-field);border-color:var(--bo-border)}
+.rpm-admin-shell .admin-page .rpm-admin-card-tabs>button.outline[aria-pressed=true]{background:color-mix(in srgb,var(--bo-accent) 10%,var(--bo-field));border-color:var(--bo-accent)}
+.rpm-admin-shell .rpm-supplier-workspace .rpm-settings-card{gap:16px}
+.rpm-admin-shell .rpm-supplier-workspace .rpm-settings-card>.rpm-admin-section-heading:only-child{padding:0}
+.rpm-admin-shell .rpm-supplier-workspace .rpm-admin-settings-hub-link{gap:12px;min-width:0}
+.rpm-admin-shell .rpm-supplier-workspace .rpm-admin-settings-hub-link>span{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.rpm-admin-shell .rpm-supplier-workspace .rpm-admin-settings-hub-link>select{flex:1 1 180px;width:auto;min-width:0}
+@media(max-width:600px){
+ .rpm-admin-shell .admin-page .rpm-admin-section-heading h2{font-size:18px}
+ .rpm-admin-shell .admin-page .rpm-admin-section-heading>.primary{width:100%}
+ .rpm-admin-shell .admin-page .rpm-admin-empty-state{padding:16px 12px;align-items:flex-start}
+ .rpm-admin-shell .admin-page .rpm-admin-section-actions>*{flex:1 1 120px}
+}
