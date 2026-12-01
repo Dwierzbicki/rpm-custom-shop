@@ -1,5 +1,5 @@
 import {profiles,generateDescription,type CatalogInput} from './rpm-description-engine';
-import {emptyIntelligence,parseIntelligence,intelligenceCount,intelligenceText,intelligenceTechnical,specificationKeys} from './product-intelligence';
+import {emptyIntelligence,recoverIntelligence,intelligenceCount,intelligenceText,intelligenceTechnical,specificationKeys} from './product-intelligence';
 export const researchLimit=10;
 export const researchModel='gpt-5.4';
 export type ResearchProduct=CatalogInput&{mpn:string|null;ean:string|null};
@@ -11,11 +11,12 @@ export function researchRequest(row:ResearchProduct){
  input:JSON.stringify({name:row.name,brand:row.brand??'',sku:row.sku,mpn:row.mpn,ean:row.ean,category:row.target_category,facts,allowedKeys:specificationKeys})};
 }
 export function parseResearchResponse(response:any){
- const rejected={phase:'rejected',description:'',intro:'',technical:null,report:'',intelligence:emptyIntelligence(),sources:[] as ResearchSource[],inputTokens:0,outputTokens:0};
+ const rejected={phase:'rejected',description:'',intro:'',technical:null,report:'',diagnostic:'',intelligence:emptyIntelligence(),sources:[] as ResearchSource[],inputTokens:0,outputTokens:0};
  const usage={inputTokens:Number.isSafeInteger(response?.usage?.input_tokens)?Math.max(0,response.usage.input_tokens):0,outputTokens:Number.isSafeInteger(response?.usage?.output_tokens)?Math.max(0,response.usage.output_tokens):0};
- if(response?.status!=='completed'||!Array.isArray(response.output)||!response.output.some((o:any)=>o.type==='web_search_call'&&o.status==='completed'))return {...rejected,...usage};
+ if(response?.status!=='completed'||!Array.isArray(response.output))return {...rejected,...usage,diagnostic:'Niepełna odpowiedź API'};
+ const searched=response.output.some((o:any)=>o.type==='web_search_call'&&o.status==='completed');
  const parts=response.output.filter((o:any)=>o.type==='message').flatMap((o:any)=>o.content??[]);
- if(parts.some((p:any)=>p.type==='refusal'))return {...rejected,...usage};
+ if(parts.some((p:any)=>p.type==='refusal'))return {...rejected,...usage,diagnostic:'Model odmówił odpowiedzi'};
  const sources=new Map<string,ResearchSource>();
  const text=parts.filter((p:any)=>p.type==='output_text').map((p:any)=>{
   const value=String(p.text??'');
@@ -26,12 +27,18 @@ export function parseResearchResponse(response:any){
   }catch{}}
   return value;
  }).join('\n');
- const match=/^\s*OPIS_RPM\s*\n([\s\S]*?)\n\s*RAPORT_ZRODEL\s*\n([\s\S]+?)\n\s*SPECYFIKACJA_JSON\s*\n([\s\S]+)$/u.exec(text);
- if(!match)return {...rejected,...usage,sources:[...sources.values()]};
+ const cleaned=text.replace(/^\s*```(?:text|markdown)?\s*\n/i,'').replace(/\n```\s*$/,'');
+ const match=/^\s*(?:#{1,4}\s*)?(?:\*\*)?OPIS_RPM(?:\*\*)?\s*:?\s*\n([\s\S]*?)\n\s*(?:#{1,4}\s*)?(?:\*\*)?RAPORT_ZRODEL(?:\*\*)?\s*:?\s*\n([\s\S]+?)\n\s*(?:#{1,4}\s*)?(?:\*\*)?SPECYFIKACJA_JSON(?:\*\*)?\s*:?\s*\n([\s\S]+)$/u.exec(cleaned);
+ if(!match)return {...rejected,...usage,diagnostic:'Brak wymaganych sekcji odpowiedzi',report:text.slice(0,16000),sources:[...sources.values()].slice(0,30)};
  const description=match[1].trim(),report=match[2].trim().slice(0,16000);
  const safe=description.length>=60&&description.length<=5000&&!/BRAK_DANYCH|https?:\/\/|<[^>]*>|\[.*?\]\(|cite/iu.test(description);
- let intelligence;
- try{intelligence=parseIntelligence(JSON.parse(match[3]),[...sources.keys()])}catch{intelligence=null}
- const accepted=!!(safe&&sources.size&&intelligence&&intelligenceCount(intelligence)>0);
- return {...usage,phase:accepted?'review':'rejected',description:accepted&&intelligence?description+'\n\n'+intelligenceText(intelligence):'',intro:accepted?description:'',technical:accepted&&intelligence?intelligenceTechnical(description,intelligence):null,intelligence:accepted&&intelligence?intelligence:emptyIntelligence(),report,sources:[...sources.values()].slice(0,30)};
+ let intelligence=emptyIntelligence(),issues:string[]=[];
+ try{const json=match[3].trim().replace(/^```(?:json)?\s*\n/i,'').replace(/\n```\s*$/,'');const recovered=recoverIntelligence(JSON.parse(json),[...sources.keys()]);intelligence=recovered.data;issues=recovered.issues}catch{issues.push('Nieprawidłowy JSON specyfikacji')}
+ if(!searched)issues.push('Brak zakończonego wyszukiwania');
+ if(!sources.size)issues.push('Brak cytowanych źródeł');
+ if(!safe)issues.push('Opis nie spełnia wymogów bezpieczeństwa lub jest niekompletny');
+ if(!intelligenceCount(intelligence))issues.push('Brak poprawnych parametrów z przypisanym źródłem');
+ const accepted=!!(searched&&safe&&sources.size&&intelligenceCount(intelligence)>0);
+ const diagnostic=issues.join(' · ').slice(0,4000);
+ return {...usage,diagnostic,phase:accepted?'review':'rejected',description:accepted&&intelligence?description+'\n\n'+intelligenceText(intelligence):'',intro:accepted?description:'',technical:accepted&&intelligence?intelligenceTechnical(description,intelligence):null,intelligence:accepted&&intelligence?intelligence:emptyIntelligence(),report:accepted?report:(report+'\n\nDane do ręcznej weryfikacji (nie do publikacji):\n'+match[3]).slice(0,16000),sources:[...sources.values()].slice(0,30)};
 }
