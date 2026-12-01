@@ -23,12 +23,12 @@ export function parseResearchResponse(response:any){
   // Preserve the text and collect only actual citation annotations, not model-invented URLs.
   const annotations=(p.annotations??[]).filter((a:any)=>a.type==='url_citation');
   for(const a of annotations){try{const u=new URL(a.url);if(u.protocol!=='https:'||u.username||u.password)continue;
-   sources.set(u.href,{url:u.href,title:String(a.title??'').slice(0,300)});
+   if(sources.has(u.href)||sources.size<30)sources.set(u.href,{url:u.href,title:String(a.title??'').slice(0,300)});
   }catch{}}
   return value;
  }).join('\n');
  const cleaned=text.replace(/^\s*```(?:text|markdown)?[ \t]*\n/i,'').replace(/\r\n/g,'\n');
- const match=/^\s*(?:#{1,4}\s*)?(?:\*\*)?OPIS_RPM(?:\*\*)?\s*:?\s*\n([\s\S]*?)\n\s*(?:#{1,4}\s*)?(?:\*\*)?RAPORT_ZRODEL(?:\*\*)?\s*:?\s*\n([\s\S]+?)\n\s*(?:#{1,4}\s*)?(?:\*\*)?SPECYFIKACJA_JSON(?:\*\*)?\s*:?\s*\n([\s\S]+)$/u.exec(cleaned);
+ const match=/^\s*(?:(?:#{1,4}\s*)?(?:\*\*)?OPIS_RPM(?:\*\*)?\s*:?\s*\n([\s\S]*?)\n\s*)?(?:#{1,4}\s*)?(?:\*\*)?RAPORT_ZRODEL(?:\*\*)?\s*:?\s*\n([\s\S]*?)\n\s*(?:#{1,4}\s*)?(?:\*\*)?SPECYFIKACJA_JSON(?:\*\*)?\s*:?\s*\n([\s\S]+)$/u.exec(cleaned);
  if(!match)return {...rejected,...usage,diagnostic:'Brak wymaganych sekcji odpowiedzi',report:text.slice(0,16000),sources:[...sources.values()].slice(0,30)};
  // Remove only link markup that exactly references an actual citation.
  const description=(match[1]??'').replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\n]+)\)/g,(original,label,url)=>{try{return sources.has(new URL(url).href)?'':original}catch{return original}}).replace(/[ \t]+([.,;:])/g,'$1').replace(/[ \t]{2,}/g,' ').trim(),report=match[2].trim().slice(0,16000);
