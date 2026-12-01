@@ -105,3 +105,17 @@
 @media(max-width:900px){.rpm-admin-shell .admin-page .rpm-ai-manual-split{grid-template-columns:minmax(0,1fr)}.rpm-ai-editor-evidence-scroll{max-height:50vh}}
 
 .rpm-ai-phase.is-specs{color:#9bc5f3;background:#568ac916}
+
+/* Production toolbar uses the shared back-office control height, not generic
+   label/input sizing (which previously enlarged the checkbox to a full field). */
+.rpm-admin-shell .admin-page .rpm-ai-production{gap:12px;padding:14px}
+.rpm-admin-shell .admin-page .rpm-ai-production-controls{display:grid;grid-template-columns:minmax(180px,1.35fr) minmax(135px,.7fr) minmax(185px,1fr) max-content;align-items:end;gap:12px;min-width:0}
+.rpm-admin-shell .admin-page .rpm-ai-production-field{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;width:100%;margin:0;font-size:13px;font-weight:500;line-height:1.4}
+.rpm-admin-shell .admin-page .rpm-ai-production-field>span{font-size:12px;color:var(--bo-muted,#b9c3cf)}
+.rpm-admin-shell .admin-page .rpm-ai-production-field>select{display:block;width:100%;height:var(--bo-control-height,44px);min-height:var(--bo-control-height,44px);margin:0;padding:8px 10px;font-size:14px}
+.rpm-admin-shell .admin-page .rpm-ai-production-toggle{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:9px;min-width:0;width:100%;height:var(--bo-control-height,44px);min-height:var(--bo-control-height,44px);box-sizing:border-box;padding:0 12px;margin:0;border:1px solid var(--bo-border,#394150);border-radius:var(--bo-control-radius,10px);background:var(--bo-field,#171c24);cursor:pointer}
+.rpm-admin-shell .admin-page .rpm-ai-production-toggle>input[type=checkbox]{appearance:auto;display:inline-block;flex:0 0 17px;width:17px;height:17px;min-width:17px;min-height:17px;max-width:17px;max-height:17px;padding:0;margin:0;border-radius:3px;accent-color:var(--bo-accent,#dd3457)}
+.rpm-admin-shell .admin-page .rpm-ai-production-toggle>span{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.rpm-admin-shell .admin-page .rpm-ai-production-controls>.rpm-ai-production-start{height:var(--bo-control-height,44px);min-height:var(--bo-control-height,44px);margin:0;padding:8px 16px;align-self:end;white-space:nowrap;font-size:14px}
+@media(max-width:1100px){.rpm-admin-shell .admin-page .rpm-ai-production-controls{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}.rpm-admin-shell .admin-page .rpm-ai-production-controls>.rpm-ai-production-start{width:100%}}
+@media(max-width:600px){.rpm-admin-shell .admin-page .rpm-ai-production-controls{grid-template-columns:minmax(0,1fr);gap:10px}.rpm-admin-shell .admin-page .rpm-ai-production-field>select{font-size:16px}}

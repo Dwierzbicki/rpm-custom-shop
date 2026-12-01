@@ -49,3 +49,15 @@ test('production spending requires explicit authorization and starts independent
  assert.match(ui,/Limit dotyczy liczby prób, nie kwoty USD/);
  assert.match(boot,/startProductionResearchWorker\(\)/);
 });
+
+
+test('production toolbar aligns field heights and does not inherit oversized checkbox styles',()=>{
+ const ui=read('app/admin/suppliers/AiProductionQueue.tsx');
+ const css=read('app/styles/ai-research-workspace.css');
+ assert.match(ui,/className="rpm-ai-production-controls"/);
+ assert.match(ui,/className="rpm-ai-production-toggle"><input type="checkbox"/);
+ assert.match(css,/\.rpm-ai-production-controls\{display:grid;[^}]*align-items:end/);
+ assert.match(css,/\.rpm-ai-production-toggle>input\[type=checkbox\]\{[^}]*width:17px;height:17px;min-width:17px;min-height:17px;max-width:17px;max-height:17px/);
+ assert.match(css,/\.rpm-ai-production-field>select\{[^}]*height:var\(--bo-control-height,44px\)/);
+ assert.match(css,/\.rpm-ai-production-controls>\.rpm-ai-production-start\{height:var\(--bo-control-height,44px\)/);
+});
