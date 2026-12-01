@@ -3,7 +3,7 @@ const load=(name,require)=>{const text=fs.readFileSync(new URL('../app/tube-cut-
 const model=load('model',()=>{throw Error('import')});const guide=load('guide',n=>{assert.equal(n,'./model');return model;});const fab=load('fabrication',n=>{assert.equal(n,'./guide');return guide;});
 test('elbow marking sleeve and angle gauge are closed, scaled, printable models',()=>{const p=fab.ELBOW_DEFAULT,a=fab.elbowParts(p);assert.ok(Math.abs(a.arcLength-p.radius*Math.PI/4)<1e-8);assert.ok(Math.abs(a.actualGrip-15)<1e-8);assert.ok(a.sleeve.volume>0&&a.gauge.volume>0);assert.equal(a.gauge.height,3);assert.ok(Math.abs(a.sleeve.vertices[0][0]-(p.diameter/2+p.clearance/2+p.thickness))<1e-8);assert.ok(guide.guideStl(a.sleeve).byteLength>84);assert.ok(guide.guide3mf(a.gauge).byteLength>1000);const v=fab.elbowPreview(p);assert.ok(v.vertices.every(v=>v.every(Number.isFinite)));assert.throws(()=>fab.elbowParts({...p,radius:20}));assert.throws(()=>fab.elbowParts({...p,cut:100}));});
 test('pie cut geometry and adjacent miter planes match',()=>{const p=fab.PIE_DEFAULT,v=fab.pieParts(p),parts=fab.piePreview(p);assert.equal(parts.length,9);assert.equal(v.delta,10);assert.equal(v.half,5);assert.ok(Math.abs(v.center-2*p.radius*Math.tan(Math.PI/36))<1e-8);assert.ok(v.short<v.center&&v.center<v.long);for(let i=0;i<parts.length-1;i++)for(let j=0;j<720;j++){const a=parts[i].vertices[720+j],b=parts[i+1].vertices[j];assert.ok(Math.hypot(...a.map((v,k)=>v-b[k]))<1e-7);}assert.throws(()=>fab.pieParts({...p,radius:20}));});
-test('fabrication panel and hub parse',()=>{for(const name of ['fabrication-panel','page','guide-scene','y-panel','x-panel','bend-x-panel','bounded-field','guide-panel','y-reducer-panel']){const source=fs.readFileSync(new URL('../app/tube-cut-designer/'+name+'.tsx',import.meta.url),'utf8');const result=ts.transpileModule(source,{fileName:name+'.tsx',compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});assert.deepEqual((result.diagnostics??[]).filter(d=>d.category===ts.DiagnosticCategory.Error),[]);}});
+test('fabrication panel and hub parse',()=>{for(const name of ['fabrication-panel','page','guide-scene','y-panel','x-panel','bend-x-panel','bounded-field','guide-panel','y-reducer-panel','print-fit-info']){const source=fs.readFileSync(new URL('../app/tube-cut-designer/'+name+'.tsx',import.meta.url),'utf8');const result=ts.transpileModule(source,{fileName:name+'.tsx',compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});assert.deepEqual((result.diagnostics??[]).filter(d=>d.category===ts.DiagnosticCategory.Error),[]);}});
 
 test('equal diameter symmetric Y uses common bisector planes and matching tube surface intersections',()=>{const p=fab.Y_DEFAULT,parts=fab.yParts(p),axes=fab.yAxes(p),pieces=fab.yPreview(p),N=1440,r=p.diameter/2,dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);assert.equal(pieces.length,3);assert.equal(parts.included,70);assert.ok(parts.branch.volume>0&&parts.outlet.volume>0);for(let k=0;k<3;k++)for(let i=0;i<N;i++){const v=pieces[k].vertices[i],axial=dot(v,axes[k]),others=axes.map((a,j)=>[j,dot(v,a)]).filter(([j])=>j!==k);assert.ok(others.every(([,s])=>axial>=s-1e-7));const [j,s]=others.sort((a,b)=>b[1]-a[1])[0];assert.ok(Math.abs(axial-s)<1e-7);assert.ok(Math.abs(Math.hypot(...v.map((x,l)=>x-s*axes[j][l]))-r)<1e-7);const jig=k===2?parts.outlet:parts.branch,idx=k===1?(i+N/2)%N:i;assert.ok(Math.abs((jig.profile[idx]-jig.profile[k===1?N/2:0])+(axial-dot(pieces[k].vertices[0],axes[k])))<1e-7);}assert.throws(()=>fab.yParts({...p,angle:0}));assert.equal(fab.yPreview(p,0).length,1);});
 
@@ -135,4 +135,13 @@ test('elbow fit sleeve reaches the selected cut plane and preserves radial clear
  const angles=b.vertices.map(([x,,z])=>Math.atan2(z,p.radius-x)*180/Math.PI);
  assert.ok(Math.abs(Math.max(...angles)-p.cut)<1e-7);
  assert.throws(()=>fab.elbowSleeveFit(p,1.1));
+});
+
+test('shared workshop print fit uses a single cached rotation and never scales geometry',()=>{
+ const mesh={vertices:[[-100,-100,0],[100,-100,0],[100,100,0],[-100,100,0],[0,0,20]],triangles:[]};
+ const fit=printFit.workshopPrintFit(mesh);assert.ok(fit.fits);assert.equal(fit.angle,0);
+ assert.equal(printFit.workshopPrintFit(mesh),fit);assert.equal(printFit.workshopPrintMesh(mesh),mesh);
+ const tooTall={...mesh,vertices:[...mesh.vertices,[0,0,257]]};
+ assert.equal(printFit.workshopPrintFit(tooTall).fits,false);
+ assert.equal(printFit.workshopPrintMesh(tooTall),tooTall);
 });
