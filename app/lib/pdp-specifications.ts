@@ -61,8 +61,8 @@ const keyAliases:Record<string,string>={manufacturer_part_number:'mpn',pack_quan
 const identityKeys=['manufacturer','model','mpn','sku','ean'];
 function fieldKey(f:OrderedField){
  const label=f.label.trim().toLocaleLowerCase('pl-PL');
- const key=aliases[label]??f.key??label;
- return keyAliases[key]??key;
+ const key=Object.hasOwn(aliases,label)?aliases[label]:f.key??label;
+ return Object.hasOwn(keyAliases,key)?keyAliases[key]:key;
 }
 const defaultOrder='size diameter length pipe_size pipe_length bend wall_thickness spacer_thickness pcd center_bore core_dimensions overall_dimensions rod_length piston_bore compression_height pin_diameter big_end compression ar turbine_inlet turbine_outlet compressor_wheel turbine_wheel bearing power flow pump_flow reference_pressure voltage connector pin_count wire_count cable_length signal_type sensor_type sensor_position impedance fuel material fiber_material fabric_weight hardness viscosity volume color mount_position mounting_type thread bolt_type package_quantity vehicle_quantity diagram'.split(' ');
 const categoryOrder:Record<string,string[]>={
