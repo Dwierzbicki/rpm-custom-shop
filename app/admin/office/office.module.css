@@ -124,7 +124,7 @@
 
 /* RPM Office visual polish. Keep the existing admin palette, with fewer competing
    accents and consistent, comfortable spacing. No new workflow or data fields. */
-.office{--office-radius:14px;--office-control-radius:10px;--office-elevated:color-mix(in srgb,var(--office-panel) 92%,var(--rpm-color-text) 8%);--office-edge:color-mix(in srgb,var(--office-border) 82%,var(--rpm-color-text) 18%);--office-solid:#171b22}
+.office{--office-radius:var(--bo-radius,14px);--office-control-radius:var(--bo-control-radius,10px);--office-elevated:color-mix(in srgb,var(--office-panel) 92%,var(--rpm-color-text) 8%);--office-edge:color-mix(in srgb,var(--office-border) 82%,var(--rpm-color-text) 18%);--office-solid:#171b22}
 .office h1{letter-spacing:-.055em;font-weight:800}.header small{font-size:10px;letter-spacing:.14em}.header p{font-size:13px}
 .office button{border-radius:var(--office-control-radius);transition:background .15s,border-color .15s,box-shadow .15s}.office .primary{box-shadow:0 3px 12px #0002}.office button:active:not(:disabled){filter:brightness(.93)}
 .office .panel,.office .record,.office .metric,.office .boardCard{border-radius:var(--office-radius);border-color:var(--office-edge)}
@@ -257,7 +257,7 @@
 
 /* Readable Office typography. Native UI faces, no downloaded font or external
    requests: Segoe UI on Windows, SF on Apple, platform system font elsewhere. */
-.office{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;font-size:15px;font-weight:400;line-height:1.5;--office-muted-readable:#b9c3cf}
+.office{font-family:var(--bo-font,system-ui,sans-serif);font-size:15px;font-weight:400;line-height:1.5;--office-muted-readable:var(--bo-muted,#b9c3cf)}
 .office :is(button,input,textarea,select){font-family:inherit}
 .office :is(small,p,.muted){color:var(--office-muted-readable)}
 .office h1{font-weight:750;letter-spacing:-.04em}
