@@ -124,7 +124,7 @@
 
 /* RPM Office visual polish. Keep the existing admin palette, with fewer competing
    accents and consistent, comfortable spacing. No new workflow or data fields. */
-.office{--office-radius:14px;--office-control-radius:10px;--office-elevated:color-mix(in srgb,var(--office-panel) 92%,var(--rpm-color-text) 8%);--office-edge:color-mix(in srgb,var(--office-border) 82%,var(--rpm-color-text) 18%);--office-solid:#171b22}
+.office{--office-radius:var(--bo-radius,14px);--office-control-radius:var(--bo-control-radius,10px);--office-elevated:color-mix(in srgb,var(--office-panel) 92%,var(--rpm-color-text) 8%);--office-edge:color-mix(in srgb,var(--office-border) 82%,var(--rpm-color-text) 18%);--office-solid:#171b22}
 .office h1{letter-spacing:-.055em;font-weight:800}.header small{font-size:10px;letter-spacing:.14em}.header p{font-size:13px}
 .office button{border-radius:var(--office-control-radius);transition:background .15s,border-color .15s,box-shadow .15s}.office .primary{box-shadow:0 3px 12px #0002}.office button:active:not(:disabled){filter:brightness(.93)}
 .office .panel,.office .record,.office .metric,.office .boardCard{border-radius:var(--office-radius);border-color:var(--office-edge)}
@@ -253,4 +253,57 @@
  .office .clientIdentity,.office .jobRow>div:first-child{grid-column:1/-1}
  .office .calendar:not(.miniCalendar){grid-template-columns:minmax(0,1fr)}
  .office .calendarAgenda{border-left:0;border-top:1px solid var(--office-border);padding:16px 0 0}
+}
+
+/* Readable Office typography. Native UI faces, no downloaded font or external
+   requests: Segoe UI on Windows, SF on Apple, platform system font elsewhere. */
+.office{font-family:var(--bo-font,system-ui,sans-serif);font-size:15px;font-weight:400;line-height:1.5;--office-muted-readable:var(--bo-muted,#b9c3cf)}
+.office :is(button,input,textarea,select){font-family:inherit}
+.office :is(small,p,.muted){color:var(--office-muted-readable)}
+.office h1{font-weight:750;letter-spacing:-.04em}
+.office h2{font-weight:650;letter-spacing:-.015em;line-height:1.35}
+.office button{font-weight:500;line-height:1.35}
+.office .primary{font-weight:650}
+.office .metric strong{font-weight:700;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.office .metricTop,.office .metric>small{color:var(--office-muted-readable);font-weight:450}
+.office .status{font-weight:600;letter-spacing:0}
+.office .nameLink,.office .task strong,.office .jobLine strong{font-weight:600;letter-spacing:0}
+.office .form label,.office .jobActionForm label,.office .voiceLabel{color:var(--office-muted-readable);font-weight:500;letter-spacing:0}
+:global(.rpm-admin-shell) .office .dialog :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select){font-family:inherit;font-weight:400;line-height:1.45;letter-spacing:0}
+.office .jobActionMetrics strong{font-weight:650}
+.office .jobLine small,.office .task span,.office .weekday,.office .legend,.office .calendarEmpty p,.office .activityBody>small,.office .activityBody>span,.office .subtleTag{color:var(--office-muted-readable)}
+.office .quickSection legend,.office .quickMore summary,.office .productionChecks strong{font-weight:600}
+@media(min-width:701px){
+ .office h2{font-size:20px}
+ .office .header p,.office .heading p,.office .panel>.heading p{font-size:14px;line-height:1.5}
+ .office .panel>.heading h2{font-size:20px}
+ .office .tabs button,.office .headerActions button{font-size:14px}
+ .office .metricTop{font-size:14px}
+ .office .metric>small{font-size:13px}
+ .office .metric strong{font-size:clamp(24px,2.1vw,32px)}
+ .office .task strong,.office .jobLine strong,.office .nameLink{font-size:15px}
+ .office .task span,.office .jobLine small,.office .clientRow small,.office .jobRow small,.office .clientContact a,.office .clientVehicle,.office .preview,.office .activityBody>small,.office .activityBody>span{font-size:13px;line-height:1.5}
+ .office .clientTableHead,.office .jobTableHead,.office .priceHead{font-size:12px;letter-spacing:.035em;font-weight:600}
+ .office .status{font-size:12px}
+ .office .panel>.heading button:not(.primary),.office .clientHistory button{font-size:13px}
+ .office .calendarDate,.office .monthTitle{font-size:15px;font-weight:600}
+ .office .weekday,.office .miniCalendar .weekday{font-size:12px}
+ .office .day,.office .miniCalendar .day{font-size:14px;font-weight:550}
+ .office .miniCalendar .legend,.office .legend{font-size:12px}
+ .office .agendaEvent strong{font-size:14px;font-weight:600}
+ .office .agendaEvent small,.office .calendarEmpty p{font-size:13px}
+ .office .miniCalendar .heading h2{font-size:15px}
+ .office .miniCalendar .calendarControls button,.office .miniCalendar .calendarAgenda>.heading button{font-size:12px}
+ .office .form label,.office .jobActionForm label,.office .voiceLabel{font-size:14px}
+ :global(.rpm-admin-shell) .office .dialog :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select){font-size:15px}
+ .office .dialogFooter button{font-size:14px}
+ .office .jobActionMetrics small{font-size:13px}
+ .office .jobActionGrid :is(button,a),.office .addGrid button{font-size:14px}
+}
+@media(max-width:700px){
+ .office .form label,.office .jobActionForm label{font-size:13px}
+ .office .metricTop{font-size:12px}
+ .office .jobLine strong,.office .task strong,.office .nameLink{font-size:14px}
+ .office .jobLine small,.office .task span{font-size:12px}
+ :global(.rpm-admin-shell) .office .dialog :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select){font-size:16px}
 }
