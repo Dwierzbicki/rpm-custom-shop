@@ -60,3 +60,13 @@ test('identifiers alone never become purchase highlights',()=>{
  const fields=[{key:'manufacturer',label:'Producent',value:'Bosch'},{key:'mpn',label:'Numer producenta',value:'ABC'},{key:'ean',label:'EAN',value:'123'}];
  assert.equal(m.exports.productPresentation(fields,[]).highlights.length,0);
 });
+
+test('product description precedes diagram and full specifications, with identification below',()=>{
+ const ui=fs.readFileSync(new URL('../app/components/storefront/FmicProductPreview.tsx',import.meta.url),'utf8');
+ const description=ui.indexOf('aria-labelledby="rpm-pdp-description-title"');
+ const diagram=ui.indexOf('<ProductDimensionDiagram fields=');
+ const specs=ui.indexOf('aria-labelledby="rpm-pdp-tech-title"');
+ const sections=ui.indexOf('visibleDescriptionSections.length>0&&');
+ const identifiers=ui.indexOf('aria-labelledby="rpm-pdp-identifiers-title"');
+ assert.ok(description>=0&&diagram>description&&specs>description&&sections>description&&identifiers>sections);
+});
