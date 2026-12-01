@@ -24,7 +24,7 @@ export function flatPrintFit(m:Surface,bed=256){
   return {angle,width,depth,height,minX,minY,minZ,span:Math.max(width,depth)};
  };
  const initial=bounds(0);let best=initial;
- for(let i=1;i<=360;i++){const q=bounds(i/4);if(q.span<best.span-1e-8)best=q;}
+ if(initial.span>bed+1e-8&&height<=bed+1e-8)for(let i=1;i<=360;i++){const q=bounds(i/4);if(q.span<best.span-1e-8)best=q;}
  const selected=initial.span<=bed+1e-8?initial:best;
  const fits=selected.span<=bed+1e-8&&height<=bed+1e-8;
  const t=selected.angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
