@@ -12,7 +12,7 @@ const engine=load('rpm-description-engine');
 const {researchRequest,parseResearchResponse,researchLimit,researchArchive,recoverSavedResearch,writerRequest,parseWriterResponse,writerLimit}=load('fmic-ai-research-drafts',{'./rpm-description-engine':engine,'./product-intelligence':load('product-intelligence')});
 test('research must run and is bounded',()=>{
  const r=researchRequest({sku:'TEST',name:'Kolanko silikonowe 45° 45mm Czerwony',target_category:['Łączniki silikonowe'],mapping_status:'exact',brand:null,mpn:null,ean:null});
- assert.equal(researchLimit,10);assert.equal(r.tool_choice,'required');assert.equal(r.tools[0].type,'web_search');assert.equal(r.max_tool_calls,4);assert.equal(r.store,false);assert.match(r.input,/45mm/);
+ assert.equal(researchLimit,10);assert.equal(r.tool_choice,'required');assert.equal(r.tools[0].type,'web_search');assert.equal(r.max_tool_calls,2);assert.equal(r.model,'gpt-5.4-mini');assert.equal(r.store,false);assert.match(r.input,/45mm/);
 });
 const description='Kolanko silikonowe umożliwia zmianę kierunku orurowania podczas projektowania przebiegu przewodów.';
 const specs={fields:[{key:'bend',value:'45°',sourceUrl:'https://manufacturer.example/catalog'}],oe:[],fitment:[],contents:[],notes:[]};
@@ -145,7 +145,7 @@ test('new research-only output retains specification without generating a public
 test('writer only produces introduction, never repeats web research or modifies the evidence',()=>{
  const data=parseResearchResponse(response()).intelligence;
  const req=writerRequest({name:'Kolanko silikonowe 45°',brand:'',target_category:['Łączniki silikonowe']},data);
- assert.equal(writerLimit,5);assert.equal(req.tools,undefined);assert.equal(req.store,false);assert.equal(req.max_output_tokens,700);
+ assert.equal(writerLimit,5);assert.equal(req.tools,undefined);assert.equal(req.model,'gpt-5.4-mini');assert.equal(req.store,false);assert.equal(req.max_output_tokens,700);
  assert.doesNotMatch(req.input,/manufacturer\.example/);
  const output=intro=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({sufficient:true,intro})}]}]});
  const result=parseWriterResponse(output(description),data);
@@ -182,4 +182,29 @@ test('manual publication requires documented resolution and writer checks confli
  assert.match(editor,/resolution\.length<20/);
  assert.match(editor,/research_resolution=EXCLUDED\.research_resolution/);
  assert.ok(route.indexOf('researchReviewIssues(checked,row.report)')<route.indexOf("INSERT INTO rpm_fmic_ai_writer_attempts(sku,state)"));
+});
+
+
+test('technical-first research does not require vehicle fitment or OE data',()=>{
+ const r=researchRequest({sku:'TEST',name:'Kolanko silikonowe 45° 45mm Czerwony',target_category:['Łączniki silikonowe'],mapping_status:'exact',brand:null,mpn:null,ean:null});
+ assert.match(r.instructions,/Brak danych dodatkowych nie jest błędem ani konfliktem/);
+ assert.match(r.instructions,/Nie wykonuj dodatkowych wyszukiwań tylko dla rozszerzenia listy aut/);
+ assert.match(r.instructions,/niezbędny warunek bezpiecznego doboru/);
+ const raw=response();
+ raw.output[1].content[0].text='RAPORT_ZRODEL\nZgodność produktu potwierdzona.\nSPECYFIKACJA_JSON\n'+JSON.stringify({fields:specs.fields});
+ const result=parseResearchResponse(raw);
+ assert.equal(result.phase,'specs');assert.equal(result.intelligence.fields[0].value,'45°');
+ assert.deepEqual(result.intelligence.fitment,[]);assert.deepEqual(result.intelligence.oe,[]);
+ assert.equal(result.diagnostic,'');
+ const req=writerRequest({name:'Kolanko silikonowe 45°',brand:'',target_category:['Łączniki silikonowe']},result.intelligence);
+ assert.match(req.instructions,/Brak listy samochodów, numerów OE lub zawartości zestawu nie jest powodem odrzucenia/);
+ assert.equal(Object.hasOwn(JSON.parse(req.input),'fitment'),false);
+});
+
+
+test('complex components keep full research while all copy uses the mini model',()=>{
+ const r=researchRequest({sku:'T',name:'Turbosprężarka Garrett GTX3076 A/R 0.82',target_category:['Turbosprężarki tuningowe'],mapping_status:'exact',brand:'Garrett',mpn:null,ean:null});
+ assert.equal(r.model,'gpt-5.4');assert.equal(r.max_tool_calls,3);
+ const unknown=researchRequest({sku:'X',name:'Nieznana część',target_category:['Łączniki silikonowe'],mapping_status:'exact',brand:null,mpn:null,ean:null});
+ assert.equal(unknown.model,'gpt-5.4');
 });

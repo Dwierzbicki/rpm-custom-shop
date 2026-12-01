@@ -7,6 +7,7 @@ const source=read('app/lib/fmic-ai-production-queue.ts');
 function load(){
  const mod={exports:{}};
  const require=id=>{
+  if(id==='./fmic-ai-research-drafts')return {writerModel:'gpt-5.4-mini'};
   if(id==='./db')return {getDbPool(){throw Error('DB must not be accessed for invalid input')}};
   return {};
  };
@@ -30,7 +31,7 @@ test('persistent queue reserves SKU before API call, and commits research before
  assert.ok(source.indexOf("state='running',started_at=NOW()")<source.indexOf("await fetch('https://api.openai.com/v1/responses'"));
  assert.ok(source.indexOf('archive=$12::jsonb')<source.indexOf('writerRequest(product,result.intelligence)'));
  assert.match(source,/run\.write_copy&&phase==='specs'&&!researchReviewIssues/);
- assert.match(source,/const startWriter=permitted&&unchanged&&!shouldStop\(\)/);
+ assert.match(source,/const startWriter=permitted&&unchanged&&!shouldStop\(\)&&writerBudget/);
  assert.doesNotMatch(source,/INSERT INTO rpm_fmic_product_descriptions/);
 });
 test('restart and API failures pause instead of repeating uncertain paid calls',()=>{
@@ -46,7 +47,7 @@ test('production spending requires explicit authorization and starts independent
  assert.match(route,/confirm!=='AUTHORIZE_PRODUCTION_RESEARCH'/);
  assert.match(route,/enqueueProduction\(count,category,writeCopy\)/);
  assert.match(ui,/window.confirm\('Uruchomić płatną partię/);
- assert.match(ui,/Limit dotyczy liczby prób, nie kwoty USD/);
+ assert.match(ui,/Nie jest twardym limitem rozliczeń API/);
  assert.match(boot,/startProductionResearchWorker\(\)/);
 });
 
@@ -76,4 +77,17 @@ test('external mode disables embedded worker, and standalone shutdown stops new 
  assert.match(worker,/await db\.end\(\)/);
  assert.doesNotMatch(worker,/startProductionResearchWorker\(/);
  assert.equal(JSON.parse(read('package.json')).scripts['ai:worker'],'node scripts/ai-research-worker.cjs');
+});
+
+
+test('daily estimated budget gates new reservations and writer calls',()=>{
+ const q=load();
+ assert.ok(Math.abs(q.estimatedResearchUsd('gpt-5.4-mini',1000000,1000000,2)-5.27)<1e-8);
+ assert.ok(Math.abs(q.estimatedResearchUsd('gpt-5.4',1000000,1000000,3)-17.53)<1e-8);
+ assert.ok(source.indexOf('if(daily+reserve>productionDailyBudget())')<source.indexOf('INSERT INTO rpm_fmic_ai_research_drafts(sku,product,phase'));
+ assert.match(source,/writerDaily\+0\.02<=productionDailyBudget\(\)/);
+ assert.match(source,/writer_estimated_usd=0\.02/);
+ assert.match(source,/research_model=\$3,estimated_usd=\$4/);
+ assert.match(source,/AT TIME ZONE 'UTC'/);
+ assert.match(read('app/admin/suppliers/AiProductionQueue.tsx'),/nie obejmuje ręcznych prób/);
 });
