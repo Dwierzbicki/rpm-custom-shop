@@ -47,3 +47,25 @@ test('unstructured sections and unknown headings remain in narrative',()=>{
  const blocks=formatProductDescription('Kompatybilność:\nZależy od wersji silnika.');
  assert.deepEqual(splitDescriptionSections(blocks),{narrative:blocks,sections:[]});
 });
+
+
+test('only identical labelled values are deduplicated across specifications',()=>{
+ const {splitDescriptionSections,withoutDisplayedSpecifications,sectionSpecificationFacts,sameDisplayFact}=mod.exports;
+ const sections=splitDescriptionSections(formatProductDescription('Dane techniczne:\n- EAN: 4260666647230\n- Numer producenta: 165_2002_0131\n- Rozmiar: 41 x 41 cm\n- Gramatura: 350 g/m²')).sections;
+ assert.ok(sameDisplayFact({label:'Numer katalogowy (MPN)',value:'165_2002_0131'},sectionSpecificationFacts(sections)[1]));
+ const result=withoutDisplayedSpecifications(sections,[{key:'ean',label:'Kod EAN',value:'4260666647230'},{label:'Gramatura',value:'400 g/m²'}]);
+ assert.deepEqual(result[0].items,['Numer producenta: 165_2002_0131','Rozmiar: 41 x 41 cm','Gramatura: 350 g/m²']);
+ assert.equal(sections[0].items.length,4);
+ assert.equal(sameDisplayFact({label:'EAN',value:'00123'},{label:'EAN',value:'123'}),false);
+});
+test('routine care notes use neutral styling and explicit cautions remain warnings',()=>{
+ const {isCautionNote}=mod.exports;
+ assert.equal(isCautionNote('Instrukcja pielęgnacji: prać przed pierwszym użyciem; maks. 40°C.'),false);
+ assert.equal(isCautionNote('UWAGA! Nie stosować na gorącej powierzchni.'),true);
+ assert.equal(isCautionNote('Produkt przeznaczony wyłącznie do wskazanego zastosowania.'),true);
+});
+test('short descriptions need no read-more control',()=>{
+ const {storefrontDescriptionPreview}=mod.exports;
+ const blocks=formatProductDescription('Ręcznik z mikrofibry do detailingu samochodowego.\n\nPrzed pierwszym użyciem należy go wyprać.');
+ assert.deepEqual(storefrontDescriptionPreview(blocks),{blocks,expandable:false});
+});
