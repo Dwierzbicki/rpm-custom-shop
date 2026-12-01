@@ -103,3 +103,5 @@
 .rpm-ai-editor-spec dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:7px;border-bottom:1px solid var(--bo-border);font-size:13px}
 .rpm-ai-editor-spec dd{margin:0;font-weight:600}
 @media(max-width:900px){.rpm-admin-shell .admin-page .rpm-ai-manual-split{grid-template-columns:minmax(0,1fr)}.rpm-ai-editor-evidence-scroll{max-height:50vh}}
+
+.rpm-ai-phase.is-specs{color:#9bc5f3;background:#568ac916}
