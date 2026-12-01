@@ -9,7 +9,7 @@ const load=(name,deps={})=>{
  return mod.exports;
 };
 const engine=load('rpm-description-engine');
-const {researchRequest,parseResearchResponse,researchLimit,researchArchive,recoverSavedResearch}=load('fmic-ai-research-drafts',{'./rpm-description-engine':engine,'./product-intelligence':load('product-intelligence')});
+const {researchRequest,parseResearchResponse,researchLimit,researchArchive,recoverSavedResearch,writerRequest,parseWriterResponse,writerLimit}=load('fmic-ai-research-drafts',{'./rpm-description-engine':engine,'./product-intelligence':load('product-intelligence')});
 test('research must run and is bounded',()=>{
  const r=researchRequest({sku:'TEST',name:'Kolanko silikonowe 45° 45mm Czerwony',target_category:['Łączniki silikonowe'],mapping_status:'exact',brand:null,mpn:null,ean:null});
  assert.equal(researchLimit,10);assert.equal(r.tool_choice,'required');assert.equal(r.tools[0].type,'web_search');assert.equal(r.max_tool_calls,4);assert.equal(r.store,false);assert.match(r.input,/45mm/);
@@ -24,8 +24,8 @@ test('cited search output becomes review only, with separate report',()=>{
 test('uncited, non-search, unparseable and unsafe outputs are rejected',()=>{
  assert.equal(parseResearchResponse(response(description,[])).phase,'rejected');
  assert.equal(parseResearchResponse({...response(),output:response().output.slice(1)}).phase,'rejected');
- assert.equal(parseResearchResponse(response(description+' https://example.com')).phase,'rejected');
- assert.equal(parseResearchResponse(response('BRAK_DANYCH')).phase,'rejected');
+ assert.equal(parseResearchResponse(response(description+' https://example.com')).phase,'specs');
+ assert.equal(parseResearchResponse(response('BRAK_DANYCH')).phase,'specs');
  assert.equal(parseResearchResponse(response(description,[{type:'url_citation',url:'javascript:alert(1)'}])).phase,'rejected');
 });
 
@@ -124,12 +124,33 @@ test('real inline citation link can be removed from customer intro, unknown link
  const result=parseResearchResponse(response(description+' ([Katalog]('+sourceUrl+'))'));
  assert.equal(result.phase,'review');
  assert.doesNotMatch(result.description,/https:\/\//);
- assert.equal(parseResearchResponse(response(description+' [Inne źródło](https://unknown.example/)')).phase,'rejected');
+ assert.equal(parseResearchResponse(response(description+' [Inne źródło](https://unknown.example/)')).phase,'specs');
 });
 test('research recovery action has no paid API path and diagnostics reach the main result view',()=>{
  const route=fs.readFileSync(new URL('../app/api/admin/suppliers/fmic/ai-research-drafts/route.ts',import.meta.url),'utf8');
- const block=route.slice(route.indexOf("if(action==='recover')"),route.indexOf("if(action==='save')"));
+ const block=route.slice(route.indexOf("if(action==='recover')"),route.indexOf("if(action==='write')"));
  assert.match(block,/recoverSavedResearch\(old\)/);
  assert.doesNotMatch(block,/fetch\(|RPM_CATALOG_AI_KEY/);
  assert.match(route,/live,(?:a\.)?diagnostic,\((?:a\.)?archive IS NOT NULL\) AS has_archive/);
+});
+
+
+test('new research-only output retains specification without generating a public description',()=>{
+ const raw=response();
+ raw.output[1].content[0].text='RAPORT_ZRODEL\nZgodność do kontroli.\nSPECYFIKACJA_JSON\n'+JSON.stringify(specs);
+ const r=parseResearchResponse(raw);
+ assert.equal(r.phase,'specs');assert.equal(r.description,'');assert.equal(r.intelligence.fields[0].value,'45°');
+ assert.equal(recoverSavedResearch({phase:'rejected',archive:researchArchive(raw)}).phase,'specs');
+});
+test('writer only produces introduction, never repeats web research or modifies the evidence',()=>{
+ const data=parseResearchResponse(response()).intelligence;
+ const req=writerRequest({name:'Kolanko silikonowe 45°',brand:'',target_category:['Łączniki silikonowe']},data);
+ assert.equal(writerLimit,5);assert.equal(req.tools,undefined);assert.equal(req.store,false);assert.equal(req.max_output_tokens,700);
+ assert.doesNotMatch(req.input,/manufacturer\.example/);
+ const output=intro=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({sufficient:true,intro})}]}]});
+ const result=parseWriterResponse(output(description),data);
+ assert.equal(result.ok,true);assert.match(result.description,/Kąt: 45°/);
+ assert.equal(parseWriterResponse(output(description+' 5 bar'),data).ok,false);
+ assert.equal(parseWriterResponse({status:'incomplete'},data).ok,false);
+ assert.equal(data.fields[0].value,'45°');
 });
