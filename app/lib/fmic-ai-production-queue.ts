@@ -1,5 +1,6 @@
 import {getDbPool} from './db';
-import {researchRequest,parseResearchResponse,researchArchive,type ResearchProduct} from './fmic-ai-research-drafts';
+import {researchRequest,parseResearchResponse,researchArchive,writerRequest,parseWriterResponse,type ResearchProduct} from './fmic-ai-research-drafts';
+import {researchReviewIssues} from './product-intelligence';
 import {consumeResearchStream} from './fmic-ai-live';
 export const productionBatchSizes=[10,20,50,100] as const;
 export const productionMissing="NOT EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.sku=c.sku) AND NOT EXISTS(SELECT 1 FROM rpm_fmic_enrichment e WHERE e.sku=c.sku AND NULLIF(trim(e.data->>'description'),'') IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM rpm_fmic_ai_research_drafts a WHERE a.sku=c.sku)";
@@ -7,25 +8,25 @@ const eligible="c.available AND c.mapping_status IN ('exact','normalized','manua
 const columns="c.sku,c.name,c.target_category,c.mapping_status,c.data->>'brand' AS brand,c.data->>'mpn' AS mpn,c.data->>'ean' AS ean";
 let setupPromise:Promise<unknown>|undefined;
 export async function setupProductionResearch(){
- if(!setupPromise)setupPromise=getDbPool().query("CREATE TABLE IF NOT EXISTS rpm_ai_production_runs(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,state text NOT NULL CHECK(state IN ('running','paused','done','cancelled')),created_at timestamptz NOT NULL DEFAULT NOW(),category text NOT NULL DEFAULT '',requested_count int NOT NULL CHECK(requested_count BETWEEN 1 AND 100),heartbeat timestamptz,last_error text); CREATE TABLE IF NOT EXISTS rpm_ai_production_items(run_id bigint NOT NULL REFERENCES rpm_ai_production_runs(id),sku text NOT NULL,state text NOT NULL DEFAULT 'queued' CHECK(state IN ('queued','running','specs','review','rejected','failed','skipped','cancelled')),started_at timestamptz,finished_at timestamptz,PRIMARY KEY(run_id,sku)); CREATE INDEX IF NOT EXISTS rpm_ai_production_items_state_idx ON rpm_ai_production_items(run_id,state,sku); CREATE UNIQUE INDEX IF NOT EXISTS rpm_ai_production_one_open ON rpm_ai_production_runs((1)) WHERE state IN ('running','paused');").catch(e=>{setupPromise=undefined;throw e});
+ if(!setupPromise)setupPromise=getDbPool().query("CREATE TABLE IF NOT EXISTS rpm_ai_production_runs(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,state text NOT NULL CHECK(state IN ('running','paused','done','cancelled')),created_at timestamptz NOT NULL DEFAULT NOW(),category text NOT NULL DEFAULT '',requested_count int NOT NULL CHECK(requested_count BETWEEN 1 AND 100),heartbeat timestamptz,last_error text); CREATE TABLE IF NOT EXISTS rpm_ai_production_items(run_id bigint NOT NULL REFERENCES rpm_ai_production_runs(id),sku text NOT NULL,state text NOT NULL DEFAULT 'queued' CHECK(state IN ('queued','running','specs','review','rejected','failed','skipped','cancelled')),started_at timestamptz,finished_at timestamptz,PRIMARY KEY(run_id,sku)); ALTER TABLE rpm_ai_production_runs ADD COLUMN IF NOT EXISTS write_copy boolean NOT NULL DEFAULT false; ALTER TABLE rpm_ai_production_items ADD COLUMN IF NOT EXISTS writer_started_at timestamptz; ALTER TABLE rpm_ai_production_items ADD COLUMN IF NOT EXISTS writer_state text; CREATE INDEX IF NOT EXISTS rpm_ai_production_items_sku_idx ON rpm_ai_production_items(sku) WHERE started_at IS NOT NULL; CREATE INDEX IF NOT EXISTS rpm_ai_production_items_state_idx ON rpm_ai_production_items(run_id,state,sku); CREATE UNIQUE INDEX IF NOT EXISTS rpm_ai_production_one_open ON rpm_ai_production_runs((1)) WHERE state IN ('running','paused');").catch(e=>{setupPromise=undefined;throw e});
  await setupPromise;
 }
 export async function productionStatus(){
  await setupProductionResearch();const db=getDbPool();
- const run=(await db.query("SELECT id::text,state,category,requested_count,created_at,heartbeat,last_error FROM rpm_ai_production_runs ORDER BY id DESC LIMIT 1")).rows[0]??null;
+ const run=(await db.query("SELECT id::text,state,category,requested_count,write_copy,created_at,heartbeat,last_error FROM rpm_ai_production_runs ORDER BY id DESC LIMIT 1")).rows[0]??null;
  const counts=run?(await db.query("SELECT state,count(*)::int AS n FROM rpm_ai_production_items WHERE run_id=$1 GROUP BY state",[run.id])).rows:[];
  return {run,counts:Object.fromEntries(counts.map(r=>[r.state,r.n])),configured:!!process.env.RPM_CATALOG_AI_KEY};
 }
-export async function enqueueProduction(count:number,category:string){
- if(!productionBatchSizes.some(n=>n===count)||typeof category!=='string'||category.length>120)throw Error('Nieprawidłowa partia produkcyjna');
+export async function enqueueProduction(count:number,category:string,writeCopy:boolean){
+ if(!productionBatchSizes.some(n=>n===count)||typeof category!=='string'||category.length>120||typeof writeCopy!=='boolean')throw Error('Nieprawidłowa partia produkcyjna');
  if(!process.env.RPM_CATALOG_AI_KEY)throw Error('Brak klucza API');
  await setupProductionResearch();const c=await getDbPool().connect();
  try{
   await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(27391,13)');
-  if((await c.query("SELECT 1 FROM rpm_ai_production_runs WHERE state IN ('running','paused')")).rowCount)throw Error('Najpierw zakończ lub anuluj poprzednią partię');
+  if((await c.query("SELECT 1 FROM rpm_ai_production_runs WHERE state IN ('running','paused') OR EXISTS(SELECT 1 FROM rpm_ai_production_items WHERE state='running')")).rowCount)throw Error('Najpierw zakończ lub anuluj poprzednią partię');
   const rows=(await c.query("SELECT c.sku FROM rpm_fmic_catalog c WHERE "+eligible+" AND ($1='' OR c.target_category[1]=$1) ORDER BY c.sku LIMIT $2",[category,count])).rows;
   if(!rows.length)throw Error('Brak kwalifikujących się produktów');
-  const id=(await c.query("INSERT INTO rpm_ai_production_runs(state,category,requested_count) VALUES('running',$1,$2) RETURNING id::text",[category,rows.length])).rows[0].id;
+  const id=(await c.query("INSERT INTO rpm_ai_production_runs(state,category,requested_count,write_copy) VALUES('running',$1,$2,$3) RETURNING id::text",[category,rows.length,writeCopy])).rows[0].id;
   await c.query("INSERT INTO rpm_ai_production_items(run_id,sku) SELECT $1,unnest($2::text[])",[id,rows.map(r=>r.sku)]);
   await c.query('COMMIT');return {id,count:rows.length};
  }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
@@ -53,15 +54,16 @@ export async function productionResearchTick(){
   locked=(await c.query('SELECT pg_try_advisory_lock(27391,19) AS locked')).rows[0]?.locked;
   if(!locked)return;
   await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(27391,13)');
-  const run=(await c.query("SELECT id::text FROM rpm_ai_production_runs WHERE state='running' ORDER BY id LIMIT 1 FOR UPDATE")).rows[0];
-  if(!run){await c.query('COMMIT');return}
-  await c.query("UPDATE rpm_ai_production_runs SET heartbeat=NOW() WHERE id=$1",[run.id]);
-  // A prior interrupted request may already have incurred charges. Never retry.
-  const interrupted=(await c.query("UPDATE rpm_ai_production_items SET state='failed',finished_at=NOW() WHERE run_id=$1 AND state='running' RETURNING sku",[run.id])).rows;
+  // A previous worker may have died after a billable request. The session lock
+  // ensures no live worker owns these rows. Never repeat an uncertain request.
+  const interrupted=(await c.query("UPDATE rpm_ai_production_items SET state='failed',writer_state=CASE WHEN writer_state='running' THEN 'failed' ELSE writer_state END,finished_at=NOW() WHERE state='running' RETURNING run_id::text,sku")).rows;
   if(interrupted.length){
    await c.query("UPDATE rpm_fmic_ai_research_drafts SET phase='failed',diagnostic='Niepotwierdzony wynik po restarcie workera — brak ponowienia',progress_at=NOW() WHERE sku=ANY($1::text[]) AND phase='requested'",[interrupted.map(r=>r.sku)]);
-   await c.query("UPDATE rpm_ai_production_runs SET state='paused',last_error='Przerwane wywołanie — sprawdź wynik przed wznowieniem' WHERE id=$1",[run.id]);await c.query('COMMIT');return;
+   await c.query("UPDATE rpm_ai_production_runs SET state=CASE WHEN state='running' THEN 'paused' ELSE state END,last_error='Przerwane wywołanie — sprawdź wynik przed wznowieniem' WHERE id=ANY($1::bigint[])",[interrupted.map(r=>r.run_id)]);await c.query('COMMIT');return;
   }
+  const run=(await c.query("SELECT id::text,write_copy FROM rpm_ai_production_runs WHERE state='running' ORDER BY id LIMIT 1 FOR UPDATE")).rows[0];
+  if(!run){await c.query('COMMIT');return}
+  await c.query("UPDATE rpm_ai_production_runs SET heartbeat=NOW() WHERE id=$1",[run.id]);
   if(!process.env.RPM_CATALOG_AI_KEY){await c.query("UPDATE rpm_ai_production_runs SET state='paused',last_error='Brak klucza API' WHERE id=$1",[run.id]);await c.query('COMMIT');return}
   const other=(await c.query("SELECT EXISTS(SELECT 1 FROM rpm_fmic_ai_research_drafts WHERE phase='requested' AND created_at>NOW()-interval '190 seconds') OR EXISTS(SELECT 1 FROM rpm_fmic_ai_writer_attempts WHERE state='requested' AND created_at>NOW()-interval '100 seconds') AS busy")).rows[0]?.busy;
   if(other){await c.query('COMMIT');return}
@@ -80,14 +82,42 @@ export async function productionResearchTick(){
    const archive=researchArchive(completed);const result=parseResearchResponse(completed);
    await c.query('BEGIN');
    await c.query("UPDATE rpm_fmic_ai_research_drafts SET phase=$2,description=$3,report=$4,sources=$5::jsonb,input_tokens=$6,output_tokens=$7,intelligence=$8::jsonb,intro=$9,technical=$10::jsonb,diagnostic=$11,archive=$12::jsonb,progress_at=NOW() WHERE sku=$1 AND phase='requested'",[job.sku,result.phase,result.description,result.report,JSON.stringify(result.sources),result.inputTokens,result.outputTokens,JSON.stringify(result.intelligence),result.intro,JSON.stringify(result.technical),result.diagnostic,JSON.stringify(archive)]);
-   await c.query("UPDATE rpm_ai_production_items SET state=$3,finished_at=NOW() WHERE run_id=$1 AND sku=$2 AND state='running'",[job.id,job.sku,result.phase]);
+   await c.query('COMMIT');
+   let phase=result.phase;
+   // Research is durable before copywriting starts. One optional no-web call,
+   // only for sourced, non-conflicting specifications and an active approved run.
+   if(run.write_copy&&phase==='specs'&&!researchReviewIssues(result.intelligence,result.report).length){
+    await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(27391,13)');
+    const permitted=(await c.query("SELECT state='running' AS running FROM rpm_ai_production_runs WHERE id=$1 FOR UPDATE",[job.id])).rows[0]?.running;
+    const unchanged=(await c.query("SELECT 1 FROM rpm_fmic_catalog c JOIN rpm_fmic_ai_research_drafts a ON a.sku=c.sku WHERE c.sku=$1 AND c.available AND a.phase='specs' AND c.name=a.product->>'name' AND to_jsonb(c.target_category)=a.product->'target_category' AND c.mapping_status=a.product->>'mapping_status' AND COALESCE(c.data->>'brand','')=COALESCE(a.product->>'brand','') AND COALESCE(c.data->>'mpn','')=COALESCE(a.product->>'mpn','') AND COALESCE(c.data->>'ean','')=COALESCE(a.product->>'ean','') AND NOT EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.sku=c.sku)",[job.sku])).rowCount;
+    if(permitted&&unchanged){
+     await c.query("UPDATE rpm_ai_production_items SET writer_state='running',writer_started_at=NOW() WHERE run_id=$1 AND sku=$2",[job.id,job.sku]);
+     await c.query("UPDATE rpm_fmic_ai_research_drafts SET live=jsonb_build_object('stage','writing-copy','message','Pisanie opisu bez ponownego researchu'),progress_at=NOW() WHERE sku=$1",[job.sku]);
+    }
+    await c.query('COMMIT');
+    if(permitted&&unchanged){
+     const copy=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.RPM_CATALOG_AI_KEY,'Content-Type':'application/json'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(60000),body:JSON.stringify(writerRequest(product,result.intelligence))});
+     if(!copy.ok)throw Error('HTTP '+copy.status);
+     const written=parseWriterResponse(await copy.json(),result.intelligence);
+     await c.query('BEGIN');
+     if(written.ok){
+      const updated=await c.query("UPDATE rpm_fmic_ai_research_drafts SET phase='review',description=$2,intro=$3,technical=$4::jsonb,progress_at=NOW() WHERE sku=$1 AND phase='specs' AND intelligence=$5::jsonb AND NOT EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.sku=$1) RETURNING sku",[job.sku,written.description,written.intro,JSON.stringify(written.technical),JSON.stringify(result.intelligence)]);
+      if(updated.rowCount)phase='review';
+     }
+     await c.query("UPDATE rpm_fmic_ai_research_drafts SET input_tokens=input_tokens+$2,output_tokens=output_tokens+$3,progress_at=NOW() WHERE sku=$1",[job.sku,written.inputTokens,written.outputTokens]);
+     await c.query("UPDATE rpm_ai_production_items SET writer_state=$3 WHERE run_id=$1 AND sku=$2",[job.id,job.sku,phase==='review'?'review':'rejected']);
+     await c.query('COMMIT');
+    }
+   }
+   await c.query('BEGIN');
+   await c.query("UPDATE rpm_ai_production_items SET state=$3,finished_at=NOW() WHERE run_id=$1 AND sku=$2 AND state='running'",[job.id,job.sku,phase]);
    await c.query("UPDATE rpm_ai_production_runs SET state='done',heartbeat=NOW() WHERE id=$1 AND state='running' AND NOT EXISTS(SELECT 1 FROM rpm_ai_production_items WHERE run_id=$1 AND state IN ('queued','running'))",[job.id]);await c.query('COMMIT');
   }catch(e){
    await c.query('ROLLBACK').catch(()=>{});const message=e instanceof Error?e.message:'';
    const diagnostic=/^HTTP \d{3}$/.test(message)?'API '+message:'Niepotwierdzony wynik API lub błąd zapisu';
    await c.query('BEGIN');
    await c.query("UPDATE rpm_fmic_ai_research_drafts SET phase='failed',diagnostic=$2,progress_at=NOW() WHERE sku=$1 AND phase='requested'",[job.sku,diagnostic]);
-   await c.query("UPDATE rpm_ai_production_items SET state='failed',finished_at=NOW() WHERE run_id=$1 AND sku=$2 AND state='running'",[job.id,job.sku]);
+   await c.query("UPDATE rpm_ai_production_items SET state='failed',writer_state=CASE WHEN writer_state='running' THEN 'failed' ELSE writer_state END,finished_at=NOW() WHERE run_id=$1 AND sku=$2 AND state='running'",[job.id,job.sku]);
    await c.query("UPDATE rpm_ai_production_runs SET state=CASE WHEN state='running' THEN 'paused' ELSE state END,last_error=$2 WHERE id=$1",[job.id,diagnostic]);await c.query('COMMIT');
   }
  }catch(e){await c.query('ROLLBACK').catch(()=>{});console.error('[AI production queue] tick failed')}finally{if(locked)await c.query('SELECT pg_advisory_unlock(27391,19)').catch(()=>{});c.release()}
