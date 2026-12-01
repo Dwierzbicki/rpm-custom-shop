@@ -37,7 +37,7 @@ export function generateDescription(row:CatalogInput,id:ProfileId):Generated|nul
  }
  if(id==='intercooler')add('Wymiary podane w nazwie',one(/(?:^|\s)(\d{2,4}\s*[x×]\s*\d{2,4}\s*[x×]\s*\d{1,4}\s*mm)(?=\s|$)/gi));
  if(id==='rod')add('Profil',one(/\b([HIX][- ]?Beam)\b/gi));
- if(id==='rod')add('Długość podana w nazwie',one(/(?:^|\s)(\d{3}(?:[.,]\d+)?\s*mm)(?=\s|$)/gi));
+ if(id==='rod')add('Wymiar podany w nazwie',one(/(?:^|\s)(\d{3}(?:[.,]\d+)?\s*mm)(?=\s|$)/gi));
  if(id==='piston')add('Średnica podana w nazwie',one(/(?:średnica|bore)\s*[:=]?\s*(\d+(?:[.,]\d+)?\s*mm)(?=\s|$)/gi));
  if(id==='wastegate'||id==='filter')add('Wymiar podany w nazwie',one(/(?:^|\s)(\d+(?:[.,]\d+)?\s*mm)(?=\s|$)/gi));
  if(id==='injector')add('Wydajność podana w nazwie',one(/(?:^|\s)(\d{2,5}\s*(?:cc\/min|cm3\/min|ccm))(?=\s|$)/gi));
