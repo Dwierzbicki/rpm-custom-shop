@@ -44,6 +44,8 @@ const profiles:Profile[]=[
  {id:'drivetrain',match:/^(Sprzęgło|Zestawy sprzęgła|Koła zamachowe|Dystanse kół)$/i,highlights:['torque_nm','clutch_diameter','spline_count','spacer_thickness','pcd','center_bore'],groups:[
  group('dimensions','Parametry mechaniczne','torque_nm clutch_diameter spline_count spacer_thickness pcd center_bore'),
  group('fitment','Zastosowanie i wyposażenie','gearbox application engine_application kit_contents')]},
+ {id:'detailing',match:/^(Detailing|Pady polerskie|Pasty polerskie|Mikrofibry|Ręczniki i mikrofibry)$/i,highlights:['size','fabric_weight','fiber_material','volume','volume_ml','cut_rating','gloss_rating','pad_diameter'],groups:[]},
+ {id:'bushings',match:/^Elementy poliuretanowe$/i,highlights:['mount_position','hardness','material','package_quantity'],groups:[]},
  {id:'simple',match:/^(Łączniki silikonowe|Kolanka i rury aluminiowe|Przewody silikonowe|Kolanka i rury nierdzewne|Oleje i płyny|Oleje silnikowe|Detailing)$/i,highlights:['pipe_size','bend','pipe_length','material','viscosity','volume_ml','color','explicit_diameter'],groups:[]}
 ];
 function profileFor(category:string[]){
@@ -51,17 +53,49 @@ function profileFor(category:string[]){
  for(const part of [...category].reverse()){const found=profiles.find(p=>p.match.test(part));if(found)return found}
 }
 const usable=(fields:TechnicalField[])=>fields.filter(f=>f.value.trim()&&f.label.trim());
+type OrderedField={key?:string;label:string;value:string};
+const aliases:Record<string,string>={
+ 'rozmiar':'size','wymiary':'size','gramatura':'fabric_weight','materiał włókna':'fiber_material','materiał':'material','twardość':'hardness','liczba sztuk w opakowaniu':'package_quantity','liczba sztuk':'package_quantity','liczba sztuk na samochód':'vehicle_quantity','producent':'manufacturer','numer producenta':'mpn','numer katalogowy (mpn)':'mpn','mpn':'mpn','ean':'ean','kod ean':'ean','sku':'sku','kod produktu':'sku','numer produktu':'sku','model':'model','grubość dystansu':'spacer_thickness','rozstaw śrub':'pcd','otwór centrujący':'center_bore','gwint':'thread','typ mocowania':'mounting_type','kolor':'color','pozycja montażowa':'mount_position','średnica':'diameter','długość':'length','kąt':'bend','grubość ścianki':'wall_thickness','pojemność':'volume','lepkość':'viscosity','napięcie':'voltage','złącze':'connector','liczba pinów':'pin_count','liczba przewodów':'wire_count','długość przewodu':'cable_length','typ sygnału':'signal_type','typ czujnika':'sensor_type','pozycja czujnika':'sensor_position','a/r':'ar','flansza wlotowa turbiny':'turbine_inlet','wirnik kompresora':'compressor_wheel','wirnik turbiny':'turbine_wheel','łożyskowanie':'bearing','deklarowana moc':'power','długość korbowodu':'rod_length','profil korbowodu':'rod_type','średnica sworznia':'pin_diameter','średnica stopy':'big_end','śruby korbowodowe':'bolt_type','średnica tłoka':'piston_bore','wysokość kompresyjna':'compression_height','stopień sprężania':'compression','wymiary rdzenia':'core_dimensions','wymiary całkowite':'overall_dimensions','wymiary przyłączy':'pipe_size','wydajność wtryskiwacza':'flow','wydajność pompy':'pump_flow','ciśnienie referencyjne':'reference_pressure','impedancja':'impedance','rodzaj paliwa':'fuel','średnica pada':'pad_diameter','grubość pada':'pad_thickness','mocowanie pada':'pad_attachment','siła cięcia (skala producenta)':'cut_rating','poziom połysku (skala producenta)':'gloss_rating','etap polerowania':'polishing_stage','zalecany pad':'recommended_pad','metoda aplikacji':'application_method','schemat montażowy':'diagram'
+};
+const keyAliases:Record<string,string>={manufacturer_part_number:'mpn',pack_quantity:'package_quantity',big_end_bore:'big_end',rod_bolts:'bolt_type',explicit_diameter:'diameter',thread_size:'thread',volume_ml:'volume',flow_test_pressure:'reference_pressure',fuel_compatibility:'fuel'};
+const identityKeys=['manufacturer','model','mpn','sku','ean'];
+function fieldKey(f:OrderedField){
+ const label=f.label.trim().toLocaleLowerCase('pl-PL');
+ const key=aliases[label]??f.key??label;
+ return keyAliases[key]??key;
+}
+const defaultOrder='size diameter length pipe_size pipe_length bend wall_thickness spacer_thickness pcd center_bore core_dimensions overall_dimensions rod_length piston_bore compression_height pin_diameter big_end compression ar turbine_inlet turbine_outlet compressor_wheel turbine_wheel bearing power flow pump_flow reference_pressure voltage connector pin_count wire_count cable_length signal_type sensor_type sensor_position impedance fuel material fiber_material fabric_weight hardness viscosity volume color mount_position mounting_type thread bolt_type package_quantity vehicle_quantity diagram'.split(' ');
+const categoryOrder:Record<string,string[]>={
+ detailing:'size fabric_weight fiber_material material pad_diameter pad_thickness pad_attachment volume cut_rating gloss_rating polishing_stage recommended_pad application_method package_quantity color'.split(' '),
+ bushings:'mount_position hardness material size diameter length color package_quantity vehicle_quantity diagram'.split(' '),
+ drivetrain:'spacer_thickness pcd center_bore thread mounting_type material package_quantity torque_nm clutch_diameter spline_count'.split(' '),
+ electronics:'sensor_type sensor_position signal_type voltage connector pin_count wire_count cable_length impedance thread'.split(' '),
+ turbo:'ar turbine_inlet turbine_outlet bearing compressor_wheel turbine_wheel power compressor_inlet compressor_outlet oil_feed oil_drain'.split(' '),
+ rods:'rod_length pin_diameter big_end rod_type material bolt_type package_quantity'.split(' '),
+ pistons:'piston_bore compression_height pin_diameter compression material package_quantity'.split(' '),
+ fuel:'flow pump_flow reference_pressure fuel impedance voltage connector thread package_quantity'.split(' '),
+ simple:'diameter pipe_size bend length pipe_length wall_thickness material viscosity volume color package_quantity'.split(' ')
+};
+/** Stable presentation order. Unrecognized fields are retained before identifiers. */
+export function orderProductFields<T extends OrderedField>(fields:readonly T[],category:string[]=[]):T[]{
+ const profile=profileFor(category);
+ const priority=[...new Set([...(categoryOrder[profile?.id??'']??[]),...(profile?.highlights??[]).map(k=>keyAliases[k]??k),...defaultOrder])].filter(key=>!identityKeys.includes(key));
+ const rank=(field:T)=>{const key=fieldKey(field),id=identityKeys.indexOf(key),index=priority.indexOf(key);return id>=0?priority.length+1+id:index<0?priority.length:index};
+ return fields.map((field,index)=>({field,index})).sort((a,b)=>rank(a.field)-rank(b.field)||a.index-b.index).map(row=>row.field);
+}
+export function isProductIdentityField(field:OrderedField){return identityKeys.includes(fieldKey(field));}
+
 export function productPresentation(fields:TechnicalField[],category:string[]){
- const valid=usable(fields),profile=profileFor(category);
+ const valid=orderProductFields(usable(fields),category),profile=profileFor(category);
  const density=valid.length<=3?'compact':valid.length<=7?'standard':'detailed';
  const ordered=(profile?.highlights??['explicit_diameter','pipe_size','material','color']).flatMap(key=>valid.filter(f=>f.key===key));
  const limit=density==='compact'?3:4;
- const highlights=[...ordered,...valid.filter(f=>!ordered.includes(f)&&!['kit_contents','manufacturer_part_number','machining_required'].includes(f.key))].filter(f=>f.value.length<=85).slice(0,limit);
+ const highlights=[...ordered,...valid.filter(f=>!ordered.includes(f)&&!isProductIdentityField(f)&&!['kit_contents','manufacturer_part_number','machining_required'].includes(f.key))].filter(f=>!isProductIdentityField(f)&&f.value.length<=85).slice(0,limit);
  return {profile:profile?.id??'general',density,highlights};
 }
 /** Presentation only: keep every supplied nonempty field, without invented groups. */
 export function groupProductSpecifications(fields:TechnicalField[],category:string[]):Group[]{
- const valid=usable(fields);
+ const valid=orderProductFields(usable(fields),category);
  if(!valid.length)return [];
  const profile=profileFor(category);
  if(valid.length<=3||!profile?.groups.length)return [{key:'general',title:'Parametry produktu',fields:valid}];
