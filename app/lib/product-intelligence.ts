@@ -62,7 +62,8 @@ export function recoverIntelligence(raw:unknown,sourceUrls:readonly string[]){
  const groups=Object.keys(data) as (keyof ProductIntelligence)[];
  for(const group of groups){
   const list=(raw as Record<string,unknown>)[group];
-  if(!Array.isArray(list)){issues.push('Brak tablicy: '+group);continue}
+  if(list===undefined&&group!=='fields')continue; // optional groups may be absent
+  if(!Array.isArray(list)){issues.push('Brak lub nieprawidłowa tablica: '+group);continue}
   const candidates=new Map<string,EvidenceField>(),conflicts=new Set<string>();
   for(const entry of list.slice(0,60)){
    const single={...emptyIntelligence(),[group]:[entry]};

@@ -183,3 +183,20 @@ test('manual publication requires documented resolution and writer checks confli
  assert.match(editor,/research_resolution=EXCLUDED\.research_resolution/);
  assert.ok(route.indexOf('researchReviewIssues(checked,row.report)')<route.indexOf("INSERT INTO rpm_fmic_ai_writer_attempts(sku,state)"));
 });
+
+
+test('technical-first research does not require vehicle fitment or OE data',()=>{
+ const r=researchRequest({sku:'TEST',name:'Kolanko silikonowe 45° 45mm Czerwony',target_category:['Łączniki silikonowe'],mapping_status:'exact',brand:null,mpn:null,ean:null});
+ assert.match(r.instructions,/Brak danych dodatkowych nie jest błędem ani konfliktem/);
+ assert.match(r.instructions,/Nie wykonuj dodatkowych wyszukiwań tylko dla rozszerzenia listy aut/);
+ assert.match(r.instructions,/niezbędny warunek bezpiecznego doboru/);
+ const raw=response();
+ raw.output[1].content[0].text='RAPORT_ZRODEL\nZgodność produktu potwierdzona.\nSPECYFIKACJA_JSON\n'+JSON.stringify({fields:specs.fields});
+ const result=parseResearchResponse(raw);
+ assert.equal(result.phase,'specs');assert.equal(result.intelligence.fields[0].value,'45°');
+ assert.deepEqual(result.intelligence.fitment,[]);assert.deepEqual(result.intelligence.oe,[]);
+ assert.equal(result.diagnostic,'');
+ const req=writerRequest({name:'Kolanko silikonowe 45°',brand:'',target_category:['Łączniki silikonowe']},result.intelligence);
+ assert.match(req.instructions,/Brak listy samochodów, numerów OE lub zawartości zestawu nie jest powodem odrzucenia/);
+ assert.equal(Object.hasOwn(JSON.parse(req.input),'fitment'),false);
+});
