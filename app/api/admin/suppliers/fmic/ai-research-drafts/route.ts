@@ -17,14 +17,15 @@ async function setup(){if(!setupPromise)setupPromise=(async()=>{await setupEnric
  sku text PRIMARY KEY,product jsonb NOT NULL,phase text NOT NULL,description text NOT NULL DEFAULT '',report text NOT NULL DEFAULT '',sources jsonb NOT NULL DEFAULT '[]',input_tokens integer NOT NULL DEFAULT 0,output_tokens integer NOT NULL DEFAULT 0,created_at timestamptz NOT NULL DEFAULT NOW()
  ); ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intelligence jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intro text; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS technical jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS live jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS progress_at timestamptz; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS diagnostic text NOT NULL DEFAULT ''; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS archive jsonb; CREATE TABLE IF NOT EXISTS rpm_fmic_ai_research_control(id integer PRIMARY KEY CHECK(id=1),attempt_limit integer NOT NULL CHECK(attempt_limit IN (10,15))); INSERT INTO rpm_fmic_ai_research_control(id,attempt_limit) VALUES(1,10) ON CONFLICT DO NOTHING; CREATE TABLE IF NOT EXISTS rpm_fmic_ai_writer_attempts(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,sku text NOT NULL,state text NOT NULL,created_at timestamptz NOT NULL DEFAULT NOW(),input_tokens integer,output_tokens integer);`)})().catch(e=>{setupPromise=undefined;throw e});await setupPromise}
 export async function GET(request:Request){
- try{await setup();const db=getDbPool(),q=(new URL(request.url).searchParams.get('q')??'').trim().slice(0,120);
+ try{await setup();await setupProductionResearch();const db=getDbPool(),q=(new URL(request.url).searchParams.get('q')??'').trim().slice(0,120);
  if(new URL(request.url).searchParams.get('live')==='1'){const live=(await db.query('SELECT sku,product->>\'name\' AS name,phase,created_at,progress_at,live,diagnostic FROM rpm_fmic_ai_research_drafts ORDER BY created_at DESC')).rows;const writer=(await db.query("SELECT count(*)::int AS used,count(*) FILTER(WHERE state='requested' AND created_at>NOW()-interval '100 seconds')::int AS active FROM rpm_fmic_ai_writer_attempts")).rows[0];return reply({live,writerUsed:writer.used,writerActive:writer.active>0})}
  if(new URL(request.url).searchParams.get('production')==='1')return reply(await productionStatus());
  const drafts=(await db.query('SELECT a.sku,a.product,a.phase,a.description,a.report,a.sources,a.input_tokens,a.output_tokens,a.intelligence,a.intro,a.created_at,a.progress_at,a.live,a.diagnostic,(a.archive IS NOT NULL) AS has_archive,(d.sku IS NOT NULL) AS has_saved_description,COALESCE(d.published,false) AS published FROM rpm_fmic_ai_research_drafts a LEFT JOIN rpm_fmic_product_descriptions d ON d.sku=a.sku ORDER BY a.created_at DESC')).rows;
  const candidates=(await db.query<ResearchProduct>(`WITH pool AS (SELECT ${cols},row_number() OVER(PARTITION BY c.target_category[1] ORDER BY c.sku) AS n FROM rpm_fmic_catalog c WHERE c.available AND c.mapping_status IN ('exact','normalized','manual') AND cardinality(c.target_category)>=2 AND length(c.name) BETWEEN 5 AND 500 AND ($1='' OR strpos(lower(c.name),lower($1))>0 OR strpos(lower(c.sku),lower($1))>0) AND ${missing} AND NOT EXISTS(SELECT 1 FROM rpm_fmic_ai_research_drafts a WHERE a.sku=c.sku)) SELECT sku,name,target_category,mapping_status,brand,mpn,ean FROM pool ORDER BY n,target_category[1],sku LIMIT 20`,[q])).rows;
  const limit=Number((await db.query('SELECT attempt_limit FROM rpm_fmic_ai_research_control WHERE id=1')).rows[0]?.attempt_limit??researchLimit);
  const writerStats=(await db.query("SELECT count(*)::int AS used,count(*) FILTER(WHERE state='requested' AND created_at>NOW()-interval '100 seconds')::int AS active FROM rpm_fmic_ai_writer_attempts")).rows[0];
- return reply({writerLimit,writerUsed:writerStats.used,writerActive:writerStats.active>0,configured:!!process.env.RPM_CATALOG_AI_KEY,limit,model:researchModel,candidates,drafts:drafts.map(d=>({...d,review_issues:researchReviewIssues(d.intelligence,d.report)}))});
+ const pilotUsed=Number((await db.query('SELECT count(*) FROM rpm_fmic_ai_research_drafts a WHERE NOT EXISTS(SELECT 1 FROM rpm_ai_production_items i WHERE i.sku=a.sku AND i.started_at IS NOT NULL)')).rows[0].count);
+ return reply({pilotUsed,writerLimit,writerUsed:writerStats.used,writerActive:writerStats.active>0,configured:!!process.env.RPM_CATALOG_AI_KEY,limit,model:researchModel,candidates,drafts:drafts.map(d=>({...d,review_issues:researchReviewIssues(d.intelligence,d.report)}))});
  }catch{return reply({error:'Błąd odczytu AI Research'},500)}
 }
 export async function POST(request:Request){
@@ -33,8 +34,8 @@ export async function POST(request:Request){
  await setup();await setupProductionResearch();const db=getDbPool();
  if(action==='production-enqueue'){
   if(confirm!=='AUTHORIZE_PRODUCTION_RESEARCH')return reply({error:'Wymagana zgoda na płatną partię'},400);
-  const {count,category}=body;
-  try{return reply(await enqueueProduction(count,category))}catch(e){return reply({error:e instanceof Error?e.message:'Błąd kolejki'},409)}
+  const {count,category,writeCopy}=body;
+  try{return reply(await enqueueProduction(count,category,writeCopy))}catch(e){return reply({error:e instanceof Error?e.message:'Błąd kolejki'},409)}
  }
  if(action==='production-control'){
   if(confirm!=='CONTROL_PRODUCTION_RESEARCH')return reply({error:'Wymagane potwierdzenie'},400);
@@ -63,7 +64,7 @@ export async function POST(request:Request){
   const client=await db.connect();let attempt:string,product:ResearchProduct,data:NonNullable<ReturnType<typeof parseIntelligence>>;
   try{
    await client.query('BEGIN');await client.query('SELECT pg_advisory_xact_lock(27391,13)');
-   const active=(await client.query("SELECT EXISTS(SELECT 1 FROM rpm_fmic_ai_research_drafts WHERE phase='requested' AND created_at>NOW()-interval '190 seconds') OR EXISTS(SELECT 1 FROM rpm_fmic_ai_writer_attempts WHERE state='requested' AND created_at>NOW()-interval '100 seconds') AS busy")).rows[0]?.busy;
+   const active=(await client.query("SELECT EXISTS(SELECT 1 FROM rpm_fmic_ai_research_drafts WHERE phase='requested' AND created_at>NOW()-interval '190 seconds') OR EXISTS(SELECT 1 FROM rpm_fmic_ai_writer_attempts WHERE state='requested' AND created_at>NOW()-interval '100 seconds') OR EXISTS(SELECT 1 FROM rpm_ai_production_items WHERE state='running') OR EXISTS(SELECT 1 FROM rpm_ai_production_runs WHERE state='running') AS busy")).rows[0]?.busy;
    if(active){await client.query('ROLLBACK');return reply({error:'Inne zadanie AI jest aktywne'},409)}
    const used=Number((await client.query('SELECT count(*) FROM rpm_fmic_ai_writer_attempts')).rows[0].count);
    if(used>=writerLimit){await client.query('ROLLBACK');return reply({error:'Wyczerpano osobny limit pisania opisów'},409)}
@@ -108,8 +109,9 @@ export async function POST(request:Request){
  try{await client.query('BEGIN');await client.query('SELECT pg_advisory_xact_lock(27391,13)');
  const active=await client.query("SELECT 1 FROM rpm_fmic_ai_research_drafts WHERE phase='requested' AND created_at>NOW()-interval '190 seconds' LIMIT 1");
  const writing=await client.query("SELECT 1 FROM rpm_fmic_ai_writer_attempts WHERE state='requested' AND created_at>NOW()-interval '100 seconds' LIMIT 1");
- if(active.rowCount||writing.rowCount){await client.query('ROLLBACK');return reply({error:'Inny research jest w trakcie. Nie uruchamiamy równoległych płatnych zapytań.'},409)}
- const count=Number((await client.query('SELECT count(*) FROM rpm_fmic_ai_research_drafts')).rows[0].count);
+ const production=(await client.query("SELECT EXISTS(SELECT 1 FROM rpm_ai_production_items WHERE state='running') OR EXISTS(SELECT 1 FROM rpm_ai_production_runs WHERE state='running') AS busy")).rows[0]?.busy;
+ if(active.rowCount||writing.rowCount||production){await client.query('ROLLBACK');return reply({error:'Inny research jest w trakcie. Nie uruchamiamy równoległych płatnych zapytań.'},409)}
+ const count=Number((await client.query('SELECT count(*) FROM rpm_fmic_ai_research_drafts a WHERE NOT EXISTS(SELECT 1 FROM rpm_ai_production_items i WHERE i.sku=a.sku AND i.started_at IS NOT NULL)')).rows[0].count);
  const limit=Number((await client.query('SELECT attempt_limit FROM rpm_fmic_ai_research_control WHERE id=1')).rows[0]?.attempt_limit??researchLimit);
  if(count>=limit){await client.query('ROLLBACK');return reply({error:'Wyczerpano limit pilotażu'},409)}
  const row=(await client.query<ResearchProduct>(`SELECT ${cols} FROM rpm_fmic_catalog c WHERE c.sku=$1 AND c.available AND c.mapping_status IN ('exact','normalized','manual') AND cardinality(c.target_category)>=2 AND length(c.name) BETWEEN 5 AND 500 AND ${missing}`,[sku])).rows[0];
