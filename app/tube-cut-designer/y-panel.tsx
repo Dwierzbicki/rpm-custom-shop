@@ -8,9 +8,10 @@ import type {GuideCamera} from "./guide-scene";
 import styles from "./tube.module.css";
 import BoundedField from "./bounded-field";
 import {yRange} from "./limits";
+import YReducerPanel from "./y-reducer-panel";
 const Scene=dynamic(()=>import("./guide-scene"),{ssr:false,loading:()=> <div className={styles.guideLoading}>3D…</div>});
 const download=(m:Surface,format:"stl"|"3mf",name:string)=>{const url=URL.createObjectURL(new Blob([format==="stl"?guideStl(m):guide3mf(m)],{type:"model/"+format}));const a=document.createElement("a");a.href=url;a.download=name+"."+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-export default function YPanel({lang}:{lang:"pl"|"en"}){
+function StandardYPanel({lang}:{lang:"pl"|"en"}){
  const tr=(pl:string,en:string)=>lang==="en"?en:pl;
  const [p,setP]=useState<YParams>({...Y_DEFAULT}),[view,setView]=useState("assembly"),[camera,setCamera]=useState<GuideCamera>("iso"),[revision,setRevision]=useState(0);
  const parts=useMemo(()=>{try{return yParts(p);}catch{return null;}},[p]);
@@ -36,4 +37,9 @@ export default function YPanel({lang}:{lang:"pl"|"en"}){
  {parts&&<><div className={styles.metrics}>{[[tr("Kąt między odnogami","Included branch angle"),parts.included,"°"],[tr("Wzornik odnogi – wysokość","Branch jig height"),parts.branch.height,"mm"],[tr("Wzornik wylotu – wysokość","Outlet jig height"),parts.outlet.height,"mm"]].map(([label,v,u])=><div key={String(label)}><small>{label}</small><strong>{Number(v).toFixed(2)} {u}</strong></div>)}</div>
  {([["branch",parts.branch],["outlet",parts.outlet]] as const).map(([name,m])=><div key={name}><h3>{name==="branch"?tr("Odnoga × 2","Branch × 2"):tr("Wylot × 1","Outlet × 1")}</h3><p className={styles.hint}>{m.triangles.length.toLocaleString()} {tr("trójkątów","triangles")} · {(m.volume/1000).toFixed(2)} cm³</p>{[m.width,m.depth,m.height].some(x=>x>256)&&<p className={styles.warning}>{tr("Model przekracza gabaryt P1S.","Model exceeds P1S envelope.")}</p>}<button className={styles.primary} onClick={()=>download(m,"3mf",stem+"_"+name)}><Download size={16}/>3MF</button><button className={styles.secondary} onClick={()=>download(m,"stl",stem+"_"+name)}>STL</button></div>)}</>}
  <p className={styles.hint}>{tr("Wzorniki służą wyłącznie do trasowania na zimno. Zdejmij przed cięciem i spawaniem. Sprawdź pasowanie na próbce. Kolanka oraz różne średnice nie są jeszcze obsługiwane.","Cold marking only. Remove before cutting and welding. Verify fit on scrap. Bent tubes and mixed diameters are not yet supported.")}</p></aside></div>;
+}
+
+export default function YPanel({lang}:{lang:"pl"|"en"}){
+ const [mode,setMode]=useState<"standard"|"reducer">("standard");
+ return <><div className={styles.segment}><button aria-pressed={mode==="standard"} onClick={()=>setMode("standard")}>{lang==="pl"?"Standard / równe średnice":"Standard / equal diameters"}</button><button aria-pressed={mode==="reducer"} onClick={()=>setMode("reducer")}>{lang==="pl"?"Merge Collector / różne średnice":"Merge collector / mixed diameters"}</button></div><div hidden={mode!=="standard"}><StandardYPanel lang={lang}/></div>{mode==="reducer"&&<YReducerPanel lang={lang}/>}</>;
 }
