@@ -50,6 +50,8 @@ export async function controlProduction(action:string,id:string){
 export async function productionResearchTick(){
  const db=getDbPool();const ready=(await db.query("SELECT to_regclass('rpm_ai_production_runs') IS NOT NULL AS ready")).rows[0]?.ready;
  if(!ready)return;
+ const work=(await db.query("SELECT EXISTS(SELECT 1 FROM rpm_ai_production_runs WHERE state='running') OR EXISTS(SELECT 1 FROM rpm_ai_production_items WHERE state='running') AS active")).rows[0]?.active;
+ if(!work)return;
  const c=await db.connect();let locked=false;let job:{id:string;sku:string;product:ResearchProduct}|null=null;
  try{
   locked=(await c.query('SELECT pg_try_advisory_lock(27391,19) AS locked')).rows[0]?.locked;
@@ -81,7 +83,7 @@ export async function productionResearchTick(){
    if(!response.ok||!response.body)throw Error('HTTP '+response.status);
    const completed=await consumeResearchStream(response.body,async progress=>{await c.query("UPDATE rpm_fmic_ai_research_drafts SET live=$2::jsonb,progress_at=NOW() WHERE sku=$1 AND phase='requested'",[job!.sku,JSON.stringify(progress)]);await c.query("UPDATE rpm_ai_production_runs SET heartbeat=NOW() WHERE id=$1",[job!.id])});
    const archive=researchArchive(completed);const result=parseResearchResponse(completed);
-   const incomplete=completed.status!=='completed';
+   const incomplete=(completed as {status?:string}).status!=='completed';
    await c.query('BEGIN');
    await c.query("UPDATE rpm_fmic_ai_research_drafts SET phase=$2,description=$3,report=$4,sources=$5::jsonb,input_tokens=$6,output_tokens=$7,intelligence=$8::jsonb,intro=$9,technical=$10::jsonb,diagnostic=$11,archive=$12::jsonb,progress_at=NOW() WHERE sku=$1 AND phase='requested'",[job.sku,result.phase,result.description,result.report,JSON.stringify(result.sources),result.inputTokens,result.outputTokens,JSON.stringify(result.intelligence),result.intro,JSON.stringify(result.technical),result.diagnostic,JSON.stringify(archive)]);
    await c.query('COMMIT');
