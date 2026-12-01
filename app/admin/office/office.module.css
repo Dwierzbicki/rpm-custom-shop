@@ -181,3 +181,76 @@
 }
 @media(max-width:360px){.office .metric{padding:10px}.metricTop{font-size:11px}.office .metric strong{font-size:19px}.office .jobActionGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.office .stackedForm>.dialogFooter .primary{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){.office button{transition:none}}
+
+/* Desktop polish: use the space available inside the admin shell, not the
+   full browser width (the shop sidebar can occupy a substantial part of it). */
+@media(min-width:1051px){
+ .office{padding:clamp(22px,2.1vw,36px);max-width:1700px}
+ .office .header{gap:20px;margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid var(--office-border)}
+ .office .header>div:first-child{min-width:0;flex:1 1 270px}
+ .office .header h1{font-size:clamp(32px,3vw,42px)}
+ .office .headerActions{justify-content:flex-end;gap:10px}
+ .office .headerActions button{min-height:44px;padding:10px 15px}
+ .office .tabs{gap:6px;border:1px solid var(--office-border);background:var(--office-panel);border-radius:14px;padding:5px;margin-bottom:24px}
+ .office .tabs button{border:1px solid transparent;border-radius:9px;min-height:42px;padding:10px 13px}
+ .office .tabs button.selected{border-color:color-mix(in srgb,var(--rpm-color-accent) 32%,var(--office-border));background:color-mix(in srgb,var(--rpm-color-accent) 10%,var(--office-field))}
+ .office .tabs small{font-variant-numeric:tabular-nums}
+ .office .dashboardTitle{padding:5px 0 16px}
+ .office .dashboardTitle h2{font-size:22px}
+ .office .metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,184px),1fr));gap:14px;margin-bottom:20px}
+ .office .metric{min-height:138px;padding:18px;gap:14px}
+ .office .metric strong{font-size:clamp(22px,2.15vw,32px)}
+ .office .metricTop{font-size:13px}
+ .office .metric>small{font-size:12px}
+ .office .dashboardWithCalendar{grid-template-columns:minmax(0,1.65fr) minmax(270px,1fr);gap:18px;align-items:start}
+ .office .dashboardStack,.office .dashboardGrid{gap:18px}
+ .office .panel,.office .record{padding:20px}
+ .office .panel>.heading{margin-bottom:20px;gap:14px}
+ .office .panel>.heading h2{font-size:18px;letter-spacing:-.02em}
+ .office .panel>.heading p{font-size:13px}
+ .office .panel>.heading button{min-height:40px}
+ .office .task,.office .jobLine{min-height:56px;padding:12px 8px;gap:10px}
+ .office .task strong,.office .jobLine strong{font-size:14px}
+ .office .task span,.office .jobLine small{font-size:12px}
+ .office .filters{gap:10px;margin-bottom:18px}
+ .office .filters>select,.office .filters>button,.office .searchControl{min-height:44px;height:44px;border-radius:10px}
+ .office .clientTableHead,.office .jobTableHead,.office .priceHead{padding:14px 16px;background:var(--office-elevated);font-size:11px;letter-spacing:.065em}
+ .office .clientRow,.office .jobRow{min-height:84px;padding:15px 16px;gap:14px}
+ .office .clientTableHead,.office .clientRow{grid-template-columns:minmax(0,1.25fr) minmax(0,1.1fr) minmax(0,.85fr) minmax(0,.8fr) 120px}
+ .office .jobTableHead,.office .jobRow{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) minmax(0,.85fr) minmax(0,1fr) 48px}
+ .office .clientRow:nth-child(odd),.office .jobRow:nth-child(odd),.office .activityRow:nth-child(even),.office .priceRow:nth-child(odd){background:color-mix(in srgb,var(--office-field) 28%,transparent)}
+ .office .clientRow:hover,.office .jobRow:hover,.office .activityRow:hover,.office .priceRow:hover{background:color-mix(in srgb,var(--rpm-color-accent) 5%,var(--office-field))}
+ .office .clientIdentity{gap:12px}.office .avatar{flex-basis:42px;height:42px;font-size:13px}
+ .office .nameLink{font-size:15px;line-height:1.4}.office .clientActions{gap:5px}.office .clientActions button{min-width:34px;width:34px;height:36px}
+ .office .clientHistory{gap:5px;flex-direction:row;flex-wrap:wrap}
+ .office .jobCell{font-variant-numeric:tabular-nums}
+ .office .activityRow,.office .priceRow{min-height:70px;padding:16px}
+ .office .calendar:not(.miniCalendar){grid-template-columns:minmax(0,1fr) minmax(210px,290px);gap:20px}
+ .office .calendarGrid{gap:5px}.office .day{min-height:92px;border-radius:10px}
+ .office .calendarAgenda{padding-left:20px}
+ .office .miniCalendar .calendarAgenda{padding:16px 0 0}
+ .office .miniCalendar .day{min-height:38px;height:42px}
+ .office .boardColumns{grid-auto-columns:minmax(255px,300px);gap:12px}
+ .office .boardColumn{border-radius:12px;padding:11px}
+ .office .boardCard{padding:14px}
+ .office .dialog{border-radius:16px}
+ .office .formDialog{width:min(850px,100%);max-height:calc(100dvh - 48px)}
+ .office .formDialog>.heading{padding:20px 24px}
+ .office .formDialog>.heading h2{font-size:20px;letter-spacing:-.02em}
+ .office .formBody{padding:22px 24px;scroll-padding-block:20px}
+ .office .stackedForm>.dialogFooter{padding:16px 24px}
+ .office .form{gap:18px}
+ .office .quickSection{padding:18px}
+ .office .jobActionDialog{width:min(680px,100%)}
+ .office .jobActionGrid{gap:10px}.office .jobActionGrid :is(button,a){min-height:90px;font-size:13px}
+ .office .jobActionMetrics>div{padding:15px 12px}.office .jobActionMetrics strong{font-size:19px}
+ .office .jobActionMetrics small{font-size:12px}
+}
+@media(min-width:1051px) and (max-width:1250px){
+ .office .dashboardWithCalendar{grid-template-columns:minmax(0,1fr)}
+ .office .clientTableHead,.office .jobTableHead{display:none}
+ .office .clientRow,.office .jobRow{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .office .clientIdentity,.office .jobRow>div:first-child{grid-column:1/-1}
+ .office .calendar:not(.miniCalendar){grid-template-columns:minmax(0,1fr)}
+ .office .calendarAgenda{border-left:0;border-top:1px solid var(--office-border);padding:16px 0 0}
+}
