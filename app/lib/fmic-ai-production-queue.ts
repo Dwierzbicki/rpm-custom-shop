@@ -47,7 +47,8 @@ export async function controlProduction(action:string,id:string){
 }
 // The persistent run is the authorization to spend, not an open browser tab.
 // Advisory lock prevents two server instances processing the same queue.
-export async function productionResearchTick(){
+export async function productionResearchTick(shouldStop:()=>boolean=()=>false){
+ if(shouldStop())return;
  const db=getDbPool();const ready=(await db.query("SELECT to_regclass('rpm_ai_production_runs') IS NOT NULL AS ready")).rows[0]?.ready;
  if(!ready)return;
  const work=(await db.query("SELECT EXISTS(SELECT 1 FROM rpm_ai_production_runs WHERE state='running') OR EXISTS(SELECT 1 FROM rpm_ai_production_items WHERE state='running') AS active")).rows[0]?.active;
@@ -70,6 +71,7 @@ export async function productionResearchTick(){
   if(!process.env.RPM_CATALOG_AI_KEY){await c.query("UPDATE rpm_ai_production_runs SET state='paused',last_error='Brak klucza API' WHERE id=$1",[run.id]);await c.query('COMMIT');return}
   const other=(await c.query("SELECT EXISTS(SELECT 1 FROM rpm_fmic_ai_research_drafts WHERE phase='requested' AND created_at>NOW()-interval '190 seconds') OR EXISTS(SELECT 1 FROM rpm_fmic_ai_writer_attempts WHERE state='requested' AND created_at>NOW()-interval '100 seconds') AS busy")).rows[0]?.busy;
   if(other){await c.query('COMMIT');return}
+  if(shouldStop()){await c.query('COMMIT');return}
   const next=(await c.query("SELECT sku FROM rpm_ai_production_items WHERE run_id=$1 AND state='queued' ORDER BY sku LIMIT 1 FOR UPDATE",[run.id])).rows[0];
   if(!next){await c.query("UPDATE rpm_ai_production_runs SET state='done' WHERE id=$1",[run.id]);await c.query('COMMIT');return}
   const product=(await c.query<ResearchProduct>("SELECT "+columns+" FROM rpm_fmic_catalog c WHERE c.sku=$1 AND "+eligible,[next.sku])).rows[0];
@@ -91,16 +93,17 @@ export async function productionResearchTick(){
    let phase=result.phase;
    // Research is durable before copywriting starts. One optional no-web call,
    // only for sourced, non-conflicting specifications and an active approved run.
-   if(run.write_copy&&phase==='specs'&&!researchReviewIssues(result.intelligence,result.report).length){
+   if(!shouldStop()&&run.write_copy&&phase==='specs'&&!researchReviewIssues(result.intelligence,result.report).length){
     await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(27391,13)');
     const permitted=(await c.query("SELECT state='running' AS running FROM rpm_ai_production_runs WHERE id=$1 FOR UPDATE",[job.id])).rows[0]?.running;
     const unchanged=(await c.query("SELECT 1 FROM rpm_fmic_catalog c JOIN rpm_fmic_ai_research_drafts a ON a.sku=c.sku WHERE c.sku=$1 AND c.available AND a.phase='specs' AND c.name=a.product->>'name' AND to_jsonb(c.target_category)=a.product->'target_category' AND c.mapping_status=a.product->>'mapping_status' AND COALESCE(c.data->>'brand','')=COALESCE(a.product->>'brand','') AND COALESCE(c.data->>'mpn','')=COALESCE(a.product->>'mpn','') AND COALESCE(c.data->>'ean','')=COALESCE(a.product->>'ean','') AND NOT EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.sku=c.sku)",[job.sku])).rowCount;
-    if(permitted&&unchanged){
+    const startWriter=permitted&&unchanged&&!shouldStop();
+    if(startWriter){
      await c.query("UPDATE rpm_ai_production_items SET writer_state='running',writer_started_at=NOW() WHERE run_id=$1 AND sku=$2",[job.id,job.sku]);
      await c.query("UPDATE rpm_fmic_ai_research_drafts SET live=jsonb_build_object('stage','writing-copy','message','Pisanie opisu bez ponownego researchu'),progress_at=NOW() WHERE sku=$1",[job.sku]);
     }
     await c.query('COMMIT');
-    if(permitted&&unchanged){
+    if(startWriter){
      const copy=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.RPM_CATALOG_AI_KEY,'Content-Type':'application/json'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(60000),body:JSON.stringify(writerRequest(product,result.intelligence))});
      if(!copy.ok)throw Error('HTTP '+copy.status);
      const written=parseWriterResponse(await copy.json(),result.intelligence);
@@ -129,7 +132,7 @@ export async function productionResearchTick(){
 }
 const g=globalThis as typeof globalThis&{rpmAiProductionLoop?:boolean};
 export function startProductionResearchWorker(){
- if(g.rpmAiProductionLoop||process.env.NODE_ENV!=='production')return;
+ if(g.rpmAiProductionLoop||process.env.NODE_ENV!=='production'||process.env.RPM_AI_WORKER_MODE==='external')return;
  g.rpmAiProductionLoop=true;
  void (async()=>{while(g.rpmAiProductionLoop){try{await productionResearchTick()}catch{console.error('[AI production queue] unavailable')}await new Promise(r=>setTimeout(r,5000))}})();
 }
