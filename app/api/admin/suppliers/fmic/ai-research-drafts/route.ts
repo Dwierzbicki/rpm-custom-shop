@@ -10,9 +10,10 @@ const headers={'Cache-Control':'private, no-store'};
 const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers});
 const cols="c.sku,c.name,c.target_category,c.mapping_status,c.data->>'brand' AS brand,c.data->>'mpn' AS mpn,c.data->>'ean' AS ean";
 const missing="NOT EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.sku=c.sku) AND NOT EXISTS(SELECT 1 FROM rpm_fmic_enrichment e WHERE e.sku=c.sku AND NULLIF(trim(e.data->>'description'),'') IS NOT NULL)";
-async function setup(){await setupEnrichment();await getDbPool().query(`CREATE TABLE IF NOT EXISTS rpm_fmic_ai_research_drafts (
+let setupPromise:Promise<unknown>|undefined;
+async function setup(){if(!setupPromise)setupPromise=(async()=>{await setupEnrichment();return getDbPool().query(`CREATE TABLE IF NOT EXISTS rpm_fmic_ai_research_drafts (
  sku text PRIMARY KEY,product jsonb NOT NULL,phase text NOT NULL,description text NOT NULL DEFAULT '',report text NOT NULL DEFAULT '',sources jsonb NOT NULL DEFAULT '[]',input_tokens integer NOT NULL DEFAULT 0,output_tokens integer NOT NULL DEFAULT 0,created_at timestamptz NOT NULL DEFAULT NOW()
- ); ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intelligence jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intro text; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS technical jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS live jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS progress_at timestamptz;`)}
+ ); ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intelligence jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intro text; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS technical jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS live jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS progress_at timestamptz;`)})().catch(e=>{setupPromise=undefined;throw e});await setupPromise}
 export async function GET(request:Request){
  try{await setup();const db=getDbPool(),q=(new URL(request.url).searchParams.get('q')??'').trim().slice(0,120);
  if(new URL(request.url).searchParams.get('live')==='1'){const live=(await db.query('SELECT sku,product->>\'name\' AS name,phase,created_at,progress_at,live FROM rpm_fmic_ai_research_drafts ORDER BY created_at DESC')).rows;return reply({live})}
