@@ -5,7 +5,7 @@ import {useStorefrontLanguage} from './hooks/useStorefrontLanguage';
 import ProductImage from './ProductImage';
 import ProductDescriptionContent from './ProductDescriptionContent';
 import ProductDimensionDiagram from './ProductDimensionDiagram';
-import {cleanProductDescription,formatProductDescription,productDescriptionPreview,splitDescriptionSections} from '../../lib/product-description-format';
+import {cleanProductDescription,formatProductDescription,storefrontDescriptionPreview,splitDescriptionSections,sectionSpecificationFacts,sameDisplayFact,withoutDisplayedSpecifications} from '../../lib/product-description-format';
 import SiliconeDimensions from './SiliconeDimensions';
 import type {ProductOptionGroup} from '../../data';
 import {addFmicToCart,addManualToCart} from '../../lib/fmic-cart';
@@ -82,8 +82,11 @@ export default function FmicProductPreview({sku,onBack,onOpen,initialData}:{sku:
  // The manifold configurator and description already communicate these choices.
  const highlights=isManifoldCategory(p?.target_category?.at(-1)??'')?[]:technicalHighlights;
  const descriptionParts=splitDescriptionSections(formatProductDescription(description));
- const longDescription=productDescriptionPreview(descriptionParts.narrative).expandable;
- const specification=p?productIdentifiers(p):[];
+ const longDescription=storefrontDescriptionPreview(descriptionParts.narrative).expandable;
+ const textFacts=sectionSpecificationFacts(descriptionParts.sections);
+ const shownTechnical=technical?.fields??[];
+ const specification=p?productIdentifiers(p).filter(([label,value])=>![...shownTechnical,...textFacts].some(f=>sameDisplayFact(f,{label,value}))):[];
+ const visibleDescriptionSections=withoutDisplayedSpecifications(descriptionParts.sections,shownTechnical);
  const specGroups=additionalProductSpecifications(groupProductSpecifications(technical?.fields??[],p?.target_category??[]),highlights);
  const sourceLinks=Array.from(new Map((p?.spec_sources??[]).filter(s=>{try{return new URL(s.url).protocol==='https:'}catch{return false}}).map(s=>[s.url,s])).values());
  const highlightIcons={power:Gauge,ar:Settings2,turbine_inlet:Layers,bearing:CircleDot,piston_bore:CircleDot,compression:Gauge,rod_length:Ruler,pin_diameter:CircleDot,big_end_bore:CircleDot,rod_type:Layers,material:Layers,rod_bolts:Wrench,compression_height:Ruler,body_diameter:CircleDot,thread_size:Wrench,throttle_diameter:CircleDot,injector_length:Ruler,connector:Plug,output_voltage:Zap,temperature_range:Thermometer,pressure_range:Gauge,fuel_compatibility:Droplets,flow_test_pressure:Gauge,engine_application:Settings2,pack_quantity:Layers,volume_ml:Droplets,viscosity:Droplets,compressor_inlet:Wind,torque_nm:Gauge,clutch_diameter:CircleDot,pipe_size:CircleDot,bend:Settings2,flow:Gauge,pump_flow:Gauge,wastegate_mm:CircleDot,pressure_psi:Gauge,pcd:CircleDot,center_bore:CircleDot,oil_rows:Layers,core_dimensions:Layers} as const;
@@ -107,7 +110,7 @@ export default function FmicProductPreview({sku,onBack,onOpen,initialData}:{sku:
  
  <ProductDimensionDiagram fields={technical?.fields??[]} category={p.target_category} lang={lang} sku={p.sku}/>
  {(specGroups.length>0||specification.length>0)&&<section className="rpm-pdp-tech rpm-pdp-tech-panel rpm-pdp-content-section" aria-labelledby="rpm-pdp-tech-title"><div className="rpm-pdp-section-head"><ListChecks size={23}/><h2 id="rpm-pdp-tech-title">{lang==='en'?(specGroups.length?(highlights.length?'Additional technical specifications':'Technical specifications'):'Product identification'):(specGroups.length?(highlights.length?'Dodatkowe parametry techniczne':'Specyfikacja techniczna'):'Identyfikacja produktu')}</h2></div><div className="rpm-pdp-spec-groups" data-group-count={specGroups.length+(specification.length?1:0)}>{specGroups.map(group=><section key={group.key} className="rpm-pdp-spec-group"><h3>{t(group.title)}</h3><dl>{group.fields.map((field,i)=><div key={field.key+'-'+i}><dt>{t(field.label)}</dt><dd>{t(field.value)}</dd></div>)}</dl></section>)}{specification.length>0&&<section className="rpm-pdp-spec-group">{specGroups.length>0&&<h3>{t("Identyfikacja produktu")}</h3>}<dl>{specification.map(([label,value])=><div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl></section>}</div></section>}
- {descriptionParts.sections.length>0&&<div className="rpm-pdp-structured-description"><ProductDescriptionContent description={description} mode="sections"/></div>}
+ {visibleDescriptionSections.length>0&&<div className="rpm-pdp-structured-description"><ProductDescriptionContent description={description} mode="sections" shownSpecifications={shownTechnical}/></div>}
  {descriptionParts.narrative.length>0&&<section className="rpm-pdp-feature-description" aria-labelledby="rpm-pdp-description-title"><div className="rpm-pdp-section-head"><FileText size={21}/><h2 id="rpm-pdp-description-title">{t("Opis produktu")}</h2></div>{lang==='en'&&<p className="rpm-pdp-note" style={{padding:'12px 22px 0'}}>Product description in Polish; English translation not yet available.</p>}<div lang="pl" id="rpm-pdp-description-content" className="rpm-pdp-copy"><ProductDescriptionContent description={description} preview={longDescription&&!expanded} mode="prose"/></div>{longDescription&&<button className="rpm-pdp-expand outline" type="button" aria-expanded={expanded} aria-controls="rpm-pdp-description-content" onClick={()=>setExpanded(v=>!v)}>{expanded?t("Zwiń opis"):t("Rozwiń pełny opis")} <ChevronDown size={16} className={expanded?'is-expanded':''}/></button>}</section>}
 
  {sourceLinks.length>0&&<details className="rpm-pdp-sources rpm-pdp-source-disclosure"><summary><span><FileText size={17} aria-hidden="true"/>{lang==='en'?'Technical data sources':'Źródła danych technicznych'} <small>({sourceLinks.length})</small></span><ChevronDown size={16} aria-hidden="true"/></summary><div className="rpm-pdp-source-links">{sourceLinks.map(source=><a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer"><span><strong>{source.label}</strong><small>{source.scope}</small></span><ExternalLink size={15} aria-hidden="true"/></a>)}</div></details>}
