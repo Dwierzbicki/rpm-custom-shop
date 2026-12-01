@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import ts from 'typescript';
+const load=(name,deps={})=>{
+ const mod={exports:{}};
+ const src=fs.readFileSync(new URL('../app/lib/'+name+'.ts',import.meta.url),'utf8');
+ new Function('exports','module','require',ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(mod.exports,mod,n=>{if(n in deps)return deps[n];throw Error(n)});
+ return mod.exports;
+};
+const engine=load('rpm-description-engine');
+const {researchRequest,parseResearchResponse,researchLimit}=load('fmic-ai-research-drafts',{'./rpm-description-engine':engine});
+test('research must run and is bounded',()=>{
+ const r=researchRequest({sku:'TEST',name:'Kolanko silikonowe 45° 45mm Czerwony',target_category:['Łączniki silikonowe'],mapping_status:'exact',brand:null,mpn:null,ean:null});
+ assert.equal(researchLimit,10);assert.equal(r.tool_choice,'required');assert.equal(r.tools[0].type,'web_search');assert.equal(r.max_tool_calls,4);assert.equal(r.store,false);assert.match(r.input,/45mm/);
+});
+const description='Kolanko silikonowe umożliwia zmianę kierunku orurowania podczas projektowania przebiegu przewodów.';
+const response=(desc=description,annotations=[{type:'url_citation',url:'https://manufacturer.example/catalog',title:'Katalog'}])=>({status:'completed',usage:{input_tokens:100,output_tokens:200},output:[{type:'web_search_call',status:'completed'},{type:'message',content:[{type:'output_text',text:'OPIS_RPM\n'+desc+'\nRAPORT_ZRODEL\nZgodność wymaga ręcznego sprawdzenia.',annotations}]}]});
+test('cited search output becomes review only, with separate report',()=>{
+ const result=parseResearchResponse(response());
+ assert.equal(result.phase,'review');assert.equal(result.description,description);assert.match(result.report,/ręcznego/);assert.equal(result.sources.length,1);assert.equal(result.inputTokens,100);
+});
+test('uncited, non-search, unparseable and unsafe outputs are rejected',()=>{
+ assert.equal(parseResearchResponse(response(description,[])).phase,'rejected');
+ assert.equal(parseResearchResponse({...response(),output:response().output.slice(1)}).phase,'rejected');
+ assert.equal(parseResearchResponse(response(description+' https://example.com')).phase,'rejected');
+ assert.equal(parseResearchResponse(response('BRAK_DANYCH')).phase,'rejected');
+ assert.equal(parseResearchResponse(response(description,[{type:'url_citation',url:'javascript:alert(1)'}])).phase,'rejected');
+});
