@@ -8,7 +8,7 @@ const load=(name,deps={})=>{
  new Function('exports','module','require',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(mod.exports,mod,n=>{if(n in deps)return deps[n];throw Error('Unexpected dependency '+n)});
  return mod.exports;
 };
-const {generateDescription,profiles}=load('rpm-description-engine');
+const {generateDescription,profiles,descriptionSkipReason}=load('rpm-description-engine');
 const row=(name,cat=['Łączniki silikonowe'])=>({sku:'TEST',name,target_category:cat,mapping_status:'exact'});
 test('silicone description includes explicit dimensions and angle, not invented pressure or material grade',()=>{
  const g=generateDescription(row('Kolanko silikonowe 45° 45mm Czerwony'),'silicone');
@@ -36,4 +36,19 @@ test('metadata comparison never claims unchanged contents without comparable mar
  assert.equal(compareFeedHeaders({etag:'x',last_modified:null},{etag:'y',lastModified:null}),'changed-marker');
  assert.equal(compareFeedHeaders({etag:null,last_modified:null},{etag:null,lastModified:null}),'unknown');
  assert.equal(compareFeedHeaders({etag:'x',last_modified:null},{etag:'x',lastModified:null}),'same-marker');
+});
+
+test('brand-prefixed products use meaningful variant-specific copy',()=>{
+ const g=generateDescription(row('FMIC.EU Kolanko silikonowe 45° 45mm Czerwony'),'silicone');
+ assert.ok(g);assert.match(g.description,/omijaniu elementów w komorze silnika/);
+ assert.doesNotMatch(g.description,/Element silikonowy do wykonania połączenia przewodów/);
+ assert.equal(generateDescription(row('FMIC.EU Adapter kolanka 45mm'),'silicone'),null);
+ assert.equal(descriptionSkipReason(row('FMIC.EU Adapter kolanka 45mm'),'silicone'),'accessory');
+ assert.equal(descriptionSkipReason(row('Kolanko silikonowe'),'silicone'),'missing-facts');
+});
+test('reducer copy describes its actual form without guessing pressure rating',()=>{
+ const g=generateDescription(row('Redukcja silikonowa 63/51mm'),'silicone');
+ assert.ok(g);assert.match(g.description,/różnych średnicach/);
+ assert.match(g.description,/63\/51/);
+ assert.doesNotMatch(g.description,/\d+ bar/);
 });
