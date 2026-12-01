@@ -27,3 +27,8 @@ test('uncertain or failed requests are never retried and stop the batch',async()
  assert.deepEqual(calls,['A']);
  await assert.rejects(runResearchBatch(['A','B'],async()=> 'requested',()=>false,()=>{}));
 });
+
+test('research-only specs are a successful independent stage and do not stop the batch',async()=>{
+ const p=await runResearchBatch(['A','B'],async sku=>sku==='A'?'specs':'review',()=>false,()=>{});
+ assert.equal(p.specs,1);assert.equal(p.review,1);assert.equal(p.attempted,2);assert.equal(p.rejected,0);
+});
