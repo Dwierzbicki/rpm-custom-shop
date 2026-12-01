@@ -11,7 +11,7 @@ export function cleanProductDescription(raw:string,name='',sku=''){
  }
  return text;
 }
-const sectionPattern=/(?:^|(?<=[.!?])\s+|\n+)((?:Cechy techniczne|Najważniejsze cechy|Główne cechy|Cechy produktu|Specyfikacja(?: techniczna)?|Dane techniczne|Zawartość zestawu|W zestawie|Uwagi montażowe|Instrukcja montażu|Zastosowanie|Kompatybilność|Key features|Technical specifications|Specifications|Kit contents|Installation notes)(?: [^:\n.!?]{1,65})?):\s*/giu;
+const sectionPattern=/(?:^|(?<=[.!?])\s+|\n+)((?:Cechy techniczne|Najważniejsze cechy|Główne cechy|Cechy produktu|Specyfikacja(?: techniczna)?|Dane techniczne|Numery OE|Uwagi techniczne|Zawartość zestawu|W zestawie|Uwagi montażowe|Instrukcja montażu|Zastosowanie|Kompatybilność|Key features|Technical specifications|Specifications|Kit contents|Installation notes)(?: [^:\n.!?]{1,65})?):\s*/giu;
 function prose(text:string):DescriptionBlock[]{
  const result:DescriptionBlock[]=[];
  for(const raw of text.split(/\n\s*\n|\n(?=\s*[-–•*]\s*[A-ZĄĆĘŁŃÓŚŹŻ])/u)){
