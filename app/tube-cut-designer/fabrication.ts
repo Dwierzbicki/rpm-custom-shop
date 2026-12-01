@@ -144,3 +144,138 @@ export function xParts(p:XParams){
  return {jig,depth,minimumStock,acute:p.angle,obtuse:180-p.angle};
 }
 export function xPreview(p:XParams,only?:number){xCheck(p);return jointPreview(p,xAxes(p),only);}
+
+
+/** A symmetric two-runner merge with a separate, formed elliptical-to-round transition.
+ * Straight circular runners alone cannot close a larger round outlet.
+ * All dimensions are nominal; the transition is formed from two sheet half-shells. */
+export const Y_REDUCER_DEFAULT={...Y_DEFAULT,diameter:38,outlet:50.8,angle:30,length:40};
+export type YReducerParams=typeof Y_REDUCER_DEFAULT;
+type V2=[number,number];
+const ydist=(a:number[],b:number[])=>Math.hypot(...a.map((v,i)=>v-b[i]));
+/** Shared seam x=0 and flat joining plane z=0, for the right-hand runner. */
+export function yReducerCut(p:YReducerParams,r:number,t:number){
+ const a=rad(p.angle),x=r*Math.cos(t);
+ return Math.max(-x/Math.tan(a),x*Math.tan(a));
+}
+/** Point on ellipse with the specified outward normal; matching normals give a developable ruled midsurface. */
+function ellipseNormal(a:number,b:number,t:number):V2{
+ const c=Math.cos(t),s=Math.sin(t),h=Math.hypot(a*c,b*s);
+ return [a*a*c/h,b*b*s/h];
+}
+function reducerCheckBase(p:YReducerParams){
+ yCheck(p);
+ if(p.angle>60||p.outlet<p.diameter||p.outlet>150||p.wall>=p.outlet/2)throw Error("PARAMETERS");
+}
+export function yReducerMinLength(p:YReducerParams){
+ reducerCheckBase(p);
+ const r=p.diameter/2,R=p.outlet/2,c=Math.cos(rad(p.angle));
+ let shift=0;
+ for(let i=0;i<Y_N;i++){
+  const t=i*2*Math.PI/Y_N,e=ellipseNormal(r/c,r,t);
+  shift=Math.max(shift,ydist(e,[R*Math.cos(t),R*Math.sin(t)]));
+ }
+ return Math.max(15,Math.ceil((shift/Math.tan(rad(30))+1e-8)*10)/10);
+}
+function reducerCheck(p:YReducerParams){
+ const min=yReducerMinLength(p);
+ if(p.length<min-1e-8||p.length>250)throw Error("TRANSITION_LENGTH");
+ return min;
+}
+/** Four rings: outer start/end, inner start/end. The mesh contains both walls and both rims. */
+function reducerShell(point:(ring:number,t:number)=>V):Surface{
+ const N=Y_N,vertices:V[]=[],triangles:V[]=[];
+ for(let ring=0;ring<4;ring++)for(let i=0;i<N;i++)vertices.push(point(ring,i*2*Math.PI/N));
+ for(let i=0;i<N;i++){
+  const j=(i+1)%N,ob=i,pb=j,ot=N+i,pt=N+j,ib=2*N+i,jb=2*N+j,it=3*N+i,jt=3*N+j;
+  triangles.push([ob,pb,ot],[pb,pt,ot],[ib,it,jb],[jb,it,jt],[ib,jb,ob],[jb,pb,ob],[it,ot,jt],[jt,ot,pt]);
+ }
+ return {vertices,triangles};
+}
+function reducerBranchJig(p:YReducerParams){
+ const r=p.diameter/2,inner=r+p.clearance/2,N=Y_N;
+ const raw=Array.from({length:N},(_,i)=>yReducerCut(p,r,i*2*Math.PI/N)),max=Math.max(...raw),min=Math.min(...raw);
+ const jig=checkPart(reducerShell((ring,t)=>{
+  const rr=ring<2?inner+p.thickness:inner;
+  return [rr*Math.cos(t),rr*Math.sin(t),ring%2?p.grip+max-yReducerCut(p,r,t):0];
+ }));
+ return {...jig,profile:raw.map(v=>p.grip+max-v),cutDepth:max-min,inner:2*inner};
+}
+function reducerEllipseGauge(p:YReducerParams){
+ const r=p.diameter/2,c=Math.cos(rad(p.angle));
+ return checkPart(reducerShell((ring,t)=>{
+  const e=ellipseNormal(r/c,r,t),offset=p.clearance/2+(ring<2?p.thickness:0);
+  return [e[0]+offset*Math.cos(t),e[1]+offset*Math.sin(t),ring%2?Math.min(p.grip,12):0];
+ }));
+}
+function midPoints(p:YReducerParams,t:number):[V,V]{
+ const r=(p.diameter-p.wall)/2,R=(p.outlet-p.wall)/2;
+ const e=ellipseNormal(r/Math.cos(rad(p.angle)),r,t);
+ return [[R*Math.cos(t),R*Math.sin(t),-p.length],[e[0],e[1],0]];
+}
+function unfoldPoint(a:V2,b:V2,da:number,db:number,side:number):V2{
+ const d=ydist(a,b),x=(da*da-db*db+d*d)/(2*d),h2=da*da-x*x;
+ if(d<1e-9||h2< -1e-7)throw Error("PATTERN");
+ const h=Math.sqrt(Math.max(0,h2))*side,ux=(b[0]-a[0])/d,uy=(b[1]-a[1])/d;
+ return [a[0]+ux*x-uy*h,a[1]+uy*x+ux*h];
+}
+function simpleOutline(v:V2[]){
+ const orient=(a:V2,b:V2,c:V2)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ for(let i=0;i<v.length;i++)for(let j=i+2;j<v.length;j++){
+  if(i===0&&j===v.length-1)continue;
+  const a=v[i],b=v[(i+1)%v.length],c=v[j],d=v[(j+1)%v.length];
+  if(orient(a,b,c)*orient(a,b,d)<-1e-9&&orient(c,d,a)*orient(c,d,b)<-1e-9)return false;
+ }
+ return true;
+}
+/** Nominal neutral-surface flat pattern of one half-shell. Cut two. No weld allowance. */
+export function yReducerPattern(p:YReducerParams){
+ reducerCheck(p);
+ const N=180,lower:V2[]=[[0,0]],upper:V2[]=[];
+ let [b,t]=midPoints(p,-Math.PI/2);
+ upper.push([0,ydist(b,t)]);
+ let maxError=0;
+ for(let i=1;i<=N;i++){
+  const [B,T]=midPoints(p,-Math.PI/2+i*Math.PI/N);
+  const a=lower[i-1],u=upper[i-1];
+  const next=unfoldPoint(a,u,ydist(b,B),ydist(t,B),-1);
+  const top=unfoldPoint(u,next,ydist(t,T),ydist(B,T),1);
+  maxError=Math.max(maxError,Math.abs(ydist(next,top)-ydist(B,T)),Math.abs(ydist(top,u)-ydist(T,t)),Math.abs(ydist(next,a)-ydist(B,b)));
+  lower.push(next);upper.push(top);b=B;t=T;
+ }
+ const outline=[...lower,...[...upper].reverse()];
+ if(!simpleOutline(outline)||maxError>1e-5)throw Error("PATTERN");
+ const minX=Math.min(...outline.map(v=>v[0])),minY=Math.min(...outline.map(v=>v[1]));
+ const width=Math.max(...outline.map(v=>v[0]))-minX,height=Math.max(...outline.map(v=>v[1]))-minY;
+ return {outline:outline.map(([x,y]):V2=>[x-minX,y-minY]),width,height,maxError};
+}
+export function yReducerSvg(p:YReducerParams){
+ const m=yReducerPattern(p),w=m.width+20,h=m.height+20;
+ const fmt=(n:number)=>n.toFixed(5);
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="'+fmt(w)+'mm" height="'+fmt(h)+'mm" viewBox="0 0 '+fmt(w)+' '+fmt(h)+'"><path d="M'+m.outline.map(([x,y])=>fmt(x+10)+' '+fmt(y+10)).join(' L')+' Z" fill="none" stroke="#111" stroke-width=".2"/><text x="2" y="5" font-size="3">RPM CUSTOM | CUT 2 | 1:1 | NOMINAL MID-SURFACE | NO ALLOWANCE</text></svg>';
+}
+export function yReducerParts(p:YReducerParams){
+ const minLength=reducerCheck(p),r=p.diameter/2,R=p.outlet/2,c=Math.cos(rad(p.angle));
+ return {branch:reducerBranchJig(p),gauge:reducerEllipseGauge(p),pattern:yReducerPattern(p),minLength,ellipseWidth:2*r/c,ellipseHeight:2*r,
+  areaRatio:(R-p.wall)**2/(2*(r-p.wall)**2)};
+}
+export function yReducerPreview(p:YReducerParams,only?:"branch"|"transition"|"outlet"){
+ reducerCheck(p);
+ const r=p.diameter/2,R=p.outlet/2,a=rad(p.angle),c=Math.cos(a),s=Math.sin(a);
+ const end=Math.max(r/Math.tan(a),r*Math.tan(a))+Math.max(30,p.diameter);
+ const branch=reducerShell((ring,t)=>{
+  const rr=ring<2?r:r-p.wall,ax=ring%2?end:yReducerCut(p,rr,t),x=rr*Math.cos(t);
+  return [ax*s+x*c,rr*Math.sin(t),ax*c-x*s];
+ });
+ const opposite:Surface={...branch,vertices:branch.vertices.map(([x,y,z]):V=>[-x,-y,z])};
+ const transition=reducerShell((ring,t)=>{
+  const rr=ring<2?r:r-p.wall,RR=ring<2?R:R-p.wall;
+  if(ring%2){const e=ellipseNormal(rr/c,rr,t);return [e[0],e[1],0];}
+  return [RR*Math.cos(t),RR*Math.sin(t),-p.length];
+ });
+ const outlet=reducerShell((ring,t)=>{
+  const rr=ring<2?R:R-p.wall;
+  return [rr*Math.cos(t),rr*Math.sin(t),-p.length-(ring%2?0:Math.max(30,p.outlet))];
+ });
+ return only==="branch"?[branch]:only==="transition"?[transition]:only==="outlet"?[outlet]:[branch,opposite,transition,outlet];
+}
