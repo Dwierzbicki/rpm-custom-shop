@@ -69,3 +69,10 @@ test('short descriptions need no read-more control',()=>{
  const blocks=formatProductDescription('Ręcznik z mikrofibry do detailingu samochodowego.\n\nPrzed pierwszym użyciem należy go wyprać.');
  assert.deepEqual(storefrontDescriptionPreview(blocks),{blocks,expandable:false});
 });
+
+
+test('PDP prose uses a common width and type style for every paragraph',()=>{
+ const css=fs.readFileSync(new URL('../app/styles/fmic-product-final-overrides.css',import.meta.url),'utf8');
+ assert.doesNotMatch(css,/\.rpm-description-lead\{[^}]*max-width:85ch/);
+ assert.match(css,/\.rpm-pdp-feature-description \.rpm-description-formatted p\{max-width:none;width:100%;font-size:inherit;font-weight:400;line-height:inherit;color:inherit\}/);
+});

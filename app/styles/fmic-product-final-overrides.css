@@ -108,7 +108,7 @@
 .fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description{border:1px solid var(--rpm-color-border);border-radius:8px;padding:24px;background:var(--rpm-color-surface)}
 .fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-pdp-copy{max-width:none}
 .fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-description-formatted{max-width:none}
-.fmic-pdp.rpm-pdp-premium .rpm-description-formatted .rpm-description-lead{max-width:85ch;font-size:16px;line-height:1.7;color:var(--rpm-color-text)}
+.fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-description-formatted p{max-width:none;width:100%;font-size:inherit;font-weight:400;line-height:inherit;color:inherit}
 .fmic-pdp.rpm-pdp-premium .rpm-description-formatted ul.is-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .fmic-pdp.rpm-pdp-premium .rpm-description-formatted li{padding:10px 12px 10px 28px;background:transparent;border:0;border-bottom:1px solid var(--rpm-color-border);border-radius:0;font-size:14px}
 .fmic-pdp.rpm-pdp-premium .rpm-pdp-feature-description .rpm-pdp-expand{margin-top:16px;min-height:42px}
