@@ -3,7 +3,7 @@ import {getDbPool} from '../../../../../lib/db';
 import {setupEnrichment} from '../../../../../lib/fmic-enrichment';
 import {researchLimit,researchModel,researchRequest,parseResearchResponse,researchArchive,recoverSavedResearch,writerLimit,writerRequest,parseWriterResponse,type ResearchProduct} from '../../../../../lib/fmic-ai-research-drafts';
 import {consumeResearchStream} from '../../../../../lib/fmic-ai-live';
-import {parseIntelligence,intelligenceCount} from '../../../../../lib/product-intelligence';
+import {parseIntelligence,intelligenceCount,researchReviewIssues} from '../../../../../lib/product-intelligence';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export const maxDuration=180;
@@ -22,7 +22,7 @@ export async function GET(request:Request){
  const candidates=(await db.query<ResearchProduct>(`WITH pool AS (SELECT ${cols},row_number() OVER(PARTITION BY c.target_category[1] ORDER BY c.sku) AS n FROM rpm_fmic_catalog c WHERE c.available AND c.mapping_status IN ('exact','normalized','manual') AND cardinality(c.target_category)>=2 AND length(c.name) BETWEEN 5 AND 500 AND ($1='' OR strpos(lower(c.name),lower($1))>0 OR strpos(lower(c.sku),lower($1))>0) AND ${missing} AND NOT EXISTS(SELECT 1 FROM rpm_fmic_ai_research_drafts a WHERE a.sku=c.sku)) SELECT sku,name,target_category,mapping_status,brand,mpn,ean FROM pool ORDER BY n,target_category[1],sku LIMIT 20`,[q])).rows;
  const limit=Number((await db.query('SELECT attempt_limit FROM rpm_fmic_ai_research_control WHERE id=1')).rows[0]?.attempt_limit??researchLimit);
  const writerStats=(await db.query("SELECT count(*)::int AS used,count(*) FILTER(WHERE state='requested' AND created_at>NOW()-interval '100 seconds')::int AS active FROM rpm_fmic_ai_writer_attempts")).rows[0];
- return reply({writerLimit,writerUsed:writerStats.used,writerActive:writerStats.active>0,configured:!!process.env.RPM_CATALOG_AI_KEY,limit,model:researchModel,candidates,drafts});
+ return reply({writerLimit,writerUsed:writerStats.used,writerActive:writerStats.active>0,configured:!!process.env.RPM_CATALOG_AI_KEY,limit,model:researchModel,candidates,drafts:drafts.map(d=>({...d,review_issues:researchReviewIssues(d.intelligence,d.report)}))});
  }catch{return reply({error:'Błąd odczytu AI Research'},500)}
 }
 export async function POST(request:Request){
@@ -56,9 +56,10 @@ export async function POST(request:Request){
    if(active){await client.query('ROLLBACK');return reply({error:'Inne zadanie AI jest aktywne'},409)}
    const used=Number((await client.query('SELECT count(*) FROM rpm_fmic_ai_writer_attempts')).rows[0].count);
    if(used>=writerLimit){await client.query('ROLLBACK');return reply({error:'Wyczerpano osobny limit pisania opisów'},409)}
-   const row=(await client.query(`SELECT a.product,a.intelligence,a.sources FROM rpm_fmic_ai_research_drafts a JOIN rpm_fmic_catalog c ON c.sku=a.sku WHERE a.sku=$1 AND a.phase='specs' AND c.available AND c.name=a.product->>'name' AND to_jsonb(c.target_category)=a.product->'target_category' AND c.mapping_status=a.product->>'mapping_status' AND COALESCE(c.data->>'brand','')=COALESCE(a.product->>'brand','') AND COALESCE(c.data->>'mpn','')=COALESCE(a.product->>'mpn','') AND COALESCE(c.data->>'ean','')=COALESCE(a.product->>'ean','') AND ${missing} FOR UPDATE OF a`,[sku])).rows[0];
+   const row=(await client.query(`SELECT a.product,a.intelligence,a.sources,a.report FROM rpm_fmic_ai_research_drafts a JOIN rpm_fmic_catalog c ON c.sku=a.sku WHERE a.sku=$1 AND a.phase='specs' AND c.available AND c.name=a.product->>'name' AND to_jsonb(c.target_category)=a.product->'target_category' AND c.mapping_status=a.product->>'mapping_status' AND COALESCE(c.data->>'brand','')=COALESCE(a.product->>'brand','') AND COALESCE(c.data->>'mpn','')=COALESCE(a.product->>'mpn','') AND COALESCE(c.data->>'ean','')=COALESCE(a.product->>'ean','') AND ${missing} FOR UPDATE OF a`,[sku])).rows[0];
    const checked=row&&Array.isArray(row.sources)?parseIntelligence(row.intelligence,row.sources.map((s:{url:string})=>s.url)):null;
    if(!row||!checked||!intelligenceCount(checked)){await client.query('ROLLBACK');return reply({error:'Brak aktualnych parametrów z przypisanymi źródłami lub produkt ma już opis'},409)}
+   if(researchReviewIssues(checked,row.report).length){await client.query('ROLLBACK');return reply({error:'Research zawiera nierozstrzygnięte uwagi. Najpierw zweryfikuj źródła w edytorze ręcznym; nie pobrano płatnej próby pisania.'},409)}
    product=row.product;data=checked;
    attempt=(await client.query("INSERT INTO rpm_fmic_ai_writer_attempts(sku,state) VALUES($1,'requested') RETURNING id",[sku])).rows[0].id;
    await client.query('COMMIT');
