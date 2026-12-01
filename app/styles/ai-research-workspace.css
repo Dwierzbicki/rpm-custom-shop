@@ -88,3 +88,18 @@
 @media(max-width:900px){.rpm-admin-shell .admin-page .rpm-ai-split{grid-template-columns:minmax(0,1fr)}.rpm-admin-shell .admin-page .rpm-ai-result-list{height:auto;max-height:240px}.rpm-admin-shell .admin-page .rpm-ai-detail{height:auto;min-height:260px;max-height:none}.rpm-admin-shell .admin-page .rpm-ai-detail-content{flex:auto;max-height:55vh}}
 
 .rpm-admin-shell .admin-page .rpm-ai-recovery{display:flex;align-items:center;justify-content:space-between;flex:none;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--bo-muted)}
+
+/* Manual editor: retained research is not part of the public copy. */
+.rpm-admin-shell .admin-page .rpm-ai-manual-split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start;gap:14px;min-width:0;margin:12px 0}
+.rpm-ai-manual-copy{min-width:0}
+.rpm-ai-manual-copy textarea{width:100%;min-height:290px;resize:vertical}
+.rpm-ai-editor-evidence{display:grid;gap:9px;min-width:0;padding:12px;border:1px solid var(--bo-border);border-radius:10px;background:var(--bo-field);overflow-wrap:anywhere}
+.rpm-ai-editor-evidence header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.rpm-ai-editor-evidence h3,.rpm-ai-editor-evidence p{margin:0}
+.rpm-ai-editor-evidence h3{font-size:15px}
+.rpm-ai-editor-evidence-scroll{max-height:490px;overflow:auto;scrollbar-gutter:stable;min-width:0}
+.rpm-ai-editor-evidence-scroll .rpm-ai-report{max-width:none;margin:0}
+.rpm-ai-editor-spec dl{margin:0 0 8px}
+.rpm-ai-editor-spec dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:7px;border-bottom:1px solid var(--bo-border);font-size:13px}
+.rpm-ai-editor-spec dd{margin:0;font-weight:600}
+@media(max-width:900px){.rpm-admin-shell .admin-page .rpm-ai-manual-split{grid-template-columns:minmax(0,1fr)}.rpm-ai-editor-evidence-scroll{max-height:50vh}}

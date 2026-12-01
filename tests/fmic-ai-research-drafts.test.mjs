@@ -131,5 +131,5 @@ test('research recovery action has no paid API path and diagnostics reach the ma
  const block=route.slice(route.indexOf("if(action==='recover')"),route.indexOf("if(action==='save')"));
  assert.match(block,/recoverSavedResearch\(old\)/);
  assert.doesNotMatch(block,/fetch\(|RPM_CATALOG_AI_KEY/);
- assert.match(route,/live,diagnostic,\(archive IS NOT NULL\) AS has_archive/);
+ assert.match(route,/live,(?:a\.)?diagnostic,\((?:a\.)?archive IS NOT NULL\) AS has_archive/);
 });
