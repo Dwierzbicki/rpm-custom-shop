@@ -81,3 +81,16 @@ export function recoverIntelligence(raw:unknown,sourceUrls:readonly string[]){
  }
  return {data,issues:issues.slice(0,100)};
 }
+
+
+// Operational review messages must not become customer-facing copy. This is
+// a conservative language-based guard, not a proof of product compatibility.
+const internalReviewPattern=/(?:KONFLIKT_NIEROZSTRZYGNIETY|przed publikacj(?:ą|a)|źródło porównawcze|wymaga(?:ją)?\s+(?:ręcznej|ponownej)\s+weryfikacji|nierozstrzygnięt[ayoe]\s+(?:konflikt|rozbieżność))/iu;
+export function internalReviewLines(text:unknown):string[]{
+ if(typeof text!=='string')return [];
+ return text.split(/\r?\n/).map(x=>x.trim()).filter(x=>internalReviewPattern.test(x)).slice(0,20).map(x=>x.slice(0,1000));
+}
+export function researchReviewIssues(data:unknown,report?:unknown):string[]{
+ const notes=data&&typeof data==='object'&&'notes' in data&&Array.isArray(data.notes)?data.notes:[];
+ return [...new Set([...notes.flatMap(n=>internalReviewLines(n?.value)),...internalReviewLines(report)])].slice(0,20);
+}

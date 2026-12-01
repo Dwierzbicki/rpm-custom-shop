@@ -154,3 +154,32 @@ test('writer only produces introduction, never repeats web research or modifies 
  assert.equal(parseWriterResponse({status:'incomplete'},data).ok,false);
  assert.equal(data.fields[0].value,'45°');
 });
+
+
+test('internal research conflicts preserve evidence but prevent automatic public copy',()=>{
+ const sourceUrl='https://manufacturer.example/catalog';
+ const original=response();
+ original.output[1].content[0].text='OPIS_RPM\n'+description+'\nRAPORT_ZRODEL\nKONFLIKT_NIEROZSTRZYGNIETY: otwór centrujący 106 i 110 mm.\nSPECYFIKACJA_JSON\n'+JSON.stringify({...specs,fields:[{key:'center_bore',value:'110 mm',sourceUrl}],notes:[{value:'Źródło porównawcze podaje 106 mm; wymaga ręcznej weryfikacji przed publikacją.',sourceUrl}]});
+ const result=parseResearchResponse(original);
+ assert.equal(result.phase,'specs');
+ assert.equal(result.description,'');
+ assert.equal(result.intelligence.fields[0].value,'110 mm');
+ assert.equal(result.intelligence.notes.length,1);
+ assert.match(result.diagnostic,/Nierozstrzygnięta/);
+ const writer={status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({sufficient:true,intro:description})}]}]};
+ assert.equal(parseWriterResponse(writer,result.intelligence).ok,false);
+});
+test('review guard does not hide normal customer technical notes',()=>{
+ const {internalReviewLines,researchReviewIssues}=load('product-intelligence');
+ assert.equal(internalReviewLines('Przed zakupem sprawdź średnicę piasty i zgodność z felgą.').length,0);
+ assert.equal(researchReviewIssues({...specs,notes:[{value:'Używaj odpowiednich nakrętek montażowych.',sourceUrl:'https://manufacturer.example/catalog'}]}).length,0);
+ assert.equal(internalReviewLines('Źródło porównawcze podaje 106 mm; wymaga ręcznej weryfikacji przed publikacją.').length,1);
+});
+test('manual publication requires documented resolution and writer checks conflicts before reserving',()=>{
+ const editor=fs.readFileSync(new URL('../app/api/admin/suppliers/fmic/enrichment/route.ts',import.meta.url),'utf8');
+ const route=fs.readFileSync(new URL('../app/api/admin/suppliers/fmic/ai-research-drafts/route.ts',import.meta.url),'utf8');
+ assert.match(editor,/if\(published\)\{\s*if\(internalReviewLines\(description\)\.length\)/);
+ assert.match(editor,/resolution\.length<20/);
+ assert.match(editor,/research_resolution=EXCLUDED\.research_resolution/);
+ assert.ok(route.indexOf('researchReviewIssues(checked,row.report)')<route.indexOf("INSERT INTO rpm_fmic_ai_writer_attempts(sku,state)"));
+});
