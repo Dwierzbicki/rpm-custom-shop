@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import ts from 'typescript';
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const source=read('app/lib/fmic-ai-production-queue.ts');
+function load(){
+ const mod={exports:{}};
+ const require=id=>{
+  if(id==='./db')return {getDbPool(){throw Error('DB must not be accessed for invalid input')}};
+  return {};
+ };
+ new Function('require','exports','module',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(require,mod.exports,mod);
+ return mod.exports;
+}
+test('production queue accepts only explicitly supported bounded batch sizes and boolean copy option',async()=>{
+ const q=load();
+ assert.deepEqual(q.productionBatchSizes,[10,20,50,100]);
+ for(const count of [0,1,9,101,100000,-1,NaN,'20'])await assert.rejects(q.enqueueProduction(count,'',true),/Nieprawidłowa partia/);
+ await assert.rejects(q.enqueueProduction(10,'x'.repeat(121),true),/Nieprawidłowa partia/);
+ await assert.rejects(q.enqueueProduction(10,'','true'),/Nieprawidłowa partia/);
+ await assert.rejects(q.controlProduction('retry','1'),/Nieprawidłowe polecenie/);
+ await assert.rejects(q.controlProduction('resume','bad'),/Nieprawidłowe polecenie/);
+});
+test('persistent queue reserves SKU before API call, and commits research before optional writing',()=>{
+ assert.match(source,/pg_try_advisory_lock\(27391,19\)/);
+ assert.match(source,/pg_advisory_xact_lock\(27391,13\)/);
+ assert.match(source,/ON CONFLICT DO NOTHING/);
+ assert.match(source,/state='running',started_at=NOW\(\)/);
+ assert.ok(source.indexOf("state='running',started_at=NOW()")<source.indexOf("await fetch('https://api.openai.com/v1/responses'"));
+ assert.ok(source.indexOf('archive=$12::jsonb')<source.indexOf('writerRequest(product,result.intelligence)'));
+ assert.match(source,/run\.write_copy&&phase==='specs'&&!researchReviewIssues/);
+ assert.match(source,/if\(permitted&&unchanged\)/);
+ assert.doesNotMatch(source,/INSERT INTO rpm_fmic_product_descriptions/);
+});
+test('restart and API failures pause instead of repeating uncertain paid calls',()=>{
+ assert.match(source,/Niepotwierdzony wynik po restarcie workera — brak ponowienia/);
+ assert.match(source,/state=CASE WHEN state='running' THEN 'paused' ELSE state END/);
+ assert.match(source,/NOT EXISTS\(SELECT 1 FROM rpm_fmic_ai_research_drafts a WHERE a.sku=c.sku\)/);
+ assert.match(source,/state='cancelled',finished_at=NOW\(\) WHERE run_id=\$1 AND state='queued'/);
+});
+test('production spending requires explicit authorization and starts independently of the browser',()=>{
+ const route=read('app/api/admin/suppliers/fmic/ai-research-drafts/route.ts');
+ const ui=read('app/admin/suppliers/AiProductionQueue.tsx');
+ const boot=read('instrumentation.ts');
+ assert.match(route,/confirm!=='AUTHORIZE_PRODUCTION_RESEARCH'/);
+ assert.match(route,/enqueueProduction\(count,category,writeCopy\)/);
+ assert.match(ui,/window.confirm\('Uruchomić płatną partię/);
+ assert.match(ui,/Limit dotyczy liczby prób, nie kwoty USD/);
+ assert.match(boot,/startProductionResearchWorker\(\)/);
+});
