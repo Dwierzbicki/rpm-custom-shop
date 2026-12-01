@@ -45,3 +45,9 @@ export function intelligenceText(data:ProductIntelligence){
  const blocks:[string,EvidenceField[]][]=[['Dane techniczne',data.fields],['Numery OE',data.oe],['Kompatybilność',data.fitment],['Zawartość zestawu',data.contents],['Uwagi techniczne',data.notes]];
  return blocks.filter(([,rows])=>rows.length).map(([title,rows])=>title+':\n'+rows.map(row=>'- '+(title==='Dane techniczne'?row.label+': ':'')+row.value).join('\n')).join('\n\n');
 }
+
+/** Projection for the existing storefront technical-data renderer. Evidence URLs stay in the admin-only data. */
+export function intelligenceTechnical(intro:string,data:ProductIntelligence){
+ const extra=intelligenceText({...data,fields:[]});
+ return {intro:extra?intro+'\n\n'+extra:intro,fields:data.fields.map(({key,label,value})=>({key,label,value})),warranty:''};
+}
