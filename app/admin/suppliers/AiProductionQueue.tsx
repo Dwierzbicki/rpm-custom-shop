@@ -4,7 +4,7 @@ import {FMIC_CATEGORY_TREE} from '../../fmic-categories';
 export type ProductionState={configured:boolean;run:{id:string;state:'running'|'paused'|'done'|'cancelled';category:string;requested_count:number;write_copy:boolean;heartbeat:string|null;last_error:string|null}|null;current:{sku:string;name:string|null;writer_state:string|null;live:{message:string;stage:string}|null}|null;counts:Record<string,number>};
 export default function AiProductionQueue({status,blocked,onRefresh}:{status?:ProductionState;blocked:boolean;onRefresh:()=>Promise<void>}){
  const [count,setCount]=useState(10),[category,setCategory]=useState(''),[writeCopy,setWriteCopy]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const run=status?.run,counts=status?.counts??{},open=run?.state==='running'||run?.state==='paused',current=status?.current;
+ const run=status?.run,counts:Record<string,number>=status?.counts??{},open=run?.state==='running'||run?.state==='paused',current=status?.current;
  const finished=['specs','review','rejected','failed','skipped','cancelled'].reduce((sum,key)=>sum+(counts[key]??0),0);
  async function send(body:Record<string,unknown>){
   setBusy(true);setError('');
