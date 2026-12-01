@@ -30,7 +30,7 @@ test('persistent queue reserves SKU before API call, and commits research before
  assert.ok(source.indexOf("state='running',started_at=NOW()")<source.indexOf("await fetch('https://api.openai.com/v1/responses'"));
  assert.ok(source.indexOf('archive=$12::jsonb')<source.indexOf('writerRequest(product,result.intelligence)'));
  assert.match(source,/run\.write_copy&&phase==='specs'&&!researchReviewIssues/);
- assert.match(source,/if\(permitted&&unchanged\)/);
+ assert.match(source,/const startWriter=permitted&&unchanged&&!shouldStop\(\)/);
  assert.doesNotMatch(source,/INSERT INTO rpm_fmic_product_descriptions/);
 });
 test('restart and API failures pause instead of repeating uncertain paid calls',()=>{
@@ -60,4 +60,20 @@ test('production toolbar aligns field heights and does not inherit oversized che
  assert.match(css,/\.rpm-ai-production-toggle>input\[type=checkbox\]\{[^}]*width:17px;height:17px;min-width:17px;min-height:17px;max-width:17px;max-height:17px/);
  assert.match(css,/\.rpm-ai-production-field>select\{[^}]*height:var\(--bo-control-height,44px\)/);
  assert.match(css,/\.rpm-ai-production-controls>\.rpm-ai-production-start\{height:var\(--bo-control-height,44px\)/);
+});
+
+
+test('external mode disables embedded worker, and standalone shutdown stops new tasks',async()=>{
+ const q=load();
+ await q.productionResearchTick(()=>true);
+ assert.match(source,/process\.env\.RPM_AI_WORKER_MODE==='external'/);
+ assert.match(source,/if\(shouldStop\(\)\)\{await c\.query\('COMMIT'\);return\}/);
+ assert.match(source,/!shouldStop\(\)&&run\.write_copy/);
+ const worker=read('scripts/ai-research-worker.cjs');
+ assert.match(worker,/process\.env\.RPM_AI_WORKER_MODE!=='external'/);
+ assert.match(worker,/process\.once\('SIGTERM',shutdown\)/);
+ assert.match(worker,/productionResearchTick\(\(\)=>stopping\)/);
+ assert.match(worker,/await db\.end\(\)/);
+ assert.doesNotMatch(worker,/startProductionResearchWorker\(/);
+ assert.equal(JSON.parse(read('package.json')).scripts['ai:worker'],'node scripts/ai-research-worker.cjs');
 });
