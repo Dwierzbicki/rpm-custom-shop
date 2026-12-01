@@ -28,3 +28,35 @@ test('uncited, non-search, unparseable and unsafe outputs are rejected',()=>{
  assert.equal(parseResearchResponse(response('BRAK_DANYCH')).phase,'rejected');
  assert.equal(parseResearchResponse(response(description,[{type:'url_citation',url:'javascript:alert(1)'}])).phase,'rejected');
 });
+
+test('structured bushing data preserves distinct quantities, hardness and exact OE/fitment',()=>{
+ const sourceUrl='https://manufacturer.example/021927a';
+ const {parseIntelligence,intelligenceTechnical,intelligenceText}=load('product-intelligence');
+ const fixture={
+  fields:[
+   {key:'hardness',value:'90 ShA',sourceUrl},
+   {key:'material',value:'PUR / PU',sourceUrl},
+   {key:'package_quantity',value:'1 szt.',sourceUrl},
+   {key:'vehicle_quantity',value:'2 szt.',sourceUrl},
+   {key:'diagram',value:'D0207',sourceUrl}
+  ],
+  oe:[{value:'8D0511247',sourceUrl}],
+  fitment:[{value:'Audi 80 B4 1992–1996 Quattro',sourceUrl},{value:'Audi A4 B5 1995–2001 Quattro',sourceUrl}],
+  contents:[{value:'Smar',sourceUrl}],
+  notes:[{value:'Wersja 80 ShA może pogorszyć prowadzenie według opisu dostawcy.',sourceUrl}]
+ };
+ const data=parseIntelligence(fixture,[sourceUrl]);
+ assert.ok(data);
+ assert.equal(data.fields.find(f=>f.key==='package_quantity').value,'1 szt.');
+ assert.equal(data.fields.find(f=>f.key==='vehicle_quantity').value,'2 szt.');
+ assert.equal(data.fitment.length,2);
+ const publicData=intelligenceTechnical('Opis tulei',data);
+ assert.equal(publicData.fields.length,5);
+ assert.match(publicData.intro,/8D0511247/);
+ assert.doesNotMatch(publicData.intro,/Dane techniczne:/);
+ assert.doesNotMatch(JSON.stringify(publicData),/manufacturer\.example|sourceUrl/);
+ assert.match(intelligenceText(data),/Liczba sztuk na samochód: 2 szt\./);
+ assert.equal(parseIntelligence(fixture,[]),null);
+ assert.equal(parseIntelligence({...fixture,fields:[...fixture.fields,{key:'hardness',value:'80 ShA',sourceUrl}]},[sourceUrl]),null);
+ assert.equal(parseIntelligence({...fixture,fields:[{key:'__proto__',value:'x',sourceUrl}]},[sourceUrl]),null);
+});
