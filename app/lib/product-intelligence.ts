@@ -29,7 +29,7 @@ export function parseIntelligence(raw:unknown,sourceUrls:readonly string[]):Prod
   for(const entry of list){
    if(!entry||typeof entry!=='object')return null;
    const key=group==='fields'?clean(entry.key,64):group;
-   const label=group==='fields'?labels[key]:({oe:'Numer OE',fitment:'Kompatybilność',contents:'Zawartość zestawu',notes:'Uwaga techniczna'} as const)[group];
+   const label=group==='fields'?(Object.hasOwn(labels,key)?labels[key]:''):({oe:'Numer OE',fitment:'Kompatybilność',contents:'Zawartość zestawu',notes:'Uwaga techniczna'} as const)[group];
    const value=clean(entry.value,group==='notes'?1000:350),sourceUrl=normalizedUrl(entry.sourceUrl);
    if(!key||!label||!value||!allowed.has(sourceUrl))return null;
    const identity=group==='fields'?key:value.toLocaleLowerCase('pl-PL');
@@ -37,6 +37,7 @@ export function parseIntelligence(raw:unknown,sourceUrls:readonly string[]):Prod
    seen.add(identity);out[group].push({key,label,value,sourceUrl});
   }
  }
+ if(intelligenceCount(out)>100||intelligenceText(out).length>24000)return null;
  return out;
 }
 export function intelligenceCount(data:ProductIntelligence){return Object.values(data).reduce((sum,group)=>sum+group.length,0)}
