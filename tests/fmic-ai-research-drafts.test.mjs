@@ -200,3 +200,11 @@ test('technical-first research does not require vehicle fitment or OE data',()=>
  assert.match(req.instructions,/Brak listy samochodów, numerów OE lub zawartości zestawu nie jest powodem odrzucenia/);
  assert.equal(Object.hasOwn(JSON.parse(req.input),'fitment'),false);
 });
+
+
+test('complex components keep full research while all copy uses the mini model',()=>{
+ const r=researchRequest({sku:'T',name:'Turbosprężarka Garrett GTX3076 A/R 0.82',target_category:['Turbosprężarki tuningowe'],mapping_status:'exact',brand:'Garrett',mpn:null,ean:null});
+ assert.equal(r.model,'gpt-5.4');assert.equal(r.max_tool_calls,3);
+ const unknown=researchRequest({sku:'X',name:'Nieznana część',target_category:['Łączniki silikonowe'],mapping_status:'exact',brand:null,mpn:null,ean:null});
+ assert.equal(unknown.model,'gpt-5.4');
+});
