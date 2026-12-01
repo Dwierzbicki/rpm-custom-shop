@@ -9,7 +9,7 @@ const load=(name,deps={})=>{
  return mod.exports;
 };
 const engine=load('rpm-description-engine');
-const {researchRequest,parseResearchResponse,researchLimit}=load('fmic-ai-research-drafts',{'./rpm-description-engine':engine,'./product-intelligence':load('product-intelligence')});
+const {researchRequest,parseResearchResponse,researchLimit,researchArchive,recoverSavedResearch}=load('fmic-ai-research-drafts',{'./rpm-description-engine':engine,'./product-intelligence':load('product-intelligence')});
 test('research must run and is bounded',()=>{
  const r=researchRequest({sku:'TEST',name:'Kolanko silikonowe 45° 45mm Czerwony',target_category:['Łączniki silikonowe'],mapping_status:'exact',brand:null,mpn:null,ean:null});
  assert.equal(researchLimit,10);assert.equal(r.tool_choice,'required');assert.equal(r.tools[0].type,'web_search');assert.equal(r.max_tool_calls,4);assert.equal(r.store,false);assert.match(r.input,/45mm/);
@@ -95,4 +95,41 @@ test('rejections expose specific reasons and preserve private report without pub
  const incomplete=parseResearchResponse({status:'incomplete',usage:{input_tokens:123,output_tokens:456}});
  assert.equal(incomplete.inputTokens,123);
  assert.match(incomplete.diagnostic,/Niepełna odpowiedź/);
+});
+
+
+test('archive preserves final response and citations without hidden reasoning or raw tool data',()=>{
+ const original=response();
+ original.output.push({type:'reasoning',summary:[{text:'PRIVATE-REASONING'}]});
+ original.output[0].action={queries:['PRIVATE-TOOL-DATA']};
+ const archive=researchArchive(original);
+ assert.ok(archive);
+ assert.doesNotMatch(JSON.stringify(archive),/PRIVATE-REASONING|PRIVATE-TOOL-DATA/);
+ const recovered=recoverSavedResearch({phase:'rejected',archive});
+ assert.equal(recovered.phase,'review');
+ assert.equal(recovered.intelligence.fields[0].value,'45°');
+ assert.equal(recoverSavedResearch({phase:'review',archive}),null);
+});
+test('historical recovery needs original section markers, stored citations and a completed search',()=>{
+ const original=response();
+ const report=original.output[1].content[0].text;
+ const row={phase:'rejected',report,sources:[{url:'https://manufacturer.example/catalog',title:'Katalog'}],live:{searches:1},input_tokens:100,output_tokens:200};
+ assert.equal(recoverSavedResearch(row).phase,'review');
+ assert.equal(recoverSavedResearch({...row,live:{searches:0}}),null);
+ assert.equal(recoverSavedResearch({...row,report:'Sam raport, bez oryginalnego opisu i JSON.'}),null);
+ assert.equal(recoverSavedResearch({...row,sources:[]}),null);
+});
+test('real inline citation link can be removed from customer intro, unknown links remain rejected',()=>{
+ const sourceUrl='https://manufacturer.example/catalog';
+ const result=parseResearchResponse(response(description+' ([Katalog]('+sourceUrl+'))'));
+ assert.equal(result.phase,'review');
+ assert.doesNotMatch(result.description,/https:\/\//);
+ assert.equal(parseResearchResponse(response(description+' [Inne źródło](https://unknown.example/)')).phase,'rejected');
+});
+test('research recovery action has no paid API path and diagnostics reach the main result view',()=>{
+ const route=fs.readFileSync(new URL('../app/api/admin/suppliers/fmic/ai-research-drafts/route.ts',import.meta.url),'utf8');
+ const block=route.slice(route.indexOf("if(action==='recover')"),route.indexOf("if(action==='save')"));
+ assert.match(block,/recoverSavedResearch\(old\)/);
+ assert.doesNotMatch(block,/fetch\(|RPM_CATALOG_AI_KEY/);
+ assert.match(route,/live,diagnostic,\(archive IS NOT NULL\) AS has_archive/);
 });
