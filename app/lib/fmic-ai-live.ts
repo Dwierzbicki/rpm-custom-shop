@@ -26,8 +26,11 @@ export async function consumeResearchStream(stream:ReadableStream<Uint8Array>,on
     await emit('writing','AI generuje opis i specyfikację.');break;
    case 'response.completed':
     result=e.response;await emit('validating','Odpowiedź kompletna. Sprawdzanie struktury i cytowań.',true);break;
-   case 'response.failed':case 'response.incomplete':case 'error':
-    throw Error('OpenAI nie zakończył odpowiedzi');
+   case 'response.incomplete':
+    if(e.response){result=e.response;await emit('validating','API zwróciło niepełną odpowiedź.',true);break}
+    throw Error('AI_INCOMPLETE');
+   case 'response.failed':case 'error':
+    throw Error('AI_RESPONSE_FAILED');
   }
  }
  try{
@@ -39,7 +42,7 @@ export async function consumeResearchStream(stream:ReadableStream<Uint8Array>,on
    if(buffer.length>2_000_000)throw Error('Zbyt duże zdarzenie SSE');
   }
   buffer+=decoder.decode();if(buffer.trim())await frame(buffer);
-  if(!result)throw Error('Brak kompletnej odpowiedzi AI');
+  if(!result)throw Error('AI_STREAM_TRUNCATED');
   return result;
  }finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
 }
