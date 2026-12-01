@@ -1,4 +1,6 @@
 import {invalidateFmicSearchCache} from './fmic-search-performance';
+import {createHash} from 'node:crypto';
+import {configuredFeedUrl,setupFeedHistory,feedHeaders} from './fmic-feed-history';
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {join} from 'node:path';
@@ -9,8 +11,8 @@ import {setupFmicCatalog,stageFmicBatch,type FmicRow} from './fmic-catalog-db';
 
 export type ImportProgress={phase:'download'|'processing'|'commit';count:number;percent:number|null;bytes:number};
 export async function importFmicRemote(report:(p:ImportProgress)=>void=()=>{}){
- const url=process.env.FMIC_FEED_URL;
- if(!url||new URL(url).origin!=='https://fmic.eu')throw new Error('FMIC_FEED_URL is not configured');
+ const url=configuredFeedUrl();
+ await setupFeedHistory();
  await setupFmicCatalog();
  const client=await getDbPool().connect();
  let child:ReturnType<typeof spawn>|undefined;
@@ -33,11 +35,12 @@ export async function importFmicRemote(report:(p:ImportProgress)=>void=()=>{}){
   const reader=response.body.getReader();
   const total=Number(response.headers.get('content-length'));
   const known=total>0&&(!response.headers.get('content-encoding')||response.headers.get('content-encoding')==='identity');
+  const digest=createHash('sha256');
   let bytes=0,count=0,last=0;
   const progress=(phase:ImportProgress['phase'],force=false)=>{if(force||Date.now()-last>=500){last=Date.now();report({phase,count,bytes,percent:known?Math.min(99,Math.floor(bytes/total*100)):null})}};
   progress('download',true);
   async function* chunks(){
-   try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;progress('processing');yield Buffer.from(value)}}
+   try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;digest.update(value);progress('processing');yield Buffer.from(value)}}
    finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
   }
   const input=pipeline(chunks(),proc.stdin!);
@@ -55,6 +58,8 @@ export async function importFmicRemote(report:(p:ImportProgress)=>void=()=>{}){
   const skipped=Number(summary.counts?.invalid??0);
   if(summary.counts?.valid!==count||!Number.isInteger(skipped)||skipped<0)throw new Error('Feed report mismatch');
   console.info('FMIC import validation',JSON.stringify(summary));
+  const sha256=digest.digest('hex'),meta=feedHeaders(response.headers);
+  await client.query(`INSERT INTO rpm_fmic_feed_history(id,imported_at,sha256,bytes,imported,etag,last_modified) VALUES(1,NOW(),$1,$2,$3,$4,$5) ON CONFLICT(id) DO UPDATE SET previous_sha256=rpm_fmic_feed_history.sha256,sha256=EXCLUDED.sha256,imported_at=EXCLUDED.imported_at,bytes=EXCLUDED.bytes,imported=EXCLUDED.imported,etag=EXCLUDED.etag,last_modified=EXCLUDED.last_modified`,[sha256,bytes,count,meta.etag,meta.lastModified]);
   progress('commit',true);
   await client.query('COMMIT');
   invalidateFmicSearchCache();
