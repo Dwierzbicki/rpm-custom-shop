@@ -11,7 +11,7 @@ const cols="c.sku,c.name,c.target_category,c.mapping_status,c.data->>'brand' AS 
 const missing="NOT EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.sku=c.sku) AND NOT EXISTS(SELECT 1 FROM rpm_fmic_enrichment e WHERE e.sku=c.sku AND NULLIF(trim(e.data->>'description'),'') IS NOT NULL)";
 async function setup(){await setupEnrichment();await getDbPool().query(`CREATE TABLE IF NOT EXISTS rpm_fmic_ai_research_drafts (
  sku text PRIMARY KEY,product jsonb NOT NULL,phase text NOT NULL,description text NOT NULL DEFAULT '',report text NOT NULL DEFAULT '',sources jsonb NOT NULL DEFAULT '[]',input_tokens integer NOT NULL DEFAULT 0,output_tokens integer NOT NULL DEFAULT 0,created_at timestamptz NOT NULL DEFAULT NOW()
- ); ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intelligence jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intro text;`)}
+ ); ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intelligence jsonb; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS intro text; ALTER TABLE rpm_fmic_ai_research_drafts ADD COLUMN IF NOT EXISTS technical jsonb;`)}
 export async function GET(request:Request){
  try{await setup();const db=getDbPool(),q=(new URL(request.url).searchParams.get('q')??'').trim().slice(0,120);
  const drafts=(await db.query('SELECT sku,product,phase,description,report,sources,input_tokens,output_tokens,intelligence,intro FROM rpm_fmic_ai_research_drafts ORDER BY created_at DESC')).rows;
@@ -26,7 +26,7 @@ export async function POST(request:Request){
  if(action==='save'){
   if(confirm!=='SAVE_REVIEWED_RESEARCH')return reply({error:'Wymagane potwierdzenie weryfikacji'},400);
   const inserted=await db.query(`INSERT INTO rpm_fmic_product_descriptions(sku,description,brand,published,publication_origin,intelligence,technical)
- SELECT c.sku,a.description,left(COALESCE(c.data->>'brand',''),200),false,'rpm-ai-research-v1',a.intelligence,CASE WHEN a.intelligence IS NULL THEN NULL ELSE jsonb_build_object('intro',a.description,'fields',COALESCE(a.intelligence->'fields','[]'::jsonb),'warranty','') END
+ SELECT c.sku,a.description,left(COALESCE(c.data->>'brand',''),200),false,'rpm-ai-research-v1',a.intelligence,a.technical
  FROM rpm_fmic_catalog c JOIN rpm_fmic_ai_research_drafts a ON a.sku=c.sku
  WHERE c.sku=$1 AND a.phase='review' AND a.description<>'' AND jsonb_array_length(a.sources)>0 AND c.available AND c.name=a.product->>'name' AND to_jsonb(c.target_category)=a.product->'target_category' AND c.mapping_status=a.product->>'mapping_status' AND COALESCE(c.data->>'brand','')=COALESCE(a.product->>'brand','') AND COALESCE(c.data->>'mpn','')=COALESCE(a.product->>'mpn','') AND COALESCE(c.data->>'ean','')=COALESCE(a.product->>'ean','') AND ${missing} ON CONFLICT(sku) DO NOTHING RETURNING sku`,[sku]);
   if(!inserted.rowCount)return reply({error:'Dane produktu zmieniły się lub opis już istnieje'},409);
@@ -46,7 +46,7 @@ export async function POST(request:Request){
  try{const response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(75000),body:JSON.stringify(researchRequest(product))});
  if(!response.ok)throw Error('HTTP '+response.status);
  const result=parseResearchResponse(await response.json());
- await db.query('UPDATE rpm_fmic_ai_research_drafts SET phase=$2,description=$3,report=$4,sources=$5::jsonb,input_tokens=$6,output_tokens=$7,intelligence=$8::jsonb,intro=$9 WHERE sku=$1',[sku,result.phase,result.description,result.report,JSON.stringify(result.sources),result.inputTokens,result.outputTokens,JSON.stringify(result.intelligence),result.intro]);
+ await db.query('UPDATE rpm_fmic_ai_research_drafts SET phase=$2,description=$3,report=$4,sources=$5::jsonb,input_tokens=$6,output_tokens=$7,intelligence=$8::jsonb,intro=$9,technical=$10::jsonb WHERE sku=$1',[sku,result.phase,result.description,result.report,JSON.stringify(result.sources),result.inputTokens,result.outputTokens,JSON.stringify(result.intelligence),result.intro,JSON.stringify(result.technical)]);
  return reply({ok:true,phase:result.phase});
  }catch{await db.query("UPDATE rpm_fmic_ai_research_drafts SET phase='failed' WHERE sku=$1",[sku]).catch(()=>{});return reply({error:'Niepotwierdzony wynik AI. Brak automatycznego ponowienia.'},502)}
  }catch{return reply({error:'Błąd AI Research'},500)}
