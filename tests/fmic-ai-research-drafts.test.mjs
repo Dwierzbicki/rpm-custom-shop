@@ -60,3 +60,39 @@ test('structured bushing data preserves distinct quantities, hardness and exact 
  assert.equal(parseIntelligence({...fixture,fields:[...fixture.fields,{key:'hardness',value:'80 ShA',sourceUrl}]},[sourceUrl]),null);
  assert.equal(parseIntelligence({...fixture,fields:[{key:'__proto__',value:'x',sourceUrl}]},[sourceUrl]),null);
 });
+
+
+test('a malformed or uncited row does not discard independently sourced parameters',()=>{
+ const sourceUrl='https://manufacturer.example/catalog';
+ const data=response(),fence=String.fromCharCode(96).repeat(3);
+ data.output[1].content[0].text='## OPIS_RPM\n'+description+'\n**RAPORT_ZRODEL**\nRaport.\n## SPECYFIKACJA_JSON\n'+fence+'json\n'+JSON.stringify({...specs,fields:[
+  {key:'bend',value:'45°',sourceUrl},
+  {key:'bend',value:'45°',sourceUrl},
+  {key:'hardness',value:'80 ShA',sourceUrl},
+  {key:'hardness',value:'90 ShA',sourceUrl},
+  {key:'material',value:'Silikon',sourceUrl:'https://uncited.example/'},
+  {key:'unknown',value:'Niezidentyfikowane',sourceUrl}
+ ]})+'\n'+fence;
+ const result=parseResearchResponse(data);
+ assert.equal(result.phase,'review');
+ assert.equal(result.intelligence.fields.length,1);
+ assert.equal(result.intelligence.fields[0].key,'bend');
+ assert.match(result.diagnostic,/Sprzeczne wartości/);
+ assert.match(result.diagnostic,/Pominięto nieprawidłowe pole/);
+ assert.doesNotMatch(result.description,/80 ShA|90 ShA|Niezidentyfikowane/);
+});
+test('rejections expose specific reasons and preserve private report without publishable data',()=>{
+ const missing=parseResearchResponse(response(description,[]));
+ assert.equal(missing.phase,'rejected');
+ assert.match(missing.diagnostic,/Brak cytowanych źródeł/);
+ assert.equal(missing.description,'');
+ const broken=response();
+ broken.output[1].content[0].text='Raport bez wymaganych sekcji.';
+ const result=parseResearchResponse(broken);
+ assert.equal(result.phase,'rejected');
+ assert.match(result.diagnostic,/Brak wymaganych sekcji/);
+ assert.match(result.report,/Raport bez wymaganych sekcji/);
+ const incomplete=parseResearchResponse({status:'incomplete',usage:{input_tokens:123,output_tokens:456}});
+ assert.equal(incomplete.inputTokens,123);
+ assert.match(incomplete.diagnostic,/Niepełna odpowiedź/);
+});
