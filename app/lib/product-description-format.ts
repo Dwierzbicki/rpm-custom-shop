@@ -86,3 +86,28 @@ export function productDescriptionPreview(blocks:DescriptionBlock[]){
  const expandable=JSON.stringify(preview)!==JSON.stringify(blocks);
  return {blocks:preview,expandable};
 }
+
+
+export type DescriptionSection={kind:'specs'|'oe'|'fitment'|'contents'|'notes';title:string;items:string[]};
+/** Separate explicitly labelled lists only. Preserve unstructured source text in the narrative. */
+export function splitDescriptionSections(blocks:DescriptionBlock[]){
+ const narrative:DescriptionBlock[]=[],sections:DescriptionSection[]=[];
+ const kinds:Record<string,DescriptionSection['kind']>={'dane techniczne':'specs','specyfikacja techniczna':'specs','specyfikacja':'specs','numery oe':'oe','kompatybilność':'fitment','zawartość zestawu':'contents','w zestawie':'contents','uwagi techniczne':'notes','uwagi montażowe':'notes'};
+ for(let i=0;i<blocks.length;i++){
+  const block=blocks[i],next=blocks[i+1];
+  const kind=block.kind==='heading'?kinds[block.text.toLocaleLowerCase('pl-PL')]:undefined;
+  if(kind&&block.kind==='heading'&&next?.kind==='list'&&next.items.length){
+   sections.push({kind,title:block.text,items:next.items});i++;continue;
+  }
+  narrative.push(block);
+ }
+ return {narrative,sections};
+}
+/** A table is appropriate only when all rows have explicit labels and values. */
+export function specificationRows(items:string[]){
+ const rows=items.map(item=>{
+  const match=/^([^:\n]{1,80}):\s+(.+)$/u.exec(item);
+  return match&&/[a-ząćęłńóśźż]/iu.test(match[1])?{label:match[1].trim(),value:match[2].trim()}:null;
+ });
+ return rows.every(row=>row!==null)?rows as {label:string;value:string}[]:null;
+}

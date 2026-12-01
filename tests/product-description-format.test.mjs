@@ -31,3 +31,19 @@ test('retain manual multiline copy and plain single paragraph',()=>{
 test('empty source stays empty, no manufactured specifications',()=>{
  assert.deepEqual(formatProductDescription(' \n '),[]);
 });
+
+test('explicit sections stay separate from collapsible prose and preserve every value',()=>{
+ const {splitDescriptionSections,specificationRows}=mod.exports;
+ const blocks=formatProductDescription('Opis tulei.\n\nDane techniczne:\n- Twardość: 90 ShA\n- Materiał: PUR / PU\n- Liczba sztuk w opakowaniu: 1\n\nNumery OE:\n- 8D0511247\n\nKompatybilność:\n- Audi 80 B4 1992–1996 Quattro\n- Audi A4 B5 1995–2001 Quattro\n\nUwagi techniczne:\n- Wyłącznie wersja 90 ShA.');
+ const result=splitDescriptionSections(blocks);
+ assert.deepEqual(result.narrative,[{kind:'paragraph',text:'Opis tulei.'}]);
+ assert.deepEqual(result.sections.map(s=>s.kind),['specs','oe','fitment','notes']);
+ assert.equal(specificationRows(result.sections[0].items)[0].value,'90 ShA');
+ assert.equal(result.sections[2].items.length,2);
+ assert.equal(specificationRows(['Opis bez etykiety']),null);
+});
+test('unstructured sections and unknown headings remain in narrative',()=>{
+ const {splitDescriptionSections}=mod.exports;
+ const blocks=formatProductDescription('Kompatybilność:\nZależy od wersji silnika.');
+ assert.deepEqual(splitDescriptionSections(blocks),{narrative:blocks,sections:[]});
+});
