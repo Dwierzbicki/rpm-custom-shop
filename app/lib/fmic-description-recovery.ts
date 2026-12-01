@@ -36,5 +36,6 @@ export async function localDescriptionStats(db:Query){
  count(*) FILTER(WHERE d.sku IS NULL AND NULLIF(trim(c.data->>'description'),'') IS NOT NULL)::int AS feed_description_available
  FROM rpm_fmic_catalog c LEFT JOIN rpm_fmic_enrichment e USING(sku)
  LEFT JOIN rpm_fmic_product_descriptions d USING(sku)`);
- return result.rows[0];
+ const recent=await db.query("SELECT d.sku,c.name FROM rpm_fmic_product_descriptions d JOIN rpm_fmic_catalog c USING(sku) WHERE d.publication_origin='local-recovery' AND NOT d.published ORDER BY d.updated_at DESC,d.sku LIMIT 20");
+ return {...result.rows[0],recent:recent.rows};
 }
