@@ -54,18 +54,15 @@ test('unrecognized DOM never returns empty or grants cart modification',async()=
  });
 });
 test('cart redirect to login is unknown',async()=>{
- const browser=await chromium.launch();
- try{
-  const page=await browser.newPage();
-  await page.route('**/*',route=>{
-   if(route.request().url()==='https://fmic.pl/checkout/cart/')
-    return route.fulfill({status:302,headers:{location:'https://fmic.pl/customer/account/login/'},body:''});
-   return route.fulfill({status:200,contentType:'text/html',body:'<input name="login[username]">'});
-  });
-  const result=await checkFmicCartPreflight(page);
-  assert.equal(result.status,'unknown');
-  assert.equal(result.reason,'cart_navigation_redirect');
- }finally{await browser.close()}
+ const navigations=[];
+ const page={
+  async goto(url){navigations.push(url)},
+  url:()=> 'https://fmic.pl/customer/account/login/',
+ };
+ const result=await checkFmicCartPreflight(page);
+ assert.deepEqual(navigations,['https://fmic.pl/checkout/cart/']);
+ assert.equal(result.status,'unknown');
+ assert.equal(result.reason,'cart_navigation_redirect');
 });
 
 test('FMIC Tailwind cart with one existing line stops with nonempty status (real observed selectors)',async()=>{

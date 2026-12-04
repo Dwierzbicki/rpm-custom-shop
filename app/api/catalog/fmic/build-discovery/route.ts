@@ -1,3 +1,4 @@
+import {isFmicCatalogEnabled} from '../../../../lib/fmic-catalog-access';
 import {NextResponse} from 'next/server';
 import {imageOrderSql} from '../../../../lib/fmic-image-ranking';
 import {getDbPool} from '../../../../lib/db';
@@ -16,7 +17,7 @@ async function quoteCandidates<T extends {sku:string;name:string}>(items:T[]){
 }
 
 export async function GET(request:Request){
- if(process.env.SITE_LOCK_ENABLED!=='1')return NextResponse.json({error:'Katalog jeszcze niedostępny'},{status:503,headers});
+ if(!isFmicCatalogEnabled())return NextResponse.json({error:'Katalog jeszcze niedostępny'},{status:503,headers});
  try{
   // Restrict discovery to a reviewed category; never accept arbitrary SQL or user keywords.
   const params=new URL(request.url).searchParams;

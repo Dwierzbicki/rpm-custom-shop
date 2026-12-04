@@ -1,3 +1,4 @@
+import {isFmicCatalogEnabled} from '../../../../lib/fmic-catalog-access';
 import {imageOrderSql} from '../../../../lib/fmic-image-ranking';
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../../../lib/db';
@@ -7,7 +8,7 @@ export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store'};
 export async function POST(request:Request){
  try{
-  if(process.env.SITE_LOCK_ENABLED!=='1')return NextResponse.json({error:'Katalog jeszcze niedostępny'},{status:503,headers});
+  if(!isFmicCatalogEnabled())return NextResponse.json({error:'Katalog jeszcze niedostępny'},{status:503,headers});
   if(!(request.headers.get('content-type')??'').includes('application/json'))return NextResponse.json({error:'Wymagany JSON'},{status:415,headers});
   const body=await request.json();
   const skus:unknown=body?.skus;
