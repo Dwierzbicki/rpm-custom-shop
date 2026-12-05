@@ -11,6 +11,12 @@ try{
   await page.setViewportSize({width,height});
   await page.goto(base+'/produkt/produkt/'+first);
   const choices=page.locator('.rpm-pdp-variants');await choices.waitFor();
+  const offer=await page.locator('.rpm-pdp-offer').boundingBox();
+  const variants=await choices.boundingBox();
+  assert.ok(offer&&variants&&offer.y+offer.height<=variants.y,'Price and availability precede variant selection');
+  const action=page.locator('.rpm-pdp-add');
+  if(await action.isEnabled())assert.match(await action.innerText(),/Dodaj do wyceny|Add for a quote/);
+
   assert.equal(await choices.locator('[aria-current=true]').getAttribute('data-variant-sku'),first);
   const next=choices.locator('a[data-variant-sku="'+second+'"]');await next.click();
   await page.waitForURL(url=>url.pathname.endsWith('/'+second));

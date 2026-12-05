@@ -19,6 +19,14 @@ try{
     const gallery=page.locator('.fmic-pdp-gallery');
     const bounds=await gallery.boundingBox();
     assert.ok(bounds&&bounds.height>=200,'Collapsed gallery');
+    const title=await page.locator('.rpm-pdp-title').boundingBox();
+    const offer=await page.locator('.rpm-pdp-offer').boundingBox();
+    assert.ok(title&&offer,'Title and price summary are visible');
+    assert.ok(width>=901
+      ? title.x>=bounds.x+bounds.width&&offer.x>=bounds.x+bounds.width
+      : title.y+title.height<=offer.y&&offer.y+offer.height<=bounds.y,
+      'Title and price summary follow the responsive product layout');
+
     assert.equal(await page.locator('#rpm-pdp-description-title').count(),1);
     assert.equal(await page.locator('.rpm-pdp-key-specs').count(),0,'Manifold highlights should not render');
     assert.equal(await page.locator('.rpm-pdp-section-nav').count(),0,'Redundant section navigation should not render');
