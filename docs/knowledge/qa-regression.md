@@ -165,3 +165,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-11-30 | FAB-RUNNER: test połączeń osi i końców dla prostego + 90° + 45° z obrotem 90°, długości, zamknięta siatka i orientacja, promienie, walidacja, STL i parsowanie TSX. RWD 360/390, 768/1024, 1280/1920 oraz fizyczny wydruk NOT RUN; ręcznie sprawdzić dodawanie, obrót, zmianę kolejności, usuwanie, zapis/wczytanie i brak overflow na każdym profilu.
 
 - 2026-12-04 | REL-01. Macierz w tests/fmic-catalog-access.test.mjs sprawdza flagę katalogu dla listingu, sugestii i PDP API oraz przejście middleware z sesją sklepu i odrębnym logowaniem admina. Fixture nie korzysta z produkcyjnego katalogu. QA-02: test przekierowania B2B stymuluje końcowy URL bez żądania do dostawcy.
+
+- 2026-12-05 | Karta RPM/FMIC. Do skryptów test-manifold-pdp-rwd i test-variant-pdp-rwd dodano kontrolę położenia ceny względem galerii, wariantów i nagłówka oraz odróżnienie akcji wyceny od zakupu. Osobna próba z izolowaną bazą testową obejmuje kolektor z opcjami, dostępny FMIC i niedostępny FMIC. Aktualizacja opcji ma zmieniać cenę, a przycisk ma zachować właściwe SKU i stan.

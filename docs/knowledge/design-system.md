@@ -55,3 +55,5 @@
 - VAR-BATCH UX: domyślny filtr Do zatwierdzenia; po udanym zatwierdzeniu paczki automatyczny powrót na pierwszą stronę oczekujących w tym samym zakresie i wyszukiwaniu. Toolbar nie znika na stronach bez oczekujących, działania nieaktywne, skrót Pokaż oczekujące. Bez automatycznego zaznaczenia lub publikacji kolejnej paczki.
 
 - VAR-BATCH v2: category path selector, 20/50/100 page size (default20), compact swatches using shared color mapping, active reduction KPI per rule, approved filter enables explicit bulk revert, selection stays page-local; no auto-approval. Responsive wrapping and existing touch targets. W KODZIE.
+
+- 2026-12-05 | Karta produktu RPM i FMIC. Desktop od 901 px pokazuje galerię po lewej i nazwę, producenta, SKU oraz ofertę po prawej. Na węższych ekranach kolejność to nazwa, oferta, galeria, warianty i akcja. Cena brutto i stan tworzą wspólną kartę nad wariantami, a skrót parametrów pozostaje pod panelem akcji. Dla FMIC akcja jasno wskazuje przygotowanie wyceny z koszyka. Źródła: FmicProductPreview.tsx i fmic-product-final-overrides.css.
