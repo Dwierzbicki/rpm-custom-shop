@@ -7,6 +7,8 @@ import styles from "./tube.module.css";
 import BoundedField from "./bounded-field";
 import {bounded,guideRange,mergeLimits,normalizeGuideMode,steelWallRange} from "./limits";
 import type {GuideCamera} from "./guide-scene";
+import PrintFitInfo from "./print-fit-info";
+import {workshopPrintMesh} from "./print-fit";
 const GuideScene=dynamic(()=>import("./guide-scene"),{ssr:false,loading:()=> <div className={styles.guideLoading}>3D…</div>});
 const download=(buffer:ArrayBuffer,type:string,name:string)=>{const url=URL.createObjectURL(new Blob([buffer],{type})),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 export default function GuidePanel({lang}:{lang:"pl"|"en"}){
@@ -67,9 +69,9 @@ export default function GuidePanel({lang}:{lang:"pl"|"en"}){
  <div className={styles.metrics}>{[[tr("Średnica wewnętrzna","Inner diameter"),m?.inner],[tr("Średnica zewnętrzna","Outer diameter"),m?.outer],[tr("Wysokość całkowita","Overall height"),m?.height]].map(([label,v])=><div key={String(label)}><small>{label}</small><strong>{typeof v==="number"?v.toFixed(2)+" mm":"—"}</strong></div>)}</div>
  {m&&p.mode==="merge"&&!p.fullMerge&&<p className={styles.hint}>{tr("Część obwodu wyznaczana przez zbieg","Circumference controlled by merge planes")}: {Math.round(mergeCoverage(p)*100)}%</p>}
  {m&&<p className={styles.hint}>{tr("Objętość bryły","Solid volume")}: {(m.volume/1000).toFixed(1)} cm³ · {m.triangles.length.toLocaleString(lang==="en"?"en-US":"pl-PL")} {tr("trójkątów","triangles")}</p>}
- {m&&(m.outer>256||m.height>256)&&<p role="alert" className={styles.warning}>{tr("Wzornik przekracza gabaryt 256 mm drukarki Bambu P1S w orientacji na podstawie.","Jig exceeds the Bambu P1S 256 mm envelope in base-down orientation.")}</p>}
- <button disabled={!m} className={styles.primary} onClick={()=>m&&download(guide3mf(m),"model/3mf",stem+".3mf")}><Download size={18}/>3MF</button>
- <button disabled={!m} className={styles.secondary} onClick={()=>m&&download(guideStl(m),"model/stl",stem+".stl")}><Download size={16}/>STL</button>
+ {m&&<PrintFitInfo mesh={m} lang={lang}/>}
+ <button disabled={!m} className={styles.primary} onClick={()=>m&&download(guide3mf(workshopPrintMesh(m)),"model/3mf",stem+".3mf")}><Download size={18}/>3MF</button>
+ <button disabled={!m} className={styles.secondary} onClick={()=>m&&download(guideStl(workshopPrintMesh(m)),"model/stl",stem+".stl")}><Download size={16}/>STL</button>
  <h3>{tr("Zastosowanie","Workshop use")}</h3><ol className={styles.steps}><li>{tr("Wydrukuj płaską podstawą do stołu; sprawdź warstwy w slicerze.","Print flat base down; check layers in slicer.")}</li><li>{tr("Sprawdź luz na rzeczywistej rurze. Zaznacz położenie obrotowe i osiowe.","Check clearance on the real tube. Mark rotational and axial position.")}</li><li>{tr("Trasuj przy wewnętrznej krawędzi wzornika. Zdejmij go przed cięciem lub spawaniem.","Trace at the inner edge. Remove before cutting or welding.")}</li></ol>
  <p className={styles.hint}>{p.mode==="merge"?tr("Symetryczna szyszka: profil dwóch płaszczyzn podziału, opcjonalnie zakończony płaszczyzną wylotu. Nie jest to gotowy okrągły kolektor. Końcowy kształt i pasowanie sprawdź na próbce.","Symmetric merge: two dividing planes, optionally trimmed by an outlet plane. This is not a finished circular collector. Verify final shape and fit on scrap."):tr("Profil nominalny zewnętrznej powierzchni rury. Bez kompensacji rzazu, ukosu lub szczeliny spawalniczej.","Nominal outer-surface profile. No kerf, bevel or weld-gap compensation.")}</p></aside></div>;
 }

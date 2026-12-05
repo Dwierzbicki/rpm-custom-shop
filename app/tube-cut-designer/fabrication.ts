@@ -279,3 +279,11 @@ export function yReducerPreview(p:YReducerParams,only?:"branch"|"transition"|"ou
  });
  return only==="branch"?[branch]:only==="transition"?[transition]:only==="outlet"?[outlet]:[branch,opposite,transition,outlet];
 }
+
+/** Nominal curved sleeve positioned at the stock bend, without straight tails or ovalisation. */
+export function elbowSleeveFit(p:ElbowParams,travel=1):Surface{
+ elbowCheck(p);
+ if(!Number.isFinite(travel)||travel<0||travel>1)throw Error("PARAMETERS");
+ const parts=elbowParts(p),a=rad(p.cut-parts.gripAngle)*travel,c=Math.cos(a),s=Math.sin(a),R=p.radius;
+ return {...parts.sleeve,vertices:parts.sleeve.vertices.map(([x,y,z]):V=>[R+(x-R)*c+z*s,y,-(x-R)*s+z*c])};
+}
