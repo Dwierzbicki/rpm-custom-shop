@@ -101,9 +101,6 @@ export async function GET(request:Request){
 <meta name="twitter:card" content="summary_large_image"><style>${styles}</style></head>
 <body><header><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
-<form class="store-search" action="/sklep" method="get" role="search">
-<input type="search" name="q" maxlength="120" placeholder="Nazwa lub numer części" aria-label="Szukaj produktów">
-<button type="submit" aria-label="Szukaj"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg></button></form>
 <nav class="store-nav" aria-label="Nawigacja sklepu">
 <a class="nav-link" href="/sklep">Sklep</a><a class="nav-link" href="/#rpm-motolab">MotoLab</a>
 <a class="nav-icon" href="/account" aria-label="Moje konto"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></a>
