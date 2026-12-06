@@ -5,7 +5,7 @@ import {isShippingMethod,shippingQuote} from '../../lib/shipping';
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../lib/db';
 import {getCatalog} from '../../lib/catalog-db';
-import {automaticWastegate,allowedConfigurationGroups} from '../../lib/product-configuration';
+import {verifyOrderConfiguration} from '../../lib/order-configuration';
 import {isValidIdempotencyKey,orderRequestHash} from '../../lib/order-idempotency';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -68,28 +68,9 @@ export async function POST(request:Request){
    if(!Number.isSafeInteger(line.productId)||!Number.isSafeInteger(line.qty)||line.qty<1||line.qty>50)return NextResponse.json({error:'Niepoprawna ilość'},{status:400});
    const p=catalog.find(p=>p.id===line.productId&&p.visible!==false&&p.stockStatus!=='unavailable');
    if(!p)return NextResponse.json({error:'Produkt jest niedostępny'},{status:409});
-   const supplied=line.options??{};
-   if(typeof supplied!=='object'||Array.isArray(supplied))return NextResponse.json({error:'Niepoprawne opcje'},{status:400});
-   const rawGroups=(p.optionGroups??[]).filter(g=>g.id!=='rpm-wastegate');
-   const flangeGroup=rawGroups.find(g=>g.id==='rpm-flange');
-   const flangeId=flangeGroup?.options.find(opt=>opt.label===supplied[flangeGroup.name])?.id;
-   const groups=allowedConfigurationGroups(rawGroups,flangeId);
-   let extra=0;
-   const verified:Record<string,string>={};
-   if(groups.length){
-    for(const group of groups){
-     const chosen=supplied[group.name];
-     const opt=group.options.find(o=>o.label===chosen);
-     if((group.required||(group.id==='rpm-thermal-insulation'&&chosen!==undefined))&&!opt)return NextResponse.json({error:'Wybierz wymagane opcje: '+group.name},{status:400});
-     if(opt){verified[group.name]=opt.label;extra+=opt.price;}
-    }
-    const flange=groups.find(g=>g.id==='rpm-flange');
-    if(flange){
-     const chosen=flange.options.find(o=>o.label===supplied[flange.name]);
-     if(chosen){const wg=groups.find(g=>g.id==='rpm-wg-diameter');verified.Wastegate=automaticWastegate(chosen.id,wg?.options.find(opt=>opt.label===supplied[wg.name])?.id);}
-    }
-   }else if(p.configurable)return NextResponse.json({error:'Konfiguracja produktu wymaga potwierdzenia'},{status:409});
-   items.push({productId:p.id,sku:p.sku,name:p.name,qty:line.qty,unitPrice:Math.round((p.price+extra)*100)/100,options:verified});
+   const configured=verifyOrderConfiguration(p,line.options);
+   if(!configured.ok)return NextResponse.json({error:configured.error},{status:configured.status});
+   items.push({productId:p.id,sku:p.sku,name:p.name,qty:line.qty,unitPrice:configured.unitPrice,options:configured.options});
   }
   const total=Math.round(items.reduce((sum,item)=>sum+item.unitPrice*item.qty,0)*100)/100;
   const shippingSettings=await getShippingSettings();

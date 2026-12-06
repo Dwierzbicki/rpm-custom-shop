@@ -27,9 +27,9 @@ const NextResponse = Object.assign(Response, {
 });
 const siteLock = load('app/lib/site-lock.ts');
 const readRoutes = [
-  ['', '../../admin/fmic-preview/route', '../../../lib/fmic-catalog-access'],
-  ['/suggest', '../../../admin/fmic-preview/suggest/route', '../../../../lib/fmic-catalog-access'],
-  ['/product', '../../../admin/fmic-preview/product/route', '../../../../lib/fmic-catalog-access'],
+  ['', '../../../lib/fmic-catalog-http', 'listingResponse'],
+  ['/suggest', '../../../../lib/fmic-catalog-http', 'suggestionsResponse'],
+  ['/product', '../../../../lib/fmic-catalog-http', 'productResponse'],
 ];
 
 test('catalog reads require pilot mode or an explicit public catalog opt-in', async () => {
@@ -41,18 +41,35 @@ test('catalog reads require pilot mode or an explicit public catalog opt-in', as
     [{SITE_LOCK_ENABLED: '1', FMIC_PUBLIC_CATALOG_ENABLED: '1'}, 200],
   ]) {
     const access = load('app/lib/fmic-catalog-access.ts', {}, env);
-    for (const [suffix, reader, flag] of readRoutes) {
-      const GET = load('app/api/catalog/fmic' + suffix + '/route.ts', {
-        'next/server': {NextResponse},
-        [flag]: access,
-        [reader]: {GET: () => Response.json({fixture: true})},
-      }, env).GET;
-      const response = await GET(new Request('https://example.test/api/catalog/fmic' + suffix));
+    const http = load('app/lib/fmic-catalog-http.ts', {
+      'next/server': {NextResponse},
+      './fmic-catalog-access': access,
+      './fmic-catalog-listing': {readFmicListing: (params,audience) => ({q:params.get('q'),audience,categories:[]})},
+      './fmic-catalog-suggestions': {readFmicSuggestions: (params,audience) => ({q:params.get('q'),audience})},
+      './fmic-catalog-product': {readFmicProduct: (sku,audience) => ({sku,audience})},
+    }, env);
+    for (const [suffix, serverModule, handler] of readRoutes) {
+      const GET = load('app/api/catalog/fmic' + suffix + '/route.ts', {[serverModule]:{[handler]:http[handler]}}, env).GET;
+      const response = await GET(new Request('https://example.test/rewritten' + suffix + '?q=sample&sku=AB'));
       assert.equal(response.status, expected, JSON.stringify({env, suffix}));
-      if (expected === 503) assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
-      else assert.deepEqual(await response.json(), {fixture: true});
+      assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+      if(expected===200){
+        assert.deepEqual(await response.json(),suffix==='/product'
+          ?{sku:'AB',audience:'storefront'}
+          :{q:'sample',audience:'storefront',...(suffix===''?{categories:[]}: {})});
+      }
     }
   }
+});
+
+test('preview routes explicitly select supplier scope without relying on the request pathname',async()=>{
+ for(const [suffix,serverModule,handler] of readRoutes){
+  const GET=load('app/api/admin/fmic-preview'+suffix+'/route.ts',{
+   [serverModule]:{[handler]:(params,audience)=>Response.json({audience,sku:params.get('sku')})},
+  }).GET;
+  const response=await GET(new Request('https://example.test/api/catalog/fmic'+suffix+'?sku=AB'));
+  assert.deepEqual(await response.json(),{audience:'preview',sku:'AB'});
+ }
 });
 
 test('enabling the public catalog does not bypass the site or admin session checks', async () => {
