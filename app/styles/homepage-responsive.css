@@ -109,7 +109,7 @@
 .rpm-home-category-links>a:hover{border-color:var(--rpm-color-accent-hover)}
 .rpm-home-category-links svg{flex:none}
 .rpm-home-merch .section-heading p{margin:8px 0 0;color:var(--rpm-color-muted);font-size:14px;line-height:1.6}
-.rpm-hp-v2 #rpm-home-manifolds,.rpm-hp-v2 #rpm-custom-home{scroll-margin-top:160px}
+.rpm-hp-v2 :is(#rpm-home-manifolds,#rpm-custom-home,#rpm-motolab){scroll-margin-top:160px}
 .rpm-hp-v2 .rpm-home-merch .products-grid{
  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(9px,1.2vw,16px);
 }
@@ -124,7 +124,7 @@
  .rpm-hp-v2 .rpm-home-merch .products-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:800px){
- .rpm-hp-v2 #rpm-home-manifolds,.rpm-hp-v2 #rpm-custom-home{scroll-margin-top:124px}
+ .rpm-hp-v2 :is(#rpm-home-manifolds,#rpm-custom-home,#rpm-motolab){scroll-margin-top:124px}
  .rpm-hp-v2 .rpm-hp-hero .drift-hero-shade{
   background:linear-gradient(90deg,#090a0dea,#090a0db3 61%,#090a0d5c);
  }

@@ -53,6 +53,18 @@ try {
   const tools=page.locator('#rpm-motolab .rpm-motolab-tools');
   assert.deepEqual(await tools.getByRole('link').evaluateAll(links=>links.map(link=>link.getAttribute('href'))),['/power-guides','/cr-calculator','/itb-designer','/engine-hardware','/tube-cut-designer']);
   assert.equal(await tools.getByRole('link',{name:'CR Calculator 2D Engine geometry'}).getAttribute('href'),'/cr-calculator');
+  const header = page.locator('.rpm-header-v2');
+  if(width<=800){
+   assert.equal(await header.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(9, 10, 12)');
+   assert.equal(await header.getByRole('combobox').evaluate(el=>getComputedStyle(el).fontSize),'16px');
+  }
+  await page.getByRole('link',{name:'EXPLORE MOTOLAB',exact:true}).click();
+  await page.waitForURL(u=>u.hash==='#rpm-motolab');
+  await page.waitForFunction(()=>{
+   const section=document.querySelector('#rpm-motolab').getBoundingClientRect();
+   const header=document.querySelector('.rpm-header-v2').getBoundingClientRect();
+   return section.top>=header.bottom-1&&section.top<=header.bottom+55;
+  });
   const photo=page.locator('#rpm-motolab .rpm-motolab-photo img');
   await photo.scrollIntoViewIfNeeded();
   await photo.evaluate(image=>image.decode());

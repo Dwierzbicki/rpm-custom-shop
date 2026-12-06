@@ -182,6 +182,8 @@
 
 /* Put categories next to the logo and keep a full-width search below. */
 @media(max-width:800px){
+ .header.rpm-header-v2.rpm-header-product-first{background:#090a0c}
+ .rpm-header-v2 .rpm-header-main .rpm-header-search input{font-size:16px}
  .rpm-header-v2.rpm-header-product-first .rpm-header-main{
   display:grid;grid-template-columns:44px minmax(0,1fr) auto;grid-template-rows:44px 44px;
   min-height:0;padding:7px 12px 9px;gap:6px;

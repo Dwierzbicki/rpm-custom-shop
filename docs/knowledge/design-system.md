@@ -63,3 +63,5 @@
 - 2026-12-06 | W KODZIE. Strona główna zaczyna się od wejścia do katalogu i kotwicy do kolektorów RPM Custom. Skróty do turbosprężarek, intercoolerów i wydechu używają tras wspólnej taksonomii. Kolektory RPM Custom są wydzielone z polecanych produktów, a kafelki produktów konfigurowalnych opisują cenę bazową brutto. MotoLab pod katalogiem korzysta z tego samego rejestru narzędzi co nagłówek. Źródła: `HomeSections.tsx`, `ProductCard.tsx`, `MOTOLAB_TOOLS` i `homepage-responsive.css`.
 
 - 2026-12-06 | W KODZIE. MotoLab na stronie głównej wykorzystuje istniejącą fotografię samochodu z otwartą komorą silnika z katalogu `public/cars`. Zasób WebP ładuje się leniwie. Kadr w ramce 3:2 na telefonie i bocznym panelu na desktopie skupia się na silniku. Źródła: `HomeSections.tsx`, `motolab.css`, `public/motolab/engine-bay.webp`.
+
+- 2026-12-06 | W KODZIE. Mobilny nagłówek do 800 px ma kryjące tło i pole wyszukiwania z tekstem 16 px. Kotwica MotoLab uwzględnia wysokość przyklejonego nagłówka na telefonie i desktopie. Źródła: `header-motorsport.css`, `homepage-responsive.css` i `test-storefront-home-ui.mjs`.
