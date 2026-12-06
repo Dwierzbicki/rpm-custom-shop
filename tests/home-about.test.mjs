@@ -2,18 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
-test('homepage brand story links to actual custom and MotoLab sections in both languages',()=>{
+test('homepage Turbo Familia section describes the partnership and links to the team',()=>{
  const home=read('app/components/storefront/HomeSections.tsx');
- const about=home.slice(home.indexOf('<section className="rpm-hp-about"'));
- assert.match(about,/aria-labelledby="rpm-about-title"/);
- assert.match(about,/href="\/#rpm-motolab"/);
+ const about=home.match(/<section className="rpm-hp-about"[^>]*>[\s\S]*?<\/section>/)?.[0];
+ assert.ok(about);
+ assert.match(about,/aria-labelledby="turbo-familia-title"/);
+ assert.match(about,/<h2 id="turbo-familia-title">/);
+ assert.match(about,/href="https:\/\/www\.facebook\.com\/TurboFamiliaCrew\?locale=pl_PL" target="_blank" rel="noopener noreferrer"/);
+ assert.match(about,/STROJENIE\. HAMOWNIA\. ELEKTRONIKA\./);
+ assert.match(about,/TUNING\. DYNO\. WIRING\./);
+ assert.match(about,/KONTAKT NA FACEBOOKU/);
+ assert.match(about,/CONTACT ON FACEBOOK/);
  assert.match(home,/id="rpm-motolab"/);
- assert.match(about,/href="#rpm-custom-home"/);
  assert.match(home,/id="rpm-custom-home"/);
  assert.doesNotMatch(about,/onOpenGarage/);
- assert.match(about,/WIĘCEJ NIŻ SKLEP Z CZĘŚCIAMI/);
- assert.match(about,/MORE THAN A PARTS SHOP/);
- assert.equal((about.match(/\{Icon:/g)??[]).length,4);
 });
 test('cascade panel has neutral border while category underline animation remains',()=>{
  const css=read('app/styles/header-motorsport.css');
