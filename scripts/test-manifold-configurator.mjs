@@ -47,6 +47,16 @@ try{
   });
   assert.ok(width<=740?layout.stacked:layout.sideBySide);
   assert.ok(layout.galleryAfterQuote);
+  const wastegateGrid=page.locator('.choices-wastegate');
+  await expect(wastegateGrid.locator('.choice-full')).toHaveCSS('grid-column','1 / -1');
+  const rowSizes=group=>group.locator('.choice:not(.choice-full)').evaluateAll(tiles=>{
+   const rows=new Map();
+   for(const tile of tiles)rows.set(tile.offsetTop,(rows.get(tile.offsetTop)??0)+1);
+   return [...rows.values()];
+  });
+  assert.deepEqual(await rowSizes(wastegateGrid),[4,4]);
+  const flangeRows=await rowSizes(page.locator('.choices-flange'));
+  assert.ok(flangeRows.length>=2&&flangeRows.every(size=>size===flangeRows[0]&&size>=2&&size<=3));
   const hero=page.locator('#workshop-image');
   await expect(hero).toBeVisible();
   await expect.poll(()=>hero.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);

@@ -88,14 +88,16 @@ export async function GET(request:Request){
  const money=(price:number)=>Intl.NumberFormat('pl-PL',{style:'currency',currency:'PLN'}).format(price);
  const choiceGroup=(group:ProductOptionGroup)=>{
   const field=escape(manifoldParam(group.id));
+  const isWastegate=group.id==='rpm-wg-diameter';
+  const gridClass=isWastegate?' choices-wastegate':group.id==='rpm-flange'?' choices-flange':'';
   const allOptions=groups.find(item=>item.id===group.id)?.options??group.options;
   const choices=group.required||allOptions.some(option=>option.id==='none'&&option.price===0)?allOptions:[{id:'',label:'Bez dodatku',price:0},...allOptions];
   return `<fieldset class="choice-group"${group.required?' data-required':''}>
 <legend>${escape(group.name)}${group.required?'':' <span>Opcjonalnie</span>'}</legend>
-<div class="choices${group.id==='rpm-wg-diameter'?' choices-compact':''}">${choices.map(option=>{
+<div class="choices${gridClass}">${choices.map(option=>{
    const disabled=option.id!==''&&!group.options.some(item=>item.id===option.id);
    const internal=group.id==='rpm-flange'&&supportsInternalWastegate(option.id);
-   return `<label class="choice"><input type="radio" name="${field}" value="${escape(option.id)}"${(options[group.id]??'')===option.id?' checked':''}${disabled?' disabled':''}${internal?' data-iwg="1"':''}>
+   return `<label class="choice${isWastegate&&option.id==='internal'?' choice-full':''}"><input type="radio" name="${field}" value="${escape(option.id)}"${(options[group.id]??'')===option.id?' checked':''}${disabled?' disabled':''}${internal?' data-iwg="1"':''}>
 <span class="choice-tile"><span>${escape(option.label)}</span>${product&&option.price!==0?`<small>${option.price>0?'+':''}${escape(money(option.price))}</small>`:''}</span></label>`;
   }).join('')}</div></fieldset>`;
  };
