@@ -3,7 +3,7 @@ import type {ProductOptionGroup} from '../data';
 import {getCatalog} from '../lib/catalog-db';
 import {isRpmManifold,manifoldFamilies,manifoldParam,manifoldConfiguratorPath,manifoldOptionQuery,manifoldSelection} from '../lib/manifold-configurator';
 import {manifoldPreset} from '../lib/manifold-options';
-import {describeConfiguration,automaticWastegate,supportsInternalWastegate} from '../lib/product-configuration';
+import {describeConfiguration,automaticWastegate,supportsInternalWastegate,configuredCartLine} from '../lib/product-configuration';
 import {productPath} from '../lib/product-path';
 import {socialOrigin} from '../lib/social-metadata';
 import {styles} from './styles';
@@ -17,27 +17,63 @@ const internal=form.querySelector('input[name="wg"][value="internal"]');
 const requiredGroups=[...form.querySelectorAll('[data-required]')];
 const progress=document.getElementById('choice-progress');
 const order=document.querySelector('[data-order-link]');
-form.addEventListener('change',event=>{
- if(event.target.name==='flansza'&&internal){
-  internal.disabled=event.target.dataset.iwg!=='1';
-  if(internal.disabled)internal.checked=false;
- }
- if(progress){
-  const completed=requiredGroups.filter(group=>group.querySelector('input:checked:not(:disabled)')).length;
-  progress.textContent=completed+' z '+requiredGroups.length+' wymaganych';
- }
- if(order)order.hidden=true;
- document.getElementById('form-status').textContent='Przelicz konfigurację, aby zaktualizować wycenę po zmianie opcji.';
-});
+const addButtons=[...document.querySelectorAll('[data-cart-add]')];
+const prices=[...document.querySelectorAll('[data-quote-price]')];
+const notes=[...document.querySelectorAll('[data-quote-note]')];
+const status=document.getElementById('form-status');
+const detailList=document.getElementById('quote-details');
+const currency=new Intl.NumberFormat('pl-PL',{style:'currency',currency:'PLN'});
+let timer,controller,revision=0,latest=null,busy=false;
+const params=()=>{const p=new URLSearchParams(new FormData(form));for(const [key,value] of [...p])if(!value)p.delete(key);return p};
+function syncWg(){
+ const flange=form.querySelector('input[name="flansza"]:checked');
+ if(internal){internal.disabled=flange?.dataset.iwg!=='1';if(internal.disabled)internal.checked=false}
+ const output=document.getElementById('wg-live'),wg=form.querySelector('input[name="wg"]:checked:not(:disabled)');
+ if(output){const id=flange?.value||'';output.textContent=!id?'Najpierw wybierz flanszę.':!wg?'Wybierz średnicę WG.':wg.value==='internal'?'0 wyjść WG · wewnętrzny wastegate':(/^t4(?:-|$)/i.test(id)||id.endsWith('-twin')?'2 × ':'1 × ')+wg.closest('label').querySelector('.choice-tile>span').textContent+' · zewnętrzny WG'}
+}
+function pending(){latest=null;order.hidden=true;addButtons.forEach(b=>b.disabled=true);notes.forEach(n=>n.textContent='Aktualizuję wycenę…')}
+function apply(q){
+ latest=q;prices.forEach(p=>p.textContent=q.price===null?'Wycena indywidualna':currency.format(q.price));notes.forEach(n=>n.textContent=q.status);
+ detailList.replaceChildren();
+ for(const item of q.details){const row=document.createElement('div'),label=document.createElement('dt'),value=document.createElement('dd');row.className='line';label.textContent=item.label;value.textContent=item.value;row.append(label,value);detailList.append(row)}
+ document.getElementById('quote-empty').hidden=q.details.length>0;
+ order.hidden=!q.canOrder;if(q.canOrder)order.href=q.orderLink;
+ addButtons.forEach(b=>{b.disabled=!q.canOrder;b.textContent='Dodaj do koszyka'});
+ document.getElementById('quote-invalid').hidden=!q.invalid;status.textContent='';
+}
+async function requestQuote(signal){const p=params();p.set('format','quote');const response=await fetch(location.pathname+'?'+p,{cache:'no-store',signal});if(!response.ok)throw Error('Nie udało się przeliczyć. Spróbuj ponownie.');return response.json()}
+function update(delay=180){
+ syncWg();if(progress){const completed=requiredGroups.filter(g=>g.querySelector('input:checked:not(:disabled)')).length;progress.textContent=completed+' z '+requiredGroups.length+' wymaganych'}
+ clearTimeout(timer);controller?.abort();const id=++revision;pending();
+ timer=setTimeout(async()=>{controller=new AbortController();try{const q=await requestQuote(controller.signal);if(id!==revision)return;apply(q);history.replaceState(null,'',location.pathname+'?'+params()+location.hash)}catch(e){if(id!==revision||e.name==='AbortError')return;prices.forEach(p=>p.textContent='—');notes.forEach(n=>n.textContent='Wycena chwilowo niedostępna');status.textContent='Nie udało się przeliczyć. Spróbuj ponownie.'}},delay)
+}
+form.addEventListener('change',()=>update());
+form.addEventListener('submit',e=>{e.preventDefault();update(0)});
+async function addCart(){
+ if(busy||!latest?.canOrder)return;busy=true;const original=latest,version=revision;addButtons.forEach(b=>{b.disabled=true;b.textContent='Sprawdzam…'});
+ try{
+  const fresh=await requestQuote();if(version!==revision)return;
+  if(!fresh.canOrder||!fresh.line||fresh.line.key!==original.line?.key||fresh.price!==original.price){apply(fresh);status.textContent='Konfiguracja lub cena zmieniła się. Sprawdź i potwierdź ponownie.';return}
+  const raw=JSON.parse(localStorage.getItem('rpm-cart')??'[]');if(!Array.isArray(raw))throw Error('Nie udało się odczytać koszyka.');
+  const lines=raw.filter(l=>l&&(l.fmicSku||!(Number.isInteger(l.productId)&&l.productId>=1&&l.productId<=30)));
+  const line=fresh.line,current=lines.find(l=>l.key===line.key);
+  if(current&&(!Number.isSafeInteger(current.qty)||current.qty<1||current.qty>=50))throw Error('Maksymalnie 50 sztuk na pozycję.');
+  if(!current&&lines.length>=30)throw Error('Koszyk może zawierać maksymalnie 30 pozycji.');
+  localStorage.setItem('rpm-cart',JSON.stringify(current?lines.map(l=>l.key===line.key?{...line,qty:current.qty+1}:l):[...lines,line]));
+  window.dispatchEvent(new Event('rpm-cart-change'));location.assign('/koszyk');
+ }catch(e){status.textContent=e.message||'Nie udało się dodać do koszyka.';document.getElementById('cart-status').textContent=status.textContent}
+ finally{busy=false;if(version===revision&&latest?.canOrder)addButtons.forEach(b=>{b.disabled=false;b.textContent='Dodaj do koszyka'})}
+}
+addButtons.forEach(b=>{b.hidden=false;b.addEventListener('click',addCart)});
+document.querySelector('.mobile-quote').hidden=false;
+document.querySelector('[data-share]').hidden=false;
+document.querySelector('[data-share]').addEventListener('click',async()=>{const url=new URL(location.pathname+'?'+params(),location.origin).href;try{await navigator.clipboard.writeText(url);document.getElementById('cart-status').textContent='Link do konfiguracji skopiowany.'}catch{const field=document.getElementById('share-url');field.hidden=false;field.value=url;field.select()}});
+document.querySelector('[data-print]').hidden=false;
+document.querySelector('[data-print]').addEventListener('click',()=>{if(!latest){status.textContent='Najpierw przelicz konfigurację.';return}window.print()});
 const galleryPhoto=document.getElementById('workshop-image');
 const photoButtons=document.querySelectorAll('[data-workshop-photo]');
-for(const button of photoButtons){
- button.addEventListener('click',()=>{
-  galleryPhoto.src=button.dataset.workshopPhoto;
-  galleryPhoto.alt=button.dataset.photoAlt;
-  photoButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
- });
-}`;
+for(const button of photoButtons){button.addEventListener('click',()=>{galleryPhoto.src=button.dataset.workshopPhoto;galleryPhoto.alt=button.dataset.photoAlt;photoButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)))})}
+syncWg();update(0);`;
 const scriptHash=createHash('sha256').update(pageScript).digest('base64');
 const workshopPhoto='/manifold-workshop.webp';
 const workshopSocialPhoto=socialOrigin+'/manifold-workshop-social.jpg';
@@ -99,8 +135,9 @@ export async function GET(request:Request){
    const internal=group.id==='rpm-flange'&&supportsInternalWastegate(option.id);
    return `<label class="choice${isWastegate&&option.id==='internal'?' choice-full':''}"><input type="radio" name="${field}" value="${escape(option.id)}"${(options[group.id]??'')===option.id?' checked':''}${disabled?' disabled':''}${internal?' data-iwg="1"':''}>
 <span class="choice-tile"><span>${escape(option.label)}</span>${product&&option.price!==0?`<small>${option.price>0?'+':''}${escape(money(option.price))}</small>`:''}</span></label>`;
-  }).join('')}</div></fieldset>`;
+  }).join('')}</div>${tips[group.id]?`<p class="option-tip">${escape(tips[group.id])}</p>`:''}${isWastegate?'<p class="wg-live" id="wg-live" aria-live="polite"></p>':''}</fieldset>`;
  };
+ const tips:Record<string,string>={'rpm-flange':'Dobierz flanszę do obudowy turbiny. Twin Scroll rozdziela kanały spalin; zgodność z turbosprężarką jest niezbędna.','rpm-wg-diameter':'Typ mocowania i wymagana średnica WG zależą od konkretnego projektu.','rpm-egt':'Króćce EGT umożliwiają pomiar temperatury spalin. Sprawdź zakres wybranego pakietu.','rpm-thermal-insulation':'Izolacja termiczna ogranicza oddawanie ciepła do komory silnika.'};
  const sections=[
   {label:'Silnik i nadwozie',ids:['rpm-engine','rpm-chassis']},
   {label:'Turbo i wastegate',ids:['rpm-flange','rpm-wg-diameter']},
@@ -112,7 +149,12 @@ export async function GET(request:Request){
   groups:visibleGroups.filter(group=>section.ids.includes(group.id)),
  })),{label:'Pozostałe opcje',groups:otherOptions}].filter(section=>section.groups.length);
  const extraProducts=published.filter(item=>!manifoldFamilies.some(known=>known.sku===item.sku));
- const status=canOrder?'Cena brutto za skonfigurowany kolektor':product&&missing>0?'Wybierz pozostałe opcje, aby sprawdzić cenę.':'Potwierdź wariant i cenę z RPM Custom.';
+ const price=product&&descriptor&&['order','available'].includes(product.stockStatus)&&Number.isFinite(descriptor.unitPrice)&&descriptor.unitPrice>0?descriptor.unitPrice:null;
+ const status=canOrder?'Cena brutto za skonfigurowany kolektor':price!==null&&missing>0?'Cena wstępna brutto · uzupełnij wymagane opcje.':'Potwierdź wariant i cenę z RPM Custom.';
+ if(query.get('format')==='quote'){
+  const line=canOrder&&product?configuredCartLine(product,{chosenOptions:options,engine:'',flange:'',wg:'',egt:false,qty:1}):null;
+  return Response.json({price,status,details,invalid,canOrder,orderLink,line},{headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}});
+ }
  const html=`<!doctype html>
 <html lang="pl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -130,25 +172,25 @@ export async function GET(request:Request){
 <a class="nav-icon" href="/koszyk" aria-label="Koszyk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h3l2.5 12h11l3-9h-16"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg></a>
 </nav></div></header>
 <main><section class="intro" aria-labelledby="page-title"><p class="eyebrow">RPM Custom · ręczne wykonanie</p>
-<h1 id="page-title">Konfigurator kolektora turbo</h1></section>
+<h1 id="page-title">Konfigurator kolektora turbo</h1><p class="intro-copy">Dopasuj kolektor do swojego projektu. Wybierz opcje i sprawdź aktualną cenę.</p></section>
 <div class="workspace"><section class="panel setup" aria-labelledby="setup-title"><div class="panel-heading"><div class="setup-heading"><h2 id="setup-title">Skonfiguruj kolektor</h2>
-${requiredGroups.length?`<p class="choice-progress" id="choice-progress">${requiredGroups.length-missing} z ${requiredGroups.length} wymaganych</p>`:''}</div>
-<nav class="tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}#setup-title"${item.id===family.id&&(!explicitProduct||item.sku===explicitProduct.sku)?' aria-current="true"':''}>${item.label}</a>`).join('')}</nav>
+${requiredGroups.length?`<p class="choice-progress" id="choice-progress" aria-live="polite">${requiredGroups.length-missing} z ${requiredGroups.length} wymaganych</p>`:''}</div>
+<p class="step-label">01 / Rodzina silnika</p><nav class="tabs family-tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}#setup-title"${item.id===family.id&&(!explicitProduct||item.sku===explicitProduct.sku)?' aria-current="true"':''}>${item.label}</a>`).join('')}</nav>
 ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(item=>item.sku===explicitProduct?.sku)?' open':''}>
 <summary>Inne kolektory</summary><nav class="tabs" aria-label="Inne kolektory">${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}#setup-title"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</nav></details>`:''}</div>
 <form class="setup-form" method="get" action="${manifoldConfiguratorPath}#wycena">
 <input type="hidden" name="rodzina" value="${family.id}">${explicitProduct?`<input type="hidden" name="produkt" value="${escape(explicitProduct.sku)}">`:''}
-<div class="fieldsets">${fieldsets.map(section=>`<fieldset class="fieldset"><legend>${section.label}</legend><div class="fields">${section.groups.map(choiceGroup).join('')}</div></fieldset>`).join('')}</div>
+<div class="fieldsets">${fieldsets.map((section,index)=>`<fieldset class="fieldset"><legend><span class="step-number">${String(index+2).padStart(2,'0')}</span> ${section.label}</legend><div class="fields">${section.groups.map(choiceGroup).join('')}</div></fieldset>`).join('')}</div>
 <div class="form-action"><button class="primary" type="submit">Przelicz konfigurację</button><p class="hint" id="form-status" role="status"></p></div></form>
 <p class="hint">Przed wykonaniem potwierdzamy położenie turbosprężarki, miejsce w nadwoziu i mocowanie wastegate.</p></section>
 <aside class="results" aria-label="Wycena i zdjęcia kolektorów">
 <section class="panel summary" id="wycena" aria-labelledby="summary-title" tabindex="-1"><div class="panel-heading"><p class="eyebrow">Twoja konfiguracja</p><h2 id="summary-title">${escape(productLabel)}</h2></div>
-<div class="price-block"><p class="price">${canOrder?escape(money(descriptor!.unitPrice)):product&&missing>0?'Do uzupełnienia':'Wycena indywidualna'}</p><p class="note">${status}</p></div>
-${details.length?`<dl>${details.map(({label,value})=>`<div class="line"><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>`:'<p class="hint">Wybierz opcje, aby zobaczyć podsumowanie.</p>'}
-${invalid?'<p class="message" role="status">Część opcji zmieniła się lub nie pasuje do wybranej flanszy. Sprawdź formularz i przelicz konfigurację.</p>':''}
+<div class="price-block"><p class="price" data-quote-price>${price===null?'Wycena indywidualna':escape(money(price))}</p><p class="note" data-quote-note aria-live="polite">${status}</p></div>
+<dl id="quote-details">${details.map(({label,value})=>`<div class="line"><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl><p id="quote-empty" class="hint"${details.length?' hidden':''}>Wybierz opcje, aby zobaczyć podsumowanie.</p>
+<p id="quote-invalid" class="message" role="status"${invalid?'':' hidden'}>Część opcji zmieniła się lub nie pasuje do wybranej flanszy. Sprawdź formularz.</p>
 ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilowo niedostępny w konfiguratorze.</p>':''}
-<div class="actions">${orderLink?`<a class="button primary" data-order-link href="${escape(orderLink)}">Przejdź do produktu i koszyka</a>`:''}
-<a class="button" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a></div>
+<div class="build-info"><strong>Ręczne wykonanie · TIG</strong>${product?.leadTime?`<span>Termin: ${escape(product.leadTime)}</span>`:'<span>Termin wykonania do potwierdzenia</span>'}${product?.attributes?.['Materiał']?`<span>Materiał: ${escape(product.attributes['Materiał'])}</span>`:''}</div><div class="actions"><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button><a class="button" data-order-link href="${escape(orderLink||'#setup-title')}"${canOrder?'':' hidden'}>Przejdź do produktu i koszyka</a>
+<a class="button" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a><div class="quote-tools"><button type="button" data-share hidden>Udostępnij konfigurację</button><button type="button" data-print hidden>Drukuj / zapisz PDF</button></div><input id="share-url" aria-label="Link konfiguracji" readonly hidden><p id="cart-status" class="hint" role="status"></p></div>
 </section>
 <section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
 <h2 id="gallery-title">Kolektory z warsztatu</h2>
@@ -157,11 +199,11 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
 <div class="workshop-thumbs" role="group" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,thumb,alt},index)=>
  `<button type="button" aria-pressed="${index===0}" aria-label="Pokaż zdjęcie ${index+1}: ${escape(alt)}" data-workshop-photo="${photo}" data-photo-alt="${escape(alt)}"><img src="${thumb}" alt="" width="180" height="120"></button>`
 ).join('')}</div></section></aside></div>
-</main><footer><a href="/">RPM Custom</a></footer><script>${pageScript}</script></body></html>`;
+</main><div class="mobile-quote" hidden><div><strong data-quote-price>${price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div><footer><a href="/">RPM Custom</a></footer><script>${pageScript}</script></body></html>`;
  return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
   'Cache-Control':'private, no-store',
   'X-Robots-Tag':'noindex, follow',
-  'Content-Security-Policy':`default-src 'none'; script-src 'sha256-${scriptHash}'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+  'Content-Security-Policy':`default-src 'none'; script-src 'sha256-${scriptHash}'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
  }});
 }
