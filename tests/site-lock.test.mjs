@@ -18,7 +18,7 @@ test('admin paths retain their own authentication',()=>{
  for(const path of ['/','/sklep','/api/catalog','/admin-other'])assert.equal(isAdminPath(path),false);
 });
 
-test('only exact branded social image can be requested without a storefront session',()=>{for(const method of ['GET','HEAD'])assert.equal(isPublicSocialArtwork('/optimized/social-card.jpg',method),true);for(const path of ['/','/sklep','/produkt/x/RPM-00032','/api/catalog','/admin','/optimized/logo.webp','/optimized/social-card.jpg/','/optimized/social-card.jpg/other'])assert.equal(isPublicSocialArtwork(path,'GET'),false);assert.equal(isPublicSocialArtwork('/optimized/social-card.jpg','POST'),false)});
+test('only exact branded assets can be requested without a storefront session',()=>{for(const path of ['/optimized/social-card.jpg','/optimized/logo.webp']){for(const method of ['GET','HEAD'])assert.equal(isPublicSocialArtwork(path,method),true);assert.equal(isPublicSocialArtwork(path,'POST'),false);assert.equal(isPublicSocialArtwork(path+'/other','GET'),false);}for(const path of ['/','/sklep','/produkt/x/RPM-00032','/api/catalog','/admin','/optimized/icon.png','/optimized/social-card.jpg/'])assert.equal(isPublicSocialArtwork(path,'GET'),false)});
 
 test('public configurator allows only GET and HEAD of the exact landing and robots paths',()=>{
  for(const method of ['GET','HEAD']){

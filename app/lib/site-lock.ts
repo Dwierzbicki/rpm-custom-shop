@@ -34,6 +34,7 @@ export function safeReturnPath(value:string|null){
 // Public artwork for the storefront teaser and the public manifold configurator.
 const publicSocialArtwork=new Set([
  '/optimized/social-card.jpg',
+ '/optimized/logo.webp',
  '/manifold-workshop-social.jpg',
  '/manifold-workshop.webp',
  '/manifold-workshop-upper.webp',
