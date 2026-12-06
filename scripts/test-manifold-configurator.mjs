@@ -4,8 +4,8 @@ import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {chromium,expect} from 'playwright/test';
 
-const base=new URL(process.env.RPM_BASE_URL??'http://127.0.0.1:3110');
-assert.equal(base.hostname,'127.0.0.1','Fixture only');
+const base=new URL(process.env.RPM_BASE_URL??'http://localhost:3110');
+assert.ok(['localhost','127.0.0.1'].includes(base.hostname),'Fixture only');
 const {RPM_QA_USERNAME:user,RPM_QA_PASSWORD:password,RPM_QA_SECRET:secret,RPM_SCREENSHOTS:screenshots}=process.env;
 assert.ok(user&&password&&secret,'Configure local fixture credentials');
 const route='/konfigurator-kolektora';
@@ -81,9 +81,10 @@ try{
   if(width===390||width===1280){
    const search=page.getByRole('search');
    await search.getByRole('searchbox').fill('M50');
-   await search.getByRole('button',{name:'Szukaj'}).click();
-   const searchReturn=new URL(page.url()).searchParams.get('next');
-   assert.equal(searchReturn,'/sklep?q=M50');
+   await Promise.all([
+    page.waitForURL(url=>url.pathname==='/site-access'&&url.searchParams.get('next')==='/sklep?q=M50'),
+    search.getByRole('button',{name:'Szukaj'}).click(),
+   ]);
    await page.goBack();
    const orderHref=await page.getByRole('link',{name:'Przejdź do produktu i koszyka'}).getAttribute('href');
    assert.equal((await context.request.get(new URL('/api/catalog',base).href)).status(),401);
