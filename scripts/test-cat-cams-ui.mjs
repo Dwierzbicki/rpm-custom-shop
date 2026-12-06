@@ -30,11 +30,28 @@ try {
    await photo.scrollIntoViewIfNeeded();
    assert.ok(await photo.evaluate(async img => {await img.decode(); return img.naturalWidth > 0}));
   }
+  const engineSection = main.getByRole('region', {name: 'Wałki według silnika'});
+  const expectedProfiles = [
+   ['BMW M50', ['1301106', '1303956']],
+   ['BMW M52', ['1304213', '1304402']],
+   ['BMW M54', ['1304504']],
+   ['Toyota 2JZ-GTE', ['7100406']],
+  ];
+  for (const [engine, parts] of expectedProfiles) {
+   const card = engineSection.getByRole('article').filter({has: page.getByRole('heading', {name: engine, exact: true})});
+   assert.equal(await card.count(), 1);
+   for (const part of parts) {
+    const link = card.getByRole('link', {name: 'Karta Cat Cams ' + part});
+    assert.equal(new URL(await link.getAttribute('href')).hostname, 'www.catcams.com');
+   }
+  }
+  assert.match(await engineSection.getByRole('article').filter({hasText: 'BMW M54'}).innerText(), /M54B30/);
   const contact = main.getByRole('link', {name: 'Zapytaj o dobór'});
   const email = new URL(await contact.getAttribute('href'));
   assert.equal(email.protocol, 'mailto:');
   assert.equal(email.pathname, 'info@rpmcustom.pl');
   assert.match(email.searchParams.get('body'), /kod silnika/i);
+  assert.match(email.searchParams.get('body'), /VANOS lub VVT-i/);
   const shop = new URL(await main.getByRole('link', {name: 'Sprawdź w katalogu RPM'}).getAttribute('href'), base);
   assert.equal(shop.pathname, '/sklep');
   assert.equal(shop.searchParams.get('q'), 'Cat Cams');
@@ -52,6 +69,7 @@ try {
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   const englishEmail = new URL(await main.getByRole('link', {name: 'Ask about fitment'}).getAttribute('href'));
   assert.match(englishEmail.searchParams.get('body'), /engine code/i);
+  await main.getByRole('region', {name: 'Camshafts by engine'}).waitFor();
   await checkWidth(page);
   assert.deepEqual(errors, []);
   await page.close();
@@ -60,7 +78,7 @@ try {
 
  const page = await browser.newPage();
  await page.goto(base + '/catcams');
- for (const width of [439, 440, 441, 799, 800, 801]) {
+ for (const width of [439, 440, 441, 799, 800, 801, 999, 1000, 1001]) {
   await page.setViewportSize({width, height: 900});
   await checkWidth(page);
  }

@@ -8,11 +8,41 @@ const manufacturerCatalogue = 'https://www.catcams.com/tabid/477/default.aspx';
 const assets = '/brands/cat-cams/';
 const shopUrl = '/sklep?' + new URLSearchParams({q: 'Cat Cams'});
 
+const engineProfiles = [
+ {
+  engine: 'BMW M50',
+  description: ['M50 bez VANOS i M50TU z VANOS na dolocie.', 'M50 without VANOS and M50TU with intake VANOS.'],
+  profiles: [
+   ['1301106', 'https://www.catcams.com/portals/0/SaveAsPdf/pn1301106.html'],
+   ['1303956', 'https://www.catcams.com/portals/0/SaveAsPdf/pn1303956.html'],
+  ],
+ },
+ {
+  engine: 'BMW M52',
+  description: ['M52 z pojedynczym VANOS i M52TU z podwójnym VANOS.', 'M52 with single VANOS and M52TU with dual VANOS.'],
+  profiles: [
+   ['1304213', 'https://www.catcams.com/portals/0/SaveAsPdf/pn1304213.html'],
+   ['1304402', 'https://www.catcams.com/portals/0/SaveAsPdf/pn1304402.html'],
+  ],
+ },
+ {
+  engine: 'BMW M54',
+  description: ['Potwierdzone profile dla M54B30 z podwójnym VANOS.', 'Verified profiles for the M54B30 with dual VANOS.'],
+  profiles: [['1304504', 'https://www.catcams.com/tabid/340/Default.aspx?CAMSETUP_id=2723&ENGINE_id=357&Language=english']],
+ },
+ {
+  engine: 'Toyota 2JZ-GTE',
+  description: ['Profil dla 3.0 turbo. Przy doborze podaj wersję głowicy i informację o VVT-i.', 'Profile for the 3.0 turbo. Include the cylinder head version and VVT-i details in your enquiry.'],
+  profiles: [['7100406', 'https://www.catcams.com/tabid/340/Default.aspx?CAMSETUP_id=872&ENGINE_id=210&Language=english']],
+ },
+];
+
 export default function CatCamsContent() {
  const {lang} = useStorefrontLanguage();
  const tr = (pl: string, en: string) => lang === 'en' ? en : pl;
  const details = [
-  tr('Marka, model i kod silnika', 'Make, model and engine code'),
+  tr('Marka, model i dokładny kod silnika', 'Make, model and exact engine code'),
+  tr('Wersja głowicy, VANOS lub VVT-i', 'Cylinder head version, VANOS or VVT-i'),
   tr('Zastosowanie i planowany zakres obrotów', 'Intended use and target rev range'),
   tr('Obecne modyfikacje silnika', 'Current engine modifications'),
   tr('Numer części Cat Cams, jeśli go znasz', 'Cat Cams part number, if known'),
@@ -27,8 +57,8 @@ export default function CatCamsContent() {
     <img className={styles.logo} src={assets + 'logo.webp'} width={760} height={152} alt="Cat Cams" />
     <h1 id="catcams-title">{tr('Wałki rozrządu Cat Cams', 'Cat Cams camshafts')}</h1>
     <p>{tr(
-     'RPM Custom współpracuje z Cat Cams. Pomożemy dobrać profil wałków do silnika, jego modyfikacji i planowanego zastosowania.',
-     'RPM Custom works with Cat Cams. We can help you choose a camshaft profile for your engine, its modifications and how you plan to use it.',
+     'We współpracy z Cat Cams pomagamy dobrać wałki do BMW M50, M52 i M54 oraz Toyoty 2JZ-GTE. Dobór zależy od wersji silnika, modyfikacji i planowanego zastosowania.',
+     'RPM Custom works with Cat Cams to help you select camshafts for BMW M50, M52 and M54 engines and the Toyota 2JZ-GTE. Selection depends on the engine version, modifications and intended use.',
     )}</p>
     <div className={styles.actions}>
      <a className={styles.primary} href={email}>{tr('Zapytaj o dobór', 'Ask about fitment')} <ArrowRight size={19} aria-hidden="true" /></a>
@@ -36,14 +66,29 @@ export default function CatCamsContent() {
     </div>
    </div>
    <figure className={styles.heroPhoto}>
-    <img src={assets + 'walki-vag.webp'} width={1240} height={810} alt={tr('Dwa stalowe wałki rozrządu Cat Cams do VAG 1.8T 20V', 'Two Cat Cams steel camshafts for VAG 1.8T 20V')} fetchPriority="high" />
-    <figcaption>{tr('VAG 1.8T 20V · zdjęcie producenta', 'VAG 1.8T 20V · manufacturer photo')}</figcaption>
+    <img src={assets + 'walki.webp'} width={512} height={384} alt={tr('Zbliżenie krzywek wałków Cat Cams', 'Close-up of Cat Cams camshaft lobes')} fetchPriority="high" />
+    <figcaption>{tr('Wałki rozrządu · zdjęcie Cat Cams', 'Camshafts · photo by Cat Cams')}</figcaption>
    </figure>
+  </section>
+
+  <section className={styles.engines} aria-labelledby="catcams-engines">
+   <h2 id="catcams-engines">{tr('Wałki według silnika', 'Camshafts by engine')}</h2>
+   <div className={styles.engineGrid}>
+    {engineProfiles.map(({engine, description, profiles}) => <article key={engine} className={styles.engine}>
+     <h3>{engine}</h3>
+     <p>{description[lang === 'en' ? 1 : 0]}</p>
+     <span className={styles.profileLabel}>{tr('Przykładowe karty producenta', 'Example manufacturer data sheets')}</span>
+     <div className={styles.profileLinks}>
+      {profiles.map(([part, source]) => <a className={styles.textLink} href={source} key={part} aria-label={tr('Karta Cat Cams', 'Cat Cams data sheet') + ' ' + part}>
+       {part} <ArrowUpRight size={15} aria-hidden="true" />
+      </a>)}
+     </div>
+    </article>)}
+   </div>
   </section>
 
   <div className={styles.details}>
    <section className={styles.panel} aria-labelledby="catcams-range">
-    <img className={styles.detailPhoto} src={assets + 'walki.webp'} width={512} height={384} alt={tr('Zbliżenie krzywek wałków Cat Cams', 'Close-up of Cat Cams camshaft lobes')} loading="lazy" />
     <div className={styles.panelBody}>
      <h2 id="catcams-range">{tr('Profile i osprzęt rozrządu', 'Cam profiles and valvetrain parts')}</h2>
      <p>{tr(
