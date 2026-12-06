@@ -266,3 +266,10 @@ Object.assign(en, {
  "Metoda płatności":"Payment method",
  "Informacje dodatkowe":"Additional information"
 });
+
+Object.assign(en,{
+ "Ceny i dostępność sprawdzimy ponownie przy składaniu zamówienia.":"We will check prices and availability again when you place the order.",
+ "Cena produktu FMIC uległa zmianie":"The FMIC item price has changed",
+ "Produkt FMIC jest niedostępny":"The FMIC item is unavailable",
+ "Sprawdź pozycję w koszyku i spróbuj ponownie.":"Review the item in your cart and try again.",
+});

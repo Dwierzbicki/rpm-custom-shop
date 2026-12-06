@@ -18,3 +18,11 @@ test('identical checkout inputs produce stable payload for idempotency',()=>{
  assert.equal(checkoutPayload(f,opts),checkoutPayload(f,opts));
  assert.notEqual(checkoutPayload(f,opts),checkoutPayload(f,{...opts,cart:[{...opts.cart[0],qty:3}]}));
 });
+test('mixed checkout carries FMIC SKU and expected displayed price without changing RPM lines',()=>{
+ const f=new FormData();
+ const p=JSON.parse(checkoutPayload(f,{...opts,cart:[...opts.cart,{productId:0,fmicSku:'FMIC/22',qty:1,unitPrice:120}]}));
+ assert.deepEqual(p.lines,[
+  {productId:1,qty:2,options:{Flansza:'T3'}},
+  {fmicSku:'FMIC/22',qty:1,expectedUnitPrice:120},
+ ]);
+});

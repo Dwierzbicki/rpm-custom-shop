@@ -45,7 +45,7 @@ export default function Shop(){
  const {mobileMenu,setMobileMenu,activeFmicRoot,setActiveFmicRoot,activeFmicSub,setActiveFmicSub,compactCategories,setFmicMenuOpen}=useStorefrontMenu(view);
  const {technicalFilters,setTechnicalFilters,catalogCategories,catalogEngines,technicalFilterOptions,filtered}=useCatalogFiltering({enabled:view==='catalog'&&!fmicPreview,products,category,shopSubcategory,engineFilter,setEngineFilter,query,sort});
  const {checkoutType,setCheckoutType,shippingMethod,setShippingMethod,shippingSettings,shippingSettingsReady,paymentSettings,paymentMethod,setPaymentMethod,phonePrefix,setPhonePrefix,phoneMenuOpen,setPhoneMenuOpen,companyName,setCompanyName,companyNip,setCompanyNip,companyAddress,setCompanyAddress,deliveryAddress,setDeliveryAddress,deliveryPostalCode,setDeliveryPostalCode,deliveryCity,setDeliveryCity,deliveryNotice,companyLookupBusy,companyLookupMessage,setCompanyLookupMessage,companyLookupState,setCompanyLookupState,copyCompanyAddress,lookupCompany}=useCheckoutDetails(t,view==='checkout');
- const {quoteState,retryQuote,cart,setCart,garage,setGarage,storageReady,linesTotal,count,changeQuantity,removeLine}=useShopCollections(products,view,setView);
+ const {quoteState,fmicCheckoutEnabled,retryQuote,cart,setCart,garage,setGarage,storageReady,linesTotal,count,changeQuantity,removeLine}=useShopCollections(products,view,setView);
  const ownSuggestions=useMemo(()=>products.map(p=>({id:String(p.id),name:p.name,sku:p.sku,price:p.price,image:p.images?.[0],keywords:[p.brand,p.engine,p.description].join(' ')})),[products]);
  const notify=(t:string)=>{setToast(t);window.setTimeout(()=>setToast(''),3200)};
  const {guideEngine,setGuideEngine,guideVersion,setGuideVersion,guideRange,setGuideRange,guideUsage,setGuideUsage,guideTier,setGuideTier,guideParts,guideOpenCategories,setGuideOpenCategories,guideCartSelection,guideConfigOpen,setGuideConfigOpen,guideConfigValues,setGuideConfigValues,guideConfigError,setGuideConfigError,guideDiscount,guideDataError,matchedGuideParts,updateGuideSelection,selectedGuideProducts,guideCartTotal,guideEligibleProducts,guideConfigItems,guideConfigGroups,guideConfigKey,confirmGuideCart,addGuideProductsToCart,exportGuidePdf,resetGuide}=usePowerGuides({enabled:view==='guides',products,storageReady,setCart,onCart:()=>navigate('cart'),notify});
@@ -57,7 +57,7 @@ export default function Shop(){
  useEffect(()=>{const id=Number(new URLSearchParams(window.location.search).get('product'));if(!Number.isSafeInteger(id)||id<=0)return;const found=products.find(p=>p.id===id);if(found)window.location.replace(productPath(found.name,found.sku));},[products]);
  const openProduct=(p:Product)=>{window.location.assign(productPath(p.name,p.sku))};
  const cartList=(lines:CartLine[],editable:boolean)=><CartLineList lines={lines} editable={editable} products={products} onQuantityChange={changeQuantity} onRemove={removeLine}/>;
- const {checkoutDone,receipt,orderBusy,orderError,handleCheckoutSubmit,resetCheckout}=useCheckoutSubmission({cart,lang,phonePrefix,shippingMethod,paymentMethod,shippingSettingsReady,clearCart:()=>setCart([]),t});
+ const {checkoutDone,receipt,orderBusy,orderError,catalogConflict,clearCatalogConflict,handleCheckoutSubmit,resetCheckout}=useCheckoutSubmission({cart,lang,phonePrefix,shippingMethod,paymentMethod,shippingSettingsReady,onCatalogConflict:()=>navigate('cart'),clearCart:()=>setCart([]),t});
  return <><StorefrontHeader
  compactCategories={compactCategories} lang={lang} query={query} count={count}
  fmicPreview={fmicPreview} ownSuggestions={ownSuggestions} onOwnSuggestion={id=>{const p=products.find(p=>String(p.id)===id);if(p)openProduct(p)}}
@@ -116,13 +116,13 @@ export default function Shop(){
  onSort={setSort}
  />}
  {view==='cart'&&<CartView
- cart={cart} products={products} count={count} total={linesTotal(cart)} t={t} quoteState={quoteState} catalogState={catalogState} onRetryQuote={retryQuote} onRetryCatalog={()=>setCatalogRetry(v=>v+1)}
- onBrowseCatalog={()=>navigate('catalog')} onCheckout={()=>{if(cartReadiness(cart,products,catalogState,quoteState).canCheckout)navigate('checkout')}}
+ cart={cart} products={products} count={count} total={linesTotal(cart)} t={t} quoteState={quoteState} fmicCheckoutEnabled={fmicCheckoutEnabled} catalogConflict={catalogConflict} catalogState={catalogState} onRetryQuote={retryQuote} onRetryCatalog={()=>setCatalogRetry(v=>v+1)}
+ onBrowseCatalog={()=>navigate('catalog')} onCheckout={()=>{if(cartReadiness(cart,products,catalogState,quoteState,fmicCheckoutEnabled).canCheckout){clearCatalogConflict();navigate('checkout')}}}
  onQuantityChange={changeQuantity}
  onRemove={removeLine}
 />}
- {view==='checkout'&&cart.some(l=>l.fmicSku)&&<main className="page narrow"><h1>{t('Zakup online jeszcze niedostępny')}</h1><button className="primary" onClick={()=>navigate('cart')}>{t('Wróć do koszyka')}</button></main>}
- {view==='checkout'&&!cart.some(l=>l.fmicSku)&&<CheckoutView
+ {view==='checkout'&&cart.some(l=>l.fmicSku)&&!fmicCheckoutEnabled&&<main className="page narrow"><h1>{t('Zakup online jeszcze niedostępny')}</h1><button className="primary" onClick={()=>navigate('cart')}>{t('Wróć do koszyka')}</button></main>}
+ {view==='checkout'&&(fmicCheckoutEnabled||!cart.some(l=>l.fmicSku))&&<CheckoutView
   t={t} lang={lang}
   cart={cart} products={products} cartTotal={linesTotal(cart)}
   checkoutDone={checkoutDone} receipt={receipt}

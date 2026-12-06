@@ -209,7 +209,7 @@ export default function ProcurementPanel({orderId,orderStatus}:{orderId:string;o
    {plan.lines.map(line=><div className="rpm-admin-settings-hub-link" key={line.index} style={{marginBottom:9,flexWrap:'wrap'}}>
     <span style={{flex:'1 1 260px'}}>
      <strong>{line.qty} × {line.name}</strong>
-     <small>Produkt RPM: {line.sku} · sprzedaż: {money(line.salesGrossTotal)} brutto</small>
+     <small>{line.productId===0&&line.supplier==='fmic'?'SKU FMIC':'Produkt RPM'}: {line.sku} · sprzedaż: {money(line.salesGrossTotal)} brutto</small>
      {line.blocked
       ?<small style={{color:'#ff98a5'}}>WYMAGA OBSŁUGI RĘCZNEJ: {line.blocked}</small>
       :<><small>{line.supplier?.toUpperCase()} · SKU dostawcy: {line.supplierSku} · termin: {line.leadDays} dni</small>

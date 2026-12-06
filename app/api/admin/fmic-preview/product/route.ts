@@ -1,3 +1,4 @@
+import {isFmicCheckoutEnabled} from '../../../../lib/fmic-catalog-access';
 import {imageOrderSql,imagePrioritySql} from '../../../../lib/fmic-image-ranking';
 import {NextResponse} from 'next/server';
 import {getCatalog} from '../../../../lib/catalog-db';
@@ -54,6 +55,6 @@ export async function GET(request:Request){
  }
  const related=await db.query("SELECT sku,name,proposed_gross,available,(SELECT img.url FROM jsonb_array_elements_text(data->'images') WITH ORDINALITY AS img(url,pos) LEFT JOIN rpm_fmic_image_audit a ON a.url=img.url WHERE COALESCE(a.status,'pending') NOT IN ('blank','missing') ORDER BY "+imageOrderSql+" LIMIT 1) AS image FROM rpm_fmic_catalog WHERE "+categoryMembership('$1')+" AND sku<>$2 AND "+visibleCatalog+" ORDER BY available DESC,sku LIMIT 4",[product.target_category,sku]);
  const variantFamily=new URL(request.url).pathname==='/api/catalog/fmic/product'?await readStorefrontVariants(sku):null;
- return NextResponse.json({product,related:related.rows,variantFamily},{headers});
+ return NextResponse.json({product,related:related.rows,variantFamily,checkoutEnabled:isFmicCheckoutEnabled()},{headers});
  }catch(e){console.error('FMIC product preview failed',e);return NextResponse.json({error:'Nie udało się pobrać produktu'},{status:500,headers})}
 }
