@@ -2,8 +2,13 @@
 import {useCallback,useEffect,useRef,useState,type Dispatch,type SetStateAction} from 'react';
 import type {Product,CartLine} from '../../../data';
 import type {GuidePart} from '../../../lib/power-guides';
+import {POWER_ENGINES} from '../../../lib/storefront-config';
 import {openPowerGuidePdf} from '../../../lib/power-guide-pdf';
 import {automaticWastegate,allowedConfigurationGroups} from '../../../lib/product-configuration';
+function engineFromUrl(){
+ const requested=new URLSearchParams(window.location.search).get('engine');
+ return POWER_ENGINES.find(engine=>engine.id===requested)?.id??'';
+}
 type Options={enabled?:boolean;products:Product[];storageReady:boolean;setCart:Dispatch<SetStateAction<CartLine[]>>;onCart:()=>void;notify:(text:string)=>void};
 export function usePowerGuides({enabled=true,products,storageReady,setCart,onCart,notify}:Options){
  const [guideEngine,setGuideEngine]=useState('');
@@ -79,7 +84,7 @@ export function usePowerGuides({enabled=true,products,storageReady,setCart,onCar
 
  const resetGuide=useCallback(()=>{selectionByConfiguration.current={};setGuideEngine('');setGuideVersion('');setGuideRange(-1);setGuideUsage('');setGuideTier('');setGuideOpenCategories([]);setGuideCartSelection([]);setGuideConfigOpen(false);setGuideConfigValues({});setGuideConfigError('');try{localStorage.removeItem('rpm-power-guide-form-v2');for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key?.startsWith('rpm-power-guide-selection-v1:')||key?.startsWith('rpm-power-guide-selection-v2:'))localStorage.removeItem(key)}}catch{}},[]);
  // Covers direct navigation, search, categories, browser Back/Forward and initial mount.
- useEffect(()=>{if(!enabled)resetGuide()},[enabled,resetGuide]);
- useEffect(()=>{if(!enabled)return;const restore=(event:PageTransitionEvent)=>{if(event.persisted)resetGuide()};window.addEventListener('pageshow',restore);return()=>window.removeEventListener('pageshow',restore)},[enabled,resetGuide]);
+ useEffect(()=>{if(enabled)setGuideEngine(engineFromUrl());else resetGuide()},[enabled,resetGuide]);
+ useEffect(()=>{if(!enabled)return;const restore=(event:PageTransitionEvent)=>{if(event.persisted){resetGuide();setGuideEngine(engineFromUrl())}};window.addEventListener('pageshow',restore);return()=>window.removeEventListener('pageshow',restore)},[enabled,resetGuide]);
  return {guideEngine,setGuideEngine,guideVersion,setGuideVersion,guideRange,setGuideRange,guideUsage,setGuideUsage,guideTier,setGuideTier,guideParts,guideOpenCategories,setGuideOpenCategories,guideCartSelection,guideConfigOpen,setGuideConfigOpen,guideConfigValues,setGuideConfigValues,guideConfigError,setGuideConfigError,guideDiscount,guideDataError,matchedGuideParts,updateGuideSelection,selectedGuideProducts,guideCartTotal,guideEligibleProducts,guideConfigItems,guideConfigGroups,guideConfigKey,confirmGuideCart,addGuideProductsToCart,exportGuidePdf,resetGuide};
 }
