@@ -218,4 +218,53 @@ button:disabled{opacity:.52;cursor:not-allowed}
 @container(max-width:440px){
  .choices-wastegate{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Keep the entire quote and workshop gallery together, without nested scrolling. */
+@media screen and (min-width:1025px){
+ main{max-width:1460px;padding-top:clamp(12px,2vh,24px)}
+ .intro{margin-bottom:clamp(12px,2vh,22px)}
+ .intro h1{font-size:clamp(1.9rem,3.2vw,3rem);margin-top:4px}
+ .intro-copy{margin-top:6px;font-size:.88rem}
+ .workspace{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(14px,2vw,24px)}
+ .results{position:sticky;top:12px;max-height:none;overflow:visible;gap:10px;padding-bottom:0}
+ .summary{padding:14px;gap:9px;border-radius:12px}
+ .summary .panel-heading{gap:4px}
+ .summary h2{font-size:clamp(1rem,1.2vw,1.2rem);line-height:1.2}
+ .summary .eyebrow{font-size:.68rem}
+ .summary .price-block{padding:8px 11px;gap:3px}
+ .summary .price{font-size:clamp(1.65rem,2.4vw,2.15rem)}
+ .summary .note,.summary .hint,.summary .message{font-size:.76rem;line-height:1.35}
+ #quote-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+ #quote-details .line{display:flex;flex-direction:column;gap:1px;padding:4px 0;font-size:.75rem;line-height:1.25}
+ #quote-details dd{text-align:left}
+ .summary .build-info{padding:7px 10px;gap:2px;font-size:.76rem;line-height:1.3}
+ .summary .actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .summary .actions>button,.summary .actions>.button{min-height:40px;padding:7px 8px;font-size:.8rem}
+ .summary .actions>[data-order-link]{grid-column:1/-1;order:2;min-height:26px;padding:4px;background:transparent;border-color:transparent;text-decoration:underline;font-size:.74rem;color:var(--muted)}
+ .summary .quote-tools{grid-column:1/-1;order:3;gap:6px}
+ .summary .quote-tools button{min-height:35px;font-size:.75rem;padding:5px}
+ .summary .actions>#share-url,.summary .actions>#cart-status{grid-column:1/-1;order:4}
+ .workshop-gallery{grid-template-columns:minmax(0,1fr) clamp(58px,6vw,80px);gap:0 8px;padding:0 9px 8px;border-radius:12px}
+ .workshop-gallery h2{grid-column:1/-1;padding:8px 2px;font-size:.9rem}
+ .workshop-gallery figure{min-width:0}
+ #workshop-image{width:100%;height:clamp(90px,18dvh,190px);aspect-ratio:auto;object-fit:contain;border-radius:6px}
+ .workshop-gallery figcaption{padding:3px 2px 0;font-size:.68rem;line-height:1.2}
+ .workshop-thumbs{display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:4px;padding:0;align-content:stretch;min-height:0}
+ .workshop-thumbs button{width:100%;height:100%;min-height:0;padding:2px}
+ .workshop-thumbs img{width:100%;height:100%;max-height:calc(clamp(90px,18dvh,190px)/3 - 4px);aspect-ratio:auto;object-fit:contain}
+}
+@media screen and (min-width:1025px) and (max-height:850px){
+ .store-header{padding-block:7px}
+ .brand img{width:clamp(110px,11vw,150px)}
+ .intro h1{font-size:clamp(1.8rem,2.7vw,2.4rem)}
+ .intro{margin-bottom:10px}
+ .summary{padding:11px;gap:7px}
+ .summary .actions>button,.summary .actions>.button{min-height:35px}
+ .summary .actions>[data-order-link]{min-height:24px}
+ .summary .quote-tools button{min-height:32px}
+ #workshop-image{height:clamp(80px,13dvh,115px)}
+ .workshop-thumbs img{max-height:calc(clamp(80px,13dvh,115px)/3 - 4px)}
+}
+/* Very short screens must retain access to all information via normal page scrolling. */
+@media screen and (min-width:1025px) and (max-height:650px){.results{position:static}}
 `;
