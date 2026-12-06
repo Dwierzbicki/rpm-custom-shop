@@ -37,11 +37,20 @@ try{
   await expect(page.getByRole('search').getByRole('searchbox',{name:'Szukaj produktów'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Udostępnij konfigurację'})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Konfigurator kolektora turbo'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Zobacz wykonanie'})).toHaveAttribute('href','#galeria');
+  const layout=await page.evaluate(()=>{
+   const setup=document.querySelector('.setup').getBoundingClientRect();
+   const summary=document.querySelector('.summary').getBoundingClientRect();
+   const gallery=document.querySelector('#galeria').getBoundingClientRect();
+   return {stacked:setup.bottom<=summary.top,sideBySide:setup.right<=summary.left,galleryAfterQuote:summary.bottom<=gallery.top};
+  });
+  assert.ok(width<=740?layout.stacked:layout.sideBySide);
+  assert.ok(layout.galleryAfterQuote);
   const hero=page.locator('#workshop-image');
   await expect(hero).toBeVisible();
   await expect.poll(()=>hero.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
   await expect(hero).toHaveCSS('object-fit','contain');
-  await expect(page.locator('.hero figcaption')).toHaveText('Zdjęcie poglądowe');
+  await expect(page.locator('#galeria figcaption')).toHaveText('Zdjęcie poglądowe');
   const thumbs=page.getByRole('group',{name:'Zdjęcia poglądowe kolektorów'}).getByRole('button');
   await expect(thumbs).toHaveCount(3);
   for(const [index,angle] of [[1,'upper'],[2,'lower']]){
@@ -49,13 +58,18 @@ try{
    await expect(hero).toHaveAttribute('src','/manifold-workshop-'+angle+'.webp');
    await expect.poll(()=>hero.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
    await expect(thumbs.nth(index)).toHaveAttribute('aria-pressed','true');
-   await expect(page.locator('.hero figcaption')).toHaveText('Zdjęcie poglądowe');
+   await expect(page.locator('#galeria figcaption')).toHaveText('Zdjęcie poglądowe');
   }
   await thumbs.first().focus();
   await page.keyboard.press('Enter');
   await expect(hero).toHaveAttribute('src','/manifold-workshop.webp');
   await expect(page.getByRole('group',{name:'Turbo i wastegate'})).toBeVisible();
   await expect(page.getByRole('link',{name:'Ukryty szkic testowy'})).toHaveCount(0);
+  const otherManifolds=page.locator('.other-manifolds');
+  await expect(otherManifolds.locator('a').first()).toBeHidden();
+  await otherManifolds.locator('summary').click();
+  await expect(otherManifolds.locator('a').first()).toBeVisible();
+  await otherManifolds.locator('summary').click();
   await page.locator('[name=silnik]').selectOption('m50');
   await page.locator('[name=nadwozie]').selectOption('e36');
   await page.locator('[name=flansza]').selectOption('t3-single');
