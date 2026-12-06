@@ -39,7 +39,7 @@ export default function StorefrontFooter({lang}:{lang?:Lang}){
      <li><a href="/catcams">Cat Cams</a></li>
      <li><a href="/motolab">MotoLab</a></li>
      <li><a href="/cr-calculator">{tr('Kalkulator CR','CR calculator')}</a></li>
-     <li><a href="/garage">RPM Garage</a></li>
+     <li><a href="/garage">{tr("Twój garaż","Your garage")}</a></li>
      <li><a href="/autopomoc">{tr('Pomoc drogowa','Road assistance')}</a></li>
     </ul></nav>
     <section className="rpm-footer-contact"><h2>{tr('Kontakt','Contact')}</h2><p>{tr('Masz pytanie o części lub projekt? Napisz do nas.','Questions about parts or your build? Contact us.')}</p>

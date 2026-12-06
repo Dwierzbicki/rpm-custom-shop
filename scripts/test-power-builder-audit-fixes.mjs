@@ -152,6 +152,12 @@ try{
   }
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.deepEqual(errors,[]);
+  if(width===390||width===1280){
+   await page.goto(base+'/garage');
+   await expect(page.getByRole('heading',{name:'Twój garaż',exact:true})).toBeVisible();
+   await page.getByRole('button',{name:'English'}).click();
+   await expect(page.getByRole('heading',{name:'Your garage',exact:true})).toBeVisible();
+  }
   await page.close();
   console.log('PASS Power Builder '+width+'x'+height);
  }
