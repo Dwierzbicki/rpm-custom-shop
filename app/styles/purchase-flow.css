@@ -1,0 +1,73 @@
+/* Shared shopping surfaces for the cart, checkout and receipt. */
+.page.rpm-purchase-page{
+ max-width:1360px;padding:clamp(16px,2.4vw,36px) clamp(16px,3vw,34px) 72px;
+}
+.rpm-purchase-page .rpm-purchase-back{
+ display:inline-flex;align-items:center;gap:8px;min-height:44px;
+ padding:0 12px;border:1px solid var(--rpm-color-panel-border);border-radius:7px;
+ background:var(--rpm-color-surface);color:var(--rpm-color-text);font-size:13px;font-weight:650;
+}
+.rpm-purchase-page .rpm-purchase-back:hover{border-color:var(--rpm-color-accent-hover)}
+.rpm-purchase-page .rpm-purchase-heading{margin:18px 0 clamp(20px,2.6vw,34px)}
+.rpm-purchase-page .rpm-purchase-heading h1{
+ margin:0;font-size:clamp(29px,3.8vw,48px);line-height:1.1;letter-spacing:-.03em;
+}
+.rpm-purchase-page .rpm-purchase-heading p{margin:10px 0 0;color:var(--rpm-color-muted);max-width:62ch}
+main.rpm-purchase-page .rpm-purchase-panel,
+.rpm-purchase-page .rpm-cart-lines{
+ min-width:0;background:var(--rpm-color-surface);border:1px solid var(--rpm-color-panel-border);border-radius:9px;
+}
+.rpm-purchase-page .rpm-purchase-summary{
+ padding:clamp(16px,2vw,24px);background:var(--rpm-color-panel);
+}
+.rpm-purchase-page .rpm-purchase-summary h2{margin:0 0 12px;font-size:21px;letter-spacing:-.02em}
+.rpm-purchase-page .rpm-cart-summary h2{margin:0}
+.rpm-purchase-page .rpm-cart-line{padding:18px clamp(12px,1.8vw,22px)}
+.rpm-purchase-page .rpm-cart-line:first-child{border-top:0}
+.rpm-purchase-page .rpm-cart-line:last-child{border-bottom:0}
+.rpm-cart-page .rpm-cart-image .rpm-product-placeholder{
+ background:var(--rpm-color-panel);color:var(--rpm-color-muted);
+}
+.rpm-cart-page .rpm-cart-image .rpm-product-placeholder::before,
+.rpm-cart-page .rpm-cart-image .rpm-product-placeholder::after,
+.rpm-cart-page .rpm-cart-image .rpm-product-placeholder :is(.rpm-placeholder-brand,strong,small){display:none}
+.rpm-cart-page .rpm-cart-image .rpm-placeholder-icon{width:24px;height:24px;color:inherit}
+.rpm-purchase-page .rpm-purchase-summary .primary,
+.rpm-purchase-page .rpm-cart-empty .primary,
+.rpm-purchase-page .rpm-order-confirmation>.primary{
+ min-height:48px;justify-content:center;background:#bd1735;border-color:#bd1735;color:white;
+}
+.rpm-purchase-page .rpm-purchase-summary .primary:hover:not(:disabled),
+.rpm-purchase-page .rpm-cart-empty .primary:hover,
+.rpm-purchase-page .rpm-order-confirmation>.primary:hover{background:#a9122d;border-color:#a9122d}
+.rpm-checkout-page.rpm-purchase-page .rpm-checkout-section :is(input:not([type=checkbox],[type=radio]),select,textarea){
+ background:var(--rpm-color-background);border-color:var(--rpm-color-border-strong);color:var(--rpm-color-text);
+}
+.rpm-checkout-page.rpm-purchase-page .rpm-checkout-customer-options label{background:var(--rpm-color-panel);border-color:var(--rpm-color-panel-border)}
+.rpm-checkout-page.rpm-purchase-page .rpm-checkout-customer-options label.is-selected{border-color:var(--rpm-color-accent-hover)}
+.rpm-purchase-page .rpm-checkout-aside{position:static}
+.rpm-purchase-page .rpm-checkout-aside .rpm-checkout-total{margin:0;padding:12px 0 0}
+.rpm-purchase-page .rpm-checkout-aside .rpm-checkout-total strong{font-size:16px;color:var(--rpm-color-text)}
+.rpm-purchase-page .rpm-checkout-aside .rpm-checkout-grand-total{
+ margin-top:14px;padding-top:14px;border-top:1px solid var(--rpm-color-border-strong);font-weight:750;
+}
+.rpm-purchase-page .rpm-checkout-aside .rpm-checkout-grand-total strong{font-size:25px}
+.rpm-purchase-page .rpm-checkout-actions{margin-top:16px;border-top:1px solid var(--rpm-color-border-strong)}
+.rpm-purchase-page .rpm-checkout-actions .primary{width:100%;margin:0}
+.rpm-purchase-page .rpm-checkout-actions .rpm-checkout-order-error{color:#ffadb4}
+.rpm-purchase-page :is(a,button,input,textarea,select):focus-visible{
+ outline:2px solid var(--rpm-color-accent-hover);outline-offset:3px;
+}
+@media(min-width:1001px) and (min-height:880px){
+ .rpm-purchase-page .rpm-checkout-aside{position:sticky;top:150px}
+}
+@media(max-width:1000px){
+ .rpm-purchase-page .rpm-checkout-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:800px){
+ .rpm-checkout-page.rpm-purchase-page{--checkout-control-font:16px}
+}
+@media(max-width:620px){
+ .rpm-purchase-page .rpm-cart-line{padding:14px 12px}
+ .rpm-purchase-page .rpm-checkout-section{padding:16px 14px}
+}

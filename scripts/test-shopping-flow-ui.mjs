@@ -1,0 +1,93 @@
+// Run with the isolated catalog containing the RPM-00032 fixture.
+// Order requests are fulfilled in Playwright. No orders reach the server.
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+const base = process.env.RPM_BASE_URL ?? 'http://localhost:3000';
+const screenshots = process.env.RPM_UI_SCREENSHOTS;
+const shipping = {courierPrice:29,freeShippingFrom:10_000,pickupEnabled:true,courierEnabled:true};
+const payments = {bankTransferEnabled:true,payOnPickupEnabled:true,bankAccount:'',transferRecipient:'',transferInstructions:''};
+const profiles = [[360,800],[390,844],[768,1024],[1024,768],[1280,800],[1920,1080]];
+const snapshot = {animations:'disabled',style:'nextjs-portal {display:none}'};
+const browser = await chromium.launch();
+const fits = page => page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
+
+try {
+ if(screenshots)await mkdir(screenshots,{recursive:true});
+ for(const [width,height] of profiles){
+  const page=await browser.newPage({viewport:{width,height},hasTouch:width<=1024,isMobile:width<=390});
+  page.setDefaultNavigationTimeout(60_000);
+  const errors=[];
+  const orders=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.addInitScript(()=>{
+   localStorage.setItem('rpm-cart',JSON.stringify([{key:'shopping-style-fixture',productId:32,qty:1,unitPrice:2499}]));
+  });
+  await page.route('**/api/settings',route=>route.fulfill({json:{shipping,payments}}));
+  await page.route('**/api/orders',async route=>{
+   assert.equal(route.request().method(),'POST');
+   orders.push(route.request().postDataJSON());
+   assert.ok(route.request().headers()['idempotency-key']);
+   await route.fulfill({json:{orderId:'QA-012',subtotal:4998,total:4998,shipping:{cost:0},items:[{name:'Kolektor testowy',qty:2,unitPrice:2499}],payment:{method:'pay_on_pickup',status:'pending'},paymentInstructions:null}});
+  });
+  await page.goto(base+'/koszyk',{waitUntil:'domcontentloaded'});
+  const cart=page.locator('.rpm-cart-page');
+  const start=cart.getByRole('button',{name:'Przejdź do zamówienia',exact:true});
+  await cart.getByText('SKU: RPM-00032').waitFor();
+  assert.ok(await fits(page),'cart fits viewport');
+  if(screenshots)await page.screenshot({...snapshot,path:screenshots+'/koszyk-'+width+'.png'});
+  await cart.getByRole('button',{name:'Zwiększ ilość'}).click();
+  assert.match(await cart.locator('.rpm-cart-summary-total strong').innerText(),/4\s?998,00/);
+  await start.click();
+  const checkout=page.locator('.rpm-checkout-page');
+  const summary=checkout.locator('.rpm-checkout-aside');
+  const submit=summary.getByRole('button',{name:'Wyślij zgłoszenie zamówienia',exact:true});
+  await checkout.getByRole('heading',{name:'Dane kupującego'}).waitFor();
+  await summary.getByText('29,00 zł',{exact:true}).waitFor();
+  assert.ok(await fits(page),'checkout fits viewport');
+  if(width<=800)assert.equal(await checkout.locator('input[name=name]').evaluate(el=>getComputedStyle(el).fontSize),'16px');
+  if(screenshots)await page.screenshot({...snapshot,path:screenshots+'/zamowienie-'+width+'.png'});
+  await checkout.getByRole('radio',{name:'Odbiór osobisty — 0 zł'}).check();
+  await checkout.getByRole('radio',{name:'Płatność przy odbiorze osobistym'}).check();
+  assert.match(await summary.locator('.rpm-checkout-grand-total strong').innerText(),/4\s?998,00/);
+  assert.ok(await submit.isEnabled());
+  assert.equal(orders.length,0);
+
+  if(width===390||width===1280){
+   const fields={name:'Test Kupujący',email:'qa@example.invalid',phone:'500600700',address:'Testowa 1',postalCode:'00-001',city:'Warszawa'};
+   for(const [name,value] of Object.entries(fields))await checkout.locator('input[name='+name+']').fill(value);
+   await submit.click();
+   assert.equal(orders.length,0,'native validation still requires consent');
+   await summary.getByRole('checkbox').check();
+   await submit.click();
+   await checkout.getByText('#QA-012',{exact:true}).waitFor();
+   await page.waitForFunction(()=>{
+    const heading=document.querySelector('.rpm-confirmation-heading h2');
+    const header=document.querySelector('.rpm-header-v2');
+    return heading===document.activeElement&&heading.getBoundingClientRect().top>=header.getBoundingClientRect().bottom&&heading.getBoundingClientRect().bottom<=innerHeight;
+   });
+   assert.ok(await fits(page),'receipt fits viewport');
+   assert.equal(orders.length,1);
+   assert.equal(orders[0].shippingMethod,'pickup');
+   assert.equal(orders[0].lines[0].qty,2);
+   if(screenshots)await page.screenshot({...snapshot,path:screenshots+'/potwierdzenie-'+width+'.png'});
+  }else{
+   await checkout.getByRole('button',{name:'Wróć do koszyka',exact:true}).click();
+   await cart.getByText('SKU: RPM-00032').waitFor();
+   await page.getByRole('button',{name:'English',exact:true}).click();
+   assert.ok(await cart.getByRole('button',{name:'Proceed to checkout',exact:true}).isVisible());
+   assert.ok(await fits(page),'English cart fits viewport');
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS',width,height);
+  await page.close();
+ }
+ const empty=await browser.newPage({viewport:{width:390,height:844}});
+ await empty.goto(base+'/koszyk',{waitUntil:'domcontentloaded'});
+ await empty.getByRole('heading',{name:'Koszyk jest pusty'}).waitFor();
+ assert.ok(await empty.getByRole('button',{name:'Przeglądaj produkty'}).isVisible());
+ console.log('PASS empty cart');
+}finally{
+ await browser.close();
+}

@@ -32,6 +32,7 @@
 /* Checkout design system: consistent dimensions and spacing */
 .rpm-checkout-page{
  --checkout-control-height:48px;
+ --checkout-control-font:14px;
  --checkout-gap:16px;
 }
 .rpm-checkout-page .rpm-checkout-section{
@@ -59,7 +60,7 @@
  max-height:var(--checkout-control-height);
  padding:0 14px;
  border-radius:8px;
- font-size:14px;
+ font-size:var(--checkout-control-font);
  line-height:normal;
 }
 .rpm-checkout-page .rpm-checkout-section textarea{
@@ -69,7 +70,7 @@
  min-height:120px;
  padding:14px;
  border-radius:8px;
- font-size:14px;
+ font-size:var(--checkout-control-font);
  line-height:1.5;
 }
 .rpm-checkout-page .rpm-checkout-section .rpm-checkout-pair{
@@ -193,7 +194,7 @@
 
 
 /* Consent belongs to the final submit action, not the notes card */
-.rpm-checkout-page .checkout-form.rpm-checkout-pro>.rpm-checkout-consent-footer{
+.rpm-checkout-page .rpm-checkout-actions>.rpm-checkout-consent-footer{
  display:flex;
  flex-direction:row;
  align-items:flex-start;
@@ -207,7 +208,7 @@
  line-height:1.55;
  cursor:pointer;
 }
-.rpm-checkout-page .checkout-form.rpm-checkout-pro>.rpm-checkout-consent-footer input[type="checkbox"]{
+.rpm-checkout-page .rpm-checkout-actions>.rpm-checkout-consent-footer input[type="checkbox"]{
  appearance:auto;
  flex:0 0 19px;
  width:19px;
@@ -218,7 +219,7 @@
  accent-color:var(--rpm-color-accent);
  cursor:pointer;
 }
-.rpm-checkout-page .checkout-form.rpm-checkout-pro>.rpm-checkout-consent-footer span{flex:1;min-width:0}
+.rpm-checkout-page .rpm-checkout-actions>.rpm-checkout-consent-footer span{flex:1;min-width:0}
 
 
 /* Country calling code + national number, aligned with checkout inputs */

@@ -258,3 +258,11 @@ Object.assign(en,{
 Object.assign(en, {"Izolacja termiczna":"Thermal insulation","Bez izolacji":"No insulation","Niedostępny dla wybranej flanszy":"Unavailable for selected flange","Dostępny dla wybranej flanszy":"Available for selected flange"});
 
 Object.assign(en, {"Łączna cena brutto":"Total incl. VAT"});
+
+Object.assign(en, {
+ "Dane kupującego":"Buyer details",
+ "Adres dostawy":"Delivery address",
+ "Sposób dostawy":"Shipping method",
+ "Metoda płatności":"Payment method",
+ "Informacje dodatkowe":"Additional information"
+});
