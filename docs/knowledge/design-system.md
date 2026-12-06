@@ -75,3 +75,7 @@
 - 2026-12-06 | Cat Cams na stronie głównej. Sekcja po produktach, przed karuzelą marek, eksponuje sprawdzone silniki BMW i Toyoty, oficjalne materiały Cat Cams i dwa wejścia na podstronę. Na desktopie tekst i zdjęcie są obok siebie, na telefonie zdjęcie jest pod tekstem. Odsyłacz pełnej gamy prowadzi do sekcji produktów Cat Cams z katalogiem producenta i informacją o potwierdzaniu dostępności oraz terminu.
 
 - 2026-12-06 | Po kolektorach na stronie głównej są cztery skróty do wyboru wersji silnika w Power Builderze. Brak zdjęcia kolektora ma ciemny placeholder z oryginalnym oznaczeniem. MotoLab pokazuje pięć narzędzi w zwartej siatce, a szczegóły „O RPM Custom” są w rozwijanym bloku. Power Builder używa nazwy narzędzia jako tytułu, na telefonie skraca nawigację do jednego przewijanego wiersza, a po wyborze przewija i przenosi fokus do nagłówka kolejnego kroku.
+
+### Power Builder result
+
+Use the Motorsport Dark estimate panel directly under the project identity. Put the gross parts subtotal alongside the three status controls. Each control opens a list of positions and moves focus to the chosen part when activated. Keep the system switcher and part cards next on narrow screens, followed by technical notes and PDF actions. Keep known prices and system navigation visible during price checking and show the retry at the estimate.

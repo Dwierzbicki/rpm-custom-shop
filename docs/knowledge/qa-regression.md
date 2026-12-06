@@ -185,3 +185,9 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-06 | REFRESH-TOP. `scripts/test-storefront-refresh-scroll.mjs` PASS na sześciu profilach matrycy Chromium. Sprawdzono odświeżenie home, Cat Cams, karty kolektora i listingu z zachowaniem układu listy, powrót z PDP z zachowaniem pozycji i bezpośrednią kotwicę. Przed poprawką odtworzono przewinięcie po odświeżeniu. Gest w fizycznej przeglądarce mobilnej i Safari: NOT RUN. Playwright WebKit w lokalnym środowisku nie miał bibliotek systemowych.
 
 - 2026-12-06 | HOME-POWER. `scripts/test-home-power-builder-ui.mjs` i regresja strony głównej PASS w emulacji Chromium na sześciu obowiązkowych profilach. Sprawdzono cztery skróty, wejście do rodziny 2JZ, nieznany parametr URL, PL/EN, przechodzenie między krokami, widoczny nagłówek z fokusem pod przyklejonym menu, wynik z sumą i rozwijane informacje o RPM Custom. W podglądzie 390 px MotoLab zmniejszył wysokość z 927 do 635 px przy zachowaniu pięciu narzędzi. Urządzenia fizyczne oraz Safari: NOT RUN.
+
+### Power Builder — progressive estimate
+
+- Run `scripts/test-home-power-builder-ui.mjs` against a local app with the enabled FMIC fixture. On phone and desktop the test holds the supplementary price request, verifies that the estimate and parts can be explored, then releases the response. The phone run also checks a supplier quote error and price-only retry.
+- The builder sends up to 240 SKUs per supplementary request using `/api/catalog/fmic/build-quote`. Cart quotes retain the 30-SKU limit and cart adds still check the current price and stock.
+- Recheck that selected, available parts with a valid quantity contribute to the subtotal, that conflicts and provisional manifolds stay outside it, and that supplying a valid configuration or quantity updates the subtotal and its status.
