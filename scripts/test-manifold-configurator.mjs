@@ -31,6 +31,10 @@ try{
   const result=await page.goto(new URL(route,base).href);
   assert.equal(result.status(),200);
   await expect(page.getByRole('heading',{name:'Konfigurator kolektora turbo'})).toBeVisible();
+  const hero=page.locator('.hero img');
+  await expect(hero).toBeVisible();
+  await expect.poll(()=>hero.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+  await expect(page.getByRole('group',{name:'Turbo i wastegate'})).toBeVisible();
   await expect(page.getByRole('link',{name:'Ukryty szkic testowy'})).toHaveCount(0);
   await page.locator('[name=silnik]').selectOption('m50');
   await page.locator('[name=nadwozie]').selectOption('e36');

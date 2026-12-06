@@ -28,3 +28,12 @@ test('public configurator allows only GET and HEAD of the exact landing and robo
  }
  assert.equal(isPublicManifoldPage('/konfigurator-kolektora','POST'),false);
 });
+
+test('workshop artwork is public only at its exact read-only paths',()=>{
+ for(const path of ['/manifold-workshop.webp','/manifold-workshop-social.jpg']){
+  assert.equal(isPublicSocialArtwork(path,'GET'),true);
+  assert.equal(isPublicSocialArtwork(path,'HEAD'),true);
+  assert.equal(isPublicSocialArtwork(path,'POST'),false);
+  assert.equal(isPublicSocialArtwork(path+'/other','GET'),false);
+ }
+});
