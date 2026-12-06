@@ -7,6 +7,7 @@ import {MOTOLAB_TOOLS} from '../../lib/motolab-tools';
 import ProductCard from './ProductCard';
 import CommunitySection from './CommunitySection';
 import BrandCarousel from './BrandCarousel';
+import HomeCatCams from './HomeCatCams';
 import CustomProjectPhoto from './CustomProjectSlider';
 
 type Props={
@@ -82,6 +83,7 @@ export default function HomeSections({lang,products,catalogState,translate:t}:Pr
   <div className="products-grid drift-products">{featured.map(product=><ProductCard key={product.id} product={product} translate={t}/>)}</div>
  </section>}
 
+ <HomeCatCams lang={lang}/>
  <BrandCarousel lang={lang}/>
  <section id="rpm-motolab" className="rpm-motolab" aria-labelledby="motolab-title">
   <div className="rpm-motolab-glow" aria-hidden="true"/>

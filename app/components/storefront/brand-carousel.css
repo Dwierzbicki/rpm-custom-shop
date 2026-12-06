@@ -13,11 +13,8 @@
   max-width:calc(var(--rpm-desktop-shell) - 2 * var(--rpm-desktop-gutter));
  }
 }
-.rpm-brand-carousel-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;column-gap:12px;padding:0 2px 8px;min-height:32px}
+.rpm-brand-carousel-head{display:flex;align-items:center;padding:0 2px 12px;min-height:32px}
 .rpm-brand-carousel-head h2{font-size:12px;font-weight:800;letter-spacing:.14em;color:#c2c6cf;margin:0}
-.rpm-brand-partner{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--rpm-color-text);font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
-.rpm-brand-partner:hover{color:var(--rpm-color-accent-hover)}
-.rpm-brand-partner:focus-visible{outline:2px solid white;outline-offset:3px}
 .rpm-brand-carousel-window{overflow-x:auto;scrollbar-width:thin;background:#15181e;border:1px solid #30343d;border-radius:5px}
 .rpm-brand-carousel-track{display:flex;width:max-content;min-width:100%;align-items:center}
 .rpm-brand-carousel-group{display:flex;flex:0 0 auto;align-items:center;justify-content:center;min-width:0}

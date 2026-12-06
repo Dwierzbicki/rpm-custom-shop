@@ -56,6 +56,7 @@ try {
   assert.equal(shop.pathname, '/sklep');
   assert.equal(shop.searchParams.get('q'), 'Cat Cams');
   assert.equal(await main.getByRole('link', {name: 'Katalog producenta'}).getAttribute('href'), 'https://www.catcams.com/tabid/477/default.aspx');
+  assert.equal(await main.getByRole('link', {name: 'Wszystkie grupy produktów'}).getAttribute('href'), 'https://www.catcams.com/tabid/71/default.aspx?VIEWFILTER_type=id&VIEWFILTER_value=1');
   assert.equal(await page.getByRole('contentinfo').getByRole('link', {name: 'Cat Cams', exact: true}).getAttribute('href'), '/catcams');
   assert.ok((await contact.boundingBox()).height >= 44);
   await contact.focus();
@@ -89,7 +90,11 @@ try {
  const catalog = page.getByRole('link', {name: 'Sprawdź w katalogu RPM'});
  await catalog.click();
  await page.waitForURL('**/sklep?q=Cat+Cams');
- console.log('PASS Cat Cams breakpoints, discovery and catalogue navigation');
+ await page.goto(base);
+ await page.getByRole('link', {name: 'Pełna gama produktów'}).click();
+ await page.waitForURL('**/catcams#catcams-range');
+ await page.getByRole('heading', {name: 'Pełna gama Cat Cams'}).waitFor();
+ console.log('PASS Cat Cams breakpoints, discovery, catalogue and full range navigation');
 } finally {
  await browser.close();
 }
