@@ -270,7 +270,7 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
    const explicit=selection[s.id];
    if(['rail','throttle'].includes(s.id)&&intakeIncludesRailAndThrottle(intakeSku)&&explicit!=='own'){
     const previous=!!explicit&&explicit!=='default';
-    return {...s,includedInKit:true,candidate:undefined,alternatives:[],rpmOptions:[],defaultNone:true,planNote:previous
+    return {...s,includedInKit:true,candidate:undefined,alternatives:partOptions({...s,rpmOptions:[]}),defaultNone:true,planNote:previous
      ?['Wybrany kolektor zawiera tę część. Wcześniejszy wybór pozostaje poza kosztorysem i wróci po zmianie dolotu.','The selected intake includes this part. Your previous choice is excluded and will return if you change the intake.']
      :['W zestawie wybranego kolektora ssącego. Nie doliczamy drugiego elementu.','Included in the selected intake manifold kit. No duplicate purchase.']};
    }
