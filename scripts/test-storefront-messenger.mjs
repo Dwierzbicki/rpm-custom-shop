@@ -59,7 +59,7 @@ try {
   await page.getByRole('button', {name: 'Dalej'}).click();
   await options.getByRole('button', {name: /^Ulica/}).click();
   const preferences = page.locator('.rpm-build-preferences');
-  for (const name of ['fuel', 'pistons', 'rods', 'priority']) {
+  for (const name of ['fuel', 'pistons', 'rods']) {
    await preferences.locator('input[name$="-' + name + '"]').first().check();
   }
   await preferences.getByRole('button', {name: 'Budżetu nie ustalono'}).click();

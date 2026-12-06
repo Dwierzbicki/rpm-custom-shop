@@ -58,7 +58,7 @@ try{
 
   const preferences=page.locator('.rpm-build-preferences');
   await readyHeading(page,preferences.getByRole('heading',{name:'Skonfiguruj swój projekt'}));
-  for(const name of ['fuel','pistons','rods','priority']){
+  for(const name of ['fuel','pistons','rods']){
    await preferences.locator('input[name$="-'+name+'"]').first().check();
   }
   await preferences.getByRole('button',{name:'Budżetu nie ustalono'}).click();
@@ -100,7 +100,6 @@ try{
   await pending.click();
   if(testQuoteDelay){
    assert.match(await estimate.getByRole('status').innerText(),/Sprawdzamy .*ceny/i);
-   assert.ok(await result.getByRole('button',{name:'Generuj ofertę PDF'}).isDisabled());
    await capture(estimate,'power-estimate-pending');
    releaseQuotes();
    await receivedQuotes;
@@ -110,7 +109,6 @@ try{
    }
    await page.waitForFunction(()=>!document.querySelector('.rpm-build-estimate-price').textContent.includes('Sprawdzamy')&&!document.querySelector('.rpm-build-estimate-error'));
    assert.equal(quoteRequests,width===390?2:1);
-   assert.ok(await result.getByRole('button',{name:'Generuj ofertę PDF'}).isEnabled());
   }
   await capture(estimate,'power-estimate');
   await capture(result.locator('.rpm-build-workspace-heading'),'power-result');

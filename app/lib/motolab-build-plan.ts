@@ -157,7 +157,7 @@ export function partOptions(slot:PartsSlot):string[]{
 export function supportsMs43MapOption(version:string){return ['m54b22','m54b25','m54b30','m52b25tu'].includes(version)}
 export function selectedPart(slot:PartsSlot,selection:Record<string,string>):string|undefined{
  const options=partOptions(slot),choice=selection[slot.id];
- if(choice==='own'||slot.id==='ecu'&&choice==='ms43-map')return undefined;
+ if(slot.includedInKit||choice==='own'||slot.id==='ecu'&&choice==='ms43-map')return undefined;
  return options.includes(choice)?choice:slot.defaultNone?undefined:options[0];
 }
 

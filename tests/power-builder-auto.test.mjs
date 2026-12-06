@@ -68,3 +68,9 @@ test('engine proposals retain stock preferences and require measurement for unce
  assert.equal(exports.autoQuoteReference({id:'gasket'},[gasket],ctx),'gasket');
  assert.equal(exports.autoQuoteReference({id:'gasket'},[gasket,{...gasket,key:'another',candidate:{...gasket.candidate,sku:'G2'},quote:{...gasket.quote,sku:'G2'}}],ctx),undefined);
 });
+
+test('ethanol excludes a preselected injector when compatibility evidence is absent',()=>{
+ const injector=option('current','INJECTOR','Injector 630cc',80,true,{injectorPackSize:1});
+ assert.equal(pick('injectors',[injector],{fuel:'ethanol'},'current'),undefined);
+ assert.equal(pick('injectors',[injector],{},'current'),'current');
+});

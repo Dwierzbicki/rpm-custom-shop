@@ -1,5 +1,13 @@
 /** Polish -> English UI labels; retained verbatim during refactor. */
 export const en:Record<string,string>={
+"Twój garaż":"Your garage",
+"Tutaj znajdziesz części zapisane w tej przeglądarce.":"Find parts saved in this browser.",
+"Garaż został wyczyszczony":"Garage cleared",
+"Wyczyść garaż":"Clear garage",
+"Otwórz kartę produktu i wybierz „Zapisz w garażu”.":"Open a product page and select “Save to garage”.",
+"Zapisz w garażu":"Save to garage",
+"Zapisano w garażu":"Saved to garage",
+
 "Skonfiguruj produkt":"Configure product",
 "wybrano":"selected",
 "Uzupełnij konfigurację":"Complete configuration",

@@ -200,10 +200,6 @@
 .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-budget-layout>.rpm-pref-number{max-width:300px;flex:1 1 210px}
 .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-budget-layout>.rpm-pref-budget-presets{display:flex;flex:0 1 200px;max-width:200px;margin-top:22px}
 .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-budget-presets>button{min-height:42px}
-@media(min-width:1050px){
- .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-section .rpm-pref-choices-fuel,
- .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-section .rpm-pref-choices-priority{grid-template-columns:repeat(5,minmax(0,1fr))}
-}
 @media(max-width:680px){
  .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-internals{grid-template-columns:minmax(0,1fr);gap:10px}
  .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-section{padding:12px}
@@ -217,22 +213,22 @@
 
 /* Vertical option lists inside a compact technical setup, at every breakpoint. */
 .rpm-guide-page.rpm-builder .rpm-pref-studio.rpm-build-preferences{max-width:920px}
-.rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-section .rpm-pref-choice-grid:is(.rpm-pref-choices-fuel,.rpm-pref-choices-priority,.rpm-pref-choices-pistons,.rpm-pref-choices-rods){
+.rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-section .rpm-pref-choice-grid:is(.rpm-pref-choices-fuel,.rpm-pref-choices-pistons,.rpm-pref-choices-rods){
  grid-template-columns:minmax(0,1fr);gap:7px;align-content:start
 }
-.rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-section .rpm-pref-choice-grid:is(.rpm-pref-choices-fuel,.rpm-pref-choices-priority,.rpm-pref-choices-pistons,.rpm-pref-choices-rods)>.rpm-pref-choice{
+.rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-section .rpm-pref-choice-grid:is(.rpm-pref-choices-fuel,.rpm-pref-choices-pistons,.rpm-pref-choices-rods)>.rpm-pref-choice{
  grid-column:1/-1;min-height:44px;padding:8px 12px
 }
 .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-internals{align-items:start}
 .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-choice-content{gap:2px}
 @media(min-width:761px){
- .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-section:is(.rpm-pref-section-01,.rpm-pref-section-03,.rpm-pref-section-04){
+ .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-section:is(.rpm-pref-section-01,.rpm-pref-section-03){
   grid-template-columns:minmax(0,220px) minmax(0,1fr);column-gap:20px
  }
- .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-section:is(.rpm-pref-section-01,.rpm-pref-section-03,.rpm-pref-section-04)>.rpm-pref-section-head{
+ .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-section:is(.rpm-pref-section-01,.rpm-pref-section-03)>.rpm-pref-section-head{
   grid-column:1;grid-row:1/span 2;align-self:start;align-items:flex-start
  }
- .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-section:is(.rpm-pref-section-01,.rpm-pref-section-03,.rpm-pref-section-04)>:not(.rpm-pref-section-head){grid-column:2}
+ .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-section:is(.rpm-pref-section-01,.rpm-pref-section-03)>:not(.rpm-pref-section-head){grid-column:2}
 }
 @media(max-width:760px){
  .rpm-guide-page.rpm-builder .rpm-pref-studio .rpm-pref-internals{grid-template-columns:minmax(0,1fr);gap:10px}

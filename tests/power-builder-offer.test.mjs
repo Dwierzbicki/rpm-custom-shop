@@ -21,7 +21,7 @@ test('offer uses A4 print layout and escapes all user or supplier text',()=>{
  assert.ok(!html.includes('<script>'));
  assert.ok(!html.includes('<img onerror'));
  assert.ok(html.includes('Oferta obejmuje wyłącznie aktualnie wybrane części'));
- assert.ok(!html.includes('Konflikt'));
+ assert.ok(!html.includes('>Konflikt<'));
 });
 
 test('real storefront logo and client-only offer preserve selected totals',()=>{
@@ -45,4 +45,15 @@ test('explicit quote requests appear in the offer but do not change priced subto
  assert.ok(html.includes('Panewki korbowodowe')&&html.includes('11241284850'));
  assert.ok(html.includes('MS43 + MAP'));
  assert.ok(!html.includes('Nie wybrano'));
+});
+
+test('partial offers show escaped conflicts in both languages without changing the subtotal',()=>{
+ for(const [language,label] of [['pl','Konflikty do rozwiązania'],['en','Conflicts to resolve']]){
+  const conflict={...snapshot,language,incomplete:true,issues:['Flange <check>']};
+  const html=renderBuildOffer(conflict);
+  assert.ok(html.includes(label));
+  assert.ok(html.includes('Flange &lt;check&gt;'));
+  assert.ok(html.includes(language==='pl'?'Kosztorys częściowy':'Partial estimate'));
+  assert.equal(offerTotal(conflict),offerTotal(snapshot));
+ }
 });
