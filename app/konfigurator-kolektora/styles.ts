@@ -203,4 +203,19 @@ button:disabled{opacity:.52;cursor:not-allowed}
  .store-nav{display:none!important}
  .brand img{width:160px;filter:grayscale(1) brightness(.42)}
 }
+
+/* Wastegate diameters use the same visible radio indicator as other choices. */
+.choices-wastegate .choice:not(.choice-full) .choice-tile{
+ text-align:left;padding:8px 23px 8px 9px;
+}
+.choices-wastegate .choice:not(.choice-full) .choice-tile::after{
+ top:50%;right:7px;width:13px;height:13px;transform:translateY(-50%);
+ border:1px solid #767b86;border-radius:50%;background:transparent;
+}
+.choices-wastegate .choice:not(.choice-full) input:checked+.choice-tile::after{
+ border:3px solid #ff8da3;background:#ff8da3;box-shadow:inset 0 0 0 2px #3a1c28;
+}
+@container(max-width:440px){
+ .choices-wastegate{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 `;
