@@ -194,4 +194,13 @@ button:disabled{opacity:.52;cursor:not-allowed}
  .summary{break-inside:avoid}
  .eyebrow,.build-info strong{color:#111}
 }
+
+.selected-product-photo{border-bottom:1px solid var(--edge)}
+.selected-product-photo img{display:block;width:100%;height:auto;max-height:300px;object-fit:contain;background:#202124}
+@media print{
+ header{display:block!important;background:white;border-bottom:1px solid #aaa;margin-bottom:16px}
+ .store-header{padding:10px 0}
+ .store-nav{display:none!important}
+ .brand img{width:160px;filter:grayscale(1) brightness(.42)}
+}
 `;
