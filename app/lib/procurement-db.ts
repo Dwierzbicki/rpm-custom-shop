@@ -56,7 +56,7 @@ export async function readCurrentPlan(db:PoolClient,orderId:string,lock:boolean)
  );
  if(!order.rows[0])throw new ProcurementNotFound('Nie znaleziono zamówienia');
  if(!Array.isArray(order.rows[0].items))throw new ProcurementInvalid('Niepoprawna lista produktów zamówienia');
- const ids=[...new Set(order.rows[0].items.map(item=>item.productId))].filter(Number.isSafeInteger);
+ const ids=[...new Set(order.rows[0].items.filter(item=>!item.fmicSku).map(item=>item.productId))].filter(Number.isSafeInteger);
  const offers=ids.length?await db.query<{id:number;data:Omit<SupplierOffer,'id'>}>(
   `SELECT id,data FROM rpm_supplier_offers WHERE data->>'productId'=ANY($1::text[])`,
   [ids.map(String)]

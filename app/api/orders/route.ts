@@ -4,12 +4,16 @@ import {getShippingSettings,getPaymentSettings} from '../../lib/settings-db';
 import {isShippingMethod,shippingQuote} from '../../lib/shipping';
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../lib/db';
+import {isFmicCheckoutEnabled} from '../../lib/fmic-catalog-access';
+import {visibleCatalog} from '../../lib/fmic-category-membership';
 import {getCatalog} from '../../lib/catalog-db';
 import {automaticWastegate,allowedConfigurationGroups} from '../../lib/product-configuration';
 import {isValidIdempotencyKey,orderRequestHash} from '../../lib/order-idempotency';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
-type IncomingLine={productId:number;qty:number;options?:Record<string,string>};
+type IncomingLine={productId?:number;fmicSku?:string;expectedUnitPrice?:number;qty:number;options?:Record<string,string>};
+type OrderItem={productId:number;sku:string;fmicSku?:string;name:string;qty:number;unitPrice:number;options:Record<string,string>};
+const orderConflict=(error:string,sku:string)=>NextResponse.json({error,sku,code:'CATALOG_CHANGED'},{status:409,headers:{'Cache-Control':'no-store'}});
 function validText(value:unknown,max:number){return typeof value==='string'&&value.trim().length>0&&value.trim().length<=max;}
 let schemaSetup:Promise<void>|undefined;
 async function ensureOrderSchema(){
@@ -37,7 +41,8 @@ export async function POST(request:Request){
   const origin=request.headers.get('origin'),host=request.headers.get('host');
   if(origin&&(!host||new URL(origin).host!==host))return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403});
   if(!(request.headers.get('content-type')??'').includes('application/json'))return NextResponse.json({error:'Wymagany JSON'},{status:415});
-  const body=await request.json();
+  const body=await request.json().catch(()=>null);
+  if(!body)return NextResponse.json({error:'Niepoprawny JSON'},{status:400});
   const keyHeader=request.headers.get('Idempotency-Key');
   if(keyHeader!==null&&!isValidIdempotencyKey(keyHeader))return NextResponse.json({error:'Niepoprawny identyfikator żądania'},{status:400});
   const requestKey=keyHeader;
@@ -54,18 +59,44 @@ export async function POST(request:Request){
   const paymentMethod=body?.paymentMethod as PaymentMethod;
   const lines=body?.lines as IncomingLine[];
   if(!Array.isArray(lines)||lines.length<1||lines.length>30)return NextResponse.json({error:'Niepoprawny koszyk'},{status:400});
+  const supplierSkus=new Set<string>();
+  for(const line of lines){
+   if(!line||typeof line!=='object'||!Number.isSafeInteger(line.qty)||line.qty<1||line.qty>50)return NextResponse.json({error:'Niepoprawna ilość'},{status:400});
+   if(line.fmicSku===undefined){
+    if(!Number.isSafeInteger(line.productId)||Number(line.productId)<1)return NextResponse.json({error:'Niepoprawny produkt'},{status:400});
+    continue;
+   }
+   if(!validText(line.fmicSku,120)||line.fmicSku!==line.fmicSku.trim()||line.productId!==undefined||line.options!==undefined||supplierSkus.has(line.fmicSku)||
+      typeof line.expectedUnitPrice!=='number'||!Number.isFinite(line.expectedUnitPrice)||line.expectedUnitPrice<=0)
+    return NextResponse.json({error:'Niepoprawna pozycja FMIC'},{status:400});
+   supplierSkus.add(line.fmicSku);
+  }
+  if(supplierSkus.size&&!requestKey)return NextResponse.json({error:'Brak identyfikatora żądania'},{status:400});
   const requestHash=requestKey?orderRequestHash({customer,language,shippingMethod,paymentMethod,lines}):null;
   if(requestKey&&requestHash){
    await ensureOrderSchema();
    const existing=await getDbPool().query<StoredOrderRequest>('SELECT request_hash,response FROM rpm_order_requests WHERE request_key=$1',[requestKey]);
    if(existing.rows[0])return replayOrder(existing.rows[0],requestHash);
   }
+  if(supplierSkus.size&&!isFmicCheckoutEnabled())return NextResponse.json({error:'Zakup produktów FMIC online nie jest jeszcze dostępny.',code:'FMIC_CHECKOUT_DISABLED'},{status:503});
   const payments=await getPaymentSettings();
   if(!availablePaymentMethods(payments,shippingMethod).includes(paymentMethod))return NextResponse.json({error:'Wybierz dostępną metodę płatności'},{status:400});
-  const catalog=await getCatalog();
-  const items=[] as {productId:number;sku:string;name:string;qty:number;unitPrice:number;options:Record<string,string>}[];
+  const catalog=lines.some(line=>line.fmicSku===undefined)?await getCatalog():[];
+  const supplierRows=supplierSkus.size?(await getDbPool().query<{sku:string;name:string;proposed_gross:string;available:boolean}>(
+   'SELECT sku,name,proposed_gross,available FROM rpm_fmic_catalog WHERE sku=ANY($1::text[]) AND '+visibleCatalog,
+   [[...supplierSkus]]
+  )).rows:[];
+  const supplierProducts=new Map(supplierRows.map(product=>[product.sku,product]));
+  const items:OrderItem[]=[];
   for(const line of lines){
-   if(!Number.isSafeInteger(line.productId)||!Number.isSafeInteger(line.qty)||line.qty<1||line.qty>50)return NextResponse.json({error:'Niepoprawna ilość'},{status:400});
+   if(line.fmicSku!==undefined){
+    const product=supplierProducts.get(line.fmicSku);
+    const unitPrice=Number(product?.proposed_gross);
+    if(!product?.available||!Number.isFinite(unitPrice)||unitPrice<=0)return orderConflict('Produkt FMIC jest niedostępny',line.fmicSku);
+    if(unitPrice!==line.expectedUnitPrice)return orderConflict('Cena produktu FMIC uległa zmianie',line.fmicSku);
+    items.push({productId:0,sku:product.sku,fmicSku:product.sku,name:product.name,qty:line.qty,unitPrice,options:{}});
+    continue;
+   }
    const p=catalog.find(p=>p.id===line.productId&&p.visible!==false&&p.stockStatus!=='unavailable');
    if(!p)return NextResponse.json({error:'Produkt jest niedostępny'},{status:409});
    const supplied=line.options??{};
@@ -115,7 +146,7 @@ export async function POST(request:Request){
     const claim=await client.query('INSERT INTO rpm_order_requests(request_key,request_hash) VALUES($1,$2) ON CONFLICT(request_key) DO NOTHING RETURNING request_key',[requestKey,requestHash]);
     if(!claim.rowCount){
      await client.query('ROLLBACK');
-     const existing=await getDbPool().query<StoredOrderRequest>('SELECT request_hash,response FROM rpm_order_requests WHERE request_key=$1',[requestKey]);
+     const existing=await client.query<StoredOrderRequest>('SELECT request_hash,response FROM rpm_order_requests WHERE request_key=$1',[requestKey]);
      if(!existing.rows[0])throw new Error('Idempotency claim missing');
      return replayOrder(existing.rows[0],requestHash);
     }

@@ -255,3 +255,10 @@ Object.assign(en,{
 Object.assign(en, {"Izolacja termiczna":"Thermal insulation","Bez izolacji":"No insulation","Niedostępny dla wybranej flanszy":"Unavailable for selected flange","Dostępny dla wybranej flanszy":"Available for selected flange"});
 
 Object.assign(en, {"Łączna cena brutto":"Total incl. VAT"});
+
+Object.assign(en,{
+ "Ceny i dostępność sprawdzimy ponownie przy składaniu zamówienia.":"We will check prices and availability again when you place the order.",
+ "Cena produktu FMIC uległa zmianie":"The FMIC item price has changed",
+ "Produkt FMIC jest niedostępny":"The FMIC item is unavailable",
+ "Sprawdź pozycję w koszyku i spróbuj ponownie.":"Review the item in your cart and try again.",
+});
