@@ -16,6 +16,7 @@ export default function FmicListingCard({product,lang,chosen,onChoose,onOpen}:{p
  const visible=expanded?options:options.length<=6?options:options.some((v,i)=>i<6&&v.sku===p.sku)?options.slice(0,6):[...options.slice(0,5),...options.filter(v=>v.sku===p.sku)];
  const href=productPath(p.name,p.sku);
  const open=(e:MouseEvent<HTMLAnchorElement>)=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();onOpen(p.sku,p.name)};
+ const stock=p.available?'available':p.manual_stock_status==='order'?'order':'unavailable';
  const label=lang==='en'?'Colour':'Kolor';
  return <article className="fplp-card" data-listing-sku={p.sku} data-variant-family={product.variant_family_id??undefined}>
   <a href={href} className="fplp-image" onClick={open}><ProductImage key={p.sku} src={p.image} alt={p.name}/></a>
@@ -34,7 +35,7 @@ export default function FmicListingCard({product,lang,chosen,onChoose,onOpen}:{p
     </div>
     {(product.variant_count??0)>options.length&&<small className="fplp-variant-hint">{lang==='en'?'More colours on the product page':'Więcej kolorów na karcie produktu'}</small>}
    </div>:(product.variant_count??0)>1?<span className="fplp-variant-count">{product.variant_count} {lang==='en'?'colour variants':'warianty kolorystyczne'}</span>:null}
-   <span className={'fplp-stock '+(p.available?'':'out')}><i/>{p.available?t('Dostępny'):p.manual_stock_status==='order'?t('Na zamówienie'):t('Niedostępny')}</span>
+   <span className={'fplp-stock is-'+stock}><i aria-hidden="true"/>{stock==='available'?t('Dostępny'):stock==='order'?t('Na zamówienie'):t('Niedostępny')}</span>
    <div className="fplp-card-bottom"><div><strong>{Number(p.proposed_gross).toLocaleString('pl-PL',{style:'currency',currency:'PLN'})}</strong><small>{t('brutto')}</small></div><button type="button" onClick={()=>onOpen(p.sku,p.name)} aria-label={t('Zobacz ')+p.name}><span>{t('Zobacz produkt')}</span><ArrowRight size={17}/></button></div>
   </div>
  </article>;

@@ -4,7 +4,7 @@ import FmicListingCard from './FmicListingCard';
 import type {ListingProduct} from '../../lib/listing-card-variants';
 import {useEffect,useRef,useState,type MouseEvent} from 'react';
 import {listingScope,readListingSnapshot,withListingSnapshot,type ListingSnapshot} from '../../lib/listing-history';
-import {Search,SlidersHorizontal,ChevronLeft,ChevronRight,Package,Grid2X2,List} from 'lucide-react';
+import {Search,SlidersHorizontal,ChevronLeft,ChevronRight,Package,Grid2X2,List,X} from 'lucide-react';
 import '../../styles/fmic-listing.css';
 import FmicProductPreview from './FmicProductPreview';
 import {productPath} from '../../lib/product-path';
@@ -37,6 +37,11 @@ function ProducerFilter({facet,value,onChange}:{facet:Facet;value:string;onChang
  return <details className="fplp-filter-section" open><summary>{t("Producent")}</summary><div className="fplp-brand-search"><Search size={15}/><input aria-label={t("Szukaj producenta")} placeholder={t("Szukaj producenta…")} value={query} onChange={e=>setQuery(e.target.value)}/></div><div className="fplp-brand-options"><label className="fplp-brand-option"><input type="radio" name="fplp-producer" checked={!value} onChange={()=>onChange('')}/>{t("Wszyscy producenci")}</label>{value&&!shown.some(o=>o.value===value)&&<label className="fplp-brand-option"><input type="radio" name="fplp-producer" checked readOnly/>{value}<small>{facet.options.find(o=>o.value===value)?.count??0}</small></label>}{shown.map(o=><label className="fplp-brand-option" key={o.value}><input type="radio" name="fplp-producer" checked={value===o.value} onChange={()=>onChange(o.value)}/><span>{o.value}</span><small>{o.count.toLocaleString('pl-PL')}</small></label>)}{!options.length&&<small>{t("Brak pasujących producentów")}</small>}</div>{!query&&options.length>6&&<button className="fplp-more-categories" type="button" onClick={()=>setExpanded(v=>!v)}>{expanded?t('Pokaż mniej'):t('Pokaż więcej (')+(options.length-6)+')'}</button>}</details>
 }
 type Result={includesManual?:boolean;categories?:CategoryCount[];facets?:Facet[];items:ListingProduct[];total:number;page:number;size:number;path:string[]};
+function FilterChip({label,onRemove}:{label:string;onRemove:()=>void}){
+ const {t}=useStorefrontLanguage();
+ return <button className="fplp-chip" type="button" aria-label={t("Usuń filtr")+": "+label} onClick={onRemove}>{label}<X size={14} aria-hidden="true"/></button>;
+}
+
 export default function FmicPreview({pathname,lang,sort,globalQuery='',onCategorySelect}:{pathname:string;lang:'pl'|'en';sort:string;globalQuery?:string;onCategorySelect:(path:string,query:string)=>void}){
  const {t}=useStorefrontLanguage();
  const [data,setData]=useState<Result|null>(null),[page,setPage]=useState(1),[q,setQ]=useState(globalQuery),[search,setSearch]=useState(globalQuery),[error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -47,6 +52,11 @@ export default function FmicPreview({pathname,lang,sort,globalQuery='',onCategor
  const [choices,setChoices]=useState<Record<string,string>>({}),[readyScope,setReadyScope]=useState<string|null>(null);
  const scope=listingScope(pathname,globalQuery);
  const restoreScroll=useRef<number|null>(null);
+ const filterToggle=useRef<HTMLButtonElement>(null);
+ function closeFilters(){
+  setFiltersOpen(false);
+  filterToggle.current?.focus();
+ }
  useEffect(()=>{const sync=()=>setSku(new URLSearchParams(window.location.search).get('sku')??'');sync();window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync)},[pathname]);
  function openProduct(next:string,name?:string){persistListing();const item=data?.items.find(p=>p.sku===next);window.location.assign(productPath(name??item?.name??'czesc',next))}
  function closeProduct(){const url=new URL(window.location.href);url.searchParams.delete('sku');window.history.pushState({},'',url.pathname+url.search);setSku('');window.scrollTo({top:0})}
@@ -92,25 +102,35 @@ export default function FmicPreview({pathname,lang,sort,globalQuery='',onCategor
  const pages=Math.max(1,Math.ceil((data?.total??0)/(data?.size??24)));
  const title=search?'Wyniki wyszukiwania: '+search+(path.length?' · '+path.at(-1):''):(path.at(-1)??'Wszystkie produkty');
  const tree=buildSearchTree(categories);
+ const activeFacets=Object.entries(selected).filter(([,value])=>value);
+ const hasPrice=Boolean(price.min||price.max);
+ const activeFilterCount=activeFacets.length+Number(stock!=='all')+Number(hasPrice)+Number(Boolean(search));
  const go=(next:number)=>{restoreScroll.current=null;setPage(next);window.scrollTo({top:0,behavior:'smooth'})};
  const reset=()=>{setQ(globalQuery);setSearch(globalQuery);setStock('all');setPage(1);setOrder('featured');setSelected({});setMin('');setMax('');setPrice({min:'',max:''})};
  const pageNumbers=Array.from(new Set([1,...Array.from({length:5},(_,i)=>page+i-2).filter(n=>n>1&&n<pages),pages])).sort((a,b)=>a-b);
  return <section className="fmic-plp">
  <nav className="fplp-crumbs" aria-label={t("Ścieżka kategorii")}><a href="/sklep">{t("Sklep")}</a>{path.map((name,i)=><span key={i}><ChevronRight size={13}/>{i===path.length-1?<strong>{t(name)}</strong>:<a href={searchCategoryHref(categoryPath(path.slice(0,i+1)),search)} onClick={e=>selectCategory(e,categoryPath(path.slice(0,i+1)))}>{t(name)}</a>}</span>)}</nav>
- <header className="fplp-heading"><div><span className="eyebrow">{search?t('WYNIKI WYSZUKIWANIA'):t('KATALOG PRODUKTÓW')}</span><h1>{search?<>{t("Wyniki wyszukiwania: ")}<em>„{search}”</em>{path.length>0&&<span className="fplp-title-category"> / {t(path.at(-1)??'')}</span>}</>:t(title)}</h1></div>{data&&<span className="fplp-heading-count">{data.total.toLocaleString('pl-PL')} {lang==='en'?'products':'produktów'}</span>}</header>
+ <header className="fplp-heading"><h1>{search?<>{t("Wyniki wyszukiwania: ")}<em>„{search}”</em>{path.length>0&&<span className="fplp-title-category"> / {t(path.at(-1)??'')}</span>}</>:t(title)}</h1></header>
  {search&&tree.length>0&&<nav className="fplp-quick-categories" aria-label={t("Szybkie kategorie")}><a aria-current={!path.length?'page':undefined} href={searchCategoryHref('/sklep',search)} onClick={e=>selectCategory(e,'/sklep')}><Grid2X2 size={17}/> {t("Wszystkie")} <small>{tree.reduce((n,c)=>n+c.count,0).toLocaleString('pl-PL')}</small></a>{tree.map(node=>{const href=categoryPath(node.path);return <a key={href} aria-current={pathname===href||pathname.startsWith(href+'/')?'page':undefined} href={searchCategoryHref(href,search)} onClick={e=>selectCategory(e,href)}><Package size={16}/>{t(node.name)}<small>{node.count.toLocaleString('pl-PL')}</small></a>})}</nav>}
- <div className="fplp-layout"><aside className={'fplp-filters '+(filtersOpen?'is-open':'')}><div className="fplp-filter-heading"><strong><SlidersHorizontal size={17}/> {t("Filtry")}</strong><button type="button" onClick={reset}>{t("Wyczyść wszystko")}</button></div>
- <form onSubmit={e=>{e.preventDefault();setPage(1);setSelected({});setFacets([]);setSearch(q.trim());setFiltersOpen(false)}}><label htmlFor="fplp-search">{t("Szukaj produktów")}</label><div className="fplp-search"><input id="fplp-search" placeholder={t("Nazwa, SKU, EAN")} value={q} onChange={e=>setQ(e.target.value)} maxLength={120}/><button aria-label={t("Szukaj")} type="submit"><Search size={17}/></button></div></form>
+ <div className="fplp-layout">
+ <button ref={filterToggle} type="button" className="fplp-mobile-filter" aria-expanded={filtersOpen} aria-controls="fplp-filters" onClick={()=>setFiltersOpen(v=>!v)}>
+ <SlidersHorizontal size={17} aria-hidden="true"/> {t("Filtry")}{activeFilterCount>0&&<span>{activeFilterCount}</span>}
+ </button>
+ <aside id="fplp-filters" className={'fplp-filters '+(filtersOpen?'is-open':'')} aria-label={t("Filtry")}
+ onKeyDown={e=>{if(e.key==='Escape'&&filtersOpen){e.preventDefault();closeFilters()}}}><div className="fplp-filter-heading"><strong><SlidersHorizontal size={17}/> {t("Filtry")}</strong><button type="button" onClick={reset}>{t("Wyczyść wszystko")}</button></div>
+ <form onSubmit={e=>{e.preventDefault();setPage(1);setSelected({});setFacets([]);setSearch(q.trim());if(filtersOpen)closeFilters()}}><label htmlFor="fplp-search">{t("Szukaj produktów")}</label><div className="fplp-search"><input id="fplp-search" placeholder={t("Nazwa, SKU, EAN")} value={q} onChange={e=>setQ(e.target.value)} maxLength={120}/><button aria-label={t("Szukaj")} type="submit"><Search size={17}/></button></div></form>
  {(search||!path.length)&&tree.length>0&&<nav className="fplp-search-tree" aria-label={t("Kategorie wyników")}><button type="button" className="fplp-tree-toggle" aria-expanded={treeOpen} onClick={()=>setTreeOpen(v=>!v)}>{t(search?'Pasujące kategorie':'Kategorie')} <ChevronRight size={15} style={{transform:treeOpen?'rotate(90deg)':'none'}}/></button>{treeOpen&&<><a className="fplp-all-categories" aria-current={!path.length?'page':undefined} href={searchCategoryHref('/sklep',search)} onClick={e=>selectCategory(e,'/sklep')}>{t("Wszystkie kategorie")} <small>{tree.reduce((n,c)=>n+c.count,0).toLocaleString('pl-PL')}</small></a><SearchBranches nodes={tree} current={pathname} query={search} onSelect={selectCategory} limit={6}/></>}</nav>}
  <fieldset><legend>{t("Dostępność")}</legend>{[['all','Wszystkie produkty'],['available','Dostępne'],['unavailable','Niedostępne']].map(([v,label])=><label className="fplp-radio" key={v}><input type="radio" name="stock" checked={stock===v} onChange={()=>{setStock(v);setPage(1)}}/>{t(label)}</label>)}</fieldset>
  <form className="fplp-price" onSubmit={e=>{e.preventDefault();if(min&&max&&Number(min)>Number(max))return;setPrice({min,max});setPage(1)}}><label>{t("Cena brutto (zł)")}</label><div><input aria-label={t("Cena od")} placeholder={t("Od")} type="number" min="0" step="0.01" value={min} onChange={e=>setMin(e.target.value)}/><input aria-label={t("Cena do")} placeholder={t("Do")} type="number" min="0" step="0.01" value={max} onChange={e=>setMax(e.target.value)}/></div><button className="outline" type="submit">{t("Zastosuj")}</button></form>
  {facets.map(f=>f.key==='producer'?<ProducerFilter key={f.key} facet={f} value={selected[f.key]??''} onChange={value=>{setSelected(old=>({...old,[f.key]:value}));setPage(1)}}/>:<label key={f.key} className="fplp-facet"><span>{t(f.label)}</span><select value={selected[f.key]??''} onChange={e=>{setSelected(old=>({...old,[f.key]:e.target.value}));setPage(1)}}><option value="">{t("Wszystkie")}</option>{selected[f.key]&&!f.options.some(o=>o.value===selected[f.key])&&<option value={selected[f.key]}>{selected[f.key]} (0)</option>}{f.options.map(o=><option key={o.value} value={o.value}>{o.value} ({o.count})</option>)}</select></label>)}
+ <button type="button" className="fplp-mobile-filter-done" onClick={closeFilters}>{t("Pokaż wyniki")}</button>
  </aside>
- <div className="fplp-main"><div className="fplp-toolbar"><button className="fplp-mobile-filter" onClick={()=>setFiltersOpen(v=>!v)}><SlidersHorizontal size={16}/> {t("Filtry")}</button><span className="fplp-count" aria-live="polite">{data?<><strong>{data.total.toLocaleString('pl-PL')}</strong> {lang==='en'?'products':'produktów'}</>:busy?t('Ładowanie…'):''}</span><label className="fplp-sort"><span>{t("Sortuj:")}</span><select value={order} onChange={e=>{setOrder(e.target.value);setPage(1)}}><option value="featured">{t("Domyślnie")}</option><option value="priceAsc">{t("Cena rosnąco")}</option><option value="priceDesc">{t("Cena malejąco")}</option></select></label><div className="fplp-view"><button aria-label={t("Widok siatki")} aria-pressed={layout==='grid'} onClick={()=>setLayout('grid')}><Grid2X2 size={17}/></button><button aria-label={t("Widok listy")} aria-pressed={layout==='list'} onClick={()=>setLayout('list')}><List size={17}/></button></div></div>
- <div className="fplp-active-filters">{(search||stock!=='all'||price.min||price.max||Object.values(selected).some(Boolean))&&<span>{t("Aktywne filtry:")}</span>}
- {search&&<button className="fplp-chip" onClick={()=>{setQ('');setSearch('');setSelected({});setFacets([]);setPage(1)}}>{search} ×</button>}
- {Object.entries(selected).filter(([,value])=>value).map(([key,value])=><button key={key} type="button" className="fplp-chip" onClick={()=>{setSelected(old=>{const next={...old};delete next[key];return next});setPage(1)}}>{facets.find(f=>f.key===key)?.label??key}: {value} ×</button>)}
- {stock!=='all'&&<button className="fplp-chip" onClick={()=>{setStock('all');setPage(1)}}>{stock==='available'?t('Dostępne'):t('Niedostępne')} ×</button>}{(price.min||price.max)&&<button className="fplp-chip" onClick={()=>{setMin('');setMax('');setPrice({min:'',max:''});setPage(1)}}>{t('Cena: ')}{price.min||'0'} – {price.max||t('bez limitu')} zł ×</button>}</div>
+ <div className="fplp-main"><div className="fplp-toolbar"><span className="fplp-count" aria-live="polite">{data?<><strong>{data.total.toLocaleString('pl-PL')}</strong> {lang==='en'?'products':'produktów'}</>:busy?t('Ładowanie…'):''}</span><label className="fplp-sort"><span>{t("Sortuj:")}</span><select value={order} onChange={e=>{setOrder(e.target.value);setPage(1)}}><option value="featured">{t("Domyślnie")}</option><option value="priceAsc">{t("Cena rosnąco")}</option><option value="priceDesc">{t("Cena malejąco")}</option></select></label><div className="fplp-view"><button aria-label={t("Widok siatki")} aria-pressed={layout==='grid'} onClick={()=>setLayout('grid')}><Grid2X2 size={17}/></button><button aria-label={t("Widok listy")} aria-pressed={layout==='list'} onClick={()=>setLayout('list')}><List size={17}/></button></div></div>
+ <div className="fplp-active-filters">{activeFilterCount>0&&<span>{t("Aktywne filtry:")}</span>}
+ {search&&<FilterChip label={search} onRemove={()=>{setQ('');setSearch('');setSelected({});setFacets([]);setPage(1)}}/>}
+ {activeFacets.map(([key,value])=><FilterChip key={key} label={t(facets.find(f=>f.key===key)?.label??key)+': '+value} onRemove={()=>{setSelected(old=>{const next={...old};delete next[key];return next});setPage(1)}}/>)}
+ {stock!=='all'&&<FilterChip label={stock==='available'?t('Dostępne'):t('Niedostępne')} onRemove={()=>{setStock('all');setPage(1)}}/>}
+ {hasPrice&&<FilterChip label={t('Cena: ')+(price.min||'0')+' – '+(price.max||t('bez limitu'))+' zł'} onRemove={()=>{setMin('');setMax('');setPrice({min:'',max:''});setPage(1)}}/>}</div>
  {error&&<p role="alert">{t(error)}</p>}
  {busy&&<div className="fplp-grid" aria-label={t("Ładowanie produktów")}>{Array.from({length:8},(_,i)=><div key={i} className="fplp-skeleton"/>)}</div>}
  {data&&<><div className={'fplp-grid '+(layout==='list'?'fplp-list':'')}>{data.items.map(p=><FmicListingCard key={p.variant_family_id??p.sku} product={p} lang={lang} chosen={p.variant_family_id?choices[p.variant_family_id]:undefined} onChoose={next=>{if(p.variant_family_id){const id=p.variant_family_id;setChoices(old=>Object.fromEntries([...Object.entries(old).filter(([key])=>key!==id),[id,next]].slice(-200)))}}} onOpen={openProduct}/>)}</div>

@@ -33,6 +33,22 @@ export default function CategoryNavigation({
 }:CategoryNavigationProps){
  const {t}=useStorefrontLanguage();
  const navRef=useRef<HTMLElement>(null);
+ const drawerToggle=useRef<HTMLButtonElement>(null);
+ const drawer=useRef<HTMLElement>(null);
+ const drawerClose=useRef<HTMLButtonElement>(null);
+ useEffect(()=>{
+  if(!mobileMenu)return;
+  let cancelled=false;
+  const frame=requestAnimationFrame(async()=>{
+   await Promise.allSettled(drawer.current?.getAnimations().map(animation=>animation.finished)??[]);
+   if(!cancelled&&document.activeElement===drawerToggle.current)drawerClose.current?.focus({preventScroll:true});
+  });
+  return()=>{cancelled=true;cancelAnimationFrame(frame)};
+ },[mobileMenu]);
+ function closeDrawer(){
+  setMobileMenu(false);
+  drawerToggle.current?.focus();
+ }
  function positionPanel(i:number){
   const root=navRef.current?.querySelectorAll<HTMLElement>('.rpm-desktop-root')[i];
   if(!root)return;
@@ -118,12 +134,12 @@ export default function CategoryNavigation({
  <a className={styles.desktopRoad} href="/autopomoc"><Truck size={15}/> AUTO POMOC</a></>}
  </nav>
  <nav className="rpm-clean-nav" aria-label={t("Nawigacja sklepu")}>
- <button type="button" className="rpm-clean-categories-button" aria-expanded={mobileMenu} aria-controls="rpm-category-drawer" onClick={()=>{setMobileMenu(v=>!v);setActiveFmicRoot(null);setActiveFmicSub(null)}}>{mobileMenu?<X size={19}/>:<Menu size={19}/>} <span>{t("KATEGORIE PRODUKTÓW")}</span> <ChevronRight size={15}/></button>
+ <button ref={drawerToggle} type="button" className="rpm-clean-categories-button" aria-label={t("Kategorie produktów")} aria-expanded={mobileMenu} aria-controls="rpm-category-drawer" onClick={()=>{setMobileMenu(v=>!v);setActiveFmicRoot(null);setActiveFmicSub(null)}}>{mobileMenu?<X size={19}/>:<Menu size={19}/>} <span>{t("KATEGORIE PRODUKTÓW")}</span> <ChevronRight size={15}/></button>
  {!productsOnly&&<button type="button" className="rpm-clean-motolab" onClick={onMotoLab}>MOTOLAB <ArrowRight size={16}/></button>}
  </nav>
- {mobileMenu&&<div className="rpm-drawer-backdrop" onClick={()=>setMobileMenu(false)} aria-hidden="true"/>}
- <aside id="rpm-category-drawer" className={'rpm-category-drawer'+(mobileMenu?' is-open':'')} aria-label={t("Kategorie produktów")} aria-hidden={!mobileMenu}>
- <div className="rpm-drawer-head"><div className="rpm-drawer-heading"><span className="rpm-drawer-eyebrow">{t("RPM CUSTOM / SKLEP")}</span><strong>{t("Kategorie produktów")}</strong></div><button type="button" onClick={()=>setMobileMenu(false)} aria-label={t("Zamknij kategorie")}><X size={22}/></button></div><div className="rpm-drawer-hint">{t("Wybierz dział lub rozwiń strzałką podkategorie")}</div>
+ {mobileMenu&&<div className="rpm-drawer-backdrop" onClick={closeDrawer} aria-hidden="true"/>}
+ <aside ref={drawer} id="rpm-category-drawer" className={'rpm-category-drawer'+(mobileMenu?' is-open':'')} aria-label={t("Kategorie produktów")} aria-hidden={!mobileMenu} inert={!mobileMenu} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();closeDrawer()}}}>
+ <div className="rpm-drawer-head"><div className="rpm-drawer-heading"><span className="rpm-drawer-eyebrow">{t("RPM CUSTOM / SKLEP")}</span><strong>{t("Kategorie produktów")}</strong></div><button ref={drawerClose} type="button" onClick={closeDrawer} aria-label={t("Zamknij kategorie")}><X size={22}/></button></div><div className="rpm-drawer-hint">{t("Wybierz dział lub rozwiń strzałką podkategorie")}</div>
  {!productsOnly&&<a className={styles.drawerRoad} href="/autopomoc"><Truck size={18}/> POMOC DROGOWA — WEZWIJ LAWETĘ <ArrowRight size={15}/></a>}
  <div className="rpm-drawer-scroll">
  {FMIC_CATEGORY_TREE.map((root,i)=><div key={root.name} className={"rpm-drawer-root"+(activeFmicRoot===i?" is-active":"")}>
