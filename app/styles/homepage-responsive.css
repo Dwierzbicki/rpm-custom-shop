@@ -178,3 +178,8 @@
 @media(max-width:640px) {
  .rpm-home-engine-links {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Six homepage recommendations: balanced two-row layout on desktop. */
+.rpm-hp-v2 .rpm-home-merch .rpm-home-featured-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:780px){.rpm-hp-v2 .rpm-home-merch .rpm-home-featured-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){.rpm-hp-v2 .rpm-home-merch .rpm-home-featured-grid{grid-template-columns:minmax(0,1fr)}}
