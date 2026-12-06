@@ -57,11 +57,11 @@ try {
   await photo.scrollIntoViewIfNeeded();
   await photo.evaluate(image=>image.decode());
   assert.equal(await photo.getAttribute('loading'),'lazy');
-  assert.match(await photo.getAttribute('src'),/turbo-workshop\.webp$/);
-  const frame=await photo.boundingBox();
+  assert.match(await photo.getAttribute('src'),/engine-bay\.webp$/);
+  const frame=await page.locator('#rpm-motolab .rpm-motolab-photo').boundingBox();
   assert.ok(frame&&frame.width>0&&frame.height>0&&frame.x+frame.width<=width,'photo fits viewport');
-  if(width<=760)assert.ok(Math.abs(frame.width/frame.height-1.5)<0.02,'uncropped photo on phones');
-  if(screenshots)await photo.screenshot({...snapshot,path:screenshots+'/motolab-'+width+'x'+height+'.png'});
+  if(width<=760)assert.ok(Math.abs(frame.width/frame.height-1.5)<0.02,'landscape photo frame on phones');
+  if(screenshots)await page.locator('#rpm-motolab .rpm-motolab-photo').screenshot({...snapshot,path:screenshots+'/motolab-'+width+'x'+height+'.png'});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'English home fits viewport');
   await page.getByRole('navigation',{name:'Shop by category'}).getByRole('link',{name:'Exhaust systems'}).click();
   await page.waitForURL(base+'/sklep/uklad-wydechowy');
