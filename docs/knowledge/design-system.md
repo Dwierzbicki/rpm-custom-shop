@@ -82,4 +82,4 @@ Use the Motorsport Dark estimate panel directly under the project identity. Put 
 
 - 2026-12-06 | Power Builder. Usunięto krok „Charakterystyka silnika” na prośbę użytkownika. Formularz ma cztery wymagane wybory, a silnik reguł otrzymuje ustawienie zbalansowane. Zastosowanie auta nadal jest danymi wejściowymi do doboru.
 
-- 2026-12-06 | W KODZIE. Nagłówek konfiguratora kolektorów opiera się na fotografii warsztatowej przekazanej przez RPM Custom. Zdjęcie bazowe jest oznaczone jako poglądowe. Formularz grupuje pola według zastosowania, układu turbo i wyposażenia, a podsumowanie wydziela kwotę oraz akcje zakupu i udostępniania.
+- 2026-12-06 | W KODZIE. Galeria nagłówka konfiguratora pokazuje trzy kolektory wyodrębnione z fotografii warsztatowej RPM Custom. Miniatury przełączają całe kadry na każdym ekranie. Kolektor 6 w 1 do BMW E36 jest pokazany jako pierwszy i podpisany „Zdjęcie poglądowe kolektora 6 w 1 do BMW E36”. Pozostałe kadry mają podpis „Zdjęcie poglądowe”. Formularz grupuje pola według zastosowania, układu turbo i wyposażenia, a podsumowanie wydziela kwotę oraz akcje zakupu i udostępniania.

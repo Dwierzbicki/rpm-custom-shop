@@ -32,7 +32,17 @@ export function safeReturnPath(value:string|null){
 }
 
 // Public artwork for the storefront teaser and the public manifold configurator.
-export function isPublicSocialArtwork(path:string,method:string){return ['/optimized/social-card.jpg','/manifold-workshop.webp','/manifold-workshop-social.jpg'].includes(path)&&(method==='GET'||method==='HEAD')}
+const publicSocialArtwork=new Set([
+ '/optimized/social-card.jpg',
+ '/manifold-workshop-social.jpg',
+ '/manifold-workshop.webp',
+ '/manifold-workshop-upper.webp',
+ '/manifold-workshop-lower.webp',
+ '/manifold-workshop-thumb.webp',
+ '/manifold-workshop-upper-thumb.webp',
+ '/manifold-workshop-lower-thumb.webp',
+]);
+export function isPublicSocialArtwork(path:string,method:string){return publicSocialArtwork.has(path)&&(method==='GET'||method==='HEAD')}
 
 export function isPublicManifoldPage(path:string,method:string){
  return (path==='/konfigurator-kolektora'||path==='/robots.txt')&&(method==='GET'||method==='HEAD');

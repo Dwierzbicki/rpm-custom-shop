@@ -33,13 +33,17 @@ main{padding-top:clamp(14px,3vw,30px)}
 .hero h1{font-size:clamp(2rem,4.95vw,4.3rem);line-height:1;letter-spacing:-.055em;font-style:italic;font-weight:850;margin:0}
 .hero-copy>p{max-width:40ch;color:#d2cdd5}
 .hero .button{margin-top:4px}
-.hero figure{position:relative;margin:0;min-width:0;min-height:340px;background:#1a1b22}
-.hero img{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:center}
-.hero figure::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(17,17,22,.20),transparent 30%),linear-gradient(0deg,#10111765,transparent 35%)}
-.hero figcaption{
- position:absolute;z-index:1;bottom:12px;right:12px;max-width:calc(100% - 24px);
- background:#121318e8;color:#ece8ed;font-size:.73rem;padding:5px 9px;border-radius:5px;
+.workshop-gallery{display:grid;align-content:center;min-width:0;background:#16151a}
+.workshop-gallery figure{margin:0}
+#workshop-image{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:contain;background:#202124}
+.workshop-gallery figcaption{padding:9px 14px;color:#ece8ed;font-size:.8rem}
+.workshop-thumbs{display:flex;gap:8px;padding:0 14px 14px}
+.workshop-thumbs button{
+ padding:2px;min-height:44px;width:clamp(64px,18%,92px);
+ background:transparent;border:1px solid var(--edge);border-radius:7px;
 }
+.workshop-thumbs button[aria-pressed="true"]{border-color:var(--accent)}
+.workshop-thumbs img{display:block;width:100%;height:auto;aspect-ratio:3/2;border-radius:4px}
 .eyebrow{font-size:.73rem;letter-spacing:.12em;color:var(--accent);font-weight:800;text-transform:uppercase}
 h1,h2,p{margin:0}
 h2{font-size:clamp(1.2rem,2.1vw,1.65rem);line-height:1.2;letter-spacing:-.025em}
@@ -94,7 +98,6 @@ footer{padding-block:29px;font-size:.82rem;color:var(--muted)}
 }
 @media(max-width:850px){
  .workspace{grid-template-columns:1fr}
- .hero figure{min-height:260px}
  .summary .actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:630px){
@@ -102,8 +105,6 @@ footer{padding-block:29px;font-size:.82rem;color:var(--muted)}
  .hero-copy{padding:21px 17px;gap:10px}
  .hero h1{max-width:14ch;font-size:clamp(2rem,8vw,2.9rem)}
  .hero .button{margin-top:1px}
- .hero figure{min-height:0;aspect-ratio:2}
- .hero figcaption{bottom:8px;right:8px}
  .panel{gap:14px}
  .summary .actions{grid-template-columns:1fr}
 }
