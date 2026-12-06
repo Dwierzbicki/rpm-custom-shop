@@ -167,3 +167,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-04 | REL-01. Macierz w tests/fmic-catalog-access.test.mjs sprawdza flagę katalogu dla listingu, sugestii i PDP API oraz przejście middleware z sesją sklepu i odrębnym logowaniem admina. Fixture nie korzysta z produkcyjnego katalogu. QA-02: test przekierowania B2B stymuluje końcowy URL bez żądania do dostawcy.
 
 - 2026-12-05 | Karta RPM/FMIC. Do skryptów test-manifold-pdp-rwd i test-variant-pdp-rwd dodano kontrolę położenia ceny względem galerii, wariantów i nagłówka oraz odróżnienie akcji wyceny od zakupu. Osobna próba z izolowaną bazą testową obejmuje kolektor z opcjami, dostępny FMIC i niedostępny FMIC. Aktualizacja opcji ma zmieniać cenę, a przycisk ma zachować właściwe SKU i stan.
+
+- 2026-12-06 | W KODZIE. Scenariusze checkout-mixed: flaga wyłączona, nieaktualna cena, niedostępność, powtórzony SKU, mieszane zamówienie, równoległy zapis i replay także po zmianie feedu. Integracja odpytuje lokalną bazę i nie uruchamia wysyłki do klienta ani zakupów u dostawcy.
