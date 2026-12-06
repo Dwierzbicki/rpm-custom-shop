@@ -66,3 +66,74 @@
  .rpm-hp-v2 .rpm-hp-hero .hero-buttons{gap:10px;margin-top:16px}
  .rpm-hp-v2 .rpm-hp-hero .hero-buttons button{min-height:44px}
 }
+
+/* The first screen leads into the catalogue and to RPM's own products. */
+.rpm-hp-v2 .rpm-hp-hero h1{
+ max-width:15ch;margin:0 0 16px;font-size:clamp(34px,4.35vw,76px);line-height:1.04;
+ letter-spacing:-.045em;text-wrap:pretty;
+}
+.rpm-hp-v2 .rpm-hp-hero p{max-width:45ch;color:#f0f2f6}
+.rpm-hp-v2 .hero-buttons>a,.rpm-home-merch-actions>a,.rpm-home-merch .section-heading>a{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ min-height:44px;text-decoration:none;
+}
+.rpm-hp-v2 .hero-buttons>a{box-sizing:border-box;padding:10px 16px;font-size:13px;font-weight:800}
+.rpm-hp-v2 .hero-buttons .outline{background:#12151ce6;color:#f5f5f6}
+.rpm-hp-v2 :is(.rpm-hp-hero,.rpm-home-entry,.rpm-home-merch) a:focus-visible{
+ outline:2px solid var(--rpm-color-accent-hover);outline-offset:3px;
+}
+.rpm-hp-v2 :is(.rpm-home-entry,.rpm-home-merch){padding-block:clamp(18px,2.1vw,36px)}
+.rpm-hp-v2 :is(.rpm-home-entry,.rpm-home-merch) .section-heading{
+ align-items:flex-start;gap:8px;margin:0 0 14px;padding:0;
+}
+.rpm-hp-v2 :is(.rpm-home-entry,.rpm-home-merch) .section-heading h2{
+ margin:0;font-size:clamp(22px,2.2vw,36px);
+}
+.rpm-home-category-links{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;
+}
+.rpm-home-category-links>a{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;isolation:isolate;
+ position:relative;overflow:hidden;min-height:110px;padding:10px 16px;
+ background:#161a22;border:1px solid #3a404b;border-radius:8px;
+ color:#f8f8fa;text-decoration:none;font-size:clamp(14px,1.35vw,20px);font-weight:750;
+}
+.rpm-home-category-links img{
+ position:absolute;inset:0 0 0 auto;z-index:-2;width:70%;height:100%;
+ object-fit:cover;object-position:55% 52%;
+}
+.rpm-home-category-links>a::before{
+ content:"";position:absolute;inset:0;z-index:-1;
+ background:linear-gradient(90deg,#14171e 25%,#14171ed9 56%,#14171e77 100%);
+}
+.rpm-home-category-links>a:hover{border-color:var(--rpm-color-accent-hover)}
+.rpm-home-category-links svg{flex:none}
+.rpm-home-merch .section-heading p{margin:8px 0 0;color:var(--rpm-color-muted);font-size:14px;line-height:1.6}
+.rpm-hp-v2 #rpm-home-manifolds,.rpm-hp-v2 #rpm-custom-home{scroll-margin-top:160px}
+.rpm-hp-v2 .rpm-home-merch .products-grid{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(9px,1.2vw,16px);
+}
+.rpm-home-merch .product-card{display:flex;flex-direction:column;border-radius:8px}
+.rpm-home-merch .product-info{flex:1}
+.rpm-home-merch .product-link{color:var(--rpm-color-accent-hover)}
+.rpm-home-merch-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-top:16px}
+.rpm-home-merch-actions>a{font-size:13px;font-weight:750}
+.rpm-home-merch-actions .outline{padding:9px 14px}
+.rpm-home-product-status{padding:14px 0;margin:0;color:var(--rpm-color-muted);font-size:14px}
+@media(max-width:1020px){
+ .rpm-hp-v2 .rpm-home-merch .products-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:800px){
+ .rpm-hp-v2 #rpm-home-manifolds,.rpm-hp-v2 #rpm-custom-home{scroll-margin-top:124px}
+ .rpm-hp-v2 .rpm-hp-hero .drift-hero-shade{
+  background:linear-gradient(90deg,#090a0dea,#090a0db3 61%,#090a0d5c);
+ }
+}
+@media(max-width:640px){
+ .rpm-home-category-links{grid-template-columns:1fr;gap:7px}
+ .rpm-home-category-links>a{min-height:54px;padding-inline:12px}
+ .rpm-home-category-links img{width:53%}
+ .rpm-hp-v2 .rpm-hp-hero h1{max-width:13ch}
+ .rpm-hp-v2 .rpm-hp-hero .hero-buttons{justify-content:flex-start}
+ .rpm-hp-v2 .rpm-home-merch .section-heading:has(>a){flex-wrap:wrap}
+}

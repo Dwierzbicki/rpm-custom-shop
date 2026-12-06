@@ -12,6 +12,7 @@ export const en:Record<string,string>={
 "Smarowanie i chłodzenie":"Lubrication and cooling",
 "Pozostałe parametry":"Other specifications",
 "Cena bazowa":"Base price",
+"Cena bazowa brutto":"Base price incl. VAT",
 "Dopłaty za konfigurację":"Configuration surcharges",
 "Wybierz wszystkie wymagane opcje.":"Select all required options.",
 "Szybki zakup":"Quick purchase",

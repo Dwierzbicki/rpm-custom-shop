@@ -74,10 +74,7 @@ export default function Shop(){
  {view==='home'&&<HomeSections
     lang={lang}
     products={products}
-    onCategory={(name)=>{setCategory(name);navigate('catalog')}}
-    onSelectGuideEngine={(engineId)=>{setGuideEngine(engineId);navigate('guides')}}
-    onOpenGuides={()=>navigate('guides')}
-    onOpenGarage={()=>navigate('garage')}
+    catalogState={catalogState}
     translate={t}
  />}
  {view==='guides'&&<PowerGuidesView
