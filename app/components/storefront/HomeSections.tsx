@@ -4,7 +4,6 @@ import type {Product} from '../../data';
 import {categoryPath,manualCategoryAliases,manualCategoryPath} from '../../category-routing';
 import type {CatalogState} from '../../lib/cart-readiness';
 import {MOTOLAB_TOOLS} from '../../lib/motolab-tools';
-import {POWER_ENGINES} from '../../lib/storefront-config';
 import ProductCard from './ProductCard';
 import CommunitySection from './CommunitySection';
 import BrandCarousel from './BrandCarousel';
@@ -35,7 +34,7 @@ function isRpmManifold(product:Product){
 }
 const toolIcons={power:Wrench,cr:Settings2,itb:Package,hardware:Hexagon,tube:Scissors};
 
-export default function HomeSections({lang,products,catalogState,translate:t}:Props){
+export default function HomeSections({lang,products,translate:t}:Props){
  const en=lang==='en';
  const manifolds=products.filter(isRpmManifold).slice(0,4);
  const featured=products.filter(product=>!isRpmManifold(product)).slice(0,4);
@@ -51,7 +50,7 @@ export default function HomeSections({lang,products,catalogState,translate:t}:Pr
    <p>{en?'Turbochargers, intercoolers and exhaust systems. We design and build turbo manifolds at RPM Custom.':'Turbosprężarki, intercoolery i układy wydechowe. Kolektory turbo projektujemy i wykonujemy w RPM Custom.'}</p>
    <div className="hero-buttons">
     <a className="primary" href="/sklep">{en?'Browse the catalogue':'Przeglądaj katalog'} <ArrowRight size={18} aria-hidden="true"/></a>
-    <a className="outline" href="#rpm-home-manifolds">{en?'RPM Custom manifolds':'Kolektory RPM Custom'}</a>
+    <a className="outline" href="/konfigurator-kolektora">{en?'RPM Custom manifolds':'Kolektory RPM Custom'}</a>
    </div>
   </div>
  </section>
@@ -65,33 +64,6 @@ export default function HomeSections({lang,products,catalogState,translate:t}:Pr
    </a>)}
   </div>
  </nav>
-
- <section id="rpm-home-manifolds" className="rpm-home-merch section drift-section" aria-labelledby="rpm-home-manifolds-title">
-  <div className="section-heading"><div>
-   <h2 id="rpm-home-manifolds-title">{en?'RPM Custom turbo manifolds':'Kolektory turbo RPM Custom'}</h2>
-   <p>{en?'Select a manifold for your engine and configure the turbo flange and wastegate on the product page.':'Wybierz kolektor do swojego silnika, a na karcie produktu dopasuj flanszę turbo i wastegate.'}</p>
-  </div></div>
-  {manifolds.length>0?<div className="products-grid drift-products">{manifolds.map(product=><ProductCard key={product.id} product={product} translate={t}/>)}</div>:
-   catalogState==='loading'?<p className="rpm-home-product-status" role="status">{t('Ładowanie produktów')}</p>:
-   <p className="rpm-home-product-status">{catalogState==='error'?(en?'We could not load RPM Custom products.':'Nie udało się wczytać produktów RPM Custom.'):(en?'See the full manifold range in the catalogue.':'Pełną ofertę kolektorów znajdziesz w katalogu.')}</p>}
-  <div className="rpm-home-merch-actions">
-   <a className="primary" href="/konfigurator-kolektora">{en?'Configure a turbo manifold':'Skonfiguruj kolektor turbo'} <ArrowRight size={16} aria-hidden="true"/></a>
-   <a className="outline" href={categoryPath(manifoldCategory)}>{en?'Browse all manifolds':'Wszystkie kolektory'} <ArrowRight size={16} aria-hidden="true"/></a>
-   <a className="text-link" href="#rpm-custom-home">{en?'Custom fabrication':'Produkcja na zamówienie'} <ArrowRight size={16} aria-hidden="true"/></a>
-  </div>
- </section>
-
- <section className="rpm-home-entry section drift-section rpm-home-engine-entry" aria-labelledby="rpm-home-engine-title">
-  <div className="section-heading"><div>
-   <h2 id="rpm-home-engine-title">{en?'Choose parts for your engine':'Dobierz części do silnika'}</h2>
-   <p>{en?'Start in Power Builder with your engine family.':'Zacznij w Power Builderze od wyboru rodziny silnika.'}</p>
-  </div></div>
-  <div className="rpm-home-engine-links">
-   {POWER_ENGINES.map(engine=><a key={engine.id} href={'/power-guides?'+new URLSearchParams({engine:engine.id})}>
-    <span>{engine.make} <strong>{engine.id.toUpperCase()}</strong></span><ArrowRight size={17} aria-hidden="true"/>
-   </a>)}
-  </div>
- </section>
 
  {featured.length>0&&<section className="rpm-home-merch section drift-section" aria-labelledby="rpm-home-featured-title">
   <div className="section-heading">
