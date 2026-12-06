@@ -38,7 +38,7 @@ try{
   await expect(page.getByRole('searchbox')).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Udostępnij konfigurację'})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Konfigurator kolektora turbo'})).toBeVisible();
-  await expect(page.getByRole('link',{name:'Zobacz wykonanie'})).toHaveAttribute('href','#galeria');
+  await expect(page.getByRole('link',{name:'Zobacz wykonanie'})).toHaveCount(0);
   const layout=await page.evaluate(()=>{
    const setup=document.querySelector('.setup').getBoundingClientRect();
    const summary=document.querySelector('.summary').getBoundingClientRect();
@@ -71,16 +71,21 @@ try{
   await otherManifolds.locator('summary').click();
   await expect(otherManifolds.locator('a').first()).toBeVisible();
   await otherManifolds.locator('summary').click();
-  await page.locator('[name=silnik]').selectOption('m50');
-  await page.locator('[name=nadwozie]').selectOption('e36');
-  await page.locator('[name=flansza]').selectOption('t3-single');
-  await page.locator('[name=wg]').selectOption('internal');
-  await page.locator('[name=flansza]').selectOption('t4-twin');
-  await expect(page.locator('[name=wg]')).toHaveValue('');
-  await expect(page.locator('[name=wg] option[value=internal]')).toBeDisabled();
-  await page.locator('[name=wg]').selectOption('wg-45');
-  await page.locator('[name=egt]').selectOption('no');
-  await page.locator('[name=izolacja]').selectOption('none');
+  const choice=(name,value)=>page.locator(`input[name="${name}"][value="${value}"]`);
+  const pick=(name,value)=>choice(name,value).locator('..').click();
+  await choice('silnik','m50').focus();
+  await page.keyboard.press('Space');
+  await expect(choice('silnik','m50')).toBeChecked();
+  await pick('nadwozie','e36');
+  await pick('flansza','t3-single');
+  await pick('wg','internal');
+  await pick('flansza','t4-twin');
+  await expect(page.locator('[name=wg]:checked')).toHaveCount(0);
+  await expect(choice('wg','internal')).toBeDisabled();
+  await pick('wg','wg-45');
+  await pick('egt','no');
+  await pick('izolacja','none');
+  await expect(page.locator('#choice-progress')).toHaveText('5 z 5 wymaganych');
   await page.getByRole('button',{name:'Przelicz konfigurację'}).click();
   await expect(page.locator('.price')).toContainText('2500,00');
   await expect(page.getByText('2× WG',{exact:true})).toBeVisible();
@@ -89,11 +94,14 @@ try{
   assert.equal(canonicalSelection.searchParams.get('flansza'),'t4-twin');
   await expect(page.getByRole('button',{name:'Kopiuj link'})).toHaveCount(0);
   await page.goto(new URL(canonicalSelection.pathname+canonicalSelection.search,base).href);
-  await expect(page.locator('[name=nadwozie]')).toHaveValue('e36');
+  await expect(choice('nadwozie','e36')).toBeChecked();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.deepEqual(errors,[]);
   if(screenshots)await page.screenshot({path:join(screenshots,'manifold-'+width+'.png'),fullPage:true});
   if(width===390||width===1280){
+   await pick('flansza','t3-single');
+   await expect(page.getByRole('link',{name:'Przejdź do produktu i koszyka'})).toHaveCount(0);
+   await page.reload();
    const orderHref=await page.getByRole('link',{name:'Przejdź do produktu i koszyka'}).getAttribute('href');
    assert.equal((await context.request.get(new URL('/api/catalog',base).href)).status(),401);
    await page.getByRole('link',{name:'Przejdź do produktu i koszyka'}).click();
