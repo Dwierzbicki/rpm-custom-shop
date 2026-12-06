@@ -195,7 +195,7 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
 <a class="button" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a><div class="quote-tools"><button type="button" data-share hidden>Udostępnij konfigurację</button><button type="button" data-print hidden>Drukuj / zapisz PDF</button></div><input id="share-url" aria-label="Link konfiguracji" readonly hidden><p id="cart-status" class="hint" role="status"></p></div>
 </section>
 <section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
-<h2 id="gallery-title">Kolektory z warsztatu</h2>${photo?`<figure class="selected-product-photo"><img src="${escape(photo)}" alt="${escape(productLabel)}" width="600" height="400" loading="lazy"><figcaption>Zdjęcie katalogowe wybranego produktu</figcaption></figure>`:''}
+<h2 id="gallery-title">Kolektory z warsztatu</h2>
 <figure><img id="workshop-image" src="${workshopPhoto}" alt="${workshopPhotoAlt}" width="1200" height="800">
 <figcaption>Zdjęcie poglądowe</figcaption></figure>
 <div class="workshop-thumbs" role="group" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,thumb,alt},index)=>
