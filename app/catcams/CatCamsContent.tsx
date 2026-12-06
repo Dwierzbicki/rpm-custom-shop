@@ -5,6 +5,7 @@ import {useStorefrontLanguage} from '../components/storefront/hooks/useStorefron
 import styles from './catcams.module.css';
 
 const manufacturerCatalogue = 'https://www.catcams.com/tabid/477/default.aspx';
+const manufacturerRange = 'https://www.catcams.com/tabid/71/default.aspx?VIEWFILTER_type=id&VIEWFILTER_value=1';
 const assets = '/brands/cat-cams/';
 const shopUrl = '/sklep?' + new URLSearchParams({q: 'Cat Cams'});
 
@@ -47,7 +48,7 @@ export default function CatCamsContent() {
   tr('Obecne modyfikacje silnika', 'Current engine modifications'),
   tr('Numer części Cat Cams, jeśli go znasz', 'Cat Cams part number, if known'),
  ];
- const subject = tr('Cat Cams – dobór wałków rozrządu', 'Cat Cams – camshaft selection');
+ const subject = tr('Cat Cams – dobór i dostępność części', 'Cat Cams – part selection and availability');
  const body = details.map(detail => detail + ': ').join('\n');
  const email = 'mailto:info@rpmcustom.pl?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
 
@@ -90,12 +91,15 @@ export default function CatCamsContent() {
   <div className={styles.details}>
    <section className={styles.panel} aria-labelledby="catcams-range">
     <div className={styles.panelBody}>
-     <h2 id="catcams-range">{tr('Profile i osprzęt rozrządu', 'Cam profiles and valvetrain parts')}</h2>
+     <h2 id="catcams-range">{tr('Pełna gama Cat Cams', 'Full Cat Cams range')}</h2>
      <p>{tr(
-      'Katalog producenta grupuje wałki według marki i silnika. Przy doborze sprawdzamy też, czy dany profil wymaga innych sprężyn zaworowych lub talerzyków.',
-      'The manufacturer lists camshafts by make and engine. When selecting a profile, we also check whether it requires different valve springs or retainers.',
+      'Cat Cams oferuje wałki rozrządu, sprężyny zaworowe, talerzyki i inne elementy rozrządu. Pomożemy dobrać części z pełnej gamy i potwierdzimy dostępność oraz termin dla wybranego numeru.',
+      'Cat Cams makes camshafts, valve springs, retainers and other valvetrain parts. We can help you choose from the full range and confirm availability and lead time for your part number.',
      )}</p>
-     <a className={styles.textLink} href={manufacturerCatalogue}>{tr('Katalog producenta', 'Manufacturer catalogue')} <ArrowUpRight size={18} aria-hidden="true" /></a>
+     <div className={styles.catalogLinks}>
+      <a className={styles.textLink} href={manufacturerCatalogue}>{tr('Katalog producenta', 'Manufacturer catalogue')} <ArrowUpRight size={18} aria-hidden="true" /></a>
+      <a className={styles.textLink} href={manufacturerRange}>{tr('Wszystkie grupy produktów', 'All product categories')} <ArrowUpRight size={18} aria-hidden="true" /></a>
+     </div>
     </div>
    </section>
    <section className={styles.panel} aria-labelledby="catcams-contact">

@@ -187,6 +187,7 @@
 }
 
 .panel h2 {
+ scroll-margin-top: 160px;
  margin: 0;
  font-size: clamp(21px, 2.2vw, 30px);
  line-height: 1.15;
@@ -200,6 +201,12 @@
 
 .panel ul {
  padding-left: 1.2em;
+}
+
+.catalogLinks {
+ display: flex;
+ flex-wrap: wrap;
+ column-gap: 18px;
 }
 
 .textLink {

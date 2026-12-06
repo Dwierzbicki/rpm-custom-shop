@@ -30,6 +30,24 @@ try {
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'home fits viewport');
   assert.equal(await page.locator('h1').count(),1);
   if (screenshots) await page.screenshot({...snapshot,path:screenshots+'/'+width+'x'+height+'.png'});
+  const catCams = page.getByRole('region',{name:'Wałki rozrządu Cat Cams'});
+  const catCamsLink = catCams.getByRole('link',{name:'Poznaj Cat Cams'});
+  const rangeLink = catCams.getByRole('link',{name:'Pełna gama produktów'});
+  assert.equal(await catCamsLink.getAttribute('href'),'/catcams');
+  assert.equal(await rangeLink.getAttribute('href'),'/catcams#catcams-range');
+  assert.match(await catCams.innerText(),/M50, M52 i M54B30 oraz Toyoty 2JZ-GTE/);
+  const catCamsPhoto = catCams.getByRole('img',{name:'Zbliżenie krzywek wałków Cat Cams'});
+  await catCamsPhoto.scrollIntoViewIfNeeded();
+  await catCamsPhoto.evaluate(image=>image.decode());
+  const photoBox = await catCamsPhoto.boundingBox();
+  const linkBox = await catCamsLink.boundingBox();
+  assert.ok(linkBox.height>=44 && photoBox.x+photoBox.width<=width);
+  assert.ok(width<=760 ? photoBox.y>=linkBox.y+linkBox.height : photoBox.x>=linkBox.x+linkBox.width);
+  if (screenshots) await catCams.screenshot({
+   ...snapshot,
+   style: snapshot.style + ' .rpm-header-v2 {position:relative!important}',
+   path:screenshots+'/cat-cams-'+width+'x'+height+'.png',
+  });
   await own.click();
   await page.waitForURL(u=>u.hash==='#rpm-home-manifolds');
   await page.waitForFunction(()=>{
@@ -49,6 +67,8 @@ try {
   await manifolds.locator('.product-card').first().waitFor();
   await page.getByRole('button',{name:'English',exact:true}).click();
   assert.ok(await page.getByRole('link',{name:'Browse the catalogue'}).isVisible());
+  const englishCatCams = page.getByRole('region',{name:'Cat Cams camshafts'});
+  assert.equal(await englishCatCams.getByRole('link',{name:'Full product range'}).getAttribute('href'),'/catcams#catcams-range');
   assert.ok(await page.getByRole('link',{name:'RPM Custom manifolds',exact:true}).isVisible());
   const tools=page.locator('#rpm-motolab .rpm-motolab-tools');
   assert.deepEqual(await tools.getByRole('link').evaluateAll(links=>links.map(link=>link.getAttribute('href'))),['/power-guides','/cr-calculator','/itb-designer','/engine-hardware','/tube-cut-designer']);
