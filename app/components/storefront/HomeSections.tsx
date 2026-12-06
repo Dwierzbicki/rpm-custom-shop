@@ -4,6 +4,7 @@ import type {Product} from '../../data';
 import {categoryPath,manualCategoryAliases,manualCategoryPath} from '../../category-routing';
 import type {CatalogState} from '../../lib/cart-readiness';
 import {MOTOLAB_TOOLS} from '../../lib/motolab-tools';
+import {POWER_ENGINES} from '../../lib/storefront-config';
 import ProductCard from './ProductCard';
 import CommunitySection from './CommunitySection';
 import BrandCarousel from './BrandCarousel';
@@ -76,6 +77,18 @@ export default function HomeSections({lang,products,catalogState,translate:t}:Pr
   </div>
  </section>
 
+ <section className="rpm-home-entry section drift-section rpm-home-engine-entry" aria-labelledby="rpm-home-engine-title">
+  <div className="section-heading"><div>
+   <h2 id="rpm-home-engine-title">{en?'Choose parts for your engine':'Dobierz części do silnika'}</h2>
+   <p>{en?'Start in Power Builder with your engine family.':'Zacznij w Power Builderze od wyboru rodziny silnika.'}</p>
+  </div></div>
+  <div className="rpm-home-engine-links">
+   {POWER_ENGINES.map(engine=><a key={engine.id} href={'/power-guides?'+new URLSearchParams({engine:engine.id})}>
+    <span>{engine.make} <strong>{engine.id.toUpperCase()}</strong></span><ArrowRight size={17} aria-hidden="true"/>
+   </a>)}
+  </div>
+ </section>
+
  {featured.length>0&&<section className="rpm-home-merch section drift-section" aria-labelledby="rpm-home-featured-title">
   <div className="section-heading">
    <h2 id="rpm-home-featured-title">{en?'Featured products':'Polecane produkty'}</h2>
@@ -89,14 +102,11 @@ export default function HomeSections({lang,products,catalogState,translate:t}:Pr
  <section id="rpm-motolab" className="rpm-motolab" aria-labelledby="motolab-title">
   <div className="rpm-motolab-glow" aria-hidden="true"/>
   <div className="rpm-motolab-content">
-   <span className="rpm-motolab-kicker">RPM CUSTOM / ENGINE CONFIGURATOR</span>
-   <h2 id="motolab-title">{"MotoLab"}</h2>
-   <h3>{lang==='en'?'YOUR ENGINE. YOUR BUILD.':'TWÓJ SILNIK. TWOJE MOŻLIWOŚCI.'}</h3>
-   <p>{lang==='en'?'Explore proven build paths and component recommendations for your engine.':"Wybierz silnik, poznaj możliwe konfiguracje i dobierz komponenty do swojego projektu."}</p>
-   <div className="rpm-motolab-benefits"><span><Wrench size={20}/>{lang==='en'?'Engine-specific':'Dopasowane do silnika'}</span><span><Check size={20}/>{lang==='en'?'Component recommendations':'Rekomendacje części'}</span><span><Settings2 size={20}/>{lang==='en'?'Your build goals':'Twój cel mocy'}</span></div>
+   <h2 id="motolab-title">MotoLab</h2>
+   <p>{en?'Plan an engine build, calculate compression or design a part.':'Zaplanuj modyfikacje silnika, oblicz stopień sprężania lub zaprojektuj element.'}</p>
    <div className="rpm-motolab-tools">{MOTOLAB_TOOLS.map(tool=>{
     const Icon=toolIcons[tool.id];
-    return <a key={tool.id} href={tool.href}><Icon size={23} aria-hidden="true"/><strong>{tool.name}</strong><small>{tool[lang]}</small><ArrowRight size={15} aria-hidden="true"/></a>
+    return <a key={tool.id} href={tool.href} className={tool.id==='power'?'rpm-motolab-primary-tool':undefined}><Icon size={23} aria-hidden="true"/><strong>{tool.name}</strong><small>{tool[lang]}</small><ArrowRight className="rpm-motolab-tool-arrow" size={15} aria-hidden="true"/></a>
    })}</div>
   </div>
   <div className="rpm-motolab-photo" aria-hidden="true">
@@ -111,21 +121,21 @@ export default function HomeSections({lang,products,catalogState,translate:t}:Pr
     <div className="rpm-hp-about-copy">
      <span className="eyebrow">RPM CUSTOM / {lang==='en'?'ABOUT US':'O NAS'}</span>
      <h2 id="rpm-about-title">{lang==='en'?'MORE THAN A PARTS SHOP':'WIĘCEJ NIŻ SKLEP Z CZĘŚCIAMI'}</h2>
-     <h3>{lang==='en'?'BUILT FOR YOUR PERFORMANCE PROJECT.':'ZAPLECZE DLA TWOJEGO PROJEKTU PERFORMANCE.'}</h3>
      <p>{lang==='en'?'RPM Custom grew out of workshop practice and hands-on performance projects. We combine our own fabrication of turbo manifolds and exhaust components with a catalogue of performance parts and tools for planning your build.':'RPM Custom powstało z praktyki warsztatowej i własnych projektów performance. Łączymy autorską produkcję kolektorów turbo oraz elementów układów wydechowych z katalogiem części i narzędziami do planowania modyfikacji.'}</p>
-     <p>{lang==='en'?'Our approach starts with your goal, engine and budget. From the first modifications to a complete turbo build, we want you to understand what you are choosing and why it makes sense for your project.':'Punktem wyjścia jest Twój cel, silnik i budżet. Od pierwszych modyfikacji po kompleksowy projekt turbo — chcemy, żebyś wiedział, co wybierasz i dlaczego ma to sens w Twoim aucie.'}</p>
      <div className="rpm-hp-about-actions"><a className="primary" href="/#rpm-motolab">{lang==='en'?'EXPLORE MOTOLAB':'POZNAJ MOTOLAB'} <ArrowRight size={17}/></a><a className="outline" href="#rpm-custom-home">{lang==='en'?'CUSTOM SOLUTIONS':'ROZWIĄZANIA CUSTOM'} <ArrowRight size={16}/></a></div>
     </div>
-    <div className="rpm-hp-about-accent"><span className="rpm-about-brand-code">RPM / PERFORMANCE DNA</span><img src="/optimized/logo.webp" width={1024} height={350} alt="RPM Custom — Exhaust & Intake Solutions" loading="lazy"/><div className="rpm-about-brand-line" aria-hidden="true"/><strong>BUILD WITHOUT LIMITS.</strong><small>{lang==='en'?'ENGINEERING · FABRICATION · PERFORMANCE':'PROJEKTOWANIE · PRODUKCJA · PERFORMANCE'}</small></div>
    </div>
-   <div className="rpm-hp-about-pillars">
+   <details className="rpm-hp-about-details">
+    <summary>{en?'More about RPM Custom':'Więcej o RPM Custom'}</summary>
+    <div className="rpm-hp-about-pillars">
     {[
      {Icon:Package,title:lang==='en'?'Performance parts':'Części performance',description:lang==='en'?'Components for street, drift, track day and turbo builds in one catalogue.':'Komponenty do projektów street, drift, track day i turbo w jednym katalogu.'},
      {Icon:Wrench,title:lang==='en'?'Workshop experience':'Doświadczenie warsztatowe',description:lang==='en'?'Hands-on fabrication, TIG welding and custom solutions for demanding builds.':'Praktyka warsztatowa, spawanie TIG i indywidualne rozwiązania dla wymagających projektów.'},
      {Icon:Settings2,title:lang==='en'?'Your build, your goal':'Dobór pod konkretny cel',description:lang==='en'?'Plan modifications around your engine, power target, intended use and budget.':'Planuj modyfikacje z uwzględnieniem silnika, celu mocy, zastosowania i budżetu.'},
      {Icon:Check,title:'MotoLab',description:lang==='en'?'Power Builder, compression ratio calculator, ITB design and engine hardware tools for informed decisions.':'Power Builder, kalkulator stopnia sprężania, kreator ITB i Engine Hardware wspierające świadomy dobór części.'}
-    ].map(({Icon,title,description},i)=><article className="rpm-about-pillar" key={i}><div className="rpm-about-pillar-head"><Icon size={23} aria-hidden="true"/><span aria-hidden="true">0{i+1}</span></div><h4>{title}</h4><p>{description}</p></article>)}
-   </div>
+    ].map(({Icon,title,description},i)=><article className="rpm-about-pillar" key={i}><div className="rpm-about-pillar-head"><Icon size={23} aria-hidden="true"/></div><h3>{title}</h3><p>{description}</p></article>)}
+    </div>
+   </details>
   </div>
  </section>
 
