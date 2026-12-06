@@ -24,3 +24,11 @@ test('mixed and empty carts cannot submit via either current flow',()=>{
  }
  assert.equal(cartReadiness([manual,supplier],products,'ready','ready').mode,'mixed');
 });
+test('enabled FMIC and mixed checkout require current available prices and all manual items',()=>{
+ assert.equal(cartReadiness([supplier],[],'error','ready',true).canCheckout,true);
+ assert.equal(cartReadiness([manual,supplier],products,'ready','ready',true).canCheckout,true);
+ assert.equal(cartReadiness([manual,supplier],products,'loading','ready',true).canCheckout,false);
+ assert.equal(cartReadiness([manual,supplier],products,'ready','loading',true).canCheckout,false);
+ assert.equal(cartReadiness([{...supplier,fmicAvailable:false}],[],'ready','ready',true).canCheckout,false);
+ assert.equal(cartReadiness([supplier],[],'ready','ready',true).canQuote,false);
+});

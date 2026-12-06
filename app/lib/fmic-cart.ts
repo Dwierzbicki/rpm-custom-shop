@@ -1,10 +1,11 @@
 import {isRetiredDemoProductId,type CartLine} from '../data';
 export const CART_EVENT='rpm-cart-change';
 export type FmicQuote={sku:string;name:string;unitPrice:number;available:boolean;image:string|null;updatedAt:string};
-export async function quoteFmicCart(skus:string[],signal?:AbortSignal):Promise<FmicQuote[]>{
+export async function readFmicCart(skus:string[],signal?:AbortSignal){
  const unique=[...new Set(skus)];
- if(!unique.length)return [];
+ if(!unique.length)return {items:[],checkoutEnabled:false};
  const items:FmicQuote[]=[];
+ let checkoutEnabled=true;
  // The quote API accepts at most 30 SKU per request. Keep requests bounded
  // as complete build plans include many material variants.
  for(let offset=0;offset<unique.length;offset+=30){
@@ -13,8 +14,12 @@ export async function quoteFmicCart(skus:string[],signal?:AbortSignal):Promise<F
   const data=await response.json();
   if(!Array.isArray(data.items))throw Error('Niepoprawna odpowiedź katalogu');
   items.push(...data.items);
+  checkoutEnabled&&=data.checkoutEnabled===true;
  }
- return items;
+ return {items,checkoutEnabled};
+}
+export async function quoteFmicCart(skus:string[],signal?:AbortSignal):Promise<FmicQuote[]>{
+ return (await readFmicCart(skus,signal)).items;
 }
 export function mergeFmicQuotes(lines:CartLine[],quotes:FmicQuote[]):CartLine[]{
  const bySku=new Map(quotes.map(q=>[q.sku,q]));

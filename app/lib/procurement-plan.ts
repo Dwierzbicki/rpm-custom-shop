@@ -3,7 +3,7 @@ import type {SupplierOffer} from './supplier-matching';
 import {bestOffer} from './supplier-matching';
 
 export type ProcurementOrderItem={
- productId:number;sku:string;name:string;qty:number;unitPrice:number;options?:Record<string,string>;
+ productId:number;sku:string;fmicSku?:string;name:string;qty:number;unitPrice:number;options?:Record<string,string>;
 };
 export type ProcurementOrder={
  id:string;status:string;total:number;items:ProcurementOrderItem[];
@@ -38,6 +38,15 @@ export function planProcurement(order:ProcurementOrder,offers:SupplierOffer[],ma
   const qty=Number.isSafeInteger(item.qty)&&item.qty>0&&item.qty<=50?item.qty:0;
   const options=item.options&&typeof item.options==='object'&&!Array.isArray(item.options)?item.options:{};
   const variants=Object.keys(options).length>0;
+  if(item.fmicSku){
+   return {index,productId:item.productId,sku:item.sku,name:item.name,qty,options,
+    supplier:'fmic',supplierSku:item.fmicSku,offerId:null,offerName:null,leadDays:null,
+    purchaseNet:null,shippingNet:null,estimatedNetTotal:null,
+    salesGrossTotal:round2((validMoney(item.unitPrice)?item.unitPrice:0)*qty),
+    blocked:'Sprawdź cenę zakupu, dostępność i dostawę bezpośrednio u FMIC.',
+    requiresVariantCheck:variants};
+  }
+
   const eligible=offers.filter(o=>o.productId===item.productId&&
    o.matchStatus==='confirmed'&&o.available&&o.leadDays<=maxLeadDays&&
    validMoney(o.purchaseNet)&&validMoney(o.shippingNet)&&

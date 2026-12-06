@@ -87,3 +87,12 @@ test('enabling the public catalog does not bypass the site or admin session chec
   assert.equal((await locked(request('/api/admin/products', cookie))).status, 401);
   assert.equal((await open(request('/api/admin/products'))).status, 401);
 });
+
+test('FMIC checkout requires distinct explicit opt-in and an enabled FMIC catalog',()=>{
+ const {isFmicCheckoutEnabled}=load('app/lib/fmic-catalog-access.ts');
+ assert.equal(isFmicCheckoutEnabled({SITE_LOCK_ENABLED:'1'}),false);
+ assert.equal(isFmicCheckoutEnabled({FMIC_PUBLIC_CATALOG_ENABLED:'1'}),false);
+ assert.equal(isFmicCheckoutEnabled({FMIC_CHECKOUT_ENABLED:'1'}),false);
+ assert.equal(isFmicCheckoutEnabled({SITE_LOCK_ENABLED:'1',FMIC_CHECKOUT_ENABLED:'1'}),true);
+ assert.equal(isFmicCheckoutEnabled({FMIC_PUBLIC_CATALOG_ENABLED:'1',FMIC_CHECKOUT_ENABLED:'1'}),true);
+});
