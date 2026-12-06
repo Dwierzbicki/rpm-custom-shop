@@ -110,35 +110,32 @@
  .rpm-hp-about-actions>a{width:100%}
 }
 
-/* Featured red Nissan: preserve the portrait framing in a wider panel. */
+/* Featured red Nissan: a single clean crop, with no background photo. */
 .rpm-hp-v2 .rpm-hp-custom:has(>.rpm-project-photo){
  gap:0;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
  background:#111216;overflow:hidden
 }
 .rpm-hp-v2 .rpm-project-photo{
  position:relative;isolation:isolate;overflow:hidden;
- background:#111216;min-width:0;min-height:clamp(430px,38vw,600px)
+ background:#111216;min-width:0;min-height:clamp(460px,40vw,700px)
 }
-.rpm-hp-v2 .rpm-project-photo::before{
- content:"";position:absolute;inset:-28px;z-index:-1;
- background:#111216 url('/cars/730530241_18619318870050885_5051883887820111309_n.jpg') center 52%/cover no-repeat;
- filter:blur(24px) brightness(.32) saturate(.75);pointer-events:none
-}
-.rpm-project-photo>img{
+.rpm-hp-v2 .rpm-project-photo::before{content:none}
+.rpm-hp-v2 .rpm-project-photo>img{
  position:absolute;inset:0;display:block;width:100%;height:100%;
- object-fit:contain;object-position:center;
- transform:scale(1.035);
- filter:contrast(1.04) saturate(.98) brightness(.98)
+ object-fit:cover;object-position:34% 55%;
+ transform:none;filter:none
 }
-.rpm-project-photo-grade{
+.rpm-hp-v2 .rpm-project-photo-grade{
  position:absolute;inset:0;pointer-events:none;
- background:linear-gradient(90deg,transparent 83%,#11121655 94%,#111216 100%),
- linear-gradient(180deg,#0b0c1118,transparent 15%,transparent 86%,#0b0c1128)
+ background:linear-gradient(90deg,transparent 77%,#11121644 91%,#111216 100%)
 }
 .rpm-hp-v2 .rpm-hp-custom:has(>.rpm-project-photo) .rpm-hp-custom-copy{background:#111216}
+@media(min-width:781px) and (max-width:1024px){
+ .rpm-hp-v2 .rpm-project-photo>img{object-position:center 55%}
+}
 @media(max-width:780px){
  .rpm-hp-v2 .rpm-hp-custom:has(>.rpm-project-photo){grid-template-columns:minmax(0,1fr)}
- .rpm-hp-v2 .rpm-project-photo{min-height:clamp(360px,115vw,600px)}
- .rpm-project-photo>img{object-position:center;transform:none}
- .rpm-project-photo-grade{background:linear-gradient(180deg,transparent 89%,#111216 100%)}
+ .rpm-hp-v2 .rpm-project-photo{min-height:0;aspect-ratio:4/5}
+ .rpm-hp-v2 .rpm-project-photo>img{object-position:center 55%}
+ .rpm-hp-v2 .rpm-project-photo-grade{background:linear-gradient(180deg,transparent 90%,#111216 100%)}
 }
