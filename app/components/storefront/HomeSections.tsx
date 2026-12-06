@@ -72,6 +72,7 @@ export default function HomeSections({lang,products,catalogState,translate:t}:Pr
    catalogState==='loading'?<p className="rpm-home-product-status" role="status">{t('Ładowanie produktów')}</p>:
    <p className="rpm-home-product-status">{catalogState==='error'?(en?'We could not load RPM Custom products.':'Nie udało się wczytać produktów RPM Custom.'):(en?'See the full manifold range in the catalogue.':'Pełną ofertę kolektorów znajdziesz w katalogu.')}</p>}
   <div className="rpm-home-merch-actions">
+   <a className="primary" href="/konfigurator-kolektora">{en?'Configure a turbo manifold':'Skonfiguruj kolektor turbo'} <ArrowRight size={16} aria-hidden="true"/></a>
    <a className="outline" href={categoryPath(manifoldCategory)}>{en?'Browse all manifolds':'Wszystkie kolektory'} <ArrowRight size={16} aria-hidden="true"/></a>
    <a className="text-link" href="#rpm-custom-home">{en?'Custom fabrication':'Produkcja na zamówienie'} <ArrowRight size={16} aria-hidden="true"/></a>
   </div>

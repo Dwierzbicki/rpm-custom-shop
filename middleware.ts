@@ -1,5 +1,5 @@
 import {NextRequest,NextResponse} from 'next/server';
-import {verifySiteSession,SITE_COOKIE,isRoadAssistance,isAdminPath,isPublicSocialArtwork} from './app/lib/site-lock';
+import {verifySiteSession,SITE_COOKIE,isRoadAssistance,isAdminPath,isPublicSocialArtwork,isPublicManifoldPage} from './app/lib/site-lock';
 const COOKIE='rpm_admin_session';
 async function sign(value:string,secret:string){
  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
@@ -8,7 +8,7 @@ async function sign(value:string,secret:string){
 }
 export async function middleware(request:NextRequest){
  const path=request.nextUrl.pathname;
- if(isPublicSocialArtwork(path,request.method))return NextResponse.next();
+ if(isPublicSocialArtwork(path,request.method)||isPublicManifoldPage(path,request.method))return NextResponse.next();
  // Only non-sensitive PWA metadata and artwork are publicly accessible.
  if((request.method==='GET'||request.method==='HEAD')&&['/rpm-office.webmanifest','/rpm-office-sw.js','/office-assets/icon/180','/office-assets/icon/192','/office-assets/icon/512'].includes(path))return NextResponse.next();
  const username=process.env.ADMIN_USERNAME,password=process.env.ADMIN_PASSWORD;

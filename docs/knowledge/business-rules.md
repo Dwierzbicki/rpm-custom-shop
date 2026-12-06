@@ -35,3 +35,5 @@ W KODZIE: szablony 2JZ GE i BMW M50/M52/M54. BMW: obowiązkowy pojedynczy wybór
 - 2026-12-06 | Odświeżenie strony sklepu wraca na górę, także gdy przeglądarka inicjuje przeładowanie gestem. Migawka listingu zachowuje filtry, sortowanie, układ i stronę wyników. Cofnięcie z produktu korzysta z istniejącego zapisu pozycji. Bezpośrednie i wewnętrzne linki z kotwicą zachowują nawigację do sekcji przy pierwszym otwarciu. Reguła odświeżania pomija panel administracyjny.
 
 - 2026-12-06 | W KODZIE. Power Builder przelicza wycenę po zmianie ceny FMIC wykrytej przy dodawaniu i wymaga ponownej akcji użytkownika. Przy etanolu i Flex Fuel wtryskiwacz bez zweryfikowanej zgodności można wskazać do indywidualnej wyceny. Dobór dolotu z listwą i przepustnicą automatycznie wyłącza ich wcześniejsze osobne wybory z kosztorysu projektu.
+
+- 2026-12-06 | W KODZIE. Publiczny konfigurator kolektora korzysta z widocznych, konfigurowalnych kolektorów RPM Custom. Cena brutto i dopłaty pochodzą z katalogu, a karta produktu ponownie sprawdza zamówienie. Brak kompletnej ceny lub publikacji kieruje do kontaktu przez Messenger. Link udostępnia wyłącznie wariant i opcje produktu.

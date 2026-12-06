@@ -33,3 +33,7 @@ export function safeReturnPath(value:string|null){
 
 // Only this non-sensitive branded artwork is public during the closed test phase.
 export function isPublicSocialArtwork(path:string,method:string){return path==='/optimized/social-card.jpg'&&(method==='GET'||method==='HEAD')}
+
+export function isPublicManifoldPage(path:string,method:string){
+ return (path==='/konfigurator-kolektora'||path==='/robots.txt')&&(method==='GET'||method==='HEAD');
+}

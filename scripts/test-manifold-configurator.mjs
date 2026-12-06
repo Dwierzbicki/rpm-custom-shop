@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
+import {mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import {chromium,expect} from 'playwright/test';
+
+const base=new URL(process.env.RPM_BASE_URL??'http://127.0.0.1:3110');
+assert.equal(base.hostname,'127.0.0.1','Fixture only');
+const {RPM_QA_USERNAME:user,RPM_QA_PASSWORD:password,RPM_QA_SECRET:secret,RPM_SCREENSHOTS:screenshots}=process.env;
+assert.ok(user&&password&&secret,'Configure local fixture credentials');
+const route='/konfigurator-kolektora';
+const browser=await chromium.launch();
+const profiles=[[360,800],[390,844],[768,1024],[1024,768],[1280,800],[1920,1080]];
+if(screenshots)await mkdir(screenshots,{recursive:true});
+
+async function giveFixtureSession(context){
+ const expires=String(Date.now()+15*60*1000);
+ const sign=value=>expires+'.'+createHmac('sha256',secret).update(value).digest('hex');
+ await context.addCookies([
+  {name:'rpm_site_session',value:sign(JSON.stringify(['rpm-site-v1',expires,user,password])),url:base.origin},
+  {name:'rpm_admin_session',value:sign(expires+':'+user+':'+password),url:base.origin},
+ ]);
+}
+
+try{
+ for(const [width,height] of profiles){
+  const context=await browser.newContext({viewport:{width,height},isMobile:width<=390,hasTouch:width<=1024,permissions:['clipboard-read','clipboard-write']});
+  const page=await context.newPage();
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  const result=await page.goto(new URL(route,base).href);
+  assert.equal(result.status(),200);
+  await expect(page.getByRole('heading',{name:'Konfigurator kolektora turbo'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Ukryty szkic testowy'})).toHaveCount(0);
+  await page.locator('[name=silnik]').selectOption('m50');
+  await page.locator('[name=nadwozie]').selectOption('e36');
+  await page.locator('[name=flansza]').selectOption('t3-single');
+  await page.locator('[name=wg]').selectOption('internal');
+  await page.locator('[name=flansza]').selectOption('t4-twin');
+  await expect(page.locator('[name=wg]')).toHaveValue('');
+  await expect(page.locator('[name=wg] option[value=internal]')).toBeDisabled();
+  await page.locator('[name=wg]').selectOption('wg-45');
+  await page.locator('[name=egt]').selectOption('no');
+  await page.locator('[name=izolacja]').selectOption('none');
+  await page.getByRole('button',{name:'Przelicz konfigurację'}).click();
+  await expect(page.locator('.price')).toContainText('2500,00');
+  await expect(page.getByText('2× WG',{exact:true})).toBeVisible();
+  const link=await page.getByRole('textbox',{name:'Link do konfiguracji'}).inputValue();
+  const canonicalSelection=new URL(link);
+  assert.equal(canonicalSelection.searchParams.get('nadwozie'),'e36');
+  assert.equal(canonicalSelection.searchParams.get('flansza'),'t4-twin');
+  assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'),link);
+  await page.getByRole('button',{name:'Kopiuj link'}).click();
+  await expect(page.getByText('Skopiowano link.',{exact:true})).toBeVisible();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),link);
+  await page.goto(new URL(canonicalSelection.pathname+canonicalSelection.search,base).href);
+  await expect(page.locator('[name=nadwozie]')).toHaveValue('e36');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  assert.deepEqual(errors,[]);
+  if(screenshots)await page.screenshot({path:join(screenshots,'manifold-'+width+'.png'),fullPage:true});
+  if(width===390||width===1280){
+   const orderHref=await page.getByRole('link',{name:'Przejdź do produktu i koszyka'}).getAttribute('href');
+   assert.equal((await context.request.get(new URL('/api/catalog',base).href)).status(),401);
+   await page.getByRole('link',{name:'Przejdź do produktu i koszyka'}).click();
+   await expect(page).toHaveURL(/\/site-access\?next=/);
+   await giveFixtureSession(context);
+   await page.goto(new URL(orderHref,base).href);
+   await expect(page.locator('input[name$=rpm-flange][value=t4-twin]')).toBeChecked();
+   await expect(page.locator('input[name$=rpm-wg-diameter][value=wg-45]')).toBeChecked();
+   await page.getByRole('button',{name:'Dodaj do koszyka',exact:true}).filter({visible:true}).first().click();
+   await expect(page.getByRole('link',{name:'Przejdź do koszyka',exact:true})).toBeVisible();
+   const [line]=await page.evaluate(()=>JSON.parse(localStorage.getItem('rpm-cart')??'[]'));
+   assert.equal(line.unitPrice,2500);
+   assert.equal(line.options.Wastegate,'2× WG');
+   await page.goto(new URL('/admin/products/manifolds',base).href);
+   await expect(page.getByRole('link',{name:'Kolektory',exact:true})).toHaveAttribute('aria-current','page');
+   await expect(page.getByText('Produkt poza zakresem',{exact:true})).toHaveCount(0);
+   await page.getByRole('button',{name:'Dodaj kolektor 2JZ GE',exact:true}).click();
+   await expect(page.getByLabel('Nazwa produktu')).toHaveValue('Kolektor turbo Toyota 2JZ GE RPM Custom');
+   await page.getByLabel('Cena brutto (PLN)').fill('3450');
+   await page.getByLabel('Nazwa produktu').fill('Lokalny kolektor QA '+width);
+   const surcharge=page.getByLabel('Dopłata PLN').first();
+   if(!await surcharge.isVisible())await page.getByText('Konfigurator produktu',{exact:true}).click();
+   await surcharge.fill('170');
+   await page.getByLabel('Widoczność').selectOption('visible');
+   const saved=page.waitForResponse(response=>response.url().endsWith('/api/admin/products')&&response.request().method()==='POST');
+   await page.getByRole('button',{name:'Zapisz produkt',exact:true}).click();
+   const response=await saved;
+   assert.equal(response.status(),201);
+   const {product}=await response.json();
+   assert.equal(product.price,3450);
+   assert.equal(product.optionGroups[0].options[0].price,170);
+   await page.goto(new URL(route+'?produkt='+product.sku+'&flansza=t3-single&wg=wg-45&egt=no&izolacja=none',base).href);
+   await expect(page.locator('.price')).toContainText('3620,00');
+  }
+  await context.close();
+  console.log('PASS manifold configurator '+width+'x'+height);
+ }
+}finally{await browser.close()}

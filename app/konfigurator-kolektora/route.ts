@@ -1,0 +1,108 @@
+import {createHash} from 'node:crypto';
+import type {ProductOptionGroup} from '../data';
+import {getCatalog} from '../lib/catalog-db';
+import {isRpmManifold,manifoldFamilies,manifoldParam,manifoldConfiguratorPath,manifoldOptionQuery,manifoldSelection} from '../lib/manifold-configurator';
+import {manifoldPreset} from '../lib/manifold-options';
+import {describeConfiguration,automaticWastegate,supportsInternalWastegate} from '../lib/product-configuration';
+import {productPath} from '../lib/product-path';
+import {socialFallback,socialOrigin} from '../lib/social-metadata';
+import {styles} from './styles';
+
+export const runtime='nodejs';
+export const dynamic='force-dynamic';
+
+const escape=(value:string)=>value.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
+const copyScript=`const form=document.querySelector('form');const flange=form.elements.flansza;const wg=form.elements.wg;const internal=wg?.querySelector('[value="internal"]');if(flange&&internal){flange.addEventListener('change',()=>{internal.disabled=flange.selectedOptions[0]?.dataset.iwg!=='1';if(internal.disabled&&wg.value==='internal')wg.value='';});}form.addEventListener('change',()=>{document.getElementById('form-status').textContent='Zmieniono opcje. Przelicz konfigurację, aby zaktualizować cenę i link.';});document.querySelector('[data-copy]').addEventListener('click',async()=>{const link=document.getElementById('share-link');const status=document.getElementById('copy-status');try{await navigator.clipboard.writeText(link.value);status.textContent='Skopiowano link.'}catch{link.focus();link.select();status.textContent='Zaznaczono link. Skopiuj go z pola.'}});`;
+const copyHash=createHash('sha256').update(copyScript).digest('base64');
+
+function cataloguePhoto(images:string[]|undefined){
+ return images?.find(value=>{
+  try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='res.cloudinary.com'&&!u.username&&!u.password}
+  catch{return false}
+ });
+}
+
+export async function GET(request:Request){
+ const query=new URL(request.url).searchParams;
+ const requestedFamily=manifoldFamilies.find(family=>family.id===query.get('rodzina'))??manifoldFamilies[0];
+ const products=await getCatalog('published-manifolds').catch(()=>[]);
+ const published=products.filter(product=>product.visible===true&&product.configurable&&isRpmManifold(product.brand,product.category)
+  &&product.optionGroups?.some(group=>group.id==='rpm-flange')&&product.optionGroups.some(group=>group.id==='rpm-wg-diameter'));
+ const explicitProduct=published.find(product=>product.sku===query.get('produkt'));
+ const product=explicitProduct??(!query.has('produkt')?published.find(item=>item.sku===requestedFamily.sku):undefined);
+ const family=manifoldFamilies.find(item=>item.sku===product?.sku)??requestedFamily;
+ const productLabel=product?.name||family.label;
+ const groups=product?.optionGroups?.filter(group=>group.id!=='rpm-wastegate')??manifoldPreset(family.id);
+ const {options,allowedGroups,invalid}=manifoldSelection(groups,query);
+ const selected=manifoldOptionQuery(options);
+ const shareQuery=new URLSearchParams({rodzina:family.id,...(explicitProduct?{produkt:explicitProduct.sku}:{}),...Object.fromEntries(selected)});
+ const shareUrl=new URL(manifoldConfiguratorPath+'?'+shareQuery,socialOrigin).href;
+ const descriptor=product?describeConfiguration(product,{chosenOptions:options,engine:'',flange:'',wg:'',egt:false,qty:1}):null;
+ const canOrder=!!product&&!!descriptor?.canAdd&&!invalid&&['order','available'].includes(product.stockStatus)&&Number.isFinite(descriptor.unitPrice)&&descriptor.unitPrice>0;
+ const orderLink=canOrder&&product?productPath(product.name,product.sku)+'?'+selected:'';
+ const missing=allowedGroups.filter(group=>group.required&&!options[group.id]).length;
+ const visibleGroups=allowedGroups;
+ const details=visibleGroups.flatMap(group=>{
+  const option=group.options.find(item=>item.id===options[group.id]);
+  return option?[{label:group.name,value:option.label}]:[];
+ });
+ const wastegate=automaticWastegate(options['rpm-flange'],options['rpm-wg-diameter']);
+ if(wastegate&&options['rpm-wg-diameter'])details.push({label:'Wyjścia wastegate',value:wastegate});
+ const title='Kolektor turbo '+(details.length?details.slice(0,3).map(item=>item.value).join(' · '):product?.engine||family.label)+' | RPM Custom';
+ const description='Skonfiguruj ręcznie wykonany kolektor turbo RPM Custom. Dopasuj flanszę, wastegate i opcje do swojego projektu.';
+ const photo=cataloguePhoto(product?.images);
+ const money=(price:number)=>Intl.NumberFormat('pl-PL',{style:'currency',currency:'PLN'}).format(price);
+ const selectField=(group:ProductOptionGroup)=>{
+  const field=escape(manifoldParam(group.id));
+  const allOptions=groups.find(item=>item.id===group.id)?.options??group.options;
+  return `<label>${escape(group.name)}<select name="${field}"><option value="">${group.required?'Wybierz':'Bez dodatkowej opcji'}</option>${allOptions.map(option=>{
+   const disabled=!group.options.some(item=>item.id===option.id);
+   const internal=group.id==='rpm-flange'&&supportsInternalWastegate(option.id);
+   return `<option value="${escape(option.id)}"${options[group.id]===option.id?' selected':''}${disabled?' disabled':''}${internal?' data-iwg="1"':''}>${escape(option.label)}${product&&option.price!==0?' ('+escape(money(option.price))+')':''}</option>`;
+  }).join('')}</select></label>`;
+ };
+ const extraProducts=published.filter(item=>!manifoldFamilies.some(known=>known.sku===item.sku));
+ const status=canOrder?'Cena brutto za skonfigurowany kolektor':product&&missing>0?'Wybierz pozostałe opcje, aby sprawdzić cenę.':'Potwierdź wariant i cenę z RPM Custom.';
+ const html=`<!doctype html>
+<html lang="pl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escape(title)}</title><meta name="description" content="${escape(description)}">
+<link rel="canonical" href="${socialOrigin+manifoldConfiguratorPath}">
+<meta property="og:type" content="website"><meta property="og:locale" content="pl_PL"><meta property="og:site_name" content="RPM Custom">
+<meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(description)}"><meta property="og:url" content="${escape(shareUrl)}">
+<meta property="og:image" content="${escape(photo??socialFallback)}"><meta property="og:image:alt" content="RPM Custom · kolektory turbo">
+<meta name="twitter:card" content="summary_large_image"><style>${styles}</style></head>
+<body><header><nav aria-label="Nawigacja"><a class="brand" href="/">RPM CUSTOM</a><a href="/power-guides">Power Builder</a></nav></header>
+<main><section class="hero"><div><p class="eyebrow">RPM CUSTOM · NA ZAMÓWIENIE</p>
+<h1>Konfigurator kolektora turbo</h1><p>Dobierz kolektor wykonywany ręcznie do swojego silnika i turbosprężarki. Wyślij gotową konfigurację lub przejdź do zamówienia.</p></div>
+<figure${photo?'':' class="placeholder"'}><img src="${escape(photo??'/optimized/social-card.jpg')}" alt="${photo?escape(product?.name??'Kolektor turbo RPM Custom'):'RPM Custom · tuning i motorsport'}"></figure></section>
+<div class="workspace"><section class="panel" aria-labelledby="setup-title"><h2 id="setup-title">Skonfiguruj kolektor</h2>
+<div class="tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}#setup-title"${item.id===family.id&&!explicitProduct?' aria-current="true"':''}>${item.label}</a>`).join('')}
+${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}#setup-title"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</div>
+<form method="get" action="${manifoldConfiguratorPath}#wycena">
+<input type="hidden" name="rodzina" value="${family.id}">${explicitProduct?`<input type="hidden" name="produkt" value="${escape(explicitProduct.sku)}">`:''}
+<div class="fields">${visibleGroups.map(selectField).join('')}</div>
+<button class="primary" type="submit">Przelicz konfigurację</button><p class="hint" id="form-status" role="status"></p></form>
+<p class="hint">Przed wykonaniem potwierdzamy położenie turbosprężarki, miejsce w nadwoziu i mocowanie wastegate.</p></section>
+<div><section class="panel summary" id="wycena" aria-labelledby="summary-title"><p class="eyebrow">TWOJA KONFIGURACJA</p><h2 id="summary-title">${escape(productLabel)}</h2>
+${details.length?`<dl>${details.map(({label,value})=>`<div class="line"><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>`:'<p class="hint">Wybierz opcje, aby zobaczyć podsumowanie.</p>'}
+${invalid?'<p class="message" role="status">Część opcji zmieniła się lub nie pasuje do wybranej flanszy. Sprawdź formularz i przelicz konfigurację.</p>':''}
+${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilowo niedostępny w konfiguratorze.</p>':''}
+<p class="price">${canOrder?escape(money(descriptor!.unitPrice)):product&&missing>0?'Do uzupełnienia':'Wycena indywidualna'}</p><p class="note">${status}</p>
+<div class="actions">${orderLink?`<a class="button primary" href="${escape(orderLink)}">Przejdź do produktu i koszyka</a>`:''}
+<a class="button" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a></div>
+</section>
+<section class="panel" aria-labelledby="share-title"><h2 id="share-title">Udostępnij konfigurację</h2>
+<p class="hint">Skopiuj link i wklej go w komentarzu na Facebooku lub wiadomości na Messengerze.</p>
+<label for="share-link">Link do konfiguracji<input id="share-link" value="${escape(shareUrl)}" readonly></label>
+<div class="actions"><button type="button" data-copy>Kopiuj link</button>
+<a class="button" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}" target="_blank" rel="noopener noreferrer">Udostępnij na Facebooku</a></div>
+<p id="copy-status" class="hint" role="status"></p></section></div></div>
+</main><footer>RPM Custom · <a href="/">rpmcustom.pl</a></footer><script>${copyScript}</script></body></html>`;
+ return new Response(html,{headers:{
+  'Content-Type':'text/html; charset=utf-8',
+  'Cache-Control':'private, no-store',
+  'X-Robots-Tag':'noindex, follow',
+  'Content-Security-Policy':`default-src 'none'; script-src 'sha256-${copyHash}'; style-src 'unsafe-inline'; img-src 'self' https://res.cloudinary.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+ }});
+}
