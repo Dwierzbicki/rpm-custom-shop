@@ -114,8 +114,6 @@ export default function HomeSections({lang,products,catalogState,translate:t}:Pr
    <img src="/motolab/engine-bay-motorsport.webp" width={1080} height={720} alt="" loading="lazy" decoding="async"/>
   </div>
  </section>
- <CommunitySection lang={lang}/>
- <section className="rpm-hp-custom" id="rpm-custom-home"><CustomProjectPhoto lang={lang}/><div className="rpm-hp-custom-copy"><span className="eyebrow">RPM CUSTOM / CUSTOM FABRICATION</span><h2>{lang==='en'?'CUSTOM SOLUTIONS FOR DEMANDING BUILDS':'INDYWIDUALNE ROZWIĄZANIA DLA WYMAGAJĄCYCH'}</h2><p>{lang==='en'?'We design and fabricate turbo manifolds, exhaust components and custom solutions tailored to your build.':'Projektujemy i wykonujemy kolektory turbo, elementy układów wydechowych i komponenty dopasowane do Twojego projektu.'}</p><div className="rpm-hp-custom-features"><span><Wrench size={18}/> TIG</span><span><Settings2 size={18}/> CUSTOM</span><span><Check size={18}/> PERFORMANCE</span></div><MessengerLink className="primary">{lang==='en'?'Ask on Messenger':'Zapytaj na Messengerze'} <ArrowRight size={16} aria-hidden="true"/></MessengerLink></div></section>
  <section className="rpm-hp-about" id="turbo-familia" aria-labelledby="turbo-familia-title">
   <div className="rpm-hp-about-panel">
    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,340px),1fr))',gap:'clamp(22px,4vw,60px)',alignItems:'center'}}>
@@ -140,6 +138,9 @@ export default function HomeSections({lang,products,catalogState,translate:t}:Pr
    </div>
   </div>
  </section>
+ <CommunitySection lang={lang}/>
+ <section className="rpm-hp-custom" id="rpm-custom-home"><CustomProjectPhoto lang={lang}/><div className="rpm-hp-custom-copy"><span className="eyebrow">RPM CUSTOM / CUSTOM FABRICATION</span><h2>{lang==='en'?'CUSTOM SOLUTIONS FOR DEMANDING BUILDS':'INDYWIDUALNE ROZWIĄZANIA DLA WYMAGAJĄCYCH'}</h2><p>{lang==='en'?'We design and fabricate turbo manifolds, exhaust components and custom solutions tailored to your build.':'Projektujemy i wykonujemy kolektory turbo, elementy układów wydechowych i komponenty dopasowane do Twojego projektu.'}</p><div className="rpm-hp-custom-features"><span><Wrench size={18}/> TIG</span><span><Settings2 size={18}/> CUSTOM</span><span><Check size={18}/> PERFORMANCE</span></div><MessengerLink className="primary">{lang==='en'?'Ask on Messenger':'Zapytaj na Messengerze'} <ArrowRight size={16} aria-hidden="true"/></MessengerLink></div></section>
+
 
  </main>
  );
