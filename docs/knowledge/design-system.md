@@ -65,3 +65,5 @@
 - 2026-12-06 | W KODZIE. Zdjęcie MotoLab to obróbka istniejącej fotografii samochodu z otwartą komorą silnika z `public/cars`. Ciemniejsze otoczenie, chłodne światło na silniku i czerwony akcent nawiązują do banera strony głównej. Zasób WebP ładuje się leniwie, a kadr w ramce 3:2 na telefonie skupia się na silniku. Źródła: `HomeSections.tsx`, `motolab.css`, `public/motolab/engine-bay-motorsport.webp`.
 
 - 2026-12-06 | W KODZIE. Mobilny nagłówek do 800 px ma kryjące tło i pole wyszukiwania z tekstem 16 px. Kotwica MotoLab uwzględnia wysokość przyklejonego nagłówka na telefonie i desktopie. Źródła: `header-motorsport.css`, `homepage-responsive.css` i `test-storefront-home-ui.mjs`.
+
+- 2026-12-06 | W KODZIE. Koszyk, checkout i potwierdzenie używają wspólnych paneli, fokusu, akcentu i typografii Motorsport Dark. W checkout cena łączna, zgoda, błąd i przycisk wysłania tworzą jeden blok podsumowania. Pola formularza na telefonie mają 16 px, a po wysłaniu formularza widok wraca do góry i ustawia fokus na potwierdzeniu. Źródła: `purchase-flow.css`, `CartView.tsx` i `CheckoutView.tsx`.
