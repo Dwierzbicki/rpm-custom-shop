@@ -7,11 +7,30 @@ import {describeConfiguration,automaticWastegate,supportsInternalWastegate,confi
 import {productPath} from '../lib/product-path';
 import {socialOrigin} from '../lib/social-metadata';
 import {styles} from './styles';
+import {categoryPath} from '../category-routing';
+import {DEFAULT_COMMUNITY} from '../lib/community-settings';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 
 const escape=(value:string)=>value.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
+
+const footerStyles=".rpm-store-footer{background:#101216;color:#e9ebf0;border-top:2px solid #de1738;margin-top:0}\n.rpm-footer-inner{max-width:1320px;margin:0 auto;padding:48px 24px 0}\n.rpm-footer-grid{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr)) minmax(0,1.1fr);gap:30px;align-items:start}\n.rpm-footer-grid> *{min-width:0}\n.rpm-footer-brand img{display:block;width:150px;max-width:100%;height:auto;margin-bottom:16px}\n.rpm-store-footer h2{font-size:15px;line-height:1.4;letter-spacing:0;font-weight:800;color:#fff;margin:0 0 14px}\n.rpm-store-footer p{font-size:13px;color:#adb3bf;line-height:1.65;margin:0 0 12px}\n.rpm-store-footer ul{list-style:none;padding:0;margin:0}\n.rpm-store-footer a{color:#c8cdd6;text-decoration:none;font-size:13px;line-height:1.5;overflow-wrap:anywhere}\n.rpm-store-footer a:hover{color:#ff627c;text-decoration:underline;text-underline-offset:3px}\n.rpm-store-footer a:focus-visible{outline:2px solid #ff627c;outline-offset:3px;border-radius:2px}\n.rpm-store-footer li>a{display:flex;align-items:center;min-height:32px;padding:5px 0}\n.rpm-footer-contact>a,.rpm-footer-social{display:flex;align-items:center;gap:8px;min-height:38px}\n.rpm-footer-contact svg,.rpm-footer-social svg{flex-shrink:0;color:#ff4865}\n.rpm-footer-bottom{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #30343b;margin-top:35px;padding:20px 0;color:#a0a7b4;font-size:11px;line-height:1.6}\n.rpm-footer-bottom a{font-size:12px}\n@media(max-width:1100px){.rpm-footer-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:26px}.rpm-footer-brand{grid-column:span 2}}\n@media(max-width:700px){.rpm-footer-inner{padding:32px 18px 0}.rpm-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 16px}.rpm-footer-brand,.rpm-footer-contact{grid-column:1/-1}.rpm-footer-bottom{align-items:flex-start;flex-direction:column;margin-top:24px}.rpm-store-footer li>a,.rpm-footer-contact>a,.rpm-footer-social{min-height:44px}.rpm-info-page section{scroll-margin-top:230px}}\n@media(max-width:340px){.rpm-footer-grid{grid-template-columns:minmax(0,1fr)}}\n@media(pointer:coarse){.rpm-store-footer li>a,.rpm-footer-contact>a,.rpm-footer-social{min-height:44px}}\n\n.rpm-store-footer{max-width:none;padding:0;margin-top:clamp(28px,5vw,64px)}\n.rpm-store-footer .rpm-footer-contact a,.rpm-store-footer .rpm-footer-social{display:flex}\n.rpm-store-footer svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}\n.rpm-store-footer svg.footer-arrow{width:14px;height:14px}\n@media print{.rpm-store-footer{display:none!important}}\n";
+const footerIcon=(name:'facebook'|'message'|'mail'|'arrow')=>{
+ const paths={facebook:'<path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>',message:'<path d="M21 11.5a9 9 0 0 1-9 9 9 9 0 0 1-3.8-.8L3 21l1.3-5.2A9 9 0 1 1 21 11.5z"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',arrow:'<path d="M7 17 17 7M7 7h10v10"/>'};
+ return '<svg class="'+(name==='arrow'?'footer-arrow':'')+'" viewBox="0 0 24 24" aria-hidden="true">'+paths[name]+'</svg>';
+};
+function storefrontFooter(){
+ const links=(title:string,items:string[][])=>'<nav aria-label="'+escape(title)+'"><h2>'+escape(title)+'</h2><ul>'+items.map(([label,href])=>'<li><a href="'+escape(href)+'">'+escape(label)+'</a></li>').join('')+'</ul></nav>';
+ return '<footer class="rpm-store-footer"><div class="rpm-footer-inner"><div class="rpm-footer-grid">'+
+ '<section class="rpm-footer-brand"><a href="/" aria-label="RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" loading="lazy" alt="RPM Custom"></a><p>Części performance, motorsport i indywidualne rozwiązania dla Twojego projektu.</p><a class="rpm-footer-social" href="'+escape(DEFAULT_COMMUNITY.groupUrl)+'" target="_blank" rel="noopener noreferrer">'+footerIcon('facebook')+'Społeczność na Facebooku'+footerIcon('arrow')+'</a></section>'+
+ links('Sklep',[...['Układ dolotowy','Układ chłodzenia','Układ paliwowy','Układ wydechowy','Silnik i turbo','Elektronika'].map(name=>[name,categoryPath([name])]),['Cały katalog','/sklep']])+
+ links('Obsługa klienta',[['Jak zamawiać','/informacje#zamowienia'],['Dostawa i płatności','/informacje#dostawa'],['Zwroty i reklamacje','/informacje#zwroty'],['Moje konto','/account'],['Koszyk','/koszyk']])+
+ links('RPM Custom',[['Produkcja i projekty custom','/#rpm-custom-home'],['Cat Cams','/catcams'],['MotoLab','/motolab'],['Kalkulator CR','/cr-calculator'],['Twój garaż','/garage'],['Pomoc drogowa','/autopomoc']])+
+ '<section class="rpm-footer-contact"><h2>Kontakt</h2><p>Masz pytanie o części lub projekt? Napisz do nas.</p><a href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">'+footerIcon('message')+'Napisz na Messengerze</a><a href="mailto:info@rpmcustom.pl">'+footerIcon('mail')+'info@rpmcustom.pl</a><a href="/informacje#kontakt">Informacje kontaktowe'+footerIcon('arrow')+'</a></section>'+
+ '</div><div class="rpm-footer-bottom"><span>© '+new Date().getFullYear()+' RPM Custom. Wszelkie prawa zastrzeżone.</span><a href="/informacje">Informacje dla klientów</a><span>PERFORMANCE · TIG · MOTORSPORT</span></div></div></footer>';
+}
+
 const pageScript=`const form=document.querySelector('.setup-form');
 const internal=form.querySelector('input[name="wg"][value="internal"]');
 const requiredGroups=[...form.querySelectorAll('[data-required]')];
@@ -171,7 +190,7 @@ export async function GET(request:Request){
 <meta property="og:type" content="website"><meta property="og:locale" content="pl_PL"><meta property="og:site_name" content="RPM Custom">
 <meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(description)}"><meta property="og:url" content="${escape(shareUrl)}">
 <meta property="og:image" content="${escape(photo??workshopSocialPhoto)}"><meta property="og:image:alt" content="${escape(photo?productLabel:workshopPhotoAlt)}">
-<meta name="twitter:card" content="summary_large_image"><style>${styles}\n.form-status:empty{display:none}</style></head>
+<meta name="twitter:card" content="summary_large_image"><style>${styles}\n${footerStyles}\n.form-status:empty{display:none}</style></head>
 <body><header><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
 <nav class="store-nav" aria-label="Nawigacja sklepu">
@@ -207,7 +226,7 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
 <div class="workshop-thumbs" role="group" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,thumb,alt},index)=>
  `<button type="button" aria-pressed="${index===0}" aria-label="Pokaż zdjęcie ${index+1}: ${escape(alt)}" data-workshop-photo="${photo}" data-photo-alt="${escape(alt)}"><img src="${thumb}" alt="" width="180" height="120"></button>`
 ).join('')}</div></section></aside></div>
-</main><div class="mobile-quote" hidden><div><strong data-quote-price>${price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div><footer><a href="/">RPM Custom</a></footer><script>${pageScript}</script></body></html>`;
+</main><div class="mobile-quote" hidden><div><strong data-quote-price>${price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<script>${pageScript}</script></body></html>`;
  return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
   'Cache-Control':'private, no-store',
