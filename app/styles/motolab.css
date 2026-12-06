@@ -22,7 +22,7 @@
 .rpm-motolab-actions .primary{background:#e20d2f!important;border:1px solid #e20d2f!important;color:white!important}
 .rpm-motolab-secondary{border:1px solid #46414a!important;border-radius:5px!important;background:#151418!important;color:#fff!important}
 .rpm-motolab-photo{position:relative;overflow:hidden;background:#1a1b1e}
-.rpm-motolab-photo>img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:58% center}
+.rpm-motolab-photo>img{position:absolute;inset:-5% 0 auto;display:block;width:100%;height:126%;object-fit:cover;object-position:46% center}
 @media(max-width:1050px){.rpm-motolab{grid-template-columns:minmax(0,1fr) 30%}.rpm-motolab-content{padding:35px 28px}.rpm-motolab-benefits{gap:10px}.rpm-motolab-engine{min-height:125px}}
 @media(max-width:760px){.rpm-motolab{display:block}.rpm-motolab-content{padding:34px 20px 30px}.rpm-motolab h2{font-size:72px}.rpm-motolab h3{letter-spacing:.14em}.rpm-motolab-engines{grid-template-columns:repeat(2,minmax(0,1fr))}.rpm-motolab-benefits{gap:12px 18px}}
 @media(max-width:380px){.rpm-motolab h2{font-size:60px}.rpm-motolab-actions button{width:100%}}
@@ -37,7 +37,6 @@
 @media (min-width:761px) and (max-width:1100px){
  .rpm-hp-v2 .rpm-motolab{grid-template-columns:minmax(0,1fr) 34%;width:calc(100% - 36px)}
  .rpm-hp-v2 .rpm-motolab-content{padding:32px 25px}
- .rpm-hp-v2 .rpm-motolab-photo>img{object-position:66% center}
  .rpm-hp-v2 .rpm-motolab h2{font-size:clamp(60px,7vw,82px)}
  .rpm-hp-v2 .rpm-motolab-engines{grid-template-columns:repeat(2,minmax(0,1fr))}
  .rpm-hp-v2 .rpm-motolab-engine{min-height:115px}
@@ -52,7 +51,7 @@
  .rpm-hp-v2 .rpm-motolab-engine{min-height:116px;padding:10px!important}
  .rpm-hp-v2 .rpm-motolab-engine strong{font-size:15px;overflow-wrap:anywhere}
  .rpm-hp-v2 .rpm-motolab-photo{width:100%;aspect-ratio:3/2}
- .rpm-hp-v2 .rpm-motolab-photo>img{object-position:center}
+ .rpm-hp-v2 .rpm-motolab-photo>img{top:-25%;height:150%;object-position:center}
  .rpm-hp-v2 .rpm-motolab-actions .primary{max-width:100%;white-space:normal;text-align:center}
 }
 @media (max-width:380px){
