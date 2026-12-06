@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import {chromium} from 'playwright';
+
+const base = process.env.RPM_BASE_URL ?? 'http://127.0.0.1:3051';
+const screenshots = process.env.RPM_SCREENSHOTS;
+const profiles = [[360, 800], [390, 844], [768, 1024], [1024, 768], [1280, 800], [1920, 1080]];
+const browser = await chromium.launch();
+if (screenshots) await mkdir(screenshots, {recursive: true});
+
+async function checkWidth(page) {
+ assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'Horizontal overflow');
+}
+
+try {
+ for (const [width, height] of profiles) {
+  const page = await browser.newPage({viewport: {width, height}, isMobile: width <= 1024, hasTouch: width <= 1024});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('response', response => {
+   if (response.url().includes('/brands/cat-cams/') && !response.ok()) errors.push(response.url() + ' ' + response.status());
+  });
+  assert.equal((await page.goto(base + '/catcams')).status(), 200);
+  const main = page.getByRole('main');
+  await main.getByRole('heading', {name: 'Wałki rozrządu Cat Cams', level: 1}).waitFor();
+  await checkWidth(page);
+
+  for (const photo of await main.locator('img:visible').all()) {
+   await photo.scrollIntoViewIfNeeded();
+   assert.ok(await photo.evaluate(async img => {await img.decode(); return img.naturalWidth > 0}));
+  }
+  const contact = main.getByRole('link', {name: 'Zapytaj o dobór'});
+  const email = new URL(await contact.getAttribute('href'));
+  assert.equal(email.protocol, 'mailto:');
+  assert.equal(email.pathname, 'info@rpmcustom.pl');
+  assert.match(email.searchParams.get('body'), /kod silnika/i);
+  const shop = new URL(await main.getByRole('link', {name: 'Sprawdź w katalogu RPM'}).getAttribute('href'), base);
+  assert.equal(shop.pathname, '/sklep');
+  assert.equal(shop.searchParams.get('q'), 'Cat Cams');
+  assert.equal(await main.getByRole('link', {name: 'Katalog producenta'}).getAttribute('href'), 'https://www.catcams.com/tabid/477/default.aspx');
+  assert.equal(await page.getByRole('contentinfo').getByRole('link', {name: 'Cat Cams', exact: true}).getAttribute('href'), '/catcams');
+  assert.ok((await contact.boundingBox()).height >= 44);
+  await contact.focus();
+  assert.equal(await contact.evaluate(link => document.activeElement === link && getComputedStyle(link).outlineStyle === 'solid'), true);
+  await contact.blur();
+  await page.evaluate(() => window.scrollTo({top: 0, behavior: 'instant'}));
+  if (screenshots) await page.screenshot({path: join(screenshots, width + 'x' + height + '.png'), fullPage: true});
+
+  await page.getByRole('button', {name: 'English'}).click();
+  await main.getByRole('heading', {name: 'Cat Cams camshafts', level: 1}).waitFor();
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  const englishEmail = new URL(await main.getByRole('link', {name: 'Ask about fitment'}).getAttribute('href'));
+  assert.match(englishEmail.searchParams.get('body'), /engine code/i);
+  await checkWidth(page);
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('PASS Cat Cams ' + width + 'x' + height + ' PL/EN, links, images, focus');
+ }
+
+ const page = await browser.newPage();
+ await page.goto(base + '/catcams');
+ for (const width of [439, 440, 441, 799, 800, 801]) {
+  await page.setViewportSize({width, height: 900});
+  await checkWidth(page);
+ }
+ await page.goto(base);
+ const partner = page.getByRole('link', {name: 'Poznaj Cat Cams'});
+ await partner.click();
+ await page.waitForURL('**/catcams');
+ const catalog = page.getByRole('link', {name: 'Sprawdź w katalogu RPM'});
+ await catalog.click();
+ await page.waitForURL('**/sklep?q=Cat+Cams');
+ console.log('PASS Cat Cams breakpoints, discovery and catalogue navigation');
+} finally {
+ await browser.close();
+}
