@@ -8,6 +8,7 @@ import ProductCard from './ProductCard';
 import CommunitySection from './CommunitySection';
 import BrandCarousel from './BrandCarousel';
 import HomeCatCams from './HomeCatCams';
+import MessengerLink from './MessengerLink';
 import CustomProjectPhoto from './CustomProjectSlider';
 
 type Props={
@@ -103,7 +104,7 @@ export default function HomeSections({lang,products,catalogState,translate:t}:Pr
   </div>
  </section>
  <CommunitySection lang={lang}/>
- <section className="rpm-hp-custom" id="rpm-custom-home"><CustomProjectPhoto lang={lang}/><div className="rpm-hp-custom-copy"><span className="eyebrow">RPM CUSTOM / CUSTOM FABRICATION</span><h2>{lang==='en'?'CUSTOM SOLUTIONS FOR DEMANDING BUILDS':'INDYWIDUALNE ROZWIĄZANIA DLA WYMAGAJĄCYCH'}</h2><p>{lang==='en'?'We design and fabricate turbo manifolds, exhaust components and custom solutions tailored to your build.':'Projektujemy i wykonujemy kolektory turbo, elementy układów wydechowych i komponenty dopasowane do Twojego projektu.'}</p><div className="rpm-hp-custom-features"><span><Wrench size={18}/> TIG</span><span><Settings2 size={18}/> CUSTOM</span><span><Check size={18}/> PERFORMANCE</span></div><a className="primary" href="mailto:info@rpmcustom.pl?subject=Projekt%20RPM%20Custom">{lang==='en'?'ASK ABOUT YOUR PROJECT':'ZAPYTAJ O SWÓJ PROJEKT'} <ArrowRight size={16}/></a></div></section>
+ <section className="rpm-hp-custom" id="rpm-custom-home"><CustomProjectPhoto lang={lang}/><div className="rpm-hp-custom-copy"><span className="eyebrow">RPM CUSTOM / CUSTOM FABRICATION</span><h2>{lang==='en'?'CUSTOM SOLUTIONS FOR DEMANDING BUILDS':'INDYWIDUALNE ROZWIĄZANIA DLA WYMAGAJĄCYCH'}</h2><p>{lang==='en'?'We design and fabricate turbo manifolds, exhaust components and custom solutions tailored to your build.':'Projektujemy i wykonujemy kolektory turbo, elementy układów wydechowych i komponenty dopasowane do Twojego projektu.'}</p><div className="rpm-hp-custom-features"><span><Wrench size={18}/> TIG</span><span><Settings2 size={18}/> CUSTOM</span><span><Check size={18}/> PERFORMANCE</span></div><MessengerLink className="primary">{lang==='en'?'Ask on Messenger':'Zapytaj na Messengerze'} <ArrowRight size={16} aria-hidden="true"/></MessengerLink></div></section>
  <section className="rpm-hp-about" aria-labelledby="rpm-about-title">
   <div className="rpm-hp-about-panel">
    <div className="rpm-hp-about-intro">
