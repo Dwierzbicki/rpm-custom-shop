@@ -31,8 +31,8 @@ export function safeReturnPath(value:string|null){
  try{const url=new URL(value,'https://local.invalid');if(url.origin!=='https://local.invalid'||url.pathname==='/site-access')return '/';return url.pathname+url.search}catch{return '/'}
 }
 
-// Only this non-sensitive branded artwork is public during the closed test phase.
-export function isPublicSocialArtwork(path:string,method:string){return path==='/optimized/social-card.jpg'&&(method==='GET'||method==='HEAD')}
+// Public artwork for the storefront teaser and the public manifold configurator.
+export function isPublicSocialArtwork(path:string,method:string){return ['/optimized/social-card.jpg','/manifold-workshop.webp','/manifold-workshop-social.jpg'].includes(path)&&(method==='GET'||method==='HEAD')}
 
 export function isPublicManifoldPage(path:string,method:string){
  return (path==='/konfigurator-kolektora'||path==='/robots.txt')&&(method==='GET'||method==='HEAD');

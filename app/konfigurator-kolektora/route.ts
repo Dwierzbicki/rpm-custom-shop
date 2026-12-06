@@ -5,7 +5,7 @@ import {isRpmManifold,manifoldFamilies,manifoldParam,manifoldConfiguratorPath,ma
 import {manifoldPreset} from '../lib/manifold-options';
 import {describeConfiguration,automaticWastegate,supportsInternalWastegate} from '../lib/product-configuration';
 import {productPath} from '../lib/product-path';
-import {socialFallback,socialOrigin} from '../lib/social-metadata';
+import {socialOrigin} from '../lib/social-metadata';
 import {styles} from './styles';
 
 export const runtime='nodejs';
@@ -14,6 +14,8 @@ export const dynamic='force-dynamic';
 const escape=(value:string)=>value.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
 const copyScript=`const form=document.querySelector('form');const flange=form.elements.flansza;const wg=form.elements.wg;const internal=wg?.querySelector('[value="internal"]');if(flange&&internal){flange.addEventListener('change',()=>{internal.disabled=flange.selectedOptions[0]?.dataset.iwg!=='1';if(internal.disabled&&wg.value==='internal')wg.value='';});}form.addEventListener('change',()=>{document.getElementById('form-status').textContent='Zmieniono opcje. Przelicz konfigurację, aby zaktualizować cenę i link.';});document.querySelector('[data-copy]').addEventListener('click',async()=>{const link=document.getElementById('share-link');const status=document.getElementById('copy-status');try{await navigator.clipboard.writeText(link.value);status.textContent='Skopiowano link.'}catch{link.focus();link.select();status.textContent='Zaznaczono link. Skopiuj go z pola.'}});`;
 const copyHash=createHash('sha256').update(copyScript).digest('base64');
+const workshopPhoto='/manifold-workshop.webp';
+const workshopSocialPhoto=socialOrigin+'/manifold-workshop-social.jpg';
 
 function cataloguePhoto(images:string[]|undefined){
  return images?.find(value=>{
@@ -61,6 +63,16 @@ export async function GET(request:Request){
    return `<option value="${escape(option.id)}"${options[group.id]===option.id?' selected':''}${disabled?' disabled':''}${internal?' data-iwg="1"':''}>${escape(option.label)}${product&&option.price!==0?' ('+escape(money(option.price))+')':''}</option>`;
   }).join('')}</select></label>`;
  };
+ const sections=[
+  {label:'Silnik i nadwozie',ids:['rpm-engine','rpm-chassis']},
+  {label:'Turbo i wastegate',ids:['rpm-flange','rpm-wg-diameter']},
+  {label:'Wyposażenie i wykończenie',ids:['rpm-egt','rpm-thermal-insulation']},
+ ];
+ const otherOptions=visibleGroups.filter(group=>!sections.some(section=>section.ids.includes(group.id)));
+ const fieldsets=[...sections.map(section=>({
+  label:section.label,
+  groups:visibleGroups.filter(group=>section.ids.includes(group.id)),
+ })),{label:'Pozostałe opcje',groups:otherOptions}].filter(section=>section.groups.length);
  const extraProducts=published.filter(item=>!manifoldFamilies.some(known=>known.sku===item.sku));
  const status=canOrder?'Cena brutto za skonfigurowany kolektor':product&&missing>0?'Wybierz pozostałe opcje, aby sprawdzić cenę.':'Potwierdź wariant i cenę z RPM Custom.';
  const html=`<!doctype html>
@@ -70,34 +82,38 @@ export async function GET(request:Request){
 <link rel="canonical" href="${socialOrigin+manifoldConfiguratorPath}">
 <meta property="og:type" content="website"><meta property="og:locale" content="pl_PL"><meta property="og:site_name" content="RPM Custom">
 <meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(description)}"><meta property="og:url" content="${escape(shareUrl)}">
-<meta property="og:image" content="${escape(photo??socialFallback)}"><meta property="og:image:alt" content="RPM Custom · kolektory turbo">
+<meta property="og:image" content="${escape(photo??workshopSocialPhoto)}"><meta property="og:image:alt" content="RPM Custom · kolektory turbo">
 <meta name="twitter:card" content="summary_large_image"><style>${styles}</style></head>
-<body><header><nav aria-label="Nawigacja"><a class="brand" href="/">RPM CUSTOM</a><a href="/power-guides">Power Builder</a></nav></header>
-<main><section class="hero"><div><p class="eyebrow">RPM CUSTOM · NA ZAMÓWIENIE</p>
-<h1>Konfigurator kolektora turbo</h1><p>Dobierz kolektor wykonywany ręcznie do swojego silnika i turbosprężarki. Wyślij gotową konfigurację lub przejdź do zamówienia.</p></div>
-<figure${photo?'':' class="placeholder"'}><img src="${escape(photo??'/optimized/social-card.jpg')}" alt="${photo?escape(product?.name??'Kolektor turbo RPM Custom'):'RPM Custom · tuning i motorsport'}"></figure></section>
-<div class="workspace"><section class="panel" aria-labelledby="setup-title"><h2 id="setup-title">Skonfiguruj kolektor</h2>
+<body><header><nav aria-label="Nawigacja"><a class="brand" href="/">RPM <span>CUSTOM</span></a><a class="nav-link" href="/power-guides">Power Builder</a></nav></header>
+<main><section class="hero" aria-labelledby="page-title"><div class="hero-copy"><span class="eyebrow">RPM Custom · ręczne wykonanie</span>
+<h1 id="page-title">Konfigurator kolektora turbo</h1><p>Dopasuj kolektor do silnika, nadwozia i wybranej turbiny.</p>
+<a class="button primary" href="#setup-title">Dobierz kolektor</a></div>
+<figure><img src="${escape(photo??workshopPhoto)}" alt="${photo?escape(product?.name??'Kolektor turbo RPM Custom'):'Kolektor turbo RPM Custom ze zdjęcia warsztatowego'}" fetchpriority="high">
+${photo?'':'<figcaption>Zdjęcie warsztatowe · widok poglądowy</figcaption>'}</figure></section>
+<div class="workspace"><section class="panel setup" aria-labelledby="setup-title"><div class="panel-heading"><h2 id="setup-title">Skonfiguruj kolektor</h2>
+<p class="section-copy">Wybierz rodzinę kolektora i opcje montażowe.</p></div>
 <div class="tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}#setup-title"${item.id===family.id&&!explicitProduct?' aria-current="true"':''}>${item.label}</a>`).join('')}
 ${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}#setup-title"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</div>
-<form method="get" action="${manifoldConfiguratorPath}#wycena">
+<form class="setup-form" method="get" action="${manifoldConfiguratorPath}#wycena">
 <input type="hidden" name="rodzina" value="${family.id}">${explicitProduct?`<input type="hidden" name="produkt" value="${escape(explicitProduct.sku)}">`:''}
-<div class="fields">${visibleGroups.map(selectField).join('')}</div>
-<button class="primary" type="submit">Przelicz konfigurację</button><p class="hint" id="form-status" role="status"></p></form>
+<div class="fieldsets">${fieldsets.map(section=>`<fieldset class="fieldset"><legend>${section.label}</legend><div class="fields">${section.groups.map(selectField).join('')}</div></fieldset>`).join('')}</div>
+<div class="form-action"><button class="primary" type="submit">Przelicz konfigurację</button><p class="hint" id="form-status" role="status"></p></div></form>
 <p class="hint">Przed wykonaniem potwierdzamy położenie turbosprężarki, miejsce w nadwoziu i mocowanie wastegate.</p></section>
-<div><section class="panel summary" id="wycena" aria-labelledby="summary-title"><p class="eyebrow">TWOJA KONFIGURACJA</p><h2 id="summary-title">${escape(productLabel)}</h2>
+<aside class="results" aria-label="Wycena i udostępnianie">
+<section class="panel summary" id="wycena" aria-labelledby="summary-title"><div class="panel-heading"><p class="eyebrow">Twoja konfiguracja</p><h2 id="summary-title">${escape(productLabel)}</h2></div>
+<div class="price-block"><p class="price">${canOrder?escape(money(descriptor!.unitPrice)):product&&missing>0?'Do uzupełnienia':'Wycena indywidualna'}</p><p class="note">${status}</p></div>
 ${details.length?`<dl>${details.map(({label,value})=>`<div class="line"><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>`:'<p class="hint">Wybierz opcje, aby zobaczyć podsumowanie.</p>'}
 ${invalid?'<p class="message" role="status">Część opcji zmieniła się lub nie pasuje do wybranej flanszy. Sprawdź formularz i przelicz konfigurację.</p>':''}
 ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilowo niedostępny w konfiguratorze.</p>':''}
-<p class="price">${canOrder?escape(money(descriptor!.unitPrice)):product&&missing>0?'Do uzupełnienia':'Wycena indywidualna'}</p><p class="note">${status}</p>
 <div class="actions">${orderLink?`<a class="button primary" href="${escape(orderLink)}">Przejdź do produktu i koszyka</a>`:''}
 <a class="button" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a></div>
 </section>
-<section class="panel" aria-labelledby="share-title"><h2 id="share-title">Udostępnij konfigurację</h2>
+<section class="panel share" aria-labelledby="share-title"><h2 id="share-title">Udostępnij konfigurację</h2>
 <p class="hint">Skopiuj link i wklej go w komentarzu na Facebooku lub wiadomości na Messengerze.</p>
 <label for="share-link">Link do konfiguracji<input id="share-link" value="${escape(shareUrl)}" readonly></label>
 <div class="actions"><button type="button" data-copy>Kopiuj link</button>
 <a class="button" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}" target="_blank" rel="noopener noreferrer">Udostępnij na Facebooku</a></div>
-<p id="copy-status" class="hint" role="status"></p></section></div></div>
+<p id="copy-status" class="hint" role="status"></p></section></aside></div>
 </main><footer>RPM Custom · <a href="/">rpmcustom.pl</a></footer><script>${copyScript}</script></body></html>`;
  return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',

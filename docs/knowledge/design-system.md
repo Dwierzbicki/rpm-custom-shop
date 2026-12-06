@@ -81,3 +81,5 @@
 Use the Motorsport Dark estimate panel directly under the project identity. Put the gross parts subtotal alongside the three status controls. Each control opens a list of positions and moves focus to the chosen part when activated. Keep the system switcher and part cards next on narrow screens, followed by technical notes and PDF actions. Keep known prices and system navigation visible during price checking and show the retry at the estimate.
 
 - 2026-12-06 | Power Builder. Usunięto krok „Charakterystyka silnika” na prośbę użytkownika. Formularz ma cztery wymagane wybory, a silnik reguł otrzymuje ustawienie zbalansowane. Zastosowanie auta nadal jest danymi wejściowymi do doboru.
+
+- 2026-12-06 | W KODZIE. Nagłówek konfiguratora kolektorów opiera się na fotografii warsztatowej przekazanej przez RPM Custom. Zdjęcie bazowe jest oznaczone jako poglądowe. Formularz grupuje pola według zastosowania, układu turbo i wyposażenia, a podsumowanie wydziela kwotę oraz akcje zakupu i udostępniania.
