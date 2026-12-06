@@ -33,3 +33,52 @@
 @media(min-width:1151px) and (max-width:1535px){
  .fmic-plp .fplp-grid:not(.fplp-list) .fplp-card-bottom button{width:100%;min-height:38px}
 }
+
+.fmic-plp .fplp-heading h1{overflow-wrap:anywhere}
+.fmic-plp .fplp-heading h1 em{color:var(--rpm-color-accent-hover)}
+.fmic-plp .fplp-mobile-filter-done{display:none}
+.fmic-plp .fplp-active-filters .fplp-chip{
+ display:inline-flex;align-items:center;gap:7px;min-height:32px;max-width:100%;text-align:left;overflow-wrap:anywhere;
+}
+.fmic-plp .fplp-chip svg{flex:none}
+.fmic-plp .fplp-card{container-type:inline-size}
+.fmic-plp .fplp-stock{align-self:flex-start;border-radius:4px;padding:4px 7px;background:#1a3128;color:#8ee4af}
+.fmic-plp .fplp-stock i{flex:none}
+.fmic-plp .fplp-stock.is-order{background:#3a2a19;color:#ffca88}
+.fmic-plp .fplp-stock.is-unavailable{background:#262d38;color:#c3ccd9}
+.fmic-plp .fplp-card-bottom strong{font-variant-numeric:tabular-nums}
+.fmic-plp .fplp-image .rpm-product-placeholder{
+ background:linear-gradient(145deg,#272c36,#161a22);color:#e6eaf0;
+}
+.fmic-plp .rpm-product-placeholder::before,
+.fmic-plp .rpm-product-placeholder::after{display:none}
+.fmic-plp .rpm-product-placeholder strong,
+.fmic-plp .rpm-product-placeholder .rpm-placeholder-icon{color:#e6eaf0}
+.fmic-plp .rpm-product-placeholder small{color:#b4bfce}
+.fmic-plp :is(button,a,select,input):focus-visible{
+ outline:2px solid var(--rpm-color-accent-hover);outline-offset:2px;
+}
+.fmic-plp .fplp-image:focus-visible{outline-offset:-3px}
+@container(max-width:220px){
+ .fplp-card .fplp-card-bottom>button{width:100%;min-height:44px}
+}
+@media(max-width:900px){
+ .fmic-plp .fplp-layout{gap:10px}
+ .fmic-plp .fplp-mobile-filter{
+  justify-content:center;justify-self:start;min-height:44px;padding:0 12px;gap:8px;
+  border:1px solid var(--plp-border);border-radius:7px;color:var(--rpm-color-text);font-weight:700;
+ }
+ .fmic-plp .fplp-mobile-filter[aria-expanded=true]{border-color:var(--rpm-color-accent-hover)}
+ .fmic-plp .fplp-mobile-filter>span{
+  display:grid;place-items:center;min-width:22px;min-height:22px;padding-inline:4px;
+  border-radius:12px;background:#4b2534;color:#fff;font-size:12px;
+ }
+ .fmic-plp .fplp-mobile-filter-done{
+  display:block;min-height:44px;border:1px solid var(--rpm-color-accent-hover);
+  border-radius:6px;background:#a61936;color:#fff;font-weight:700;cursor:pointer;
+ }
+ .fmic-plp .fplp-toolbar .fplp-sort select,
+ .fmic-plp .fplp-view button{min-height:44px}
+ .fmic-plp .fplp-view button{min-width:42px}
+ .fmic-plp .fplp-active-filters .fplp-chip{min-height:44px}
+}

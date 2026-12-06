@@ -213,6 +213,8 @@ Object.assign(en,{
  "Cena malejąco": "Price: high to low",
  "Widok siatki": "Grid view",
  "Widok listy": "List view",
+ "Pokaż wyniki": "Show results",
+ "Usuń filtr": "Remove filter",
  "Aktywne filtry:": "Active filters:",
  "Cena: ": "Price: ",
  "bez limitu": "no limit",
