@@ -1,5 +1,4 @@
 'use client';
-import {type ProductTechnical} from '../../lib/fmic-technical';
 import {isManifoldCategory} from '../../lib/manifold-options';
 import {useStorefrontLanguage} from './hooks/useStorefrontLanguage';
 import ProductImage from './ProductImage';
@@ -7,7 +6,6 @@ import ProductDescriptionContent from './ProductDescriptionContent';
 import ProductDimensionDiagram from './ProductDimensionDiagram';
 import {cleanProductDescription,formatProductDescription,storefrontDescriptionPreview,splitDescriptionSections,sectionSpecificationFacts,sameDisplayFact,withoutDisplayedSpecifications} from '../../lib/product-description-format';
 import SiliconeDimensions from './SiliconeDimensions';
-import type {ProductOptionGroup} from '../../data';
 import {addFmicToCart,addManualToCart} from '../../lib/fmic-cart';
 import {automaticWastegate,allowedConfigurationGroups,supportsInternalWastegate} from '../../lib/product-configuration';
 import {useEffect,useRef,useState} from 'react';
@@ -15,11 +13,11 @@ import {ChevronLeft,ChevronRight,ZoomIn,X,FileText,ListChecks,ChevronDown,Shield
 import '../../styles/fmic-product.css';
 import {categoryPath} from '../../category-routing';
 import {productPath} from '../../lib/product-path';
-import {usableVariantFamily,variantColor,variantPriceDelta,type StorefrontVariantFamily} from '../../lib/storefront-variants';
+import {usableVariantFamily,variantColor,variantPriceDelta} from '../../lib/storefront-variants';
 import {purchaseSummary,showMobilePurchaseBar,showConfigurationPurchaseBar} from '../../lib/pdp-purchase';
 import {groupProductSpecifications,productIdentifiers,productPresentation,additionalProductSpecifications} from '../../lib/pdp-specifications';
-export type FmicItem={sku:string;name:string;proposed_gross:string;available:boolean;image:string|null};
-export type Detail={product:Omit<FmicItem,'image'>&{images:string[];target_category:string[];ean:string;mpn:string;brand:string;shipping_weight:string;description?:string;technical?:ProductTechnical;manual_id?:number;manual_stock_status?:'available'|'order'|'unavailable';leadTime?:string;configurable?:boolean;optionGroups?:ProductOptionGroup[];spec_sources?:{label:string;url:string;scope:string}[]};related:FmicItem[];variantFamily?:StorefrontVariantFamily|null};
+import type {FmicCatalogDetail as Detail} from '../../lib/fmic-catalog-types';
+export type {FmicCatalogDetail as Detail,FmicItem} from '../../lib/fmic-catalog-types';
 export const fmicMoney=(p:string)=>Number(p).toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
 export default function FmicProductPreview({sku,onBack,onOpen,initialData}:{sku:string;onBack:()=>void;onOpen:(sku:string,name?:string)=>void;initialData?:Detail}){
  const {t,lang}=useStorefrontLanguage();

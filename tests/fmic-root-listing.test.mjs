@@ -20,25 +20,26 @@ const db={query:async(sql,args)=>{
  if(sql.includes('memberships.path AS path'))return {rows:[{path:['Silnik i turbo','Kute korbowody'],count:1}]};
  throw Error('Unexpected SQL '+sql);
 }};
-const {GET}=load('app/api/admin/fmic-preview/route.ts',{
- '../../../lib/fmic-image-ranking':{imageOrderSql:'img.pos'},
- 'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)}},
- '../../../lib/brand-search':{brandSearchNames:()=>[]},
- '../../../lib/db':{getDbPool:()=>db},
- '../../../lib/listing-variants':load('app/lib/listing-variants.ts'),
- '../../../lib/fmic-facets':{explicitProducerFilter:()=>false,fmicSearchFacets:()=>[{key:'producer',label:'Producent',expression:"data->>'brand'"}]},
- '../../../lib/fmic-category-membership':{visibleCatalog:'TRUE',categoryExpansion:'',listingCategoryMembership:()=> 'cardinality($1::text[])>=0'},
- '../../../lib/catalog-db':{getCatalog:async()=>[manual]},
- '../../../lib/header-search':{matchesSearch:()=>true},
+const {readFmicListing}=load('app/lib/fmic-catalog-listing.ts',{
+ './fmic-image-ranking':{imageOrderSql:'img.pos'},
+ './brand-search':{brandSearchNames:()=>[]},
+ './db':{getDbPool:()=>db},
+ './listing-variants':load('app/lib/listing-variants.ts'),
+ './fmic-facets':{explicitProducerFilter:()=>false,fmicSearchFacets:()=>[{key:'producer',label:'Producent',expression:"data->>'brand'"}]},
+ './fmic-category-membership':{visibleCatalog:'TRUE',categoryExpansion:'',listingCategoryMembership:()=> 'cardinality($1::text[])>=0'},
+ './fmic-catalog-manual':load('app/lib/fmic-catalog-manual.ts',{
+  '../category-routing':routing,
+  './catalog-db':{getCatalog:async()=>[manual]},
+  './header-search':{matchesSearch:()=>true},
+ }),
  'node:crypto':await import('node:crypto'),
- '../../../category-routing':routing,
- '../../../lib/fmic-search-performance':{cachedSearch:(_k,_ttl,fn)=>fn(),searchPatterns:()=>[],searchConditions:()=> 'TRUE',listingCacheKeys:()=>({count:'count',items:'items',facets:'facets',categories:'categories'})},
- '../../../lib/fmic-filter-order':{compareOptions:(a,b)=>a.value.localeCompare(b.value)}
+ '../category-routing':routing,
+ './fmic-search-performance':{cachedSearch:(_k,_ttl,fn)=>fn(),searchPatterns:()=>[],searchConditions:()=> 'TRUE',listingCacheKeys:()=>({count:'count',items:'items',facets:'facets',categories:'categories'})},
+ './fmic-filter-order':{compareOptions:(a,b)=>a.value.localeCompare(b.value)}
 });
 test('public root without query runs mixed paginated listing and category counts',async()=>{
  calls.length=0;
- const response=await GET(new Request('https://rpmcustom.pl/api/catalog/fmic?category=%2Fsklep'));
- assert.equal(response.status,200);const data=await response.json();
+ const data=await readFmicListing(new URLSearchParams('category=%2Fsklep'),'storefront');
  assert.equal(data.total,2);assert.equal(data.size,24);assert.equal(data.page,1);
  assert.equal(data.includesManual,true);assert.equal(data.items[0].sku,manual.sku);
  assert.equal(data.facets[0].options.length,2);
@@ -47,12 +48,12 @@ test('public root without query runs mixed paginated listing and category counts
  assert.match(items.sql,/UNION ALL/);assert.deepEqual(items.args.slice(-2),[24,0]);
 });
 test('admin preview without category/query stays empty and does not query DB',async()=>{
- calls.length=0;const response=await GET(new Request('https://rpmcustom.pl/api/admin/fmic-preview'));
- assert.equal(response.status,200);assert.equal((await response.json()).total,0);assert.equal(calls.length,0);
+ calls.length=0;const data=await readFmicListing(new URLSearchParams(),'preview');
+ assert.equal(data.total,0);assert.equal(calls.length,0);
 });
 test('public root page two and manufacturer filter are sent to shared SQL',async()=>{
- calls.length=0;const response=await GET(new Request('https://rpmcustom.pl/api/catalog/fmic?page=2&producer=RPM+Custom'));
- assert.equal(response.status,200);assert.equal((await response.json()).page,2);
+ calls.length=0;const data=await readFmicListing(new URLSearchParams('page=2&producer=RPM+Custom'),'storefront');
+ assert.equal(data.page,2);
  const items=calls.find(x=>x.sql.includes('page_rows AS MATERIALIZED'));
  assert.match(items.sql,/WHERE producer=\$\d+/);assert.deepEqual(items.args.slice(-3),['RPM Custom',24,24]);
 });
