@@ -66,13 +66,19 @@ async function addCart(){
 }
 addButtons.forEach(b=>{b.hidden=false;b.addEventListener('click',addCart)});
 document.querySelector('.mobile-quote').hidden=false;
-document.querySelector('[data-share]').hidden=false;
-document.querySelector('[data-share]').addEventListener('click',async()=>{const url=new URL(location.pathname+'?'+params(),location.origin).href;try{await navigator.clipboard.writeText(url);document.getElementById('cart-status').textContent='Link do konfiguracji skopiowany.'}catch{const field=document.getElementById('share-url');field.hidden=false;field.value=url;field.select()}});
-document.querySelector('[data-print]').hidden=false;
-document.querySelector('[data-print]').addEventListener('click',()=>{if(!latest){status.textContent='Najpierw przelicz konfigurację.';return}window.print()});
 const galleryPhoto=document.getElementById('workshop-image');
 const photoButtons=document.querySelectorAll('[data-workshop-photo]');
 for(const button of photoButtons){button.addEventListener('click',()=>{galleryPhoto.src=button.dataset.workshopPhoto;galleryPhoto.alt=button.dataset.photoAlt;photoButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)))})}
+const results=document.querySelector('.results'),summary=document.querySelector('.summary'),workspace=document.querySelector('.workspace');
+function fitGallery(){
+ if(!results||!summary||!workspace)return;
+ if(!window.matchMedia('(min-width:1025px)').matches){results.style.removeProperty('--gallery-height');return}
+ const start=Math.max(12,workspace.getBoundingClientRect().top+window.scrollY);
+ const remaining=window.innerHeight-start-summary.getBoundingClientRect().height-70;
+ results.style.setProperty('--gallery-height',Math.max(100,Math.min(340,Math.floor(remaining)))+'px');
+}
+if(typeof ResizeObserver!=='undefined'&&summary){new ResizeObserver(fitGallery).observe(summary)}
+window.addEventListener('resize',fitGallery);fitGallery();
 syncWg();if(document.getElementById('quote-invalid').hidden)update(0);`;
 const scriptHash=createHash('sha256').update(pageScript).digest('base64');
 const workshopPhoto='/manifold-workshop.webp';
@@ -192,7 +198,7 @@ ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(ite
 <p id="quote-invalid" class="message" role="status"${invalid?'':' hidden'}>Część opcji zmieniła się lub nie pasuje do wybranej flanszy. Sprawdź formularz.</p>
 ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilowo niedostępny w konfiguratorze.</p>':''}
 <div class="build-info"><strong>Ręczne wykonanie · TIG</strong>${product?.leadTime?`<span>Termin: ${escape(product.leadTime)}</span>`:'<span>Termin wykonania do potwierdzenia</span>'}${product?.attributes?.['Materiał']?`<span>Materiał: ${escape(product.attributes['Materiał'])}</span>`:''}</div><div class="actions"><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button><a class="button" data-order-link href="${escape(orderLink||'#setup-title')}"${canOrder?'':' hidden'}>Przejdź do produktu i koszyka</a>
-<a class="button" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a><div class="quote-tools"><button type="button" data-share hidden>Udostępnij konfigurację</button><button type="button" data-print hidden>Drukuj / zapisz PDF</button></div><input id="share-url" aria-label="Link konfiguracji" readonly hidden><p id="cart-status" class="hint" role="status"></p></div>
+<a class="button" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a><p id="cart-status" class="hint" role="status"></p></div>
 </section>
 <section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
 <h2 id="gallery-title">Kolektory z warsztatu</h2>
