@@ -1,8 +1,9 @@
 'use client';
 import {useStorefrontLanguage} from './hooks/useStorefrontLanguage';
-import {ArrowUpRight,Mail,Facebook} from 'lucide-react';
+import {ArrowUpRight,Mail,Facebook,MessageCircle} from 'lucide-react';
 import {categoryPath} from '../../category-routing';
 import {DEFAULT_COMMUNITY} from '../../lib/community-settings';
+import MessengerLink from './MessengerLink';
 import './storefront-footer.css';
 
 type Lang='pl'|'en';
@@ -42,6 +43,7 @@ export default function StorefrontFooter({lang}:{lang?:Lang}){
      <li><a href="/autopomoc">{tr('Pomoc drogowa','Road assistance')}</a></li>
     </ul></nav>
     <section className="rpm-footer-contact"><h2>{tr('Kontakt','Contact')}</h2><p>{tr('Masz pytanie o części lub projekt? Napisz do nas.','Questions about parts or your build? Contact us.')}</p>
+     <MessengerLink><MessageCircle size={18} aria-hidden="true"/>{tr('Napisz na Messengerze','Message us on Messenger')}</MessengerLink>
      <a href="mailto:info@rpmcustom.pl"><Mail size={18} aria-hidden="true"/>info@rpmcustom.pl</a>
      <a href="/informacje#kontakt">{tr('Informacje kontaktowe','Contact information')}<ArrowUpRight size={14} aria-hidden="true"/></a>
     </section>

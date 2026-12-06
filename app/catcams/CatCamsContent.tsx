@@ -1,7 +1,8 @@
 'use client';
 
-import {ArrowRight, ArrowUpRight, Mail} from 'lucide-react';
+import {ArrowRight, ArrowUpRight, MessageCircle} from 'lucide-react';
 import {useStorefrontLanguage} from '../components/storefront/hooks/useStorefrontLanguage';
+import MessengerLink from '../components/storefront/MessengerLink';
 import styles from './catcams.module.css';
 
 const manufacturerCatalogue = 'https://www.catcams.com/tabid/477/default.aspx';
@@ -48,9 +49,6 @@ export default function CatCamsContent() {
   tr('Obecne modyfikacje silnika', 'Current engine modifications'),
   tr('Numer części Cat Cams, jeśli go znasz', 'Cat Cams part number, if known'),
  ];
- const subject = tr('Cat Cams – dobór i dostępność części', 'Cat Cams – part selection and availability');
- const body = details.map(detail => detail + ': ').join('\n');
- const email = 'mailto:info@rpmcustom.pl?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
 
  return <main className={styles.page}>
   <section className={styles.hero} aria-labelledby="catcams-title">
@@ -62,7 +60,7 @@ export default function CatCamsContent() {
      'RPM Custom works with Cat Cams to help you select camshafts for BMW M50, M52 and M54 engines and the Toyota 2JZ-GTE. Selection depends on the engine version, modifications and intended use.',
     )}</p>
     <div className={styles.actions}>
-     <a className={styles.primary} href={email}>{tr('Zapytaj o dobór', 'Ask about fitment')} <ArrowRight size={19} aria-hidden="true" /></a>
+     <MessengerLink className={styles.primary}>{tr('Zapytaj na Messengerze', 'Ask on Messenger')} <ArrowRight size={19} aria-hidden="true" /></MessengerLink>
      <a className={styles.secondary} href={shopUrl}>{tr('Sprawdź w katalogu RPM', 'Search the RPM catalogue')}</a>
     </div>
    </div>
@@ -106,7 +104,7 @@ export default function CatCamsContent() {
     <div className={styles.panelBody}>
      <h2 id="catcams-contact">{tr('Co podać w zapytaniu', 'What to include in your enquiry')}</h2>
      <ul>{details.map(detail => <li key={detail}>{detail}</li>)}</ul>
-     <a className={styles.textLink} href={email}><Mail size={18} aria-hidden="true" /> info@rpmcustom.pl</a>
+     <MessengerLink className={styles.textLink}><MessageCircle size={18} aria-hidden="true" /> {tr('Otwórz Messenger', 'Open Messenger')}</MessengerLink>
     </div>
    </section>
   </div>

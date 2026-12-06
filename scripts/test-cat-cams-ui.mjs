@@ -46,12 +46,13 @@ try {
    }
   }
   assert.match(await engineSection.getByRole('article').filter({hasText: 'BMW M54'}).innerText(), /M54B30/);
-  const contact = main.getByRole('link', {name: 'Zapytaj o dobór'});
-  const email = new URL(await contact.getAttribute('href'));
-  assert.equal(email.protocol, 'mailto:');
-  assert.equal(email.pathname, 'info@rpmcustom.pl');
-  assert.match(email.searchParams.get('body'), /kod silnika/i);
-  assert.match(email.searchParams.get('body'), /VANOS lub VVT-i/);
+  const contact = main.getByRole('link', {name: 'Zapytaj na Messengerze'});
+  assert.equal(await contact.getAttribute('href'), 'https://m.me/RPMCustomPL');
+  assert.equal(await contact.getAttribute('target'), '_blank');
+  assert.equal(await main.getByRole('link', {name: 'Otwórz Messenger'}).getAttribute('href'), 'https://m.me/RPMCustomPL');
+  const enquiry = main.getByRole('region', {name: 'Co podać w zapytaniu'});
+  assert.match(await enquiry.innerText(), /kod silnika/i);
+  assert.match(await enquiry.innerText(), /VANOS lub VVT-i/);
   const shop = new URL(await main.getByRole('link', {name: 'Sprawdź w katalogu RPM'}).getAttribute('href'), base);
   assert.equal(shop.pathname, '/sklep');
   assert.equal(shop.searchParams.get('q'), 'Cat Cams');
@@ -68,8 +69,8 @@ try {
   await page.getByRole('button', {name: 'English'}).click();
   await main.getByRole('heading', {name: 'Cat Cams camshafts', level: 1}).waitFor();
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
-  const englishEmail = new URL(await main.getByRole('link', {name: 'Ask about fitment'}).getAttribute('href'));
-  assert.match(englishEmail.searchParams.get('body'), /engine code/i);
+  assert.equal(await main.getByRole('link', {name: 'Ask on Messenger'}).getAttribute('href'), 'https://m.me/RPMCustomPL');
+  assert.match(await main.getByRole('region', {name: 'What to include in your enquiry'}).innerText(), /engine code/i);
   await main.getByRole('region', {name: 'Camshafts by engine'}).waitFor();
   await checkWidth(page);
   assert.deepEqual(errors, []);
