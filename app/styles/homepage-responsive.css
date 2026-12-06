@@ -183,3 +183,9 @@
 .rpm-hp-v2 .rpm-home-merch .rpm-home-featured-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:780px){.rpm-hp-v2 .rpm-home-merch .rpm-home-featured-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:360px){.rpm-hp-v2 .rpm-home-merch .rpm-home-featured-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Keep the hero actions readable on touch screens and narrow tablets. */
+.rpm-hp-v2 .rpm-hp-hero .hero-buttons{display:flex;flex-wrap:wrap;align-items:stretch}
+.rpm-hp-v2 .rpm-hp-hero .hero-buttons>a{min-height:48px;max-width:100%;white-space:normal;justify-content:center;text-align:center}
+@media (min-width:641px) and (max-width:1024px){.rpm-hp-v2 .rpm-hp-hero .hero-buttons{gap:10px}}
+@media (max-width:640px){.rpm-hp-v2 .rpm-hp-hero .hero-buttons{flex-direction:column;align-items:stretch;width:min(100%,360px)}.rpm-hp-v2 .rpm-hp-hero .hero-buttons>a{width:100%;min-height:48px}}
