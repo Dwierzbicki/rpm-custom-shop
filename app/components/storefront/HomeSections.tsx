@@ -60,7 +60,7 @@ export default function HomeSections({lang,products,translate:t}:Props){
    <p>{en?'Turbochargers, intercoolers and exhaust systems. We design and build turbo manifolds at RPM Custom.':'Turbosprężarki, intercoolery i układy wydechowe. Kolektory turbo projektujemy i wykonujemy w RPM Custom.'}</p>
    <div className="hero-buttons">
     <a className="primary" href="/sklep">{en?'Browse the catalogue':'Przeglądaj katalog'} <ArrowRight size={18} aria-hidden="true"/></a>
-    <a className="outline" href="/konfigurator-kolektora">{en?'RPM Custom manifolds':'Kolektory RPM Custom'}</a>
+    <a className="outline" href="/konfigurator-kolektora">{en?'RPM CUSTOM Turbo Manifold Configurator':'Konfigurator Kolektorów Turbo RPM CUSTOM'}</a>
    </div>
   </div>
  </section>
