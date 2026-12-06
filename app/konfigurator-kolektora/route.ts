@@ -45,7 +45,7 @@ async function requestQuote(signal){const p=params();p.set('format','quote');con
 function update(delay=180){
  syncWg();if(progress){const completed=requiredGroups.filter(g=>g.querySelector('input:checked:not(:disabled)')).length;progress.textContent=completed+' z '+requiredGroups.length+' wymaganych'}
  clearTimeout(timer);controller?.abort();const id=++revision;pending();
- timer=setTimeout(async()=>{controller=new AbortController();try{const q=await requestQuote(controller.signal);if(id!==revision)return;apply(q);history.replaceState(null,'',location.pathname+'?'+params()+location.hash)}catch(e){if(id!==revision||e.name==='AbortError')return;prices.forEach(p=>p.textContent='—');notes.forEach(n=>n.textContent='Wycena chwilowo niedostępna');status.textContent='Nie udało się przeliczyć. Spróbuj ponownie.'}},delay)
+ timer=setTimeout(async()=>{controller=new AbortController();try{const q=await requestQuote(controller.signal);if(id!==revision)return;apply(q);history.replaceState(null,'',location.pathname+'?'+params()+location.hash)}catch(e){if(id!==revision||e.name==='AbortError')return;prices.forEach(p=>p.textContent='—');notes.forEach(n=>n.textContent='Wycena chwilowo niedostępna');status.textContent='Nie udało się przeliczyć. Zmień opcję lub odśwież stronę.'}},delay)
 }
 form.addEventListener('change',()=>update());
 form.addEventListener('submit',e=>{e.preventDefault();update(0)});
@@ -171,7 +171,7 @@ export async function GET(request:Request){
 <meta property="og:type" content="website"><meta property="og:locale" content="pl_PL"><meta property="og:site_name" content="RPM Custom">
 <meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(description)}"><meta property="og:url" content="${escape(shareUrl)}">
 <meta property="og:image" content="${escape(photo??workshopSocialPhoto)}"><meta property="og:image:alt" content="${escape(photo?productLabel:workshopPhotoAlt)}">
-<meta name="twitter:card" content="summary_large_image"><style>${styles}</style></head>
+<meta name="twitter:card" content="summary_large_image"><style>${styles}\n.form-status:empty{display:none}</style></head>
 <body><header><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
 <nav class="store-nav" aria-label="Nawigacja sklepu">
@@ -189,7 +189,7 @@ ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(ite
 <form class="setup-form" method="get" action="${manifoldConfiguratorPath}#wycena">
 <input type="hidden" name="rodzina" value="${family.id}">${explicitProduct?`<input type="hidden" name="produkt" value="${escape(explicitProduct.sku)}">`:''}
 <div class="fieldsets">${fieldsets.map((section,index)=>`<fieldset class="fieldset"><legend><span class="step-number">${String(index+2).padStart(2,'0')}</span> ${section.label}</legend><div class="fields">${section.groups.map(choiceGroup).join('')}</div></fieldset>`).join('')}</div>
-<div class="form-action"><button class="primary" type="submit">Przelicz konfigurację</button><p class="hint" id="form-status" role="status"></p></div></form>
+<p class="hint form-status" id="form-status" role="status"></p><noscript><button class="primary" type="submit">Pokaż wycenę</button></noscript></form>
 <p class="hint">Przed wykonaniem potwierdzamy położenie turbosprężarki, miejsce w nadwoziu i mocowanie wastegate.</p></section>
 <aside class="results" aria-label="Wycena i zdjęcia kolektorów">
 <section class="panel summary" id="wycena" aria-labelledby="summary-title" tabindex="-1"><div class="panel-heading"><p class="eyebrow">Twoja konfiguracja</p><h2 id="summary-title">${escape(productLabel)}</h2></div>
