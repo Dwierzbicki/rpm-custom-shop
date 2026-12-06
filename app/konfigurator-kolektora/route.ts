@@ -53,7 +53,7 @@ async function addCart(){
  if(busy||!latest?.canOrder)return;busy=true;const original=latest,version=revision;addButtons.forEach(b=>{b.disabled=true;b.textContent='Sprawdzam…'});
  try{
   const fresh=await requestQuote();if(version!==revision)return;
-  if(!fresh.canOrder||!fresh.line||fresh.line.key!==original.line?.key||fresh.price!==original.price){apply(fresh);status.textContent='Konfiguracja lub cena zmieniła się. Sprawdź i potwierdź ponownie.';return}
+  if(!fresh.canOrder||!fresh.line||fresh.line.key!==original.line?.key||fresh.price!==original.price){apply(fresh);status.textContent='Konfiguracja lub cena zmieniła się. Sprawdź i potwierdź ponownie.';notes.forEach(n=>n.textContent=status.textContent);return}
   const raw=JSON.parse(localStorage.getItem('rpm-cart')??'[]');if(!Array.isArray(raw))throw Error('Nie udało się odczytać koszyka.');
   const lines=raw.filter(l=>l&&(l.fmicSku||!(Number.isInteger(l.productId)&&l.productId>=1&&l.productId<=30)));
   const line=fresh.line,current=lines.find(l=>l.key===line.key);
@@ -61,7 +61,7 @@ async function addCart(){
   if(!current&&lines.length>=30)throw Error('Koszyk może zawierać maksymalnie 30 pozycji.');
   localStorage.setItem('rpm-cart',JSON.stringify(current?lines.map(l=>l.key===line.key?{...line,qty:current.qty+1}:l):[...lines,line]));
   window.dispatchEvent(new Event('rpm-cart-change'));location.assign('/koszyk');
- }catch(e){status.textContent=e.message||'Nie udało się dodać do koszyka.';document.getElementById('cart-status').textContent=status.textContent}
+ }catch(e){status.textContent=e.message||'Nie udało się dodać do koszyka.';document.getElementById('cart-status').textContent=status.textContent;notes.forEach(n=>n.textContent=status.textContent)}
  finally{busy=false;if(version===revision&&latest?.canOrder)addButtons.forEach(b=>{b.disabled=false;b.textContent='Dodaj do koszyka'})}
 }
 addButtons.forEach(b=>{b.hidden=false;b.addEventListener('click',addCart)});
@@ -73,7 +73,7 @@ document.querySelector('[data-print]').addEventListener('click',()=>{if(!latest)
 const galleryPhoto=document.getElementById('workshop-image');
 const photoButtons=document.querySelectorAll('[data-workshop-photo]');
 for(const button of photoButtons){button.addEventListener('click',()=>{galleryPhoto.src=button.dataset.workshopPhoto;galleryPhoto.alt=button.dataset.photoAlt;photoButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)))})}
-syncWg();update(0);`;
+syncWg();if(document.getElementById('quote-invalid').hidden)update(0);`;
 const scriptHash=createHash('sha256').update(pageScript).digest('base64');
 const workshopPhoto='/manifold-workshop.webp';
 const workshopSocialPhoto=socialOrigin+'/manifold-workshop-social.jpg';
@@ -94,7 +94,9 @@ function cataloguePhoto(images:string[]|undefined){
 export async function GET(request:Request){
  const query=new URL(request.url).searchParams;
  const requestedFamily=manifoldFamilies.find(family=>family.id===query.get('rodzina'))??manifoldFamilies[0];
- const products=await getCatalog('published-manifolds').catch(()=>[]);
+ let catalogError=false;
+ const products=await getCatalog('published-manifolds').catch(()=>{catalogError=true;return []});
+ if(catalogError&&query.get('format')==='quote')return Response.json({error:'Wycena chwilowo niedostępna'},{status:503,headers:{'Cache-Control':'private, no-store'}});
  const published=products.filter(product=>product.visible===true&&product.configurable&&isRpmManifold(product.brand,product.category)
   &&product.optionGroups?.some(group=>group.id==='rpm-flange')&&product.optionGroups.some(group=>group.id==='rpm-wg-diameter'));
  const explicitProduct=published.find(product=>product.sku===query.get('produkt'));
@@ -193,7 +195,7 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
 <a class="button" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a><div class="quote-tools"><button type="button" data-share hidden>Udostępnij konfigurację</button><button type="button" data-print hidden>Drukuj / zapisz PDF</button></div><input id="share-url" aria-label="Link konfiguracji" readonly hidden><p id="cart-status" class="hint" role="status"></p></div>
 </section>
 <section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
-<h2 id="gallery-title">Kolektory z warsztatu</h2>
+<h2 id="gallery-title">Kolektory z warsztatu</h2>${photo?`<figure class="selected-product-photo"><img src="${escape(photo)}" alt="${escape(productLabel)}" width="600" height="400" loading="lazy"><figcaption>Zdjęcie katalogowe wybranego produktu</figcaption></figure>`:''}
 <figure><img id="workshop-image" src="${workshopPhoto}" alt="${workshopPhotoAlt}" width="1200" height="800">
 <figcaption>Zdjęcie poglądowe</figcaption></figure>
 <div class="workshop-thumbs" role="group" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,thumb,alt},index)=>
@@ -204,6 +206,6 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
   'Content-Type':'text/html; charset=utf-8',
   'Cache-Control':'private, no-store',
   'X-Robots-Tag':'noindex, follow',
-  'Content-Security-Policy':`default-src 'none'; script-src 'sha256-${scriptHash}'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+  'Content-Security-Policy':`default-src 'none'; script-src 'sha256-${scriptHash}'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' https://res.cloudinary.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
  }});
 }
