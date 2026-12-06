@@ -1,10 +1,12 @@
 'use client';
 import {ArrowRight,Check,Hexagon,Package,Settings2,Wrench,Scissors,Gauge,Zap} from 'lucide-react';
-import type {Product} from '../../data';
+import {money,type Product} from '../../data';
+import {useEffect,useState} from 'react';
+import {productPath} from '../../lib/product-path';
 import {categoryPath,manualCategoryAliases,manualCategoryPath} from '../../category-routing';
 import type {CatalogState} from '../../lib/cart-readiness';
 import {MOTOLAB_TOOLS} from '../../lib/motolab-tools';
-import ProductCard from './ProductCard';
+import ProductImage from './ProductImage';
 import CommunitySection from './CommunitySection';
 import BrandCarousel from './BrandCarousel';
 import HomeCatCams from './HomeCatCams';
@@ -37,7 +39,15 @@ const toolIcons={power:Wrench,cr:Settings2,itb:Package,hardware:Hexagon,tube:Sci
 export default function HomeSections({lang,products,translate:t}:Props){
  const en=lang==='en';
  const manifolds=products.filter(isRpmManifold).slice(0,4);
- const featured=products.filter(product=>!isRpmManifold(product)).slice(0,4);
+ const [featured,setFeatured]=useState<{sku:string;name:string;brand:string|null;image:string;proposed_gross:string;category:string}[]|null>(null);
+ useEffect(()=>{
+  const controller=new AbortController();
+  fetch('/api/catalog/featured',{cache:'no-store',signal:controller.signal})
+   .then(async response=>{if(!response.ok)throw Error('featured');return response.json()})
+   .then(data=>{if(!controller.signal.aborted)setFeatured(Array.isArray(data.items)?data.items:[])})
+   .catch(()=>{if(!controller.signal.aborted)setFeatured([])});
+  return()=>controller.abort();
+ },[]);
 
  return (
 <main className="drift-home rpm-hp-v2">
@@ -65,13 +75,17 @@ export default function HomeSections({lang,products,translate:t}:Props){
   </div>
  </nav>
 
- {featured.length>0&&<section className="rpm-home-merch section drift-section" aria-labelledby="rpm-home-featured-title">
+ <section className="rpm-home-merch section drift-section" aria-labelledby="rpm-home-featured-title">
   <div className="section-heading">
    <h2 id="rpm-home-featured-title">{en?'Featured products':'Polecane produkty'}</h2>
    <a className="text-link" href="/sklep">{en?'View all':'Zobacz wszystkie'} <ArrowRight size={16} aria-hidden="true"/></a>
   </div>
-  <div className="products-grid drift-products">{featured.map(product=><ProductCard key={product.id} product={product} translate={t}/>)}</div>
- </section>}
+  {featured===null?<p className="rpm-home-product-status" role="status">{en?'Loading products…':'Ładowanie produktów…'}</p>:featured.length>0?
+   <div className="products-grid drift-products rpm-home-featured-grid">{featured.map(p=><a key={p.sku} className="product-card" href={productPath(p.name,p.sku)}>
+    <div className="product-art"><ProductImage className="product-photo" src={p.image} alt={p.name}/><span className="art-label">{t(p.category)}</span></div>
+    <div className="product-info"><small>{p.brand?p.brand+' · ':''}{p.sku}</small><strong>{p.name}</strong><span className="price">{money(Number(p.proposed_gross))} <small>{t('brutto')}</small></span><span className="product-link">{t('Zobacz produkt')} <ArrowRight size={15} aria-hidden="true"/></span></div>
+   </a>)}</div>:<p className="rpm-home-product-status">{en?'Browse the catalogue for more products.':'Sprawdź aktualne produkty w katalogu.'}</p>}
+ </section>
 
  <HomeCatCams lang={lang}/>
  <BrandCarousel lang={lang}/>
