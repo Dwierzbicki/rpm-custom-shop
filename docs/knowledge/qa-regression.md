@@ -195,3 +195,7 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 ### Power Builder — poprawki po audycie z 2026-12-06
 
 `scripts/test-power-builder-audit-fixes.mjs` uruchamia sześć profili Chromium na lokalnym buildzie, z kontrolowanymi odpowiedziami FMIC. Sprawdza rozbieżność ceny 25 → 27 zł, ponowną próbę dodania, niedostępność, działanie częściowej wyceny i PDF przy HTTP 503, zmianę dolotu z już wybraną listwą oraz ręczny wybór wtryskiwaczy w Flex Fuel. Cena zmieniona przy dodaniu wymaga ponownego potwierdzenia. Rozmiar odpowiedzi i czasy discovery można rejestrować bez zmiany planu Render, korzystając z danych odpowiedzi i nagłówka `Server-Timing`.
+
+### Konfigurator kolektora · 2026-12-06
+
+`scripts/test-manifold-configurator.mjs` sprawdza sześć profili Chromium na lokalnej bazie testowej. Scenariusze obejmują zmianę T3/IWG na T4/2×WG, odtworzenie i skopiowanie linku, podgląd Open Graph, przekazanie opcji na kartę produktu, lokalny koszyk oraz utworzenie i publikację kolektora z ceną bazową i dopłatą w zakładce Katalog → Kolektory. Testy blokady sprawdzają dokładną publiczną ścieżkę oraz chronione API.

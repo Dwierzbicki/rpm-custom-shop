@@ -23,8 +23,9 @@ function flangeGroup(extended=false):ProductOptionGroup{
  ...(extended?[{id:'vband-single',label:'V-Band',price:0},{id:'t25-single',label:'T25',price:0}]:[])]};
 }
 // The admin may store either the legacy group or the canonical exhaust leaf.
+export const manifoldCategories=['Kolektory','Kolektory wydechowe','Kolektory wydechowe nierdzewne','Kolektory wydechowe żeliwne'];
 export function isManifoldCategory(category:string):boolean{
- return ['Kolektory','Kolektory wydechowe','Kolektory wydechowe nierdzewne','Kolektory wydechowe żeliwne'].includes(category);
+ return manifoldCategories.includes(category);
 }
 export function isBmwManifold(item:Pick<Product,'category'|'brand'|'engine'|'name'>){
  return isManifoldCategory(item.category)&&/^rpm custom$/i.test(item.brand.trim())&&/\bM(?:50|52|54)(?:B\d+|TU)?\b/i.test(item.engine+' '+item.name);

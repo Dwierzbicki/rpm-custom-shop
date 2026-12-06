@@ -3,9 +3,10 @@ import {notFound,redirect} from 'next/navigation';
 import {readProduct} from '../../../lib/read-product';
 import {productPath,productRouteSku,isCanonicalProductRoute} from '../../../lib/product-path';
 import {productSocialMetadata} from '../../../lib/social-metadata';
+import {isRpmManifold,manifoldParam,manifoldSelection} from '../../../lib/manifold-configurator';
 import ProductPageClient from '../../ProductPageClient';
 export const dynamic='force-dynamic';
-type Props={params:Promise<{slug:string;sku?:string[]}>;searchParams:Promise<{sku?:string|string[]}>};
+type Props={params:Promise<{slug:string;sku?:string[]}>;searchParams:Promise<Record<string,string|string[]|undefined>>};
 export async function generateMetadata({params,searchParams}:Props):Promise<Metadata>{
  const [{sku:parts},query]=await Promise.all([params,searchParams]);
  const sku=productRouteSku(parts,query.sku);
@@ -22,5 +23,14 @@ export default async function Page({params,searchParams}:Props){
  if(!data)notFound();
  const p=data.product;
  if(!isCanonicalProductRoute(p.name,p.sku,slug,parts))redirect(productPath(p.name,p.sku));
- return <ProductPageClient data={data}/>;
+ const handoff=new URLSearchParams();
+ if(p.manual_id&&isRpmManifold(p.brand,p.target_category.at(-1)??'')){
+  for(const group of p.optionGroups??[]){
+   const field=manifoldParam(group.id);
+   const value=query[field];
+   if(typeof value==='string')handoff.set(field,value);
+  }
+ }
+ const initialOptions=manifoldSelection(p.optionGroups??[],handoff).options;
+ return <ProductPageClient data={data} initialOptions={initialOptions}/>;
 }

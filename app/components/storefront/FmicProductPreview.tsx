@@ -22,7 +22,7 @@ import {groupProductSpecifications,productIdentifiers,productPresentation,additi
 export type FmicItem={sku:string;name:string;proposed_gross:string;available:boolean;image:string|null};
 export type Detail={product:Omit<FmicItem,'image'>&{images:string[];target_category:string[];ean:string;mpn:string;brand:string;shipping_weight:string;description?:string;technical?:ProductTechnical;manual_id?:number;manual_stock_status?:'available'|'order'|'unavailable';leadTime?:string;configurable?:boolean;optionGroups?:ProductOptionGroup[];spec_sources?:{label:string;url:string;scope:string}[]};related:FmicItem[];variantFamily?:StorefrontVariantFamily|null};
 export const fmicMoney=(p:string)=>Number(p).toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
-export default function FmicProductPreview({sku,onBack,onOpen,initialData}:{sku:string;onBack:()=>void;onOpen:(sku:string,name?:string)=>void;initialData?:Detail}){
+export default function FmicProductPreview({sku,onBack,onOpen,initialData,initialOptions}:{sku:string;onBack:()=>void;onOpen:(sku:string,name?:string)=>void;initialData?:Detail;initialOptions?:Record<string,string>}){
  const {t,lang}=useStorefrontLanguage();
  const [data,setData]=useState<Detail|null>(initialData??null),[error,setError]=useState(''),[photo,setPhoto]=useState(0);
  const zoom=useRef<HTMLDialogElement>(null);
@@ -33,8 +33,8 @@ export default function FmicProductPreview({sku,onBack,onOpen,initialData}:{sku:
  const priceRef=useRef<HTMLDivElement>(null);
  const [configurationBar,setConfigurationBar]=useState(false);
  const [purchasePassed,setPurchasePassed]=useState(false);
- const [chosenOptions,setChosenOptions]=useState<Record<string,string>>({});
- useEffect(()=>{setQty(1);setAdded(false);setGarageSaved(false);setCartError('');setChosenOptions({});setPurchasePassed(false);setConfigurationBar(false)},[sku]);
+ const [chosenOptions,setChosenOptions]=useState<Record<string,string>>(initialOptions??{});
+ useEffect(()=>{setQty(1);setAdded(false);setGarageSaved(false);setCartError('');setChosenOptions(initialOptions??{});setPurchasePassed(false);setConfigurationBar(false)},[sku,initialOptions]);
  const [expanded,setExpanded]=useState(false);
  const [retry,setRetry]=useState(0);
  const [saved,setSaved]=useState(false),[comparison,setComparison]=useState<{sku:string;name:string;price:string;fields:{key:string;label:string;value:string}[]}[]>([]),[actionsReady,setActionsReady]=useState(false),[actionError,setActionError]=useState('');
