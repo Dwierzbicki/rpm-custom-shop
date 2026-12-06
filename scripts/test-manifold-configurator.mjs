@@ -45,8 +45,9 @@ try{
    const gallery=document.querySelector('#galeria').getBoundingClientRect();
    return {stacked:setup.bottom<=summary.top,sideBySide:setup.right<=summary.left,galleryAfterQuote:summary.bottom<=gallery.top};
   });
-  assert.ok(width<=740?layout.stacked:layout.sideBySide);
-  assert.ok(layout.galleryAfterQuote);
+  assert.ok(width<=1024?layout.stacked:layout.sideBySide);
+  if(width<=640||width>=1025)assert.ok(layout.galleryAfterQuote);
+  if(width<=1024)await expect(page.locator('.mobile-quote')).toBeVisible();else await expect(page.locator('.mobile-quote')).toBeHidden();
   const wastegateGrid=page.locator('.choices-wastegate');
   await expect(wastegateGrid.locator('.choice-full')).toHaveCSS('grid-column','1 / -1');
   const rowSizes=group=>group.locator('.choice:not(.choice-full)').evaluateAll(tiles=>{
@@ -96,10 +97,14 @@ try{
   await pick('egt','no');
   await pick('izolacja','none');
   await expect(page.locator('#choice-progress')).toHaveText('5 z 5 wymaganych');
-  await page.getByRole('button',{name:'Przelicz konfigurację'}).click();
   await expect(page.locator('.price')).toContainText('2500,00');
+  await expect(page.locator('.summary [data-cart-add]')).toBeEnabled();
+  await expect(page.locator('#wg-live')).toContainText('2 × 45 mm');
+  const liveQuote=await context.request.get(new URL(route+'?format=quote&rodzina=bmw&silnik=m50&nadwozie=e36&flansza=t4-twin&wg=wg-45&egt=no&izolacja=none',base).href);
+  assert.equal(liveQuote.status(),200);
+  const live=await liveQuote.json();assert.equal(live.canOrder,true);assert.equal(live.line.unitPrice,2500);assert.equal(live.line.options.Wastegate,'2× WG');
   await expect(page.getByText('2× WG',{exact:true})).toBeVisible();
-  const canonicalSelection=new URL(await page.locator('meta[property="og:url"]').getAttribute('content'));
+  const canonicalSelection=new URL(page.url());
   assert.equal(canonicalSelection.searchParams.get('nadwozie'),'e36');
   assert.equal(canonicalSelection.searchParams.get('flansza'),'t4-twin');
   await expect(page.getByRole('button',{name:'Kopiuj link'})).toHaveCount(0);
@@ -110,7 +115,11 @@ try{
   if(screenshots)await page.screenshot({path:join(screenshots,'manifold-'+width+'.png'),fullPage:true});
   if(width===390||width===1280){
    await pick('flansza','t3-single');
-   await expect(page.getByRole('link',{name:'Przejdź do produktu i koszyka'})).toHaveCount(0);
+   await expect(page.locator('#wg-live')).toContainText('1 × 45 mm');
+   await expect(page.locator('.summary [data-cart-add]')).toBeEnabled();
+   await pick('flansza','t4-twin');
+   await expect(page.locator('#wg-live')).toContainText('2 × 45 mm');
+   await expect(page.locator('.summary [data-cart-add]')).toBeEnabled();
    await page.reload();
    const orderHref=await page.getByRole('link',{name:'Przejdź do produktu i koszyka'}).getAttribute('href');
    assert.equal((await context.request.get(new URL('/api/catalog',base).href)).status(),401);
@@ -125,6 +134,12 @@ try{
    const [line]=await page.evaluate(()=>JSON.parse(localStorage.getItem('rpm-cart')??'[]'));
    assert.equal(line.unitPrice,2500);
    assert.equal(line.options.Wastegate,'2× WG');
+   await page.goto(new URL(canonicalSelection.pathname+canonicalSelection.search,base).href);
+   await expect(page.locator('.summary [data-cart-add]')).toBeEnabled();
+   await page.locator('.summary [data-cart-add]').click();
+   await expect(page).toHaveURL(/\/koszyk/);
+   const direct=await page.evaluate(()=>JSON.parse(localStorage.getItem('rpm-cart')??'[]'));
+   assert.equal(direct.find(item=>item.options?.Wastegate==='2× WG')?.qty,2);
    await page.goto(new URL('/admin/products/manifolds',base).href);
    await expect(page.getByRole('link',{name:'Kolektory',exact:true})).toHaveAttribute('aria-current','page');
    await expect(page.getByText('Produkt poza zakresem',{exact:true})).toHaveCount(0);
