@@ -22,7 +22,7 @@ function route({catalog=rows,quotes=quoteRows,enabled=true}={}){
   }
  };
  const exports={};
- vm.runInNewContext(js,{exports,URL,console,require(name){assert.ok(Object.hasOwn(deps,name),name);return deps[name]}});
+ vm.runInNewContext(js,{exports,URL,console,performance,require(name){assert.ok(Object.hasOwn(deps,name),name);return deps[name]}});
  return {GET:exports.GET,calls};
 }
 for(const [query,count] of [['slot=pistons&version=m54b30',1],['slot=engine-parts&version=m54b30',2],['slot=filter',1],['',1]]){
@@ -31,6 +31,7 @@ for(const [query,count] of [['slot=pistons&version=m54b30',1],['slot=engine-part
   const response=await GET({url:'https://example.test/api?'+query});
   assert.equal(response.status,200);
   assert.equal(response.headers['Cache-Control'],'private, no-store');
+  assert.match(response.headers['Server-Timing'],/^discovery;dur=\d+\.\d, db;dur=\d+\.\d$/);
   assert.equal(response.body.items.length,count);
   assert.ok(response.body.items.every(item=>item.sku==='A'));
   assert.equal(response.body.quotes.find(q=>q.sku==='A').unitPrice,100.5);

@@ -75,12 +75,11 @@ export function autoRecommendKey(slot:PartsSlot,options:Option[],ctx:Context):st
   case 'filter':
    return ctx.inletMm===null?undefined:sorted(live.filter(o=>{const d=number(o.candidate.expectedName,/(?:średnica montażowa|średnica przyłącza|inlet diameter|flange (?:id|diameter))\s*[:Øø]?\s*(\d{2,3}(?:[.,]\d+)?)\s*mm/i);return d!==null&&Math.abs(d-ctx.inletMm!)<=.5}));
   case 'injectors':{
-   if(ctx.injectorCc===null)return undefined;
+   // Flow alone is not evidence of compatibility with ethanol or flex fuel.
+   if(ctx.injectorCc===null||ctx.fuel!=='petrol')return undefined;
    const good=live.filter(o=>{const f=injFlow(o);return f!==null&&f>=ctx.injectorCc!&&(fullInjectors(o)||o.candidate.injectorPackSize===1)});
    // Existing engine-specific recommendation first if it satisfies demand.
    if(current&&good.includes(current))return current.key;
-   // For ethanol, do not infer fuel compatibility from nominal flow.
-   if(ctx.fuel!=='petrol')return undefined;
    return sorted(good,o=>(fullInjectors(o)?0:10000)+(injFlow(o)??Infinity));
   }
   case 'pump':{

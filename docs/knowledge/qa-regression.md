@@ -191,3 +191,7 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - Run `scripts/test-home-power-builder-ui.mjs` against a local app with the enabled FMIC fixture. On phone and desktop the test holds the supplementary price request, verifies that the estimate and parts can be explored, then releases the response. The phone run also checks a supplier quote error and price-only retry.
 - The builder sends up to 240 SKUs per supplementary request using `/api/catalog/fmic/build-quote`. Cart quotes retain the 30-SKU limit and cart adds still check the current price and stock.
 - Recheck that selected, available parts with a valid quantity contribute to the subtotal, that conflicts and provisional manifolds stay outside it, and that supplying a valid configuration or quantity updates the subtotal and its status.
+
+### Power Builder — poprawki po audycie z 2026-12-06
+
+`scripts/test-power-builder-audit-fixes.mjs` uruchamia sześć profili Chromium na lokalnym buildzie, z kontrolowanymi odpowiedziami FMIC. Sprawdza rozbieżność ceny 25 → 27 zł, ponowną próbę dodania, niedostępność, działanie częściowej wyceny i PDF przy HTTP 503, zmianę dolotu z już wybraną listwą oraz ręczny wybór wtryskiwaczy w Flex Fuel. Cena zmieniona przy dodaniu wymaga ponownego potwierdzenia. Rozmiar odpowiedzi i czasy discovery można rejestrować bez zmiany planu Render, korzystając z danych odpowiedzi i nagłówka `Server-Timing`.
