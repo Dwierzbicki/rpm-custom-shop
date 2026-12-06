@@ -22,7 +22,10 @@ type Props={
 const categories=[
  {path:manualCategoryAliases.Turbo,pl:'Turbosprężarki',en:'Turbochargers',image:'turbo'},
  {path:manualCategoryAliases.Intercoolery,pl:'Intercoolery',en:'Intercoolers',image:'cooling'},
- {path:['Układ wydechowy'],pl:'Układy wydechowe',en:'Exhaust systems',image:'exhaust'}
+ {path:['Układ wydechowy'],pl:'Układy wydechowe',en:'Exhaust systems',image:'exhaust'},
+ {path:['Układ dolotowy'],pl:'Układy dolotowe',en:'Intake systems',image:'intake'},
+ {path:manualCategoryAliases.Kolektory,pl:'Kolektory wydechowe',en:'Exhaust manifolds',image:'exhaust'},
+ {path:manualCategoryAliases.Paliwo,pl:'Układy paliwowe',en:'Fuel systems',image:'fuel'}
 ];
 const manifoldCategory=manualCategoryAliases.Kolektory;
 function isRpmManifold(product:Product){
@@ -56,8 +59,8 @@ export default function HomeSections({lang,products,catalogState,translate:t}:Pr
  <nav className="rpm-home-entry section drift-section" aria-labelledby="rpm-home-category-title">
   <div className="section-heading"><h2 id="rpm-home-category-title">{en?'Shop by category':'Przeglądaj kategorie'}</h2></div>
   <div className="rpm-home-category-links">
-   {categories.map(({path,image,...label})=><a key={image} href={categoryPath(path)}>
-    <img src={'/category-photos/'+image+'.webp'} alt="" width={356} height={215} decoding="async"/>
+   {categories.map(({path,image,...label})=><a key={categoryPath(path)} href={categoryPath(path)}>
+    <img src={path.length===2&&path[1]==='Kolektory wydechowe'?(manifolds[0]?.images?.[0]||'/category-photos/exhaust.webp'):'/category-photos/'+image+'.webp'} alt="" width={356} height={215} decoding="async" onError={e=>{const fallback='/category-photos/'+image+'.webp';if(!e.currentTarget.src.endsWith(fallback))e.currentTarget.src=fallback}}/>
     <span>{label[lang]}</span><ArrowRight size={18} aria-hidden="true"/>
    </a>)}
   </div>
