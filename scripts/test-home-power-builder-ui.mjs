@@ -62,12 +62,57 @@ try{
    await preferences.locator('input[name$="-'+name+'"]').first().check();
   }
   await preferences.getByRole('button',{name:'Budżetu nie ustalono'}).click();
+  const testQuoteDelay=width===390||width===1280;
+  let quoteRequests=0;
+  let releaseQuotes=()=>{};
+  let completeQuotes=()=>{};
+  const heldQuotes=new Promise(resolve=>{releaseQuotes=resolve});
+  const receivedQuotes=new Promise(resolve=>{completeQuotes=resolve});
+  if(testQuoteDelay){
+   await page.route('**/api/catalog/fmic/build-quote',async route=>{
+    quoteRequests+=1;
+    const request=route.request().postDataJSON();
+    assert.ok(request.skus.length>0&&request.skus.length<=240);
+    const firstRequest=quoteRequests===1;
+    await heldQuotes;
+    if(firstRequest&&width===390){
+     await route.fulfill({status:503,json:{error:'test catalogue interruption'}});
+    }else{
+     await route.continue();
+    }
+    completeQuotes();
+   });
+  }
   await preferences.getByRole('button',{name:'Wygeneruj zestaw części'}).click();
   const result=page.locator('.rpm-guide-result');
   await result.getByRole('heading',{name:/2JZ-GTE/}).waitFor();
   assert.ok(await result.locator('.rpm-summary-total').isVisible());
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.deepEqual(errors,[]);
+  const estimate=result.getByRole('region',{name:'Kosztorys części'});
+  const pending=estimate.getByRole('button',{name:/Do doboru \/ wyceny/});
+  await pending.click();
+  const firstItem=estimate.locator('#rpm-build-estimate-items').getByRole('button').first();
+  const itemName=await firstItem.locator('strong').innerText();
+  await firstItem.click();
+  const target=result.locator('.rpm-parts-slot-head').filter({has:page.getByRole('heading',{name:itemName,exact:true})});
+  assert.equal(await target.evaluate(node=>document.activeElement===node),true);
+  await pending.click();
+  if(testQuoteDelay){
+   assert.match(await estimate.getByRole('status').innerText(),/Sprawdzamy .*ceny/i);
+   assert.ok(await result.getByRole('button',{name:'Generuj ofertę PDF'}).isDisabled());
+   await capture(estimate,'power-estimate-pending');
+   releaseQuotes();
+   await receivedQuotes;
+   if(width===390){
+    const retry=estimate.getByRole('button',{name:'Sprawdź ceny ponownie'});
+    await retry.click();
+   }
+   await page.waitForFunction(()=>!document.querySelector('.rpm-build-estimate-price').textContent.includes('Sprawdzamy')&&!document.querySelector('.rpm-build-estimate-error'));
+   assert.equal(quoteRequests,width===390?2:1);
+   assert.ok(await result.getByRole('button',{name:'Generuj ofertę PDF'}).isEnabled());
+  }
+  await capture(estimate,'power-estimate');
   await capture(result.locator('.rpm-build-workspace-heading'),'power-result');
   if(width===390||width===1280){
    await page.goto(base+'/power-guides?engine=unknown');

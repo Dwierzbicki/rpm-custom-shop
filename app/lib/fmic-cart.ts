@@ -1,14 +1,19 @@
+import {BUILD_QUOTE_LIMIT,CART_QUOTE_LIMIT} from './fmic-quote-limits';
 import {isRetiredDemoProductId,type CartLine} from '../data';
 export const CART_EVENT='rpm-cart-change';
 export type FmicQuote={sku:string;name:string;unitPrice:number;available:boolean;image:string|null;updatedAt:string};
-export async function quoteFmicCart(skus:string[],signal?:AbortSignal):Promise<FmicQuote[]>{
+export function quoteFmicCart(skus:string[],signal?:AbortSignal){
+ return fetchFmicQuotes(skus,'cart-quote',CART_QUOTE_LIMIT,signal);
+}
+export function quoteFmicBuild(skus:string[],signal?:AbortSignal){
+ return fetchFmicQuotes(skus,'build-quote',BUILD_QUOTE_LIMIT,signal);
+}
+async function fetchFmicQuotes(skus:string[],endpoint:string,limit:number,signal?:AbortSignal):Promise<FmicQuote[]>{
  const unique=[...new Set(skus)];
  if(!unique.length)return [];
  const items:FmicQuote[]=[];
- // The quote API accepts at most 30 SKU per request. Keep requests bounded
- // as complete build plans include many material variants.
- for(let offset=0;offset<unique.length;offset+=30){
-  const response=await fetch('/api/catalog/fmic/cart-quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({skus:unique.slice(offset,offset+30)}),cache:'no-store',signal});
+ for(let offset=0;offset<unique.length;offset+=limit){
+  const response=await fetch('/api/catalog/fmic/'+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({skus:unique.slice(offset,offset+limit)}),cache:'no-store',signal});
   if(!response.ok)throw Error('Nie udało się sprawdzić ceny i dostępności. Spróbuj ponownie.');
   const data=await response.json();
   if(!Array.isArray(data.items))throw Error('Niepoprawna odpowiedź katalogu');
