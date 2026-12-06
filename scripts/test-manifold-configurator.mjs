@@ -31,9 +31,23 @@ try{
   const result=await page.goto(new URL(route,base).href);
   assert.equal(result.status(),200);
   await expect(page.getByRole('heading',{name:'Konfigurator kolektora turbo'})).toBeVisible();
-  const hero=page.locator('.hero img');
+  const hero=page.locator('#workshop-image');
   await expect(hero).toBeVisible();
   await expect.poll(()=>hero.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+  await expect(hero).toHaveCSS('object-fit','contain');
+  await expect(page.locator('.hero figcaption')).toHaveText('Zdjęcie poglądowe');
+  const thumbs=page.getByRole('group',{name:'Zdjęcia poglądowe kolektorów'}).getByRole('button');
+  await expect(thumbs).toHaveCount(3);
+  for(const [index,angle] of [[1,'upper'],[2,'lower']]){
+   await thumbs.nth(index).click();
+   await expect(hero).toHaveAttribute('src','/manifold-workshop-'+angle+'.webp');
+   await expect.poll(()=>hero.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+   await expect(thumbs.nth(index)).toHaveAttribute('aria-pressed','true');
+   await expect(page.locator('.hero figcaption')).toHaveText('Zdjęcie poglądowe');
+  }
+  await thumbs.first().focus();
+  await page.keyboard.press('Enter');
+  await expect(hero).toHaveAttribute('src','/manifold-workshop.webp');
   await expect(page.getByRole('group',{name:'Turbo i wastegate'})).toBeVisible();
   await expect(page.getByRole('link',{name:'Ukryty szkic testowy'})).toHaveCount(0);
   await page.locator('[name=silnik]').selectOption('m50');

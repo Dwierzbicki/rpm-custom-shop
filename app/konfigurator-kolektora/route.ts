@@ -12,10 +12,25 @@ export const runtime='nodejs';
 export const dynamic='force-dynamic';
 
 const escape=(value:string)=>value.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
-const copyScript=`const form=document.querySelector('form');const flange=form.elements.flansza;const wg=form.elements.wg;const internal=wg?.querySelector('[value="internal"]');if(flange&&internal){flange.addEventListener('change',()=>{internal.disabled=flange.selectedOptions[0]?.dataset.iwg!=='1';if(internal.disabled&&wg.value==='internal')wg.value='';});}form.addEventListener('change',()=>{document.getElementById('form-status').textContent='Zmieniono opcje. Przelicz konfigurację, aby zaktualizować cenę i link.';});document.querySelector('[data-copy]').addEventListener('click',async()=>{const link=document.getElementById('share-link');const status=document.getElementById('copy-status');try{await navigator.clipboard.writeText(link.value);status.textContent='Skopiowano link.'}catch{link.focus();link.select();status.textContent='Zaznaczono link. Skopiuj go z pola.'}});`;
+const copyScript=`const form=document.querySelector('form');const flange=form.elements.flansza;const wg=form.elements.wg;const internal=wg?.querySelector('[value="internal"]');if(flange&&internal){flange.addEventListener('change',()=>{internal.disabled=flange.selectedOptions[0]?.dataset.iwg!=='1';if(internal.disabled&&wg.value==='internal')wg.value='';});}form.addEventListener('change',()=>{document.getElementById('form-status').textContent='Zmieniono opcje. Przelicz konfigurację, aby zaktualizować cenę i link.';});document.querySelector('[data-copy]').addEventListener('click',async()=>{const link=document.getElementById('share-link');const status=document.getElementById('copy-status');try{await navigator.clipboard.writeText(link.value);status.textContent='Skopiowano link.'}catch{link.focus();link.select();status.textContent='Zaznaczono link. Skopiuj go z pola.'}});
+const galleryPhoto=document.getElementById('workshop-image');
+const photoButtons=document.querySelectorAll('[data-workshop-photo]');
+for(const button of photoButtons){
+ button.addEventListener('click',()=>{
+  galleryPhoto.src=button.dataset.workshopPhoto;
+  galleryPhoto.alt=button.dataset.photoAlt;
+  photoButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+ });
+}`;
 const copyHash=createHash('sha256').update(copyScript).digest('base64');
 const workshopPhoto='/manifold-workshop.webp';
 const workshopSocialPhoto=socialOrigin+'/manifold-workshop-social.jpg';
+const workshopPhotoAlt='Kolektor turbo 6 w 1 do BMW E36';
+const workshopGallery=[
+ {photo:workshopPhoto,thumb:'/manifold-workshop-thumb.webp',alt:workshopPhotoAlt},
+ {photo:'/manifold-workshop-upper.webp',thumb:'/manifold-workshop-upper-thumb.webp',alt:'Kolektor turbo z okrągłą flanszą'},
+ {photo:'/manifold-workshop-lower.webp',thumb:'/manifold-workshop-lower-thumb.webp',alt:'Kolektor turbo z prostokątną flanszą'},
+];
 
 function cataloguePhoto(images:string[]|undefined){
  return images?.find(value=>{
@@ -82,14 +97,17 @@ export async function GET(request:Request){
 <link rel="canonical" href="${socialOrigin+manifoldConfiguratorPath}">
 <meta property="og:type" content="website"><meta property="og:locale" content="pl_PL"><meta property="og:site_name" content="RPM Custom">
 <meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(description)}"><meta property="og:url" content="${escape(shareUrl)}">
-<meta property="og:image" content="${escape(photo??workshopSocialPhoto)}"><meta property="og:image:alt" content="RPM Custom · kolektory turbo">
+<meta property="og:image" content="${escape(photo??workshopSocialPhoto)}"><meta property="og:image:alt" content="${escape(photo?productLabel:workshopPhotoAlt)}">
 <meta name="twitter:card" content="summary_large_image"><style>${styles}</style></head>
 <body><header><nav aria-label="Nawigacja"><a class="brand" href="/">RPM <span>CUSTOM</span></a><a class="nav-link" href="/power-guides">Power Builder</a></nav></header>
 <main><section class="hero" aria-labelledby="page-title"><div class="hero-copy"><span class="eyebrow">RPM Custom · ręczne wykonanie</span>
 <h1 id="page-title">Konfigurator kolektora turbo</h1><p>Dopasuj kolektor do silnika, nadwozia i wybranej turbiny.</p>
 <a class="button primary" href="#setup-title">Dobierz kolektor</a></div>
-<figure><img src="${escape(photo??workshopPhoto)}" alt="${photo?escape(product?.name??'Kolektor turbo RPM Custom'):'Kolektor turbo RPM Custom ze zdjęcia warsztatowego'}" fetchpriority="high">
-${photo?'':'<figcaption>Zdjęcie warsztatowe · widok poglądowy</figcaption>'}</figure></section>
+<div class="workshop-gallery"><figure><img id="workshop-image" src="${workshopPhoto}" alt="${workshopPhotoAlt}" width="1200" height="800" fetchpriority="high">
+<figcaption>Zdjęcie poglądowe</figcaption></figure>
+<div class="workshop-thumbs" role="group" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,thumb,alt},index)=>
+ `<button type="button" aria-pressed="${index===0}" aria-label="Pokaż zdjęcie ${index+1}: ${escape(alt)}" data-workshop-photo="${photo}" data-photo-alt="${escape(alt)}"><img src="${thumb}" alt="" width="180" height="120"></button>`
+).join('')}</div></div></section>
 <div class="workspace"><section class="panel setup" aria-labelledby="setup-title"><div class="panel-heading"><h2 id="setup-title">Skonfiguruj kolektor</h2>
 <p class="section-copy">Wybierz rodzinę kolektora i opcje montażowe.</p></div>
 <div class="tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}#setup-title"${item.id===family.id&&!explicitProduct?' aria-current="true"':''}>${item.label}</a>`).join('')}

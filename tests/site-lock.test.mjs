@@ -30,7 +30,7 @@ test('public configurator allows only GET and HEAD of the exact landing and robo
 });
 
 test('workshop artwork is public only at its exact read-only paths',()=>{
- for(const path of ['/manifold-workshop.webp','/manifold-workshop-social.jpg']){
+ for(const path of ['/manifold-workshop.webp','/manifold-workshop-social.jpg','/manifold-workshop-upper.webp','/manifold-workshop-lower.webp','/manifold-workshop-thumb.webp','/manifold-workshop-upper-thumb.webp','/manifold-workshop-lower-thumb.webp']){
   assert.equal(isPublicSocialArtwork(path,'GET'),true);
   assert.equal(isPublicSocialArtwork(path,'HEAD'),true);
   assert.equal(isPublicSocialArtwork(path,'POST'),false);
