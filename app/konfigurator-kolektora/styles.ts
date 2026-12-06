@@ -8,7 +8,7 @@ export const styles=`
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--field);color:var(--text)}
 a{color:inherit;text-underline-offset:.25em}
-a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{
+a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{
  outline:2px solid #ff91a2;outline-offset:3px;
 }
 header{border-bottom:1px solid var(--edge);background:var(--field)}
@@ -80,6 +80,8 @@ h2{font-size:clamp(1.2rem,2.1vw,1.65rem);line-height:1.2;letter-spacing:-.025em}
 }
 .tabs a{font-size:.88rem;background:#22252c}
 .tabs a[aria-current]{background:#381b25;border-color:#ff7890;color:#fff}
+.other-manifolds summary{width:fit-content;padding:11px 6px;min-height:44px;color:var(--muted);font-size:.88rem;cursor:pointer}
+.other-manifolds .tabs{padding-block:3px 10px}
 .button:hover,.tabs a:hover,button:hover{border-color:var(--accent)}
 .primary{background:var(--red);border-color:#f05c77;color:#fff}
 .primary:hover{background:#ce234b}

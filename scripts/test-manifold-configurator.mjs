@@ -65,6 +65,11 @@ try{
   await expect(hero).toHaveAttribute('src','/manifold-workshop.webp');
   await expect(page.getByRole('group',{name:'Turbo i wastegate'})).toBeVisible();
   await expect(page.getByRole('link',{name:'Ukryty szkic testowy'})).toHaveCount(0);
+  const otherManifolds=page.locator('.other-manifolds');
+  await expect(otherManifolds.locator('a').first()).toBeHidden();
+  await otherManifolds.locator('summary').click();
+  await expect(otherManifolds.locator('a').first()).toBeVisible();
+  await otherManifolds.locator('summary').click();
   await page.locator('[name=silnik]').selectOption('m50');
   await page.locator('[name=nadwozie]').selectOption('e36');
   await page.locator('[name=flansza]').selectOption('t3-single');

@@ -113,8 +113,9 @@ export async function GET(request:Request){
 <h1 id="page-title">Konfigurator kolektora turbo</h1><p class="intro-note">Dobierz kolektor do silnika, nadwozia i turbiny.</p></div>
 <a class="gallery-link" href="#galeria">Zobacz wykonanie <span aria-hidden="true">↓</span></a></section>
 <div class="workspace"><section class="panel setup" aria-labelledby="setup-title"><div class="panel-heading"><h2 id="setup-title">Skonfiguruj kolektor</h2>
-<nav class="tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}#setup-title"${item.id===family.id&&!explicitProduct?' aria-current="true"':''}>${item.label}</a>`).join('')}
-${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}#setup-title"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</nav></div>
+<nav class="tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}#setup-title"${item.id===family.id&&(!explicitProduct||item.sku===explicitProduct.sku)?' aria-current="true"':''}>${item.label}</a>`).join('')}</nav>
+${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(item=>item.sku===explicitProduct?.sku)?' open':''}>
+<summary>Inne kolektory</summary><nav class="tabs" aria-label="Inne kolektory">${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}#setup-title"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</nav></details>`:''}</div>
 <form class="setup-form" method="get" action="${manifoldConfiguratorPath}#wycena">
 <input type="hidden" name="rodzina" value="${family.id}">${explicitProduct?`<input type="hidden" name="produkt" value="${escape(explicitProduct.sku)}">`:''}
 <div class="fieldsets">${fieldsets.map(section=>`<fieldset class="fieldset"><legend>${section.label}</legend><div class="fields">${section.groups.map(selectField).join('')}</div></fieldset>`).join('')}</div>
