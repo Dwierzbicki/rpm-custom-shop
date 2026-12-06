@@ -267,4 +267,17 @@ button:disabled{opacity:.52;cursor:not-allowed}
 }
 /* Very short screens must retain access to all information via normal page scrolling. */
 @media screen and (min-width:1025px) and (max-height:650px){.results{position:static}}
+
+/* Full-width stacked purchase actions and a gallery fitted to the available viewport. */
+.summary .actions{grid-template-columns:minmax(0,1fr);gap:7px}
+.summary .actions>button,.summary .actions>.button{width:100%;min-height:44px}
+@media screen and (min-width:1025px){
+ .summary .actions{grid-template-columns:minmax(0,1fr);gap:6px}
+ .summary .actions>button,.summary .actions>.button{min-height:38px;font-size:.82rem}
+ .summary .actions>[data-order-link]{order:0;min-height:34px;padding:6px 8px;background:#242833;border-color:#535a67;text-decoration:none;color:var(--text)}
+ .summary .actions>#cart-status{order:4}
+ #workshop-image{height:var(--gallery-height,clamp(100px,24dvh,300px))}
+ .workshop-thumbs{grid-template-rows:repeat(3,minmax(0,1fr));height:var(--gallery-height,clamp(100px,24dvh,300px))}
+ .workshop-thumbs img{max-height:100%;object-fit:contain}
+}
 `;
