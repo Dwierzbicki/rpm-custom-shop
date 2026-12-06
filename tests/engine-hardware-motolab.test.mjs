@@ -11,7 +11,9 @@ test('legacy MotoLab route redirects to home and hardware keeps release gate',()
 });
 test('all four tools are directly reachable from header and shared navigation',()=>{
  const tools=read('app/lib/motolab-tools.ts'),menu=read('app/components/storefront/MotoLabMenu.tsx'),nav=read('app/components/storefront/MotoLabNavigation.tsx'),home=read('app/components/storefront/HomeSections.tsx');
- for(const path of ['/power-guides','/cr-calculator','/itb-designer','/engine-hardware']){assert.ok(tools.includes("href:'"+path+"'"));assert.ok(home.includes('href="'+path+'"'))}
+ for(const path of ['/power-guides','/cr-calculator','/itb-designer','/engine-hardware'])assert.ok(tools.includes("href:'"+path+"'"));
+ assert.match(home,/MOTOLAB_TOOLS\.map\(tool/);
+ assert.match(home,/href=\{tool.href\}/);
  assert.ok(menu.includes('MOTOLAB_TOOLS.map'));
  assert.ok(menu.includes('aria-expanded={open}'));
  assert.ok(menu.includes("e.key==='Escape'"));

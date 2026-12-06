@@ -1,6 +1,9 @@
 'use client';
-import {ArrowRight,Check,Hexagon,Package,Settings2,ShoppingCart,Wrench,Scissors} from 'lucide-react';
+import {ArrowRight,Check,Hexagon,Package,Settings2,Wrench,Scissors} from 'lucide-react';
 import type {Product} from '../../data';
+import {categoryPath,manualCategoryAliases,manualCategoryPath} from '../../category-routing';
+import type {CatalogState} from '../../lib/cart-readiness';
+import {MOTOLAB_TOOLS} from '../../lib/motolab-tools';
 import ProductCard from './ProductCard';
 import CommunitySection from './CommunitySection';
 import BrandCarousel from './BrandCarousel';
@@ -9,24 +12,76 @@ import CustomProjectPhoto from './CustomProjectSlider';
 type Props={
  lang:'pl'|'en';
  products:Product[];
- onCategory:(category:string)=>void;
- onSelectGuideEngine:(engineId:string)=>void;
- onOpenGuides:()=>void;
- onOpenGarage:()=>void;
+ catalogState:CatalogState;
  translate:(label:string)=>string;
 };
 
-/**
- * Homepage sections extracted from the original shop monolith.
- * Navigation and shared state remain owned by the storefront controller.
- */
-export default function HomeSections({
- lang,products,onCategory,
- translate
-}:Props){
+const categories=[
+ {path:manualCategoryAliases.Turbo,pl:'Turbosprężarki',en:'Turbochargers',image:'turbo'},
+ {path:manualCategoryAliases.Intercoolery,pl:'Intercoolery',en:'Intercoolers',image:'cooling'},
+ {path:['Układ wydechowy'],pl:'Układy wydechowe',en:'Exhaust systems',image:'exhaust'}
+];
+const manifoldCategory=manualCategoryAliases.Kolektory;
+function isRpmManifold(product:Product){
+ if(product.brand.trim().toLowerCase()!=='rpm custom')return false;
+ const path=manualCategoryPath(product);
+ return manifoldCategory.every((name,index)=>path[index]===name);
+}
+const toolIcons={power:Wrench,cr:Settings2,itb:Package,hardware:Hexagon,tube:Scissors};
+
+export default function HomeSections({lang,products,catalogState,translate:t}:Props){
+ const en=lang==='en';
+ const manifolds=products.filter(isRpmManifold).slice(0,4);
+ const featured=products.filter(product=>!isRpmManifold(product)).slice(0,4);
+
  return (
 <main className="drift-home rpm-hp-v2">
- <section className="drift-hero rpm-hp-hero"><link rel="preload" as="image" href="/optimized/hero.webp" fetchPriority="high"/><div className="drift-hero-photo"/><div className="drift-hero-shade"/><div className="drift-hero-inner"><span className="eyebrow">RPM CUSTOM / PERFORMANCE PARTS</span><h1>{lang==='en'?<>BUILD<br/>WITHOUT LIMITS.</>:'BUDUJ\nBEZ OGRANICZEŃ.'.split('\n').map((line,i)=><span key={i}>{i>0&&<br/>}{line}</span>)}</h1><h2>{lang==='en'?<>PARTS FOR <em>YOUR PROJECT.</em></>:"CZĘŚCI DO TWOJEGO PROJEKTU."}</h2><p>{lang==='en'?'Turbochargers, exhaust systems, intercoolers and parts for demanding builds.':"Turbosprężarki, układy wydechowe, intercoolery i komponenty do wymagających projektów."}</p><div className="hero-buttons"><button className="primary" onClick={()=>{onCategory('Wszystkie')}}>{lang==='en'?'BROWSE PRODUCTS':'ZOBACZ PRODUKTY'} <ArrowRight size={18}/></button><button className="outline" onClick={()=>document.getElementById('rpm-custom-home')?.scrollIntoView({behavior:'smooth'})}>RPM CUSTOM <ArrowRight size={16}/></button></div></div></section>
+ <section className="drift-hero rpm-hp-hero" aria-labelledby="rpm-home-title">
+  <link rel="preload" as="image" href="/optimized/hero.webp" fetchPriority="high"/>
+  <div className="drift-hero-photo" aria-hidden="true"/>
+  <div className="drift-hero-shade" aria-hidden="true"/>
+  <div className="drift-hero-inner">
+   <h1 id="rpm-home-title">{en?'Parts for tuning and motorsport':'Części do tuningu i motorsportu'}</h1>
+   <p>{en?'Turbochargers, intercoolers and exhaust systems. We design and build turbo manifolds at RPM Custom.':'Turbosprężarki, intercoolery i układy wydechowe. Kolektory turbo projektujemy i wykonujemy w RPM Custom.'}</p>
+   <div className="hero-buttons">
+    <a className="primary" href="/sklep">{en?'Browse the catalogue':'Przeglądaj katalog'} <ArrowRight size={18} aria-hidden="true"/></a>
+    <a className="outline" href="#rpm-home-manifolds">{en?'RPM Custom manifolds':'Kolektory RPM Custom'}</a>
+   </div>
+  </div>
+ </section>
+
+ <nav className="rpm-home-entry section drift-section" aria-labelledby="rpm-home-category-title">
+  <div className="section-heading"><h2 id="rpm-home-category-title">{en?'Shop by category':'Przeglądaj kategorie'}</h2></div>
+  <div className="rpm-home-category-links">
+   {categories.map(({path,image,...label})=><a key={image} href={categoryPath(path)}>
+    <img src={'/category-photos/'+image+'.webp'} alt="" width={356} height={215} decoding="async"/>
+    <span>{label[lang]}</span><ArrowRight size={18} aria-hidden="true"/>
+   </a>)}
+  </div>
+ </nav>
+
+ <section id="rpm-home-manifolds" className="rpm-home-merch section drift-section" aria-labelledby="rpm-home-manifolds-title">
+  <div className="section-heading"><div>
+   <h2 id="rpm-home-manifolds-title">{en?'RPM Custom turbo manifolds':'Kolektory turbo RPM Custom'}</h2>
+   <p>{en?'Select a manifold for your engine and configure the turbo flange and wastegate on the product page.':'Wybierz kolektor do swojego silnika, a na karcie produktu dopasuj flanszę turbo i wastegate.'}</p>
+  </div></div>
+  {manifolds.length>0?<div className="products-grid drift-products">{manifolds.map(product=><ProductCard key={product.id} product={product} translate={t}/>)}</div>:
+   catalogState==='loading'?<p className="rpm-home-product-status" role="status">{t('Ładowanie produktów')}</p>:
+   <p className="rpm-home-product-status">{catalogState==='error'?(en?'We could not load RPM Custom products.':'Nie udało się wczytać produktów RPM Custom.'):(en?'See the full manifold range in the catalogue.':'Pełną ofertę kolektorów znajdziesz w katalogu.')}</p>}
+  <div className="rpm-home-merch-actions">
+   <a className="outline" href={categoryPath(manifoldCategory)}>{en?'Browse all manifolds':'Wszystkie kolektory'} <ArrowRight size={16} aria-hidden="true"/></a>
+   <a className="text-link" href="#rpm-custom-home">{en?'Custom fabrication':'Produkcja na zamówienie'} <ArrowRight size={16} aria-hidden="true"/></a>
+  </div>
+ </section>
+
+ {featured.length>0&&<section className="rpm-home-merch section drift-section" aria-labelledby="rpm-home-featured-title">
+  <div className="section-heading">
+   <h2 id="rpm-home-featured-title">{en?'Featured products':'Polecane produkty'}</h2>
+   <a className="text-link" href="/sklep">{en?'View all':'Zobacz wszystkie'} <ArrowRight size={16} aria-hidden="true"/></a>
+  </div>
+  <div className="products-grid drift-products">{featured.map(product=><ProductCard key={product.id} product={product} translate={t}/>)}</div>
+ </section>}
+
  <BrandCarousel lang={lang}/>
  <section id="rpm-motolab" className="rpm-motolab" aria-labelledby="motolab-title">
   <div className="rpm-motolab-glow" aria-hidden="true"/>
@@ -36,12 +91,13 @@ export default function HomeSections({
    <h3>{lang==='en'?'YOUR ENGINE. YOUR BUILD.':'TWÓJ SILNIK. TWOJE MOŻLIWOŚCI.'}</h3>
    <p>{lang==='en'?'Explore proven build paths and component recommendations for your engine.':"Wybierz silnik, poznaj możliwe konfiguracje i dobierz komponenty do swojego projektu."}</p>
    <div className="rpm-motolab-benefits"><span><Wrench size={20}/>{lang==='en'?'Engine-specific':'Dopasowane do silnika'}</span><span><Check size={20}/>{lang==='en'?'Component recommendations':'Rekomendacje części'}</span><span><Settings2 size={20}/>{lang==='en'?'Your build goals':'Twój cel mocy'}</span></div>
-   <div className="rpm-motolab-tools"><a href="/power-guides"><Wrench size={23}/><strong>Power Builder</strong><small>{lang==='en'?'Engine configuration':'Konfiguracja silnika'}</small><ArrowRight size={15}/></a><a href="/cr-calculator"><Settings2 size={23}/><strong>CR Calculator 3D</strong><small>{lang==='en'?'Engine geometry':'Geometria silnika'}</small><ArrowRight size={15}/></a><a href="/itb-designer"><Package size={23}/><strong>ITB Designer</strong><small>{lang==='en'?'Intake design':'Projektowanie dolotu'}</small><ArrowRight size={15}/></a><a href="/engine-hardware"><Hexagon size={23}/><strong>Engine Hardware</strong><small>{lang==='en'?'Engine fastener sets':'Zestawy montażowe silnika'}</small><ArrowRight size={15}/></a><a href="/tube-cut-designer"><Scissors size={23}/><strong>RPM Fabrication Studio</strong><small>{lang==='en'?'3D printable workshop jigs':'Wzorniki warsztatowe 3D'}</small><ArrowRight size={15}/></a></div>
+   <div className="rpm-motolab-tools">{MOTOLAB_TOOLS.map(tool=>{
+    const Icon=toolIcons[tool.id];
+    return <a key={tool.id} href={tool.href}><Icon size={23} aria-hidden="true"/><strong>{tool.name}</strong><small>{tool[lang]}</small><ArrowRight size={15} aria-hidden="true"/></a>
+   })}</div>
   </div>
   <div className="rpm-motolab-photo" aria-hidden="true"><div className="rpm-motolab-photo-caption"><span>RPM CUSTOM</span><strong>ENGINE PERFORMANCE</strong><small>BUILD WITHOUT LIMITS</small></div></div>
  </section>
- <div className="rpm-hp-trust"><span><Package size={22}/>{lang==='en'?'Parts for your build':'Części do Twojego projektu'}</span><span><Check size={22}/>{lang==='en'?'Selected performance parts':'Wyselekcjonowany asortyment'}</span><span><Wrench size={22}/>{lang==='en'?'Technical expertise':'Doświadczenie techniczne'}</span><span><ShoppingCart size={22}/>{lang==='en'?'Convenient ordering':'Wygodne zamawianie'}</span></div>
- {products.length>0&&<section className="section drift-section rpm-hp-products"><div className="rpm-hp-products-layout"><div className="rpm-hp-promo"><span className="eyebrow">RPM CUSTOM / PERFORMANCE</span><h2>{lang==='en'?'PARTS FOR REAL PROJECTS':"CZĘŚCI DO PRAWDZIWYCH PROJEKTÓW"}</h2><p>{lang==='en'?'Discover selected components for your next build.':'Sprawdź wybrane komponenty do swojego następnego projektu.'}</p><button className="primary" onClick={()=>{onCategory('Wszystkie')}}>{lang==='en'?'SHOP NOW':'SPRAWDŹ OFERTĘ'} <ArrowRight size={16}/></button></div><div className="rpm-hp-featured"><div className="section-heading"><div><span className="eyebrow">RPM CUSTOM / SHOP</span><h2>{lang==='en'?'FEATURED PRODUCTS':'POLECANE PRODUKTY'}</h2></div><button className="text-link" onClick={()=>onCategory('Wszystkie')}>{lang==='en'?'SEE ALL':'ZOBACZ WSZYSTKIE'} <ArrowRight size={15}/></button></div><div className="products-grid drift-products">{products.slice(0,4).map(p=><ProductCard key={p.id} product={p} translate={translate}/>)}</div></div></div></section>}
  <CommunitySection lang={lang}/>
  <section className="rpm-hp-custom" id="rpm-custom-home"><CustomProjectPhoto lang={lang}/><div className="rpm-hp-custom-copy"><span className="eyebrow">RPM CUSTOM / CUSTOM FABRICATION</span><h2>{lang==='en'?'CUSTOM SOLUTIONS FOR DEMANDING BUILDS':'INDYWIDUALNE ROZWIĄZANIA DLA WYMAGAJĄCYCH'}</h2><p>{lang==='en'?'We design and fabricate turbo manifolds, exhaust components and custom solutions tailored to your build.':'Projektujemy i wykonujemy kolektory turbo, elementy układów wydechowych i komponenty dopasowane do Twojego projektu.'}</p><div className="rpm-hp-custom-features"><span><Wrench size={18}/> TIG</span><span><Settings2 size={18}/> CUSTOM</span><span><Check size={18}/> PERFORMANCE</span></div><a className="primary" href="mailto:info@rpmcustom.pl?subject=Projekt%20RPM%20Custom">{lang==='en'?'ASK ABOUT YOUR PROJECT':'ZAPYTAJ O SWÓJ PROJEKT'} <ArrowRight size={16}/></a></div></section>
  <section className="rpm-hp-about" aria-labelledby="rpm-about-title">
