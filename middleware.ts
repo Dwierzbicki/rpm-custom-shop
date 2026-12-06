@@ -8,6 +8,8 @@ async function sign(value:string,secret:string){
 }
 export async function middleware(request:NextRequest){
  const path=request.nextUrl.pathname;
+ // The sandbox callback verifies its signature before reading or updating an order.
+ if(path==='/api/payments/autopay/itn'&&request.method==='POST'&&process.env.AUTOPAY_SANDBOX_ENABLED==='1')return NextResponse.next();
  if(isPublicSocialArtwork(path,request.method))return NextResponse.next();
  // Only non-sensitive PWA metadata and artwork are publicly accessible.
  if((request.method==='GET'||request.method==='HEAD')&&['/rpm-office.webmanifest','/rpm-office-sw.js','/office-assets/icon/180','/office-assets/icon/192','/office-assets/icon/512'].includes(path))return NextResponse.next();

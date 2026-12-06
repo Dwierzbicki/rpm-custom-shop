@@ -1,6 +1,6 @@
 # Uruchomienie checkoutu online
 
-Stan 2026-12-06. Wspólny checkout RPM Custom i FMIC przystosowano do aktualnego widoku sklepu. W bazie testowej sprawdzono jeden zapis zamówienia z dwóch źródeł, ponowną walidację ceny i dostępności oraz ponowienie bez duplikatu. Flaga `FMIC_CHECKOUT_ENABLED` jest domyślnie wyłączona. Operator płatności i konto sprzedawcy oczekują na potwierdzenie.
+Stan 2026-12-06. Wspólny checkout RPM Custom i FMIC przystosowano do aktualnego widoku sklepu. W bazie testowej sprawdzono jeden zapis zamówienia z dwóch źródeł, ponowną walidację ceny i dostępności oraz ponowienie bez duplikatu. Flaga `FMIC_CHECKOUT_ENABLED` jest domyślnie wyłączona. Wybrano Autopay. Konto sprzedawcy i dane środowiska testowego oczekują na potwierdzenie.
 
 ## Ścieżka zakupu
 
@@ -17,3 +17,13 @@ Stan 2026-12-06. Wspólny checkout RPM Custom i FMIC przystosowano do aktualnego
 - Dostępne metody dostawy i sprzedaży oraz aktualna treść dokumentów sklepu zgodna z rzeczywistym checkoutem.
 
 Przed włączeniem płatności sprawdzić w izolacji zaakceptowaną i odrzuconą płatność, przerwanie i ponowienie, opóźnione i powtórne powiadomienie, rozbieżność kwoty, błąd usługi operatora i zmianę danych FMIC. Następnie osobno zweryfikować konfigurację produkcyjną oraz gotowość realizacji.
+
+## Autopay w środowisku testowym
+
+Wybrano Autopay z uwagi na możliwość uzyskania promocji Polska Bezgotówkowa. Oferta jest warunkowa. Dla kwalifikujących się firm obejmuje aktywację i wybrane transakcje przez 12 miesięcy lub do osiągnięcia limitu 50 tys. zł. Aktualny cennik standardowy i zasady promocji należy sprawdzić przy zakładaniu konta.
+
+Kod obsługuje wyłącznie adres hostowanego testowego checkoutu Autopay. Ustaw `AUTOPAY_SANDBOX_ENABLED=1`, testowy `AUTOPAY_SANDBOX_SERVICE_ID` i klucz `AUTOPAY_SANDBOX_KEY` tylko w odizolowanym środowisku. `AUTOPAY_SANDBOX_HASH` musi odpowiadać ustawieniu operatora. Operatorowi należy przekazać publiczny testowy HTTPS dla POST `/api/payments/autopay/itn` oraz adres powrotu `/platnosc/autopay`, bez parametrów. Checkout sam wylicza kwotę, a podpisany callback sprawdza m.in. numer i kwotę przed zmianą statusu. Podpisany powrót tylko odczytuje status. Nie podawaj prawdziwych danych klientów w sandboxie.
+
+Przed włączeniem produkcji potrzebne są testy z operatorem na jego koncie testowym, ustalenie obsługi ponownych wpłat i zwrotów, dokumenty sprzedaży oraz zatwierdzenie cen i dostawy FMIC. Aktualny kod nie wysyła e-maila z testowego zamówienia płatniczego ani nie korzysta z bramki produkcyjnej.
+
+Źródła: [oferta i cennik](https://autopay.pl/oferta/platnosci-online), [promocja](https://autopay.pl/oferta/polska-bezgotowkowa), [dokumentacja bramki](https://developers.autopay.pl/pdf?documentId=384).

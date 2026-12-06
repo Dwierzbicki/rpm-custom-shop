@@ -273,3 +273,12 @@ Object.assign(en,{
  "Produkt FMIC jest niedostępny":"The FMIC item is unavailable",
  "Sprawdź pozycję w koszyku i spróbuj ponownie.":"Review the item in your cart and try again.",
 });
+
+
+Object.assign(en,{
+ "Autopay – płatność testowa":"Autopay – test payment",
+ "Przejdź do płatności testowej":"Continue to test payment",
+ "Tryb testowy Autopay. Użyj danych testowych.":"Autopay test mode. Use test data.",
+ "Zapisz zamówienie testowe":"Place test order",
+ "Płatność testowa potwierdzona":"Test payment confirmed",
+});

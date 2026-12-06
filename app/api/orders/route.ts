@@ -1,3 +1,6 @@
+import {randomUUID} from 'node:crypto';
+import {autopayFormAction,autopayStart,getAutopaySandbox} from '../../lib/autopay';
+import {ensureAutopayOrderIndex,getAutopayOrder} from '../../lib/autopay-orders';
 import {handleOrderEmail} from '../../lib/order-email';
 import {availablePaymentMethods,PaymentMethod} from '../../lib/payment-settings';
 import {getShippingSettings,getPaymentSettings} from '../../lib/settings-db';
@@ -31,9 +34,17 @@ async function ensureOrderSchema(){
  try{await schemaSetup;}catch(error){schemaSetup=undefined;throw error}
 }
 type StoredOrderRequest={request_hash:string;response:Record<string,unknown>};
-function replayOrder(row:StoredOrderRequest,hash:string){
+async function replayOrder(row:StoredOrderRequest,hash:string){
  if(row.request_hash!==hash)return NextResponse.json({error:'Ten identyfikator żądania został już wykorzystany dla innego zamówienia'},{status:409});
  if(!row.response)return NextResponse.json({error:'Zamówienie jest chwilowo przetwarzane'},{status:409});
+ const form=row.response.autopayForm as {fields?:{OrderID?:string}}|undefined;
+ const reference=form?.fields?.OrderID;
+ if(reference){
+  const stored=await getAutopayOrder(reference);
+  if(stored?.status==='paid'){
+   return NextResponse.json({...row.response,autopayForm:null,payment:{method:'autopay',status:'paid'}},{status:200,headers:{'Cache-Control':'no-store'}});
+  }
+ }
  return NextResponse.json(row.response,{status:200,headers:{'Cache-Control':'no-store'}});
 }
 export async function POST(request:Request){
@@ -57,6 +68,9 @@ export async function POST(request:Request){
   const shippingMethod=body?.shippingMethod??'courier';
   if(!isShippingMethod(shippingMethod))return NextResponse.json({error:'Wybierz poprawny sposób dostawy'},{status:400});
   const paymentMethod=body?.paymentMethod as PaymentMethod;
+  const autopay=paymentMethod==='autopay'?getAutopaySandbox():null;
+  if(paymentMethod==='autopay'&&(!autopay||!requestKey||customer.email.includes('|')))
+   return NextResponse.json({error:'Płatność testowa Autopay jest niedostępna dla tego zgłoszenia.'},{status:400});
   const lines=body?.lines as IncomingLine[];
   if(!Array.isArray(lines)||lines.length<1||lines.length>30)return NextResponse.json({error:'Niepoprawny koszyk'},{status:400});
   const supplierSkus=new Set<string>();
@@ -80,7 +94,7 @@ export async function POST(request:Request){
   }
   if(supplierSkus.size&&!isFmicCheckoutEnabled())return NextResponse.json({error:'Zakup produktów FMIC online nie jest jeszcze dostępny.',code:'FMIC_CHECKOUT_DISABLED'},{status:503});
   const payments=await getPaymentSettings();
-  if(!availablePaymentMethods(payments,shippingMethod).includes(paymentMethod))return NextResponse.json({error:'Wybierz dostępną metodę płatności'},{status:400});
+  if(!availablePaymentMethods({...payments,autopaySandboxEnabled:!!autopay},shippingMethod).includes(paymentMethod))return NextResponse.json({error:'Wybierz dostępną metodę płatności'},{status:400});
   const catalog=lines.some(line=>line.fmicSku===undefined)?await getCatalog():[];
   const supplierRows=supplierSkus.size?(await getDbPool().query<{sku:string;name:string;proposed_gross:string;available:boolean}>(
    'SELECT sku,name,proposed_gross,available FROM rpm_fmic_catalog WHERE sku=ANY($1::text[]) AND '+visibleCatalog,
@@ -127,13 +141,17 @@ export async function POST(request:Request){
   if(shippingMethod==='pickup'&&!shippingSettings.pickupEnabled||shippingMethod==='courier'&&!shippingSettings.courierEnabled)return NextResponse.json({error:'Wybrany sposób dostawy jest niedostępny'},{status:400});
   const shipping=shippingQuote(shippingMethod,total,shippingSettings);
   const grandTotal=Math.round((total+shipping.cost)*100)/100;
+  if(autopay&&(grandTotal<0.10||grandTotal>50000))return NextResponse.json({error:'Kwota zamówienia jest poza zakresem płatności Autopay.'},{status:400});
+  const paymentReference=autopay?randomUUID().replaceAll('-',''):null;
   await ensureOrderSchema();
-  const customerData={language,type,name:customer.name.trim(),email:customer.email.trim(),phone:customer.phone?.trim()??'',company:type==='company'?customer.company.trim():'',nip:type==='company'?customer.nip.trim():'',city:customer.city.trim(),postalCode:customer.postalCode.trim(),address:customer.address.trim(),notes:customer.notes?.trim()??'',shipping,payment:{method:paymentMethod,status:'pending'}};
+  if(autopay)await ensureAutopayOrderIndex();
+  const customerData={language,type,name:customer.name.trim(),email:customer.email.trim(),phone:customer.phone?.trim()??'',company:type==='company'?customer.company.trim():'',nip:type==='company'?customer.nip.trim():'',city:customer.city.trim(),postalCode:customer.postalCode.trim(),address:customer.address.trim(),notes:customer.notes?.trim()??'',shipping,payment:{method:paymentMethod,status:'pending',...(paymentReference?{reference:paymentReference}:{})}};
   const params=[JSON.stringify(customerData),JSON.stringify(items),grandTotal];
   const makeReceipt=(id:string)=>({
    orderId:id,total:grandTotal,subtotal:total,shipping,items,
    payment:{method:paymentMethod,status:'pending' as const},
    paymentInstructions:paymentMethod==='bank_transfer'?{recipient:payments.transferRecipient,account:payments.bankAccount,instructions:payments.transferInstructions,title:`RPM CUSTOM - Zamowienie #${id}`}:null,
+   ...(autopay&&paymentReference?{autopayForm:{action:autopayFormAction,fields:autopayStart(autopay,paymentReference,grandTotal.toFixed(2),customerData.email)}}:{}),
    status:'new' as const,
   });
   let orderId:string;
@@ -165,6 +183,7 @@ export async function POST(request:Request){
    orderId=inserted.rows[0].id;
    receipt=makeReceipt(orderId);
   }
+  if(autopay)return NextResponse.json(receipt,{status:201,headers:{'Cache-Control':'no-store'}});
   const paymentInstructions=receipt.paymentInstructions;
   try{
    await handleOrderEmail({

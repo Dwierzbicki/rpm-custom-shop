@@ -16,6 +16,9 @@ require.extensions['.ts']=(module,filename)=>{
  module._compile(js,filename);
 };
 const {POST}=require('../../app/api/orders/route.ts');
+const {POST:notifyAutopay}=require('../../app/api/payments/autopay/itn/route.ts');
+const {autopayHash,getAutopaySandbox,verifyAutopayReturn}=require('../../app/lib/autopay.ts');
+const {getAutopayOrder}=require('../../app/lib/autopay-orders.ts');
 const {getDbPool}=require('../../app/lib/db.ts');
 const {setupFmicCatalog}=require('../../app/lib/fmic-catalog-db.ts');
 const {saveCatalog}=require('../../app/lib/catalog-db.ts');
@@ -34,10 +37,10 @@ test('mixed checkout prices an exact SKU, stores both sources and replays one re
  const productId=32032,productSku='QA-RPM-32032',fmicSku='QA-FMIC-'+randomUUID();
  const lines=[{productId,qty:1},{fmicSku,qty:2,expectedUnitPrice:79.99}];
  const customer={name:'Local Fixture',email:'order@example.test',address:'Testowa 1',city:'Warszawa',postalCode:'00-000'};
- const request=(items=lines,key=randomUUID())=>new Request('http://127.0.0.1/api/orders',{
+ const request=(items=lines,key=randomUUID(),paymentMethod='pay_on_pickup')=>new Request('http://127.0.0.1/api/orders',{
   method:'POST',
   headers:{'Content-Type':'application/json','Idempotency-Key':key},
-  body:JSON.stringify({customer,lines:items,shippingMethod:'pickup',paymentMethod:'pay_on_pickup'}),
+  body:JSON.stringify({customer,lines:items,shippingMethod:'pickup',paymentMethod}),
  });
  const key=randomUUID();
  try{
@@ -73,6 +76,52 @@ test('mixed checkout prices an exact SKU, stores both sources and replays one re
   const replay=await POST(request(lines,key));
   assert.equal(replay.status,200);
   assert.deepEqual(await replay.json(),a);
+
+  // Autopay technical documentation, example "Rozpoczęcie transakcji".
+  assert.equal(autopayHash({serviceId:'2',key:'2test2',hash:'sha256'},['2','100','1.50']),
+   '2ab52e6918c6ad3b69a8228a2ab815f11ad58533eeed963dd990df8d8c3709d1');
+  // Sandbox protocol only: no traffic is sent to the payment provider.
+  await pool.query('UPDATE rpm_fmic_catalog SET available=true WHERE sku=$1',[fmicSku]);
+  const onlineKey=randomUUID();
+  assert.equal((await POST(request(lines,onlineKey,'autopay'))).status,400);
+  process.env.AUTOPAY_SANDBOX_ENABLED='1';
+  process.env.AUTOPAY_SANDBOX_SERVICE_ID='12345';
+  process.env.AUTOPAY_SANDBOX_KEY='fixture-only-key';
+  const config=getAutopaySandbox();
+  assert.ok(config);
+  const online=await POST(request(lines,onlineKey,'autopay'));
+  assert.equal(online.status,201);
+  const receipt=await online.json();
+  const {OrderID:reference,Amount:amount}=receipt.autopayForm.fields;
+  assert.equal(receipt.autopayForm.action,'https://testpay.autopay.eu/payment');
+  assert.equal(amount,'259.98');
+  assert.equal((await getAutopayOrder(reference)).status,'pending');
+
+  const notify=(status,notificationAmount=amount,validSignature=true,remoteId='QA12345')=>{
+   const date='20261206143000';
+   const hash=validSignature?autopayHash(config,[config.serviceId,reference,remoteId,notificationAmount,'PLN','1',date,status]):'0'.repeat(64);
+   const xml='<transactionList><serviceID>'+config.serviceId+'</serviceID><transactions><transaction>'+
+    '<orderID>'+reference+'</orderID><remoteID>'+remoteId+'</remoteID><amount>'+notificationAmount+
+    '</amount><currency>PLN</currency><gatewayID>1</gatewayID><paymentDate>'+date+'</paymentDate><paymentStatus>'+
+    status+'</paymentStatus></transaction></transactions><hash>'+hash+'</hash></transactionList>';
+   return notifyAutopay(new Request('http://127.0.0.1/api/payments/autopay/itn',{
+    method:'POST',body:new URLSearchParams({transactions:Buffer.from(xml).toString('base64')})
+   }));
+  };
+  assert.equal((await notify('SUCCESS',amount,false)).status,400);
+  assert.match(await (await notify('SUCCESS','299.99')).text(),/<confirmation>NOTCONFIRMED<\/confirmation>/);
+  assert.equal((await getAutopayOrder(reference)).status,'pending');
+  assert.equal((await notify('FAILURE')).status,200);
+  assert.equal((await getAutopayOrder(reference)).status,'failed');
+  const ack=await Promise.all([notify('SUCCESS'),notify('SUCCESS')]);
+  for(const response of ack)assert.match(await response.text(),/<confirmation>CONFIRMED<\/confirmation>/);
+  assert.match(await (await notify('SUCCESS',amount,true,'OTHER12')).text(),/<confirmation>NOTCONFIRMED<\/confirmation>/);
+  assert.equal((await notify('PENDING')).status,200);
+  assert.equal((await getAutopayOrder(reference)).status,'paid');
+  const paidReplay=await (await POST(request(lines,onlineKey,'autopay'))).json();
+  assert.equal(paidReplay.payment.status,'paid');
+  assert.equal(paidReplay.autopayForm,null);
+  assert.equal(verifyAutopayReturn(config,config.serviceId,reference,autopayHash(config,[config.serviceId,reference])),true);
  }finally{
   await pool.end();
   await admin.query('DROP SCHEMA '+schema+' CASCADE');
