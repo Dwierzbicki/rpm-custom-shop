@@ -65,6 +65,8 @@ export default function HomeSections({lang,products,translate:t}:Props){
   </div>
  </section>
 
+ <BrandCarousel lang={lang}/>
+
  <nav className="rpm-home-entry section drift-section" aria-labelledby="rpm-home-category-title">
   <div className="section-heading"><h2 id="rpm-home-category-title">{en?'Shop by category':'Przeglądaj kategorie'}</h2></div>
   <div className="rpm-home-category-links">
@@ -88,7 +90,6 @@ export default function HomeSections({lang,products,translate:t}:Props){
  </section>
 
  <HomeCatCams lang={lang}/>
- <BrandCarousel lang={lang}/>
  <section id="rpm-motolab" className="rpm-motolab" aria-labelledby="motolab-title">
   <div className="rpm-motolab-glow" aria-hidden="true"/>
   <div className="rpm-motolab-content">
