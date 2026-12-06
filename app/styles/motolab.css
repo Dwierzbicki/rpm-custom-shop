@@ -21,13 +21,10 @@
 .rpm-motolab-actions button{display:inline-flex!important;align-items:center;justify-content:center;gap:11px;min-height:49px;padding:13px 19px!important;font-size:12px!important;font-weight:850!important}
 .rpm-motolab-actions .primary{background:#e20d2f!important;border:1px solid #e20d2f!important;color:white!important}
 .rpm-motolab-secondary{border:1px solid #46414a!important;border-radius:5px!important;background:#151418!important;color:#fff!important}
-.rpm-motolab-photo{position:relative;min-height:100%;background:linear-gradient(90deg,#090a0d 0%,rgba(9,10,13,.16) 45%,rgba(9,10,13,.1)),linear-gradient(0deg,rgba(0,0,0,.85),transparent 45%),url('/category-photos/turbo.webp') center/cover no-repeat}
-.rpm-motolab-photo-caption{position:absolute;right:28px;bottom:35px;display:flex;flex-direction:column;gap:4px;align-items:flex-end;text-shadow:0 2px 12px #000}
-.rpm-motolab-photo-caption span{color:#ed2443;font-size:11px;font-weight:900;letter-spacing:.2em}
-.rpm-motolab-photo-caption strong{font-size:19px;letter-spacing:.06em}
-.rpm-motolab-photo-caption small{font-size:10px;letter-spacing:.16em;color:#b7b8bf}
+.rpm-motolab-photo{position:relative;overflow:hidden;background:#1a1b1e}
+.rpm-motolab-photo>img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:58% center}
 @media(max-width:1050px){.rpm-motolab{grid-template-columns:minmax(0,1fr) 30%}.rpm-motolab-content{padding:35px 28px}.rpm-motolab-benefits{gap:10px}.rpm-motolab-engine{min-height:125px}}
-@media(max-width:760px){.rpm-motolab{display:block}.rpm-motolab-content{padding:34px 20px 30px}.rpm-motolab h2{font-size:72px}.rpm-motolab h3{letter-spacing:.14em}.rpm-motolab-engines{grid-template-columns:repeat(2,minmax(0,1fr))}.rpm-motolab-photo{min-height:190px;background-position:center 40%}.rpm-motolab-photo-caption{right:20px;bottom:20px}.rpm-motolab-benefits{gap:12px 18px}}
+@media(max-width:760px){.rpm-motolab{display:block}.rpm-motolab-content{padding:34px 20px 30px}.rpm-motolab h2{font-size:72px}.rpm-motolab h3{letter-spacing:.14em}.rpm-motolab-engines{grid-template-columns:repeat(2,minmax(0,1fr))}.rpm-motolab-benefits{gap:12px 18px}}
 @media(max-width:380px){.rpm-motolab h2{font-size:60px}.rpm-motolab-actions button{width:100%}}
 
 /* Keep MotoLab aligned with homepage content instead of full-bleed width */
@@ -53,7 +50,8 @@
  .rpm-hp-v2 .rpm-motolab-engines{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
  .rpm-hp-v2 .rpm-motolab-engine{min-height:116px;padding:10px!important}
  .rpm-hp-v2 .rpm-motolab-engine strong{font-size:15px;overflow-wrap:anywhere}
- .rpm-hp-v2 .rpm-motolab-photo{min-height:190px;width:100%}
+ .rpm-hp-v2 .rpm-motolab-photo{width:100%;aspect-ratio:3/2}
+ .rpm-hp-v2 .rpm-motolab-photo>img{object-position:center}
  .rpm-hp-v2 .rpm-motolab-actions .primary{max-width:100%;white-space:normal;text-align:center}
 }
 @media (max-width:380px){

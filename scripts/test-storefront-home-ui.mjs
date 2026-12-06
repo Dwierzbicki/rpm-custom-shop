@@ -53,6 +53,15 @@ try {
   const tools=page.locator('#rpm-motolab .rpm-motolab-tools');
   assert.deepEqual(await tools.getByRole('link').evaluateAll(links=>links.map(link=>link.getAttribute('href'))),['/power-guides','/cr-calculator','/itb-designer','/engine-hardware','/tube-cut-designer']);
   assert.equal(await tools.getByRole('link',{name:'CR Calculator 2D Engine geometry'}).getAttribute('href'),'/cr-calculator');
+  const photo=page.locator('#rpm-motolab .rpm-motolab-photo img');
+  await photo.scrollIntoViewIfNeeded();
+  await photo.evaluate(image=>image.decode());
+  assert.equal(await photo.getAttribute('loading'),'lazy');
+  assert.match(await photo.getAttribute('src'),/turbo-workshop\.webp$/);
+  const frame=await photo.boundingBox();
+  assert.ok(frame&&frame.width>0&&frame.height>0&&frame.x+frame.width<=width,'photo fits viewport');
+  if(width<=760)assert.ok(Math.abs(frame.width/frame.height-1.5)<0.02,'uncropped photo on phones');
+  if(screenshots)await photo.screenshot({...snapshot,path:screenshots+'/motolab-'+width+'x'+height+'.png'});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'English home fits viewport');
   await page.getByRole('navigation',{name:'Shop by category'}).getByRole('link',{name:'Exhaust systems'}).click();
   await page.waitForURL(base+'/sklep/uklad-wydechowy');
@@ -65,7 +74,7 @@ try {
  const page = await browser.newPage({viewport:{width:640,height:900}});
  await page.goto(base,{waitUntil:'domcontentloaded'});
  await page.locator('.rpm-home-merch .product-card').first().waitFor();
- for (const width of [639,640,641,799,800,801,1019,1020,1021]) {
+ for (const width of [639,640,641,799,800,801,1019,1020,1021,759,760,761]) {
   await page.setViewportSize({width,height:900});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'home breakpoint '+width);
   console.log('PASS breakpoint',width);

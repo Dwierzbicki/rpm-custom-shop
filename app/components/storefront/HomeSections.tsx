@@ -96,7 +96,9 @@ export default function HomeSections({lang,products,catalogState,translate:t}:Pr
     return <a key={tool.id} href={tool.href}><Icon size={23} aria-hidden="true"/><strong>{tool.name}</strong><small>{tool[lang]}</small><ArrowRight size={15} aria-hidden="true"/></a>
    })}</div>
   </div>
-  <div className="rpm-motolab-photo" aria-hidden="true"><div className="rpm-motolab-photo-caption"><span>RPM CUSTOM</span><strong>ENGINE PERFORMANCE</strong><small>BUILD WITHOUT LIMITS</small></div></div>
+  <div className="rpm-motolab-photo" aria-hidden="true">
+   <img src="/motolab/turbo-workshop.webp" width={960} height={640} alt="" loading="lazy" decoding="async"/>
+  </div>
  </section>
  <CommunitySection lang={lang}/>
  <section className="rpm-hp-custom" id="rpm-custom-home"><CustomProjectPhoto lang={lang}/><div className="rpm-hp-custom-copy"><span className="eyebrow">RPM CUSTOM / CUSTOM FABRICATION</span><h2>{lang==='en'?'CUSTOM SOLUTIONS FOR DEMANDING BUILDS':'INDYWIDUALNE ROZWIĄZANIA DLA WYMAGAJĄCYCH'}</h2><p>{lang==='en'?'We design and fabricate turbo manifolds, exhaust components and custom solutions tailored to your build.':'Projektujemy i wykonujemy kolektory turbo, elementy układów wydechowych i komponenty dopasowane do Twojego projektu.'}</p><div className="rpm-hp-custom-features"><span><Wrench size={18}/> TIG</span><span><Settings2 size={18}/> CUSTOM</span><span><Check size={18}/> PERFORMANCE</span></div><a className="primary" href="mailto:info@rpmcustom.pl?subject=Projekt%20RPM%20Custom">{lang==='en'?'ASK ABOUT YOUR PROJECT':'ZAPYTAJ O SWÓJ PROJEKT'} <ArrowRight size={16}/></a></div></section>
