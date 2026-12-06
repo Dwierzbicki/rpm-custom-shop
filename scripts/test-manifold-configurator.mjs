@@ -34,7 +34,8 @@ try{
   await expect(logo).toBeVisible();
   await expect.poll(()=>logo.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
   await expect(page.getByRole('navigation',{name:'Nawigacja sklepu'}).getByRole('link',{name:'Koszyk'})).toHaveAttribute('href','/koszyk');
-  await expect(page.getByRole('search').getByRole('searchbox',{name:'Szukaj produktów'})).toBeVisible();
+  await expect(page.getByRole('search')).toHaveCount(0);
+  await expect(page.getByRole('searchbox')).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Udostępnij konfigurację'})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Konfigurator kolektora turbo'})).toBeVisible();
   await expect(page.getByRole('link',{name:'Zobacz wykonanie'})).toHaveAttribute('href','#galeria');
@@ -93,13 +94,6 @@ try{
   assert.deepEqual(errors,[]);
   if(screenshots)await page.screenshot({path:join(screenshots,'manifold-'+width+'.png'),fullPage:true});
   if(width===390||width===1280){
-   const search=page.getByRole('search');
-   await search.getByRole('searchbox').fill('M50');
-   await Promise.all([
-    page.waitForURL(url=>url.pathname==='/site-access'&&url.searchParams.get('next')==='/sklep?q=M50'),
-    search.getByRole('button',{name:'Szukaj'}).click(),
-   ]);
-   await page.goBack();
    const orderHref=await page.getByRole('link',{name:'Przejdź do produktu i koszyka'}).getAttribute('href');
    assert.equal((await context.request.get(new URL('/api/catalog',base).href)).status(),401);
    await page.getByRole('link',{name:'Przejdź do produktu i koszyka'}).click();
