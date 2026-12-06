@@ -4,8 +4,8 @@ import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {chromium,expect} from 'playwright/test';
 
-const base=new URL(process.env.RPM_BASE_URL??'http://127.0.0.1:3110');
-assert.equal(base.hostname,'127.0.0.1','Fixture only');
+const base=new URL(process.env.RPM_BASE_URL??'http://localhost:3110');
+assert.ok(['localhost','127.0.0.1'].includes(base.hostname),'Fixture only');
 const {RPM_QA_USERNAME:user,RPM_QA_PASSWORD:password,RPM_QA_SECRET:secret,RPM_SCREENSHOTS:screenshots}=process.env;
 assert.ok(user&&password&&secret,'Configure local fixture credentials');
 const route='/konfigurator-kolektora';
@@ -24,12 +24,18 @@ async function giveFixtureSession(context){
 
 try{
  for(const [width,height] of profiles){
-  const context=await browser.newContext({viewport:{width,height},isMobile:width<=390,hasTouch:width<=1024,permissions:['clipboard-read','clipboard-write']});
+  const context=await browser.newContext({viewport:{width,height},isMobile:width<=390,hasTouch:width<=1024});
   const page=await context.newPage();
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   const result=await page.goto(new URL(route,base).href);
   assert.equal(result.status(),200);
+  const logo=page.getByRole('img',{name:'RPM Custom',exact:true});
+  await expect(logo).toBeVisible();
+  await expect.poll(()=>logo.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+  await expect(page.getByRole('navigation',{name:'Nawigacja sklepu'}).getByRole('link',{name:'Koszyk'})).toHaveAttribute('href','/koszyk');
+  await expect(page.getByRole('search').getByRole('searchbox',{name:'Szukaj produktów'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Udostępnij konfigurację'})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Konfigurator kolektora turbo'})).toBeVisible();
   const hero=page.locator('#workshop-image');
   await expect(hero).toBeVisible();
@@ -63,20 +69,23 @@ try{
   await page.getByRole('button',{name:'Przelicz konfigurację'}).click();
   await expect(page.locator('.price')).toContainText('2500,00');
   await expect(page.getByText('2× WG',{exact:true})).toBeVisible();
-  const link=await page.getByRole('textbox',{name:'Link do konfiguracji'}).inputValue();
-  const canonicalSelection=new URL(link);
+  const canonicalSelection=new URL(await page.locator('meta[property="og:url"]').getAttribute('content'));
   assert.equal(canonicalSelection.searchParams.get('nadwozie'),'e36');
   assert.equal(canonicalSelection.searchParams.get('flansza'),'t4-twin');
-  assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'),link);
-  await page.getByRole('button',{name:'Kopiuj link'}).click();
-  await expect(page.getByText('Skopiowano link.',{exact:true})).toBeVisible();
-  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),link);
+  await expect(page.getByRole('button',{name:'Kopiuj link'})).toHaveCount(0);
   await page.goto(new URL(canonicalSelection.pathname+canonicalSelection.search,base).href);
   await expect(page.locator('[name=nadwozie]')).toHaveValue('e36');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.deepEqual(errors,[]);
   if(screenshots)await page.screenshot({path:join(screenshots,'manifold-'+width+'.png'),fullPage:true});
   if(width===390||width===1280){
+   const search=page.getByRole('search');
+   await search.getByRole('searchbox').fill('M50');
+   await Promise.all([
+    page.waitForURL(url=>url.pathname==='/site-access'&&url.searchParams.get('next')==='/sklep?q=M50'),
+    search.getByRole('button',{name:'Szukaj'}).click(),
+   ]);
+   await page.goBack();
    const orderHref=await page.getByRole('link',{name:'Przejdź do produktu i koszyka'}).getAttribute('href');
    assert.equal((await context.request.get(new URL('/api/catalog',base).href)).status(),401);
    await page.getByRole('link',{name:'Przejdź do produktu i koszyka'}).click();
