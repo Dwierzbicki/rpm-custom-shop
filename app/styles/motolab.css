@@ -37,6 +37,7 @@
 @media (min-width:761px) and (max-width:1100px){
  .rpm-hp-v2 .rpm-motolab{grid-template-columns:minmax(0,1fr) 34%;width:calc(100% - 36px)}
  .rpm-hp-v2 .rpm-motolab-content{padding:32px 25px}
+ .rpm-hp-v2 .rpm-motolab-photo>img{object-position:72% center}
  .rpm-hp-v2 .rpm-motolab h2{font-size:clamp(60px,7vw,82px)}
  .rpm-hp-v2 .rpm-motolab-engines{grid-template-columns:repeat(2,minmax(0,1fr))}
  .rpm-hp-v2 .rpm-motolab-engine{min-height:115px}
