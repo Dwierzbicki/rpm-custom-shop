@@ -3,8 +3,8 @@ import StandaloneStorefrontHeader from '../components/storefront/StandaloneStore
 import StorefrontFooter from '../components/storefront/StorefrontFooter';
 import CatCamsContent from './CatCamsContent';
 
-const title = 'Cat Cams – wałki rozrządu';
-const description = 'Poznaj Cat Cams, partnera RPM Custom. Sprawdź katalog wałków rozrządu i zapytaj o dobór do swojego silnika.';
+const title = 'Wałki Cat Cams do BMW M50, M52, M54 i Toyoty 2JZ-GTE';
+const description = 'Wałki rozrządu Cat Cams do BMW M50, M52, M54 i Toyoty 2JZ-GTE. Sprawdź karty producenta i zapytaj RPM Custom o dobór do swojego silnika.';
 
 export const metadata: Metadata = {
  title,
@@ -15,9 +15,9 @@ export const metadata: Metadata = {
   description,
   type: 'website',
   url: '/catcams',
-  images: [{url: '/brands/cat-cams/walki-vag.webp', width: 1240, height: 810, alt: 'Wałki Cat Cams do VAG 1.8T 20V'}],
+  images: [{url: '/brands/cat-cams/walki.webp', width: 512, height: 384, alt: 'Wałki rozrządu Cat Cams'}],
  },
- twitter: {card: 'summary_large_image', title, description, images: ['/brands/cat-cams/walki-vag.webp']},
+ twitter: {card: 'summary_large_image', title, description, images: ['/brands/cat-cams/walki.webp']},
 };
 
 export default function CatCamsPage() {

@@ -36,6 +36,7 @@
 }
 
 .intro p,
+.engine p,
 .panel p,
 .panel li {
  color: var(--rpm-color-muted);
@@ -98,16 +99,17 @@
 
 .heroPhoto {
  display: grid;
- align-content: end;
+ grid-template-rows: 1fr auto;
  margin: 0;
- padding-top: 12px;
  background: #f3f3f3;
 }
 
 .heroPhoto img {
  display: block;
  width: 100%;
- height: auto;
+ height: 100%;
+ aspect-ratio: 4 / 3;
+ object-fit: cover;
 }
 
 .heroPhoto figcaption {
@@ -115,6 +117,54 @@
  background: var(--rpm-color-surface-raised);
  color: var(--rpm-color-muted);
  font-size: 13px;
+}
+
+.engines {
+ margin: clamp(24px, 4vw, 48px) 0 16px;
+}
+
+.engines h2 {
+ margin: 0 0 14px;
+ font-size: clamp(26px, 3vw, 36px);
+}
+
+.engineGrid {
+ display: grid;
+ grid-template-columns: repeat(4, minmax(0, 1fr));
+ gap: 12px;
+}
+
+.engine {
+ display: flex;
+ flex-direction: column;
+ padding: 18px;
+ border: 1px solid var(--rpm-color-border);
+ border-radius: 8px;
+ background: var(--rpm-color-surface);
+}
+
+.engine h3 {
+ margin: 0;
+ font-size: 19px;
+ letter-spacing: -.025em;
+}
+
+.engine p {
+ margin: 8px 0;
+ font-size: 15px;
+}
+
+.profileLabel {
+ margin-top: auto;
+ padding-top: 6px;
+ color: var(--rpm-color-muted);
+ font-size: 13px;
+}
+
+.profileLinks {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 0 16px;
 }
 
 .details {
@@ -130,13 +180,6 @@
  background: var(--rpm-color-surface);
  border: 1px solid var(--rpm-color-border);
  border-radius: 8px;
-}
-
-.detailPhoto {
- width: 30%;
- height: auto;
- object-fit: cover;
- object-position: 42% center;
 }
 
 .panelBody {
@@ -169,15 +212,18 @@
  color: var(--rpm-color-accent-hover);
 }
 
+@media (max-width: 1000px) {
+ .engineGrid {grid-template-columns: repeat(2, minmax(0, 1fr))}
+}
+
 @media (max-width: 800px) {
  .page {width: calc(100% - 32px)}
  .hero, .details {grid-template-columns: minmax(0, 1fr)}
- .heroPhoto {padding-top: 0}
- .heroPhoto img {max-height: 440px; object-fit: contain}
+ .heroPhoto img {height: auto; max-height: 410px; aspect-ratio: 16 / 9}
 }
 
 @media (max-width: 440px) {
  .page {width: calc(100% - 24px)}
  .actions a {width: 100%}
- .detailPhoto {display: none}
+ .engineGrid {grid-template-columns: minmax(0, 1fr)}
 }
