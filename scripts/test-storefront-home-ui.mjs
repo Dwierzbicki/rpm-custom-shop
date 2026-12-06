@@ -69,7 +69,7 @@ try {
   await photo.scrollIntoViewIfNeeded();
   await photo.evaluate(image=>image.decode());
   assert.equal(await photo.getAttribute('loading'),'lazy');
-  assert.match(await photo.getAttribute('src'),/engine-bay\.webp$/);
+  assert.match(await photo.getAttribute('src'),/engine-bay-motorsport\.webp$/);
   const frame=await page.locator('#rpm-motolab .rpm-motolab-photo').boundingBox();
   assert.ok(frame&&frame.width>0&&frame.height>0&&frame.x+frame.width<=width,'photo fits viewport');
   if(width<=760)assert.ok(Math.abs(frame.width/frame.height-1.5)<0.02,'landscape photo frame on phones');

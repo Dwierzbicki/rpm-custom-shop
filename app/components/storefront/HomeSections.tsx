@@ -97,7 +97,7 @@ export default function HomeSections({lang,products,catalogState,translate:t}:Pr
    })}</div>
   </div>
   <div className="rpm-motolab-photo" aria-hidden="true">
-   <img src="/motolab/engine-bay.webp" width={1080} height={663} alt="" loading="lazy" decoding="async"/>
+   <img src="/motolab/engine-bay-motorsport.webp" width={1080} height={720} alt="" loading="lazy" decoding="async"/>
   </div>
  </section>
  <CommunitySection lang={lang}/>
