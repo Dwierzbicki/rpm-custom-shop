@@ -35,7 +35,7 @@ try{
   await expect(hero).toBeVisible();
   await expect.poll(()=>hero.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
   await expect(hero).toHaveCSS('object-fit','contain');
-  await expect(page.locator('.hero figcaption')).toHaveText('Zdjęcie poglądowe kolektora 6 w 1 do BMW E36');
+  await expect(page.locator('.hero figcaption')).toHaveText('Zdjęcie poglądowe');
   const thumbs=page.getByRole('group',{name:'Zdjęcia poglądowe kolektorów'}).getByRole('button');
   await expect(thumbs).toHaveCount(3);
   for(const [index,angle] of [[1,'upper'],[2,'lower']]){

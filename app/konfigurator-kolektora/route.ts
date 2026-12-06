@@ -14,13 +14,11 @@ export const dynamic='force-dynamic';
 const escape=(value:string)=>value.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
 const copyScript=`const form=document.querySelector('form');const flange=form.elements.flansza;const wg=form.elements.wg;const internal=wg?.querySelector('[value="internal"]');if(flange&&internal){flange.addEventListener('change',()=>{internal.disabled=flange.selectedOptions[0]?.dataset.iwg!=='1';if(internal.disabled&&wg.value==='internal')wg.value='';});}form.addEventListener('change',()=>{document.getElementById('form-status').textContent='Zmieniono opcje. Przelicz konfigurację, aby zaktualizować cenę i link.';});document.querySelector('[data-copy]').addEventListener('click',async()=>{const link=document.getElementById('share-link');const status=document.getElementById('copy-status');try{await navigator.clipboard.writeText(link.value);status.textContent='Skopiowano link.'}catch{link.focus();link.select();status.textContent='Zaznaczono link. Skopiuj go z pola.'}});
 const galleryPhoto=document.getElementById('workshop-image');
-const galleryCaption=document.getElementById('workshop-caption');
 const photoButtons=document.querySelectorAll('[data-workshop-photo]');
 for(const button of photoButtons){
  button.addEventListener('click',()=>{
   galleryPhoto.src=button.dataset.workshopPhoto;
   galleryPhoto.alt=button.dataset.photoAlt;
-  galleryCaption.textContent=button.dataset.photoCaption;
   photoButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
  });
 }`;
@@ -29,9 +27,9 @@ const workshopPhoto='/manifold-workshop.webp';
 const workshopSocialPhoto=socialOrigin+'/manifold-workshop-social.jpg';
 const workshopPhotoAlt='Kolektor turbo 6 w 1 do BMW E36';
 const workshopGallery=[
- {photo:workshopPhoto,thumb:'/manifold-workshop-thumb.webp',alt:workshopPhotoAlt,caption:'Zdjęcie poglądowe kolektora 6 w 1 do BMW E36'},
- {photo:'/manifold-workshop-upper.webp',thumb:'/manifold-workshop-upper-thumb.webp',alt:'Kolektor turbo z okrągłą flanszą',caption:'Zdjęcie poglądowe'},
- {photo:'/manifold-workshop-lower.webp',thumb:'/manifold-workshop-lower-thumb.webp',alt:'Kolektor turbo z prostokątną flanszą',caption:'Zdjęcie poglądowe'},
+ {photo:workshopPhoto,thumb:'/manifold-workshop-thumb.webp',alt:workshopPhotoAlt},
+ {photo:'/manifold-workshop-upper.webp',thumb:'/manifold-workshop-upper-thumb.webp',alt:'Kolektor turbo z okrągłą flanszą'},
+ {photo:'/manifold-workshop-lower.webp',thumb:'/manifold-workshop-lower-thumb.webp',alt:'Kolektor turbo z prostokątną flanszą'},
 ];
 
 function cataloguePhoto(images:string[]|undefined){
@@ -106,9 +104,9 @@ export async function GET(request:Request){
 <h1 id="page-title">Konfigurator kolektora turbo</h1><p>Dopasuj kolektor do silnika, nadwozia i wybranej turbiny.</p>
 <a class="button primary" href="#setup-title">Dobierz kolektor</a></div>
 <div class="workshop-gallery"><figure><img id="workshop-image" src="${workshopPhoto}" alt="${workshopPhotoAlt}" width="1200" height="800" fetchpriority="high">
-<figcaption id="workshop-caption" aria-live="polite">${workshopGallery[0].caption}</figcaption></figure>
-<div class="workshop-thumbs" role="group" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,thumb,alt,caption},index)=>
- `<button type="button" aria-pressed="${index===0}" aria-label="Pokaż zdjęcie ${index+1}: ${escape(alt)}" data-workshop-photo="${photo}" data-photo-alt="${escape(alt)}" data-photo-caption="${escape(caption)}"><img src="${thumb}" alt="" width="180" height="120"></button>`
+<figcaption>Zdjęcie poglądowe</figcaption></figure>
+<div class="workshop-thumbs" role="group" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,thumb,alt},index)=>
+ `<button type="button" aria-pressed="${index===0}" aria-label="Pokaż zdjęcie ${index+1}: ${escape(alt)}" data-workshop-photo="${photo}" data-photo-alt="${escape(alt)}"><img src="${thumb}" alt="" width="180" height="120"></button>`
 ).join('')}</div></div></section>
 <div class="workspace"><section class="panel setup" aria-labelledby="setup-title"><div class="panel-heading"><h2 id="setup-title">Skonfiguruj kolektor</h2>
 <p class="section-copy">Wybierz rodzinę kolektora i opcje montażowe.</p></div>
