@@ -1,6 +1,7 @@
 'use client';
 
 import {useState} from 'react';
+import {ArrowRight} from 'lucide-react';
 import {brandAssets as brands,brandLogoSrc} from './brand-library';
 import './brand-carousel.css';
 
@@ -23,6 +24,7 @@ export default function BrandCarousel({lang}:{lang:'pl'|'en'}){
  return <section className="rpm-brand-carousel" aria-labelledby="rpm-brand-carousel-title">
   <div className="rpm-brand-carousel-head">
    <h2 id="rpm-brand-carousel-title">{lang==='en'?'BRANDS IN OUR RANGE':'MARKI W NASZEJ OFERCIE'}</h2>
+   <a className="rpm-brand-partner" href="/catcams">{lang==='en'?'Explore Cat Cams':'Poznaj Cat Cams'} <ArrowRight size={16} aria-hidden="true"/></a>
   </div>
   <div className={'rpm-brand-carousel-window'+(animated?' is-animated':'')}>
    <div className="rpm-brand-carousel-track">
