@@ -122,18 +122,22 @@ const lightbox=document.getElementById('gallery-lightbox'),preview=document.getE
  lightbox?.addEventListener('close',()=>{preview.removeAttribute('src');galleryTrigger?.focus({preventScroll:true});galleryTrigger=null});
  const results=document.querySelector('.results'),summary=document.querySelector('.summary'),workspace=document.querySelector('.workspace'),mobileQuote=document.querySelector('.mobile-quote');
  let layoutFrame=0;
+ const setLayoutVar=(el,key,value)=>{if(el.style.getPropertyValue(key)!==value)el.style.setProperty(key,value)};
  function fitGallery(){
   if(!results||!summary||!workspace)return;
   const desktop=window.matchMedia('(min-width:1025px)').matches;
   const mobileHeight=mobileQuote?.getBoundingClientRect().height||0;
-  document.documentElement.style.setProperty('--mobile-quote-height',Math.ceil(mobileHeight)+'px');
-  if(!desktop){results.style.removeProperty('--gallery-height');results.classList.remove('results-too-tall');return}
-  const available=window.innerHeight-32;
-  const gallery=results.querySelector('.workshop-gallery');
-  const mosaic=gallery?.querySelector('.workshop-mosaic');
-  const overhead=gallery&&mosaic?gallery.getBoundingClientRect().height-mosaic.getBoundingClientRect().height:60;
-  results.style.setProperty('--gallery-height',Math.max(160,Math.min(340,Math.floor(available-summary.getBoundingClientRect().height-14-overhead)))+'px');
-  results.classList.toggle('results-too-tall',results.getBoundingClientRect().height>available+1);
+  setLayoutVar(document.documentElement,'--mobile-quote-height',Math.ceil(mobileHeight)+'px');
+  if(!desktop){results.style.removeProperty('--gallery-height');results.style.removeProperty('--results-top');return}
+  const viewport=document.documentElement.clientHeight;
+  const gallery=results.querySelector('.workshop-gallery'),mosaic=gallery?.querySelector('.workshop-mosaic');
+  const overhead=gallery&&mosaic?gallery.offsetHeight-mosaic.offsetHeight:60;
+  const height=Math.max(160,Math.min(340,Math.floor(viewport-32-summary.offsetHeight-14-overhead)));
+  setLayoutVar(results,'--gallery-height',height+'px');
+  // A taller sidebar sticks at its bottom edge, not its top: all controls and photos
+  // stay reachable without nested scroll containers or a sticky/static layout switch.
+  const top=Math.min(16,viewport-results.offsetHeight-16);
+  setLayoutVar(results,'--results-top',top+'px');
  }
  function scheduleLayout(){if(layoutFrame)return;layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;fitGallery()})}
  if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(scheduleLayout);[summary,results,mobileQuote].filter(Boolean).forEach(el=>observer.observe(el))}
@@ -391,6 +395,23 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
 @media screen and (max-width:700px){.rpm-store-footer .rpm-footer-inner{padding:32px 18px 0}}
 
 @media screen{.rpm-config-header{background:#090a0cf5;border-bottom:1px solid #282a30}.rpm-config-header .store-header{display:flex;justify-content:space-between}.rpm-config-header .brand{min-width:0}.rpm-config-header .brand img{max-width:100%}.rpm-config-header .store-nav{flex-shrink:0}.rpm-store-footer{margin-top:48px}}
+/* Single document scroller; keep the sidebar reachable at every screen height. */
+@media screen{
+ html{overflow-y:auto;scrollbar-gutter:stable;scroll-behavior:auto}
+ body{overflow:visible}
+ .workspace{align-items:start;min-width:0}
+ .setup,.results{min-width:0}
+ .results{align-self:start;max-height:none;overflow:visible;overflow-anchor:none}
+ .summary .price-block,.summary #quote-details{overflow-anchor:none}
+ .choice-group,.fieldset{scroll-margin-block:16px}
+}
+@media screen and (min-width:1025px){
+ .workspace>.results{position:sticky;top:var(--results-top,16px);bottom:auto;max-height:none;overflow:visible}
+}
+@media screen and (max-width:1024px){
+ .workspace>.results{position:static;top:auto}
+}
+html:has(.gallery-lightbox[open]){overflow:hidden}
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
