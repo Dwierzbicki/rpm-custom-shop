@@ -30,6 +30,21 @@ export function isManifoldCategory(category:string):boolean{
 export function isBmwManifold(item:Pick<Product,'category'|'brand'|'engine'|'name'>){
  return isManifoldCategory(item.category)&&/^rpm custom$/i.test(item.brand.trim())&&/\bM(?:50|52|54)(?:B\d+|TU)?\b/i.test(item.engine+' '+item.name);
 }
+export function hasQuantityEgt(sku:string){return sku==='RPM-00032'||sku==='RPM-00033'}
+export function egtUnitPrice(groups:ProductOptionGroup[]|undefined){return groups?.find(g=>g.id==='rpm-egt')?.options.find(o=>o.id==='yes')?.price??0}
+/** The catalog stores the unit price; the derived quantity choices are never independent admin prices. */
+export function withoutGeneratedEgt(groups:ProductOptionGroup[]):ProductOptionGroup[]{
+ return groups.map(g=>g.id==='rpm-egt'?{...g,options:g.options.filter(o=>!o.id.startsWith('egt-count-'))}:g);
+}
+export function withEgtUnitPrice(groups:ProductOptionGroup[],price:number):ProductOptionGroup[]{
+ const clean=withoutGeneratedEgt(groups),existing=clean.find(g=>g.id==='rpm-egt');
+ const legacy=existing?.options??[];
+ const options=legacy.map(o=>o.id==='yes'?{...o,price}:o.id==='seven'?{...o,price:Math.round(price*700)/100}:o.id==='no'?{...o,price:0}:o);
+ if(!options.some(o=>o.id==='no'))options.unshift({id:'no',label:'Bez EGT',price:0});
+ if(!options.some(o=>o.id==='yes'))options.push({id:'yes',label:'Z króćcami EGT + termopara',price});
+ const group={id:'rpm-egt',name:existing?.name??'EGT',required:existing?.required??true,options};
+ return existing?clean.map(g=>g.id==='rpm-egt'?group:g):[...clean,group];
+}
 export function withManifoldOptions<T extends Product>(item:T):T{
  if(!isManifoldCategory(item.category))return item;
  const groups=(item.optionGroups??[]).filter(g=>g.id!=='rpm-wastegate');
@@ -47,7 +62,7 @@ export function withManifoldOptions<T extends Product>(item:T):T{
   if(index<0)groups.splice(groups.findIndex(g=>g.id==='rpm-flange')+1,0,wastegateDiameterGroup());
   else {const existing=groups[index];groups[index]={...existing,required:true,options:existing.options.some(o=>o.id==='internal')?existing.options:[wastegateDiameterGroup().options[0],...existing.options]};}
   // Derive quantity options from the existing approved unit price, retaining legacy IDs and labels.
-  if(['RPM-00032','RPM-00033'].includes(item.sku)){
+  if(hasQuantityEgt(item.sku)){
    const egtIndex=groups.findIndex(g=>g.id==='rpm-egt');
    const egt=groups[egtIndex],unit=egt?.options.find(o=>o.id==='yes')?.price;
    if(egt&&typeof unit==='number'&&Number.isFinite(unit)&&unit>0){

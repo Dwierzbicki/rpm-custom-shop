@@ -427,3 +427,19 @@ html:has(.rpm-admin-shell),body:has(.rpm-admin-shell){overflow:hidden}
  .rpm-admin-shell .admin-page .rpm-admin-empty-state{padding:16px 12px;align-items:flex-start}
  .rpm-admin-shell .admin-page .rpm-admin-section-actions>*{flex:1 1 120px}
 }
+
+/* Dedicated manifold administration, matching the customer wizard. */
+.rpm-admin-shell .rpm-manifold-admin-intro{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px;border:1px solid var(--bo-border);border-radius:8px;margin:12px 0}
+.rpm-admin-shell .rpm-manifold-admin-intro>div{flex:1;min-width:220px}
+.rpm-admin-shell .rpm-manifold-admin-intro p{margin:6px 0 0;font-size:13px;line-height:1.5}
+.rpm-admin-shell .rpm-manifold-admin-step{font-size:11px;letter-spacing:.07em;color:var(--bo-muted);font-weight:750;margin:0 0 12px}
+.rpm-admin-shell .rpm-manifold-flange-meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:12px;color:var(--bo-muted);padding:0 0 4px}
+.rpm-admin-shell .rpm-manifold-flange-meta>span{padding:3px 7px;border:1px solid var(--bo-border);border-radius:5px}
+.rpm-admin-shell .rpm-manifold-egt-admin h3{margin:0 0 8px;font-size:17px}
+.rpm-admin-shell .rpm-manifold-egt-price{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));align-items:end;gap:12px;margin:16px 0}
+.rpm-admin-shell .rpm-manifold-egt-price>div{display:grid;gap:6px;padding:12px;border:1px solid var(--bo-border);border-radius:7px;min-width:0}
+.rpm-admin-shell .rpm-manifold-egt-price small{font-size:11px;color:var(--bo-muted)}
+.rpm-admin-shell .rpm-manifold-egt-price strong{font-size:16px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.rpm-admin-shell .rpm-manifold-admin-note{font-size:12px;line-height:1.5;padding:10px 0;border-top:1px solid var(--bo-border);color:var(--bo-muted)}
+@media(max-width:850px){.rpm-admin-shell .rpm-manifold-egt-price{grid-template-columns:repeat(3,minmax(0,1fr))}.rpm-admin-shell .rpm-manifold-egt-price>label{grid-column:1/-1}}
+@media(max-width:480px){.rpm-admin-shell .rpm-manifold-egt-price{grid-template-columns:1fr}.rpm-admin-shell .rpm-manifold-egt-price>div{grid-template-columns:1fr auto;align-items:center}.rpm-admin-shell .rpm-manifold-admin-intro>div{min-width:0;flex-basis:100%}}

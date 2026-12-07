@@ -1,6 +1,8 @@
 import {manualCategoryPath,validCategoryPath,legacyManualCategory} from '../../../category-routing';
 import {validRpmFitment} from '../../../lib/motolab-rpm-parts';
 import {NextResponse} from 'next/server';
+import {hasQuantityEgt,egtUnitPrice,withoutGeneratedEgt,withManifoldOptions} from '../../../lib/manifold-options';
+import {isRpmManifold} from '../../../lib/manifold-configurator';
 import {getCatalog,saveCatalog,createCatalog,deleteCatalog,CatalogItem} from '../../../lib/catalog-db';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -39,7 +41,12 @@ export async function PATCH(request:Request){try{
  if(!current)return NextResponse.json({error:'Nieznany produkt'},{status:404});
  if(!valid(input))return NextResponse.json({error:'Niepoprawne dane produktu'},{status:400});
  const updated:CatalogItem={...current,name:input.name!.trim(),price:input.price!,description:input.description!,brand:input.brand!,category:input.targetCategory?legacyManualCategory(input.targetCategory):input.category!,targetCategory:manualCategoryPath({category:input.category!,targetCategory:input.targetCategory}),attributes:input.attributes??current.attributes,engine:input.engine!,stockStatus:input.stockStatus!,leadTime:input.leadTime!,visible:input.visible!,images:input.images??current.images??[],optionGroups:input.optionGroups??current.optionGroups??[],configurable:input.configurable??current.configurable,motolab:input.motolab===undefined?current.motolab:input.motolab};
- await saveCatalog(updated);return NextResponse.json({product:updated},{headers:{'Cache-Control':'no-store'}});
+ if(hasQuantityEgt(updated.sku)&&isRpmManifold(updated.brand,updated.category)){
+  const unit=egtUnitPrice(updated.optionGroups);
+  if(!Number.isFinite(unit)||unit<=0||unit>125000)return NextResponse.json({error:'Ustaw poprawną cenę jednostkową EGT.'},{status:400});
+  updated.optionGroups=withoutGeneratedEgt(updated.optionGroups??[]);
+ }
+ await saveCatalog(updated);return NextResponse.json({product:withManifoldOptions(updated)},{headers:{'Cache-Control':'no-store'}});
  }catch{return NextResponse.json({error:'Nie udało się zapisać produktu'},{status:500})}}
 
 export async function POST(request:Request){try{
