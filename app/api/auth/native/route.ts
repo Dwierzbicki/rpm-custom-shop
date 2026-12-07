@@ -31,6 +31,7 @@ export async function POST(request:NextRequest){
    const mailboxRequest=new Request('https://rpmcustom.pl',{headers:{'x-forwarded-for':tokenHash(email)}});
    if(!await allowPublicRequest(mailboxRequest,'native-mailbox',3,3600)){await log('mailbox_limit');return reply({ok:true})}
    const token=await issueLink(email);
+   if(!token){await log('account_blocked');return reply({ok:true})}
    try{await sendCustomerLink(email,token)}catch{await discardLink(token).catch(()=>{});console.warn('[native-auth] email delivery failed');return fail('mail_failed','Nie udało się wysłać wiadomości. Spróbuj później.',503)}
    if(Math.random()<.05)await cleanNativeAuth().catch(()=>{});
    await log('accepted');return reply({ok:true});

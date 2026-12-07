@@ -2,10 +2,10 @@ import {createHmac} from 'node:crypto';
 import {getDbPool} from './db';
 export const authActions=['register','reset','setup','login','logout','logout_all','unknown'] as const;
 export type AuthAction=typeof authActions[number];
-export const authReasons=['accepted','completed','invalid_origin','invalid_request','disabled','rate_limit','mailbox_limit','invalid_email','mail_unavailable','mail_failed','invalid_link','weak_password','password_mismatch','invalid_name','invalid_credentials','session_conflict','busy','internal_error'] as const;
+export const authReasons=['accepted','completed','invalid_origin','invalid_request','disabled','rate_limit','mailbox_limit','invalid_email','mail_unavailable','mail_failed','invalid_link','weak_password','password_mismatch','invalid_name','invalid_credentials','session_conflict','account_blocked','busy','internal_error'] as const;
 export type AuthReason=typeof authReasons[number];
 export const retentionDays=30;
-export function eventOutcome(reason:AuthReason){return reason==='accepted'||reason==='completed'?'success':reason==='rate_limit'||reason==='mailbox_limit'||reason==='invalid_origin'?'blocked':'failed'}
+export function eventOutcome(reason:AuthReason){return reason==='accepted'||reason==='completed'?'success':reason==='rate_limit'||reason==='mailbox_limit'||reason==='invalid_origin'||reason==='account_blocked'?'blocked':'failed'}
 export function eventFingerprint(value:string,secret:string,scope:string){return secret.length>=32&&value?createHmac('sha256',secret).update(scope+'\0'+value).digest('hex').slice(0,24):''}
 export function eventAction(value:unknown):AuthAction{return typeof value==='string'&&(authActions as readonly string[]).includes(value)?value as AuthAction:'unknown'}
 let setup:Promise<unknown>|undefined;

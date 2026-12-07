@@ -25,6 +25,18 @@ test('real PostgreSQL activation, single use, concurrent reset, session isolatio
   assert.equal((await db.nativeCustomer(otherSession)).email,other);
   const changed=await db.credential(email),a=await db.createSession(changed.id,changed.password_hash),b=await db.createSession(changed.id,changed.password_hash);
   await db.revokeSession(a,true);assert.equal(await db.nativeCustomer(a),null);assert.equal(await db.nativeCustomer(b),null);assert.ok(await db.nativeCustomer(otherSession));
+  const beforeBlock=await db.issueLink(email),active=await db.createSession(changed.id,changed.password_hash);
+  assert.equal(await db.manageNativeCustomer(changed.id,'block'),true);
+  assert.equal(await db.nativeCustomer(active),null);assert.equal(await db.credential(email),null);assert.equal(await db.issueLink(email),null);
+  assert.equal(await db.completeLink(beforeBlock,email,'blocked-hash',''),false);
+  assert.equal(await db.createSession(changed.id,changed.password_hash),null);
+  assert.ok(await db.nativeCustomer(otherSession));
+  assert.equal(await db.manageNativeCustomer(changed.id,'unblock'),true);
+  assert.equal(await db.linkEmail(beforeBlock),null);assert.equal(await db.nativeCustomer(active),null);
+  const reopened=await db.createSession(changed.id,changed.password_hash);assert.ok(await db.nativeCustomer(reopened));
+  assert.equal(await db.manageNativeCustomer(changed.id,'revoke'),true);assert.equal(await db.nativeCustomer(reopened),null);
+  const history=await pool.query('SELECT action FROM rpm_native_admin_actions WHERE customer_id=$1 ORDER BY id',[changed.id]);assert.deepEqual(history.rows.map(r=>r.action),['block','unblock','revoke']);
+  await pool.query('DELETE FROM rpm_native_admin_actions WHERE customer_id=$1',[changed.id]);
   const discarded=await db.issueLink(email);await db.discardLink(discarded);assert.equal(await db.linkEmail(discarded),null);
   const expired=await db.issueLink(email);await pool.query("UPDATE rpm_native_auth_links SET expires_at=NOW()-interval '1 minute' WHERE token_hash=$1",[security.tokenHash(expired)]);assert.equal(await db.linkEmail(expired),null);assert.equal(await db.completeLink(expired,email,'bad',''),false);
  }finally{await pool.query('DELETE FROM rpm_native_auth_links WHERE email=ANY($1)',[[email,other]]);await pool.query('DELETE FROM rpm_native_customers WHERE email=ANY($1)',[[email,other]]);await pool.end()}
