@@ -11,7 +11,7 @@ export default function Login(){
  const change=(value:typeof mode)=>{setMode(value);setError('');setMessage('');setPassword('');setConfirm('');setVisible(false)};
  async function submit(e:React.FormEvent){e.preventDefault();if(busy||!enabled)return;setBusy(true);setError('');setMessage('');
  try{const action=mode==='login'?'login':mode==='setup'?'setup':'link';
- const r=await fetch('/api/auth/native',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(action==='login'?{action,email,password}:action==='setup'?{action,token,name,password,confirm}:{action,email})});const d=await r.json();if(!r.ok)throw Error(d.error??'Nie udało się wykonać operacji.');
+ const r=await fetch('/api/auth/native',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(action==='login'?{action,email,password}:action==='setup'?{action,token,name,password,confirm}:{action,email,purpose:mode})});const d=await r.json();if(!r.ok)throw Error(d.error??'Nie udało się wykonać operacji.');
  if(action==='login'){location.assign('/account');return}
  if(action==='setup'){change('login');setToken('');setMessage('Hasło zostało ustawione. Zaloguj się.')}
  else setMessage('Sprawdź skrzynkę pocztową i folder spam. Link do ustawienia hasła jest ważny 30 minut.');

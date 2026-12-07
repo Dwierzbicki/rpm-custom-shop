@@ -467,3 +467,5 @@ html:has(.rpm-admin-shell),body:has(.rpm-admin-shell){overflow:hidden}
 .rpm-admin-shell .rpm-system-health .admin-toolbar p{display:flex;align-items:center;gap:8px;margin:10px 0}
 .rpm-admin-shell .rpm-system-health .rpm-admin-table{overflow:auto;margin-top:12px}
 .rpm-admin-shell .rpm-system-health .rpm-admin-table table{min-width:620px}
+
+.rpm-admin-shell .rpm-security-filters{display:flex;flex-wrap:wrap;gap:14px;margin:18px 0}.rpm-admin-shell .rpm-security-filters label{display:grid;gap:6px;min-width:180px}.rpm-admin-shell .rpm-security-table{overflow:auto}.rpm-admin-shell .rpm-security-table table{min-width:950px}.rpm-admin-shell .rpm-security-table th,.rpm-admin-shell .rpm-security-table td{padding:10px;text-align:left;border-bottom:1px solid var(--bo-border)}.rpm-security-success{color:#8ed4a8}.rpm-security-failed{color:#ff9b9b}.rpm-security-blocked{color:#ffc775}
