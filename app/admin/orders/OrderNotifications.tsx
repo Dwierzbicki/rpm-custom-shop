@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 type Row={id:string;kind:string;state:string;attempts:number;created_at:string;last_attempt_at:string|null;accepted_at:string|null;error_code:string|null};
-const labels:Record<string,string>={confirmed:'Potwierdzenie warunków',paid:'Wpłata',processing:'Realizacja',shipped:'Wysyłka',completed:'Zakończenie',cancelled:'Anulowanie',refunded:'Zwrot'};
+const labels:Record<string,string>={new:'Przyjęcie zgłoszenia – klient',new_admin:'Nowe zgłoszenie – administrator',confirmed:'Potwierdzenie warunków',paid:'Wpłata',processing:'Realizacja',shipped:'Wysyłka',completed:'Zakończenie',cancelled:'Anulowanie',refunded:'Zwrot'};
 const states:Record<string,string>={pending:'Oczekuje',sending:'Wysyłanie / weryfikacja',accepted:'Przyjęte przez Resend',failed:'Błąd wysyłki',review:'Wymaga ręcznej weryfikacji',suppressed:'Tryb bez wysyłki'};
 export default function OrderNotifications({orderId}:{orderId:string}){
  const [rows,setRows]=useState<Row[]>([]),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0);

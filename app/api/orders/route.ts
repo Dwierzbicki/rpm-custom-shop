@@ -2,11 +2,12 @@ import {enqueueCustomerNotification} from '../../lib/customer-notifications';
 import {accountFromRequest,customerSessionToken,ensureDashboard,lockCustomerMutation} from '../../lib/customer-dashboard';
 import {boundedAuthBody,trustedOrigin,normalizeEmail} from '../../lib/native-auth-security';
 import {allowPublicRequest} from '../../lib/public-rate-limit';
-import {handleOrderEmail} from '../../lib/order-email';
+import {initialOrderNotices} from '../../lib/order-email';
+import {ensureOrderNotifications,enqueueOrderNotice,dispatchOrderNotice} from '../../lib/order-notifications';
 import {availablePaymentMethods,PaymentMethod,publicPaymentSettings} from '../../lib/payment-settings';
 import {getShippingSettings,getPaymentSettings} from '../../lib/settings-db';
 import {isShippingMethod,shippingQuote} from '../../lib/shipping';
-import {NextResponse} from 'next/server';
+import {NextResponse,after} from 'next/server';
 import {getDbPool} from '../../lib/db';
 import {getCatalog} from '../../lib/catalog-db';
 import {verifyManualLine,checkoutMatches,type VerifiedManualLine} from '../../lib/manual-cart-review';
@@ -48,7 +49,7 @@ export async function POST(request:Request){
   const requestKey=keyHeader;
   const customer=body?.customer;
   const language=body?.language==='en'?'en':'pl';
-  if(!customer||!validText(customer.name,120)||!validText(customer.email,200)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)||!validText(customer.city,120)||!validText(customer.postalCode,20)||!validText(customer.address,240))return NextResponse.json({error:'Sprawdź dane kontaktowe'},{status:400});
+  if(!customer||!validText(customer.name,120)||!validText(customer.email,200)||!normalizeEmail(customer.email)||!validText(customer.city,120)||!validText(customer.postalCode,20)||!validText(customer.address,240))return NextResponse.json({error:'Sprawdź dane kontaktowe'},{status:400});
   const type=customer.type==='company'?'company':'private';
   if(customer.type!==undefined&&customer.type!=='company'&&customer.type!=='private')return NextResponse.json({error:'Niepoprawny typ klienta'},{status:400});
   if(customer.phone!==undefined&&(typeof customer.phone!=='string'||customer.phone.length>30||!/^\+[1-9][0-9]{0,3} [0-9 ()-]{6,24}$/.test(customer.phone.trim())))return NextResponse.json({error:'Niepoprawny telefon'},{status:400});
@@ -88,6 +89,7 @@ export async function POST(request:Request){
   if(!checkoutMatches(body.expected,items,shipping.cost,grandTotal))return NextResponse.json({error:'Cena produktów lub dostawy uległa zmianie. Sprawdź aktualne podsumowanie przed ponownym wysłaniem.',code:'PRICE_CHANGED'},{status:409,headers:{'Cache-Control':'no-store'}});
   await ensureOrderSchema();
   if(account)await ensureDashboard();
+  await ensureOrderNotifications();
   const customerData={...(account?{accountId:account.id}:{}),language,type,name:customer.name.trim(),email:customer.email.trim(),phone:customer.phone?.trim()??'',company:type==='company'?customer.company.trim():'',nip:type==='company'?customer.nip.trim():'',city:customer.city.trim(),postalCode:customer.postalCode.trim(),address:customer.address.trim(),notes:customer.notes?.trim()??'',shipping,payment:{method:paymentMethod,status:'pending'}};
   const params=[JSON.stringify(customerData),JSON.stringify(items),grandTotal];
   const makeReceipt=(id:string)=>({
@@ -100,6 +102,7 @@ export async function POST(request:Request){
   });
   let orderId:string;
   let receipt:ReturnType<typeof makeReceipt>;
+  const queued:string[]=[];
   {
    const client=await getDbPool().connect();
    try{
@@ -117,6 +120,10 @@ export async function POST(request:Request){
     orderId=inserted.rows[0].id;
     receipt=makeReceipt(orderId);
     if(account)await enqueueCustomerNotification(client,account.id,orderId,0,'new');
+    const mode=process.env.EMAIL_MODE??'mock';
+    for(const entry of initialOrderNotices({orderId,language,customerName:customerData.name,customerEmail:customerData.email,items,subtotal:total,shippingCost:shipping.cost,total:grandTotal,shippingMethod,paymentMethod,requestOnly:true,paymentInstructions:null},mode)){
+     const id=await enqueueOrderNotice(client,entry.notice,entry.revision);if(id)queued.push(id);
+    }
     await client.query('UPDATE rpm_order_requests SET order_id=$2,response=$3::jsonb WHERE request_key=$1',[requestKey,orderId,JSON.stringify(receipt)]);
     await client.query('COMMIT');
    }catch(error){
@@ -124,17 +131,8 @@ export async function POST(request:Request){
     throw error;
    }finally{client.release()}
   }
-  const paymentInstructions=receipt.paymentInstructions;
-  try{
-   await handleOrderEmail({
-    orderId,language,customerName:customer.name.trim(),customerEmail:customer.email.trim(),
-    items,subtotal:total,shippingCost:shipping.cost,total:grandTotal,shippingMethod,
-    requestOnly:true,
-    paymentMethod,paymentInstructions
-   });
-  }catch(error){
-   console.error('[order-email] preview failed',{orderId,error:error instanceof Error?error.name:'UnknownError'});
-  }
+  // The committed outbox remains recoverable if scheduling or delivery fails.
+  if(queued.length)try{after(async()=>{for(const id of queued){try{await dispatchOrderNotice(id)}catch{console.warn('[order-notification] initial dispatch failed',{id})}}})}catch{console.warn('[order-notification] initial scheduling failed',{orderId})}
   return NextResponse.json(receipt,{status:201,headers:{'Cache-Control':'no-store'}});
  }catch{return NextResponse.json({error:'Nie udało się zapisać zgłoszenia. Spróbuj ponownie.'},{status:500});}
 }

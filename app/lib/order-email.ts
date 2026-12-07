@@ -104,3 +104,16 @@ export async function handleOrderEmail(order:OrderMailData):Promise<void>{
 
  console.warn('[order-email] invalid EMAIL_MODE; no message sent',{orderId:order.orderId});
 }
+
+// Freeze the original non-binding receipt at checkout, not at retry time.
+// The optional internal alert is a separate outbox row with no buyer details.
+export type InitialOrderNotice={orderId:string;kind:'new'|'new_admin';email:string;message:Pick<MailPreview,'subject'|'text'|'html'>};
+export function initialOrderNotices(order:OrderMailData,mode=process.env.EMAIL_MODE??'mock',admin=process.env.ORDER_NOTIFY_EMAIL):{revision:number;notice:InitialOrderNotice}[]{
+ const preview=orderMailPreview({...order,requestOnly:true,paymentInstructions:null});
+ const rows:{revision:number;notice:InitialOrderNotice}[]=[{revision:0,notice:{orderId:order.orderId,kind:'new',email:preview.to,message:{subject:preview.subject,text:preview.text,html:preview.html}}}];
+ if(mode==='production'&&admin&&admin.length<=254&&/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(admin)){
+  const message='Nowe zgłoszenie #'+order.orderId+' — sprawdź panel zamówień RPM Custom.';
+  rows.push({revision:-1,notice:{orderId:order.orderId,kind:'new_admin',email:admin,message:{subject:message,text:message,html:'<p>'+escapeHtml(message)+'</p>'}}});
+ }
+ return rows;
+}

@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+const exports={};new Function('exports',ts.transpileModule(readFileSync(new URL('../app/lib/order-email.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exports);
+const order={orderId:'7',language:'pl',customerName:'<Fixture>',customerEmail:'buyer@example.invalid',items:[{sku:'FIX',name:'Fixture',qty:1,unitPrice:100,options:{}}],subtotal:100,shippingCost:0,total:100,shippingMethod:'pickup',paymentMethod:'bank_transfer',paymentInstructions:{recipient:'Secret',account:'BANK_FIXTURE',instructions:'Secret instructions',title:'Secret title'}};
+test('original receipt is frozen as nonbinding, escaped and never contains bank instructions',()=>{const r=exports.initialOrderNotices(order,'production','admin@example.invalid');assert.deepEqual(r.map(x=>x.revision),[0,-1]);assert.equal(r[0].notice.kind,'new');assert.match(r[0].notice.message.text,/Nie dokonuj płatności/);assert.doesNotMatch(JSON.stringify(r[0]),/BANK_FIXTURE/);assert.match(r[0].notice.message.html,/&lt;Fixture&gt;/);assert.equal(r[1].notice.kind,'new_admin');assert.doesNotMatch(JSON.stringify(r[1]),/buyer@example.invalid|<Fixture>|BANK_FIXTURE/);assert.equal(exports.initialOrderNotices(order,'test','admin@example.invalid').length,1);assert.equal(exports.initialOrderNotices(order,'production','bad').length,1)});
