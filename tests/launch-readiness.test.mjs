@@ -15,7 +15,7 @@ test('Polish NRB and IBAN checksum validation',()=>{
  assert.equal(p.validPolishAccount(account),true);
  assert.equal(p.validPolishAccount(account.slice(2)),true);
  assert.equal(p.validPolishAccount('PL00'+account.slice(4)),false);
- assert.equal(p.validPolishAccount('PL94BARC10201530093459'),false);
+ assert.equal(p.validPolishAccount('PL00ABCD0000000000000000'),false);
 });
 test('invalid bank details and test instructions cannot be offered publicly',()=>{
  const settings={...p.DEFAULT_PAYMENT_SETTINGS,bankTransferEnabled:true,bankAccount:account,transferRecipient:'Fixture',transferInstructions:'TEST TEST'};
@@ -42,4 +42,38 @@ test('production email remains opt-in and requests have non-binding wording',asy
  const data={orderId:'1',language:'pl',customerName:'Fixture',customerEmail:'qa@example.invalid',items:[],subtotal:0,shippingCost:0,total:0,shippingMethod:'pickup',paymentMethod:'pay_on_pickup',paymentInstructions:null,requestOnly:true};
  assert.match(email.orderMailPreview(data).text,/Nie dokonuj płatności/);
  await email.handleOrderEmail(data);assert.equal(calls.length,0);assert.equal(logs.length,1);
+});
+
+test('verified production sender targets the buyer and optional operator exactly once per message',async()=>{
+ const calls=[];
+ const email=load('app/lib/order-email.ts',{process:{env:{EMAIL_MODE:'production',EMAIL_PRODUCTION_VERIFIED:'1',RESEND_API_KEY:'fixture',EMAIL_FROM:'RPM <orders@rpmcustom.pl>',ORDER_NOTIFY_EMAIL:'operator@example.invalid'}},console:{warn:()=>{},error:()=>{},info:()=>{}},fetch:async(url,request)=>{calls.push({url,request});return {ok:true}},AbortSignal});
+ await email.handleOrderEmail({orderId:'91',language:'pl',customerName:'Fixture',customerEmail:'buyer@example.invalid',items:[],subtotal:0,shippingCost:0,total:0,shippingMethod:'pickup',paymentMethod:'pay_on_pickup',paymentInstructions:null,requestOnly:true});
+ assert.equal(calls.length,2);
+ assert.equal(JSON.parse(calls[0].request.body).to[0],'buyer@example.invalid');
+ assert.equal(JSON.parse(calls[1].request.body).to[0],'operator@example.invalid');
+ assert.equal(calls[0].request.headers['Idempotency-Key'],'rpm-order-91-customer');
+ assert.equal(calls[1].request.headers['Idempotency-Key'],'rpm-order-91-admin');
+ assert.match(JSON.parse(calls[0].request.body).text,/Nie dokonuj płatności/);
+});
+test('public FMIC requests do not depend on the pilot password when explicitly enabled',async()=>{
+ for(const [env,status] of [[{},503],[{FMIC_PUBLIC_CATALOG_ENABLED:'1'},503],[{FMIC_PUBLIC_CATALOG_ENABLED:'1',FMIC_PUBLIC_QUOTE_ENABLED:'1'},201],[{SITE_LOCK_ENABLED:'1'},201]]){
+  const access=load('app/lib/fmic-catalog-access.ts',{process:{env}});
+  const db={query:async(sql)=>sql.startsWith('SELECT id')?{rows:[]}:sql.startsWith('SELECT sku')?{rows:[{sku:'QA',name:'Fixture',available:true,proposed_gross:100,updated_at:'2026-01-01'}]}:{rowCount:1,rows:[{id:'12'}]}};
+  const deps={'next/server':{NextResponse:{json:Response.json}},'../../../lib/db':{getDbPool:()=>db},'../../../lib/fmic-quote-requests':{ensureFmicRequests:async()=>{}},'../../../lib/fmic-category-membership':{visibleCatalog:'true'},'../../../lib/order-idempotency':{isValidIdempotencyKey:()=>true,orderRequestHash:()=> 'hash'},'../../../lib/fmic-catalog-access':access,'../../../lib/public-rate-limit':{allowPublicRequest:async()=>true}};
+  const route=load('app/api/catalog/quote-request/route.ts',{process:{env},URL,require:name=>{assert.ok(Object.hasOwn(deps,name),name);return deps[name]}});
+  const response=await route.POST(new Request('https://example.test/api/catalog/quote-request',{method:'POST',headers:{origin:'https://example.test',host:'example.test','content-type':'application/json','idempotency-key':'fixture'},body:JSON.stringify({name:'Fixture',email:'qa@example.invalid',postalCode:'',notes:'',consent:true,lines:[{sku:'QA',qty:2,price:100}]})}));
+  assert.equal(response.status,status,JSON.stringify(env));
+  if(status===201)assert.equal((await response.json()).subtotal,200);
+ }
+});
+test('rate limiter rejects requests after the persistent counter reaches the limit',async()=>{
+ let hits=0,created=0;
+ const db={query:async(sql,args)=>{if(sql.startsWith('CREATE TABLE')){created++;return {rows:[]}}if(sql.startsWith('INSERT INTO')){assert.equal(args[0].length,64);return {rows:[{hits:++hits}]}}return {rows:[]}}};
+ const {createHash}=await import('node:crypto');
+ const api=load('app/lib/public-rate-limit.ts',{require:name=>name==='node:crypto'?{createHash}:{getDbPool:()=>db}});
+ const request=new Request('https://example.test',{headers:{'x-forwarded-for':'192.0.2.1'}});
+ assert.equal(await api.allowPublicRequest(request,'qa',2,60),true);
+ assert.equal(await api.allowPublicRequest(request,'qa',2,60),true);
+ assert.equal(await api.allowPublicRequest(request,'qa',2,60),false);
+ assert.equal(created,1);
 });
