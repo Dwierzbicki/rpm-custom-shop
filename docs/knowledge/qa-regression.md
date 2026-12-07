@@ -209,3 +209,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-07 | PARTNER-01: input normalization, reviewed snapshot, CSRF, explicit print projection (no internal notes/account ID), navigation and edit guard tests `tests/partner-jobs.test.mjs` and `tests/admin-navigation.test.mjs`. Actual admin access, RWD on six profiles, print A4 pagination (long technical description), mobile PDF save, PostgreSQL and retention flow require verification. NOT RUN in this chat.
 
 - 2026-12-07 | PARTNER-02: explicit review/share confirmation, no injected provenance, transactional result, exact setup owner locking, no duplicate, `tests/partner-results.test.mjs`. Actual image sanitation/download, admin RWD and PostgreSQL integration not verified in this chat. NOT RUN; no production migration.
+
+- 2026-12-07 | DYNO-REVIEW-01: input allowlist, filter ranges, authorization/review gates, no approval without evidence or on discrepancy, pending-only transaction, `tests/dyno-review.test.mjs`. Actual PostgreSQL queries, admin RWD and end-to-end permissions/withdrawal not verified. NOT RUN in this chat; no production migration.
