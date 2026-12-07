@@ -196,7 +196,9 @@ const lightbox=document.getElementById('gallery-lightbox'),preview=document.getE
   const viewport=document.documentElement.clientHeight;
   const gallery=results.querySelector('.workshop-gallery'),mosaic=gallery?.querySelector('.workshop-mosaic');
   const overhead=gallery&&mosaic?gallery.offsetHeight-mosaic.offsetHeight:60;
-  const height=Math.max(160,Math.min(340,Math.floor(viewport-32-summary.offsetHeight-14-overhead)));
+  const start=Math.max(16,document.querySelector('main').getBoundingClientRect().top+window.scrollY);
+  const available=viewport-16-Math.min(start,viewport*.25);
+  const height=Math.max(64,Math.min(340,Math.floor(available-summary.offsetHeight-12-overhead)));
   setLayoutVar(results,'--gallery-height',height+'px');
   // A taller sidebar sticks at its bottom edge, not its top: all controls and photos
   // stay reachable without nested scroll containers or a sticky/static layout switch.
@@ -633,6 +635,37 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
  .phone-review-step #wizard-finish>.mobile-contact{min-height:44px;font-size:.8rem}
 }
 @media screen and (max-width:767px) and (max-height:710px){.workspace{grid-template-rows:minmax(0,1fr)}}
+/* Desktop: two-column page from the title down, with a viewport-fitted sticky quote. */
+@media screen and (min-width:1025px){
+ main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:clamp(24px,3vw,48px);row-gap:24px;align-items:start;max-width:1460px;padding-top:clamp(16px,2.5vh,30px)}
+ main>.intro{grid-column:1;grid-row:1;margin:0;min-width:0}
+ .intro h1{font-size:clamp(1.9rem,3vw,3rem);line-height:1.08;letter-spacing:-.04em}
+ .desktop-title-line{display:block}
+ main>.workspace{display:contents}
+ .workspace>.setup{grid-column:1;grid-row:2;min-width:0}
+ .workspace>.results{grid-column:2;grid-row:1/3;align-self:start;position:sticky;top:var(--results-top,16px);min-width:0;gap:12px}
+ .summary{padding:clamp(14px,1.4vw,20px);gap:10px}
+ .summary #quote-details:not(:empty){display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding-bottom:8px}
+ .summary #quote-details .line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px;padding:4px 0;font-size:.81rem;line-height:1.3}
+ .summary #quote-details dd{text-align:right;overflow-wrap:anywhere}
+ .summary .panel-heading{padding-bottom:8px}
+ .summary .build-info{gap:4px}
+ .summary .price-block{padding-top:8px}
+ .summary .actions{gap:5px}
+ .summary .actions>button,.summary .actions>.button{min-height:36px}
+ .summary .actions>a[href*="m.me"]{min-height:28px}
+ .results .workshop-gallery{padding:8px;gap:5px}
+ .workshop-mosaic{height:var(--gallery-height,180px);gap:5px}
+ .gallery-caption{font-size:.68rem}
+}
+@media screen and (min-width:1025px) and (max-height:850px){
+ main{padding-top:16px;row-gap:16px}
+ .summary{padding:12px;gap:7px}
+ .summary #quote-details .line{padding:3px 0;font-size:.76rem}
+ .summary .build-info{gap:3px}
+ .summary .actions>button,.summary .actions>.button{min-height:34px}
+ .summary .price{font-size:1.85rem}
+}
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -642,7 +675,7 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
 <a class="nav-icon" href="/koszyk" aria-label="Koszyk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h3l2.5 12h11l3-9h-16"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg></a>
 </nav></div></header>
 <main><section class="intro" aria-labelledby="page-title"><p class="eyebrow">RPM Custom / Performance Builder</p>
-<h1 id="page-title">Konfigurator kolektora wydechowego Turbo</h1><p class="intro-copy">Wybierz platformę, dopasuj parametry i zamów kolektor wykonany specjalnie dla Ciebie.</p></section>
+<h1 id="page-title">Konfigurator kolektora <span class="desktop-title-line">wydechowego Turbo</span></h1><p class="intro-copy">Wybierz platformę, dopasuj parametry i zamów kolektor wykonany specjalnie dla Ciebie.</p></section>
 <div class="phone-step-header"><div><span id="phone-counter" aria-live="polite">Krok 1 · Platforma</span><button type="button" id="phone-review">Twój wybór ▾</button></div><progress id="phone-progress" max="8" value="1" aria-label="Postęp konfiguracji"></progress></div><div class="workspace"><section class="panel setup" aria-labelledby="setup-title"><div class="panel-heading"><div class="setup-heading"><h2 id="setup-title">Skonfiguruj kolektor</h2>
 ${requiredGroups.length?`<p class="choice-progress" id="choice-progress" aria-live="polite">${requiredGroups.length-missing} z ${requiredGroups.length} wymaganych</p>`:''}</div>
 ${requiredGroups.length?`<progress id="configuration-progress" class="configuration-progress" max="${requiredGroups.length}" value="${requiredGroups.length-missing}" aria-label="Postęp wymaganych opcji"></progress>`:''}
