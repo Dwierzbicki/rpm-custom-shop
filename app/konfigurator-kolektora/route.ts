@@ -96,10 +96,7 @@ const steps=[...form.querySelectorAll('.choice-group')];
   phoneProgress.setAttribute('aria-valuetext',complete?'Podsumowanie — 100%':'Krok '+displayedStep+' z '+total);
   document.body.classList.toggle('phone-review-step',complete);
   document.body.classList.toggle('phone-family-step',current===-1);
-  const chassisIndex=steps.findIndex(group=>group.querySelector('input[name="nadwozie"]'));
-  const engineIndex=steps.findIndex(group=>group.querySelector('input[name="silnik"]'));
-  const priceGate=chassisIndex>=0?chassisIndex:engineIndex;
-  const showPrice=current>=0&&(priceGate<0||current>=priceGate&&answered(steps[priceGate]));
+  const showPrice=displayedStep>=4;
   document.body.classList.toggle('phone-hide-price',!showPrice);
 
  }
@@ -764,7 +761,7 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
  body.phone-family-step #phone-gallery-toggle{display:none!important}
  body.phone-family-step #phone-next{grid-column:1/-1;width:100%;min-height:50px}
 }
-/* Mobile: price starts after the chassis choice, not during initial navigation. */
+/* Mobile: price starts on step four, never on the first three steps. */
 @media screen and (max-width:767px){
  body.phone-hide-price:not(.phone-family-step) .mobile-quote{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  body.phone-hide-price .mobile-quote .mobile-price-content,
