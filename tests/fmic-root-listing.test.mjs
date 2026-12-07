@@ -28,7 +28,7 @@ const {GET}=load('app/api/admin/fmic-preview/route.ts',{
  '../../../lib/operational-metrics':{recordOperation:()=>{}},
  '../../../lib/listing-variants':load('app/lib/listing-variants.ts'),
  '../../../lib/fmic-facets':{explicitProducerFilter:()=>false,fmicSearchFacets:()=>[{key:'producer',label:'Producent',expression:"data->>'brand'"}]},
- '../../../lib/fmic-category-membership':{visibleCatalog:'TRUE',categoryExpansion:'',listingCategoryMembership:()=> 'cardinality($1::text[])>=0'},
+ '../../../lib/fmic-category-membership':{visibleCatalog:'TRUE',categoryExpansion:'',listingCategoryMembership:()=> 'cardinality($1::text[])>=0',alternateSourcePaths:()=>[]},
  '../../../lib/catalog-db':{getCatalog:async()=>[manual]},
  '../../../lib/header-search':{matchesSearch:()=>true},
  'node:crypto':await import('node:crypto'),
