@@ -251,3 +251,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-07 | A02 image tests use actual sharp and request stream (forged magic, SVG, >24MP, alpha, metadata, size, origin, no provider calls). A03 npm audit in Validate fails on high/critical production findings or audit failure. New CI pending; no external upload or dependency vulnerability result claimed.
 
 - 2026-12-07 | a041ab69 Office checks 47937631028 FAIL: legacy launch-readiness FMIC test loader missing native-auth-security import (mock wiring). Updated to real shared helper, no security bypass; added central write-origin regression for POST/PATCH/PUT/DELETE, missing/cross-site origin and authenticated loopback. Latest CI pending.
+
+- 2026-12-07 | A04 summary API unit tests for invalid filters, literal search, projection/page+1, real PG search by email and status; static lazy email boundary test. Browser regression for actual pagination/manual tab and full visual review remain outstanding. Latest CI pending; A03 advisory scan failure observed, details pending log availability. No external sending or production migration.
