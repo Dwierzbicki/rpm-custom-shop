@@ -50,46 +50,60 @@ function syncWg(){
  const output=document.getElementById('wg-live'),wg=form.querySelector('input[name="wg"]:checked:not(:disabled)');
  if(output){const id=flange?.value||'';output.textContent=!id?'Najpierw wybierz flanszę.':!wg?'Wybierz średnicę WG.':wg.value==='internal'?'0 wyjść WG · wewnętrzny wastegate':(/^t4(?:-|$)/i.test(id)||id.endsWith('-twin')?'2 × ':'1 × ')+wg.closest('label').querySelector('.choice-tile>span').textContent+' · zewnętrzny WG'}
 }
-const steps=[...form.querySelectorAll('.fieldset')];
+const steps=[...form.querySelectorAll('.choice-group')];
+ const stage=document.getElementById('wizard-stage'),back=document.getElementById('wizard-back'),next=document.getElementById('wizard-next'),counter=document.getElementById('wizard-counter'),familyPage=document.getElementById('wizard-family'),finish=document.getElementById('wizard-finish');
+ const answered=group=>!!group.querySelector('input:checked:not(:disabled)');
+ let current=form.hidden?-1:steps.findIndex(group=>!answered(group));
+ if(!form.hidden&&current===-1)current=steps.length;
  function syncSteps(){
-  let unlocked=true;
-  for(const step of steps){
-   const groups=[...step.querySelectorAll('.choice-group')];
-   const visible=unlocked;
-   step.hidden=!visible;
-   let allComplete=true;
-   for(const group of groups){
-    group.hidden=!unlocked;
-    const complete=!!group.querySelector('input:checked:not(:disabled)');
-    if(!unlocked)group.querySelectorAll('input:checked').forEach(input=>{input.checked=false});
-    allComplete=allComplete&&complete;
-    unlocked=unlocked&&complete;
-   }
-   const badge=step.querySelector('.step-state');
-   if(badge)badge.textContent=allComplete&&visible?'Gotowe':'Do wyboru';
-   step.classList.toggle('is-complete',visible&&allComplete);
+  const first=steps.findIndex(group=>!answered(group));
+  const limit=first<0?steps.length:first;
+  if(current>=0)current=Math.min(current,limit);
+  familyPage.hidden=current!==-1;
+  for(const [i,group] of steps.entries()){
+   group.hidden=i!==current;
+   group.closest('.fieldset').hidden=i!==current;
+   if(i>limit)group.querySelectorAll('input:checked').forEach(input=>{input.checked=false});
   }
+  finish.hidden=current!==steps.length||form.hidden;
+  stage.hidden=current===-1;
+  back.hidden=current===-1;
+  next.hidden=current===-1||current===steps.length;
+  next.disabled=current<0||current>=steps.length||!answered(steps[current]);
+  counter.textContent=current===-1&&form.hidden?'Krok 1 · Rodzina silnika':'Krok '+(current+2)+' z '+(steps.length+2);
+  if(progress)progress.textContent=counter.textContent;
+  if(progressBar){progressBar.max=steps.length+1;progressBar.value=current+1}
  }
+ function moveStep(target){
+  if(target<-1||target>steps.length)return;
+  current=target;syncSteps();
+  const panel=current===-1?familyPage:current===steps.length?finish:steps[current];
+  if(panel&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&panel.animate)panel.animate([{opacity:0,transform:'translateX(12px)'},{opacity:1,transform:'translateX(0)'}],{duration:180,easing:'ease-out'});
+ }
+ back.addEventListener('click',()=>moveStep(current-1));
+ next.addEventListener('click',()=>{if(current>=0&&current<steps.length&&answered(steps[current]))moveStep(current+1)});
+ finish.querySelector('button').addEventListener('click',()=>moveStep(0));
+ familyPage.querySelectorAll('a[aria-current="true"]').forEach(link=>link.addEventListener('click',e=>{e.preventDefault();moveStep(0)}));
  function pending(){latest=null;order.hidden=true;addButtons.forEach(b=>b.disabled=true);notes.forEach(n=>n.textContent='Aktualizuję wycenę…')}
 function apply(q){
  latest=q;prices.forEach(p=>p.textContent=q.price===null?'Wycena indywidualna':currency.format(q.price));notes.forEach(n=>n.textContent=q.status);
  detailList.replaceChildren();
  for(const item of q.details){const row=document.createElement('div'),label=document.createElement('dt'),value=document.createElement('dd');row.className='line';label.textContent=item.label;value.textContent=item.value;row.append(label,value);detailList.append(row)}
 
- order.hidden=!q.canOrder;if(q.canOrder)order.href=q.orderLink;
- addButtons.forEach(b=>{b.disabled=!q.canOrder;b.textContent='Dodaj do koszyka'});
+ order.hidden=!q.canOrder||steps.some(group=>!answered(group));if(q.canOrder)order.href=q.orderLink;
+ addButtons.forEach(b=>{b.disabled=!q.canOrder||steps.some(group=>!answered(group));b.textContent='Dodaj do koszyka'});
  document.getElementById('quote-invalid').hidden=!q.invalid;status.textContent='';
 }
 async function requestQuote(signal){const p=params();p.set('format','quote');const response=await fetch(location.pathname+'?'+p,{cache:'no-store',signal});if(!response.ok)throw Error('Nie udało się przeliczyć. Spróbuj ponownie.');return response.json()}
 function update(delay=180){
- syncWg();syncSteps();syncWg();if(progress){const completed=requiredGroups.filter(g=>g.querySelector('input:checked:not(:disabled)')).length;progress.textContent=completed+' z '+requiredGroups.length+' wymaganych';if(progressBar)progressBar.value=completed}
+ syncWg();syncSteps();syncWg();
  clearTimeout(timer);controller?.abort();const id=++revision;pending();
  timer=setTimeout(async()=>{controller=new AbortController();try{const q=await requestQuote(controller.signal);if(id!==revision)return;apply(q);history.replaceState(null,'',location.pathname+'?'+params()+location.hash)}catch(e){if(id!==revision||e.name==='AbortError')return;prices.forEach(p=>p.textContent='—');notes.forEach(n=>n.textContent='Wycena chwilowo niedostępna');status.textContent='Nie udało się przeliczyć. Zmień opcję lub odśwież stronę.'}},delay)
 }
-form.addEventListener('change',()=>update());
+form.addEventListener('change',event=>{const group=event.target.closest('.choice-group');const index=steps.indexOf(group);if(index>=0){syncWg();if(answered(group)&&index===current)moveStep(index+1)}update()});
 form.addEventListener('submit',e=>{e.preventDefault();update(0)});
 async function addCart(){
- if(busy||!latest?.canOrder)return;busy=true;const original=latest,version=revision;addButtons.forEach(b=>{b.disabled=true;b.textContent='Sprawdzam…'});
+ if(busy||!latest?.canOrder||steps.some(group=>!answered(group)))return;busy=true;const original=latest,version=revision;addButtons.forEach(b=>{b.disabled=true;b.textContent='Sprawdzam…'});
  try{
   const fresh=await requestQuote();if(version!==revision)return;
   if(!fresh.canOrder||!fresh.line||fresh.line.key!==original.line?.key||fresh.price!==original.price){apply(fresh);status.textContent='Konfiguracja lub cena zmieniła się. Sprawdź i potwierdź ponownie.';notes.forEach(n=>n.textContent=status.textContent);return}
@@ -142,7 +156,7 @@ const lightbox=document.getElementById('gallery-lightbox'),preview=document.getE
  function scheduleLayout(){if(layoutFrame)return;layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;fitGallery()})}
  if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(scheduleLayout);[summary,results,mobileQuote].filter(Boolean).forEach(el=>observer.observe(el))}
  window.addEventListener('resize',scheduleLayout);window.visualViewport?.addEventListener('resize',scheduleLayout);fitGallery();
- if(!form.hidden){syncWg();syncSteps();if(document.getElementById('quote-invalid').hidden)update(0);}`;
+ syncWg();syncSteps();if(!form.hidden&&document.getElementById('quote-invalid').hidden)update(0);`;
 const scriptHash=createHash('sha256').update(pageScript).digest('base64');
 const workshopPhoto='/manifold-workshop.webp';
 const workshopSocialPhoto=socialOrigin+'/manifold-workshop-social.jpg';
@@ -412,6 +426,22 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
  .workspace>.results{position:static;top:auto}
 }
 html:has(.gallery-lightbox[open]){overflow:hidden}
+@media screen{
+ .setup .panel-heading{display:grid;gap:12px}
+ .setup #wizard-family[hidden],.setup #wizard-stage[hidden],.setup #wizard-finish[hidden],.wizard-controls [hidden]{display:none!important}
+ .setup #wizard-stage{min-height:290px;display:grid;align-content:center}
+ .setup #wizard-family{min-height:240px;display:grid;align-content:center;gap:12px}
+ .setup .fieldset{margin:0;padding:0;border:0;min-width:0}
+ .setup .choice-group{padding:0;border:0;min-width:0}
+ .setup .choice-group>legend{font-size:clamp(1.35rem,2.4vw,2rem);font-weight:750;margin-bottom:20px;line-height:1.2}
+ .setup .choice-tile{min-height:58px}
+ .wizard-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:16px;border-top:1px solid var(--edge)}
+ #wizard-counter{flex:1;text-align:center;color:var(--muted);font-size:.8rem}
+ .wizard-controls button{min-height:44px}
+ #wizard-finish{display:grid;gap:12px;justify-items:start}
+ #wizard-finish h3{font-size:1.6rem;margin:0}
+ @media(max-width:700px){.setup #wizard-stage{min-height:240px}.setup #wizard-family{min-height:180px}.wizard-controls{gap:6px}}
+}
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -425,13 +455,13 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
 <div class="workspace"><section class="panel setup" aria-labelledby="setup-title"><div class="panel-heading"><div class="setup-heading"><h2 id="setup-title">Skonfiguruj kolektor</h2>
 ${requiredGroups.length?`<p class="choice-progress" id="choice-progress" aria-live="polite">${requiredGroups.length-missing} z ${requiredGroups.length} wymaganych</p>`:''}</div>
 ${requiredGroups.length?`<progress id="configuration-progress" class="configuration-progress" max="${requiredGroups.length}" value="${requiredGroups.length-missing}" aria-label="Postęp wymaganych opcji"></progress>`:''}
-<p class="step-label">01 / Rodzina silnika</p><nav class="tabs family-tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}#setup-title"${familyChosen&&item.id===family.id&&(!explicitProduct||item.sku===explicitProduct.sku)?' aria-current="true"':''}>${item.label}</a>`).join('')}</nav>
+<div id="wizard-family"><p class="step-label">01 / Rodzina silnika</p><nav class="tabs family-tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}#setup-title"${familyChosen&&item.id===family.id&&(!explicitProduct||item.sku===explicitProduct.sku)?' aria-current="true"':''}>${item.label}</a>`).join('')}</nav>
 ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(item=>item.sku===explicitProduct?.sku)?' open':''}>
-<summary>Inne kolektory</summary><nav class="tabs" aria-label="Inne kolektory">${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}#setup-title"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</nav></details>`:''}</div>
+<summary>Inne kolektory</summary><nav class="tabs" aria-label="Inne kolektory">${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}#setup-title"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</nav></details>`:''}</div></div>
 <form class="setup-form"${familyChosen?'':' hidden'} method="get" action="${manifoldConfiguratorPath}#wycena">
 <input type="hidden" name="rodzina" value="${familyChosen?family.id:''}">${explicitProduct?`<input type="hidden" name="produkt" value="${escape(explicitProduct.sku)}">`:''}
-<div class="fieldsets">${fieldsets.map((section,index)=>`<fieldset class="fieldset"><legend><span class="step-number">${String(index+2).padStart(2,'0')}</span> ${section.label} <span class="step-state" aria-hidden="true"></span></legend><div class="fields">${section.groups.map(choiceGroup).join('')}</div></fieldset>`).join('')}</div>
-<p class="hint form-status" id="form-status" role="status"></p><noscript><button class="primary" type="submit">Pokaż wycenę</button></noscript></form>
+<div class="fieldsets" id="wizard-stage">${fieldsets.flatMap(section=>section.groups).map(group=>`<div class="fieldset"><div class="fields">${choiceGroup(group)}</div></div>`).join('')}<div id="wizard-finish" hidden><p class="step-label">Podsumowanie</p><h3>Konfiguracja gotowa</h3><p class="hint">Sprawdź wybrane opcje i cenę. Możesz wrócić i zmienić dowolny parametr.</p><button class="button" type="button">Edytuj konfigurację</button></div></div>
+<p class="hint form-status" id="form-status" role="status"></p><noscript><button class="primary" type="submit">Pokaż wycenę</button></noscript></form><div class="wizard-controls"><button type="button" class="button" id="wizard-back" hidden>← Wstecz</button><span id="wizard-counter" aria-live="polite"></span><button type="button" class="primary" id="wizard-next" hidden>Dalej →</button></div>
 <p class="hint">Przed wykonaniem potwierdzamy położenie turbosprężarki, miejsce w nadwoziu i mocowanie wastegate.</p></section>
 <aside class="results" aria-label="Wycena kolektora">
 <section class="panel summary" id="wycena" aria-labelledby="summary-title" tabindex="-1"><div class="panel-heading"><p class="eyebrow">Twoja konfiguracja</p><h2 id="summary-title">${escape(familyChosen?(explicitProduct?productLabel:family.label):"Wybierz platformę")}</h2><p class="summary-subtitle">Kolektor wydechowy Turbo</p></div>
