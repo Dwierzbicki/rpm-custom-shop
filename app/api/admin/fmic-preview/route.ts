@@ -41,7 +41,8 @@ async function readListing(request:Request){
  const candidatePaths=variantPath===null?[]:[variantPath,...alternateSourcePaths(path)];
  const grouped=includeManual&&await cachedSearch('listing-variant-enabled-v4:'+JSON.stringify(candidatePaths),15000,async()=>{
   try{const exists=await db.query("SELECT to_regclass('rpm_variant_families') IS NOT NULL AS present");if(!exists.rows[0]?.present)return false;
-   const result=await db.query("SELECT EXISTS(SELECT 1 FROM rpm_variant_families WHERE scope IN ('colors','hel') AND decision='approved' AND present AND fingerprint=reviewed_fingerprint"+(candidatePaths.length?" AND ("+candidatePaths.map((_,i)=>'category[1:cardinality();return result.rows[0]?.enabled===true;
+   const candidateFilter=candidatePaths.length?" AND ("+candidatePaths.map((_,i)=>"category[1:cardinality($"+(i+1)+"::text[])]=$"+(i+1)+"::text[]").join(" OR ")+")":"";
+   const result=await db.query("SELECT EXISTS(SELECT 1 FROM rpm_variant_families WHERE scope IN ('colors','hel') AND decision='approved' AND present AND fingerprint=reviewed_fingerprint"+candidateFilter+") AS enabled",candidatePaths);return result.rows[0]?.enabled===true;
   }catch(e){throw e}
  });
  const indexed=grouped&&await cachedSearch('listing-variant-index-v1',15000,async()=>{const result=await db.query("SELECT to_regclass('rpm_variant_members_v1') IS NOT NULL AS ready");return result.rows[0]?.ready===true});
