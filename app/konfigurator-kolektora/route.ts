@@ -93,6 +93,7 @@ const steps=[...form.querySelectorAll('.choice-group')];
   phoneProgress.max=form.hidden?8:steps.length+2;
   phoneProgress.value=complete?phoneProgress.max:current+2;
   document.body.classList.toggle('phone-review-step',complete);
+  document.body.classList.toggle('phone-family-step',current===-1);
  }
  phone.addEventListener('change',()=>syncPhone());
  phoneNext.addEventListener('click',()=>{
@@ -689,6 +690,17 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
 @media screen and (max-width:767px) and (max-height:710px){
  .workspace>.results{display:none}
  .workspace>.setup{flex:1 1 auto}
+}
+/* Workshop photographs introduce the product on mobile; subsequent pages focus on choices. */
+@media screen and (max-width:767px){
+ body:not(.phone-family-step) .workspace>.results{display:none!important}
+ body:not(.phone-family-step) .workspace>.setup{flex:1 1 auto;min-height:0}
+ body.phone-family-step .workspace>.results{display:block;flex:1 1 92px;min-height:0}
+ body.phone-family-step .workspace>.setup{flex:0 1 auto}
+}
+@media screen and (max-width:767px) and (max-height:520px){
+ body.phone-family-step .workspace>.results{display:none}
+ body.phone-family-step .workspace>.setup{flex:1 1 auto}
 }
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
