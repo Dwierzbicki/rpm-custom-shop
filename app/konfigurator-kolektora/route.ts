@@ -371,8 +371,28 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
  .summary .actions>a[href*="m.me"]:hover{color:var(--text);text-decoration:underline}
 }
 @media screen{.fieldset[hidden],.choice-group[hidden]{display:none!important}.fieldset .fields{gap:20px}}
+
+/* Shared customer-facing chrome dimensions, independent of page content. */
+@media screen{
+ .rpm-header-v2.rpm-header-product-first .rpm-header-main,.rpm-config-header .store-header{box-sizing:border-box;width:100%;max-width:1800px;margin-inline:auto;min-height:82px;padding:10px 24px;align-items:center}
+ .rpm-header-v2.rpm-header-product-first .rpm-header-logo .brand-logo,.rpm-config-header .brand img{width:170px;height:58px;max-height:58px;object-fit:contain;object-position:left center;display:block}
+ .rpm-header-v2.rpm-header-product-first .rpm-header-logo{flex-basis:174px}
+ .rpm-store-footer{box-sizing:border-box;width:100%;max-width:none;padding:0;margin-inline:0;margin-top:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5}
+ .rpm-store-footer .rpm-footer-inner{width:100%;max-width:1800px;margin-inline:auto;padding:48px 24px 0}
+}
+@media screen and (min-width:801px) and (max-width:1100px){
+ .rpm-header-v2.rpm-header-product-first .rpm-header-logo .brand-logo,.rpm-config-header .brand img{width:135px;height:46px;max-height:46px}
+ .rpm-header-v2.rpm-header-product-first .rpm-header-logo{flex-basis:135px}
+}
+@media screen and (max-width:800px){
+ .rpm-header-v2.rpm-header-product-first .rpm-header-main,.rpm-config-header .store-header{min-height:60px;padding:7px 12px 9px}
+ .rpm-header-v2.rpm-header-product-first .rpm-header-logo .brand-logo,.rpm-config-header .brand img{width:clamp(88px,19vw,122px);height:42px;max-height:42px}
+}
+@media screen and (max-width:700px){.rpm-store-footer .rpm-footer-inner{padding:32px 18px 0}}
+
+@media screen{.rpm-config-header{background:#090a0cf5;border-bottom:1px solid #282a30}.rpm-config-header .store-header{display:flex;justify-content:space-between}.rpm-config-header .brand{min-width:0}.rpm-config-header .brand img{max-width:100%}.rpm-config-header .store-nav{flex-shrink:0}.rpm-store-footer{margin-top:48px}}
 </style></head>
-<body><header><div class="store-header">
+<body><header class="rpm-config-header"><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
 <nav class="store-nav" aria-label="Nawigacja sklepu">
 <a class="nav-link" href="/sklep">Sklep</a><a class="nav-link" href="/#rpm-motolab">MotoLab</a>

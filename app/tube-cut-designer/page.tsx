@@ -1,7 +1,8 @@
 "use client";
 import {useMemo,useState} from "react";
-import {Scissors,Download,RotateCcw} from "lucide-react";
+import {Download,RotateCcw} from "lucide-react";
 import StandaloneStorefrontHeader from "../components/storefront/StandaloneStorefrontHeader";
+import StorefrontFooter from "../components/storefront/StorefrontFooter";
 import MotoLabNavigation from "../components/storefront/MotoLabNavigation";
 import {useStorefrontLanguage} from "../components/storefront/hooks/useStorefrontLanguage";
 import {DEFAULT_CUT,calculateCut,templateSvg,templatePdf,tileLayout,previewFaces,type CutParams} from "./model";
@@ -49,5 +50,5 @@ export default function TubeCutDesigner(){
  <button disabled={!cut} className={styles.secondary} onClick={()=>save(templateSvg(p),"image/svg+xml",stem+".svg")}><Download size={16}/> SVG 1:1</button>
  <button disabled={!cut} className={styles.secondary} onClick={()=>save(JSON.stringify(p,null,2),"application/json",stem+".json")}><Download size={16}/> JSON</button>
  <h3>{tr("Jak użyć?","How to use?")}</h3><ol className={styles.steps}><li>{tr("Drukuj w skali 100%, bez dopasowania.","Print at 100%, no fit to page.")}</li><li>{tr("Zmierz odcinek kontrolny 50 mm na PDF.","Measure the 50 mm PDF calibration line.")}</li><li>{tr("Sklej arkusze z zakładką 10 mm i owiń rurę.","Join pages with 10 mm overlap and wrap the tube.")}</li><li>{tr("Odrysuj linię, wytnij i sprawdź pasowanie.","Trace, cut and check fit.")}</li></ol><p className={styles.hint}>{tr("Szablon dotyczy powierzchni zewnętrznej. Uwzględnij rzaz, ukosowanie i szczelinę spawalniczą ręcznie. Podgląd poglądowy, nie CAD.","Template follows the outer surface. Account for kerf, bevel and weld gap manually. Preview is illustrative, not CAD.")}</p></aside></div></div>
- <footer className={styles.footer}><Scissors size={16}/> RPM CUSTOM · WORKSHOP TOOLS</footer></main></>;
+ </main><StorefrontFooter/></>;
 }

@@ -1,6 +1,7 @@
 "use client";
 import MotoLabNavigation from '../components/storefront/MotoLabNavigation';
 import StandaloneStorefrontHeader from '../components/storefront/StandaloneStorefrontHeader';
+import StorefrontFooter from '../components/storefront/StorefrontFooter';
 
 import { useEffect, useMemo, useState, useId } from "react";
 import {
@@ -532,8 +533,7 @@ export default function CrCalculatorPage() {
   const cycle = angle % 720;
   const phase = cycle < 180 ? "PRACA" : cycle < 360 ? "WYDECH" : cycle < 540 ? "SSANIE" : "SPRĘŻANIE";
   const jump = (value: number) => { setRunning(false); setAngle(value); };
-  return <main className={styles.page}>
-    <StandaloneStorefrontHeader/>
+  return <><StandaloneStorefrontHeader/><main className={styles.page}>
 
     <div className={styles.container}>
       <MotoLabNavigation active="cr"/>
@@ -713,5 +713,5 @@ export default function CrCalculatorPage() {
         <p>Przekrój 2D korzysta z tych samych parametrów i kinematyki co kalkulator. Kształt komory, denka i rozrząd są poglądowe i nie zastępują pomiarów ani dokumentacji technicznej.</p>
       </footer>
     </div>
-  </main>;
+  </main><StorefrontFooter/></>;
 }
