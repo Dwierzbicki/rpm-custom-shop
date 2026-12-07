@@ -44,7 +44,12 @@ export async function ensureDashboard(){
  CREATE UNIQUE INDEX IF NOT EXISTS rpm_customer_privacy_open ON rpm_customer_privacy_requests(customer_id,kind) WHERE resolved_at IS NULL;
  CREATE TABLE IF NOT EXISTS rpm_customer_notifications (id bigserial PRIMARY KEY,customer_id bigint NOT NULL REFERENCES rpm_native_customers(id) ON DELETE CASCADE,order_id bigint NOT NULL REFERENCES rpm_orders(id) ON DELETE CASCADE,revision integer NOT NULL CHECK(revision>=0),kind text NOT NULL CHECK(kind IN ('new','confirmed','paid','processing','shipped','completed','cancelled','refunded')),created_at timestamptz NOT NULL DEFAULT NOW(),read_at timestamptz,UNIQUE(order_id,revision));
  CREATE INDEX IF NOT EXISTS rpm_customer_notifications_list ON rpm_customer_notifications(customer_id,id DESC);
- CREATE INDEX IF NOT EXISTS rpm_customer_notifications_unread ON rpm_customer_notifications(customer_id,id DESC) WHERE read_at IS NULL`);
+ CREATE INDEX IF NOT EXISTS rpm_customer_notifications_unread ON rpm_customer_notifications(customer_id,id DESC) WHERE read_at IS NULL;
+ CREATE INDEX IF NOT EXISTS rpm_partner_jobs_setup_idx ON rpm_partner_jobs(setup_id) WHERE setup_id IS NOT NULL;
+ CREATE INDEX IF NOT EXISTS rpm_partner_results_run_idx ON rpm_partner_results(run_id) WHERE run_id IS NOT NULL;
+ CREATE INDEX IF NOT EXISTS rpm_dyno_reviews_setup_idx ON rpm_dyno_reviews(setup_id) WHERE setup_id IS NOT NULL;
+ CREATE INDEX IF NOT EXISTS rpm_customer_privacy_history_idx ON rpm_customer_privacy_requests(customer_id,id DESC);
+ CREATE INDEX IF NOT EXISTS rpm_customer_privacy_open_date_idx ON rpm_customer_privacy_requests(created_at,id) WHERE resolved_at IS NULL`);
  try{await setup}catch(e){setup=undefined;throw e}
 }
 export type GarageItem={productId:number;sku:string;name:string;qty:number;unitPrice:number;options:Record<string,string>;supplier?:boolean};

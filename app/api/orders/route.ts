@@ -68,7 +68,10 @@ export async function POST(request:Request){
   {
    await ensureOrderSchema();
    const existing=await getDbPool().query<StoredOrderRequest>('SELECT request_hash,response FROM rpm_order_requests WHERE request_key=$1',[requestKey]);
-   if(existing.rows[0])return replayOrder(existing.rows[0],requestHash);
+   if(existing.rows[0]){
+    if(account){const client=await getDbPool().connect();try{await client.query('BEGIN');if(!await lockCustomerMutation(client,account.id,token)){await client.query('ROLLBACK');return sessionChanged()}const response=replayOrder(existing.rows[0],requestHash);await client.query('COMMIT');return response}catch(e){await client.query('ROLLBACK').catch(()=>{});throw e}finally{client.release()}}
+    return replayOrder(existing.rows[0],requestHash);
+   }
   }
   if(!await allowPublicRequest(request,'order',12,600))return NextResponse.json({error:'Za dużo zgłoszeń. Spróbuj ponownie później.'},{status:429,headers:{'Retry-After':'600'}});
   const payments=publicPaymentSettings(await getPaymentSettings());
@@ -111,10 +114,9 @@ export async function POST(request:Request){
     // Unique index serializes concurrent requests with the same key.
     const claim=await client.query('INSERT INTO rpm_order_requests(request_key,request_hash) VALUES($1,$2) ON CONFLICT(request_key) DO NOTHING RETURNING request_key',[requestKey,requestHash]);
     if(!claim.rowCount){
-     await client.query('ROLLBACK');
      const existing=await client.query<StoredOrderRequest>('SELECT request_hash,response FROM rpm_order_requests WHERE request_key=$1',[requestKey]);
      if(!existing.rows[0])throw new Error('Idempotency claim missing');
-     return replayOrder(existing.rows[0],requestHash);
+     const response=replayOrder(existing.rows[0],requestHash);await client.query('COMMIT');return response;
     }
     const inserted=await client.query<{id:string}>('INSERT INTO rpm_orders(customer,items,total) VALUES($1::jsonb,$2::jsonb,$3) RETURNING id',params);
     orderId=inserted.rows[0].id;

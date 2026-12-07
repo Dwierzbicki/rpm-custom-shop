@@ -13,7 +13,9 @@ export async function ensureOrderNotifications(){
  UNIQUE(order_id,revision));
  ALTER TABLE rpm_order_notifications ADD COLUMN IF NOT EXISTS delivery_mode text;
  ALTER TABLE rpm_order_notifications ADD COLUMN IF NOT EXISTS request_hash text;
- CREATE INDEX IF NOT EXISTS rpm_order_notifications_order ON rpm_order_notifications(order_id,revision DESC)`);
+ CREATE INDEX IF NOT EXISTS rpm_order_notifications_order ON rpm_order_notifications(order_id,revision DESC);
+ CREATE INDEX IF NOT EXISTS rpm_order_notifications_queue_idx ON rpm_order_notifications(state,created_at DESC,id DESC);
+ CREATE INDEX IF NOT EXISTS rpm_order_notifications_recent_idx ON rpm_order_notifications(created_at DESC,id DESC)`);
  try{await setup}catch(e){setup=undefined;throw e}
 }
 export async function enqueueOrderNotice(client:PoolClient,notice:QueuedNotice,revision:number){

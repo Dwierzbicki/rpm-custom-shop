@@ -1,7 +1,8 @@
 import {getDbPool} from './db';
 import {ensureDashboard} from './customer-dashboard';
+import {ensureOrderNotifications} from './order-notifications';
 export async function customerPrivacyInventory(requestId:string,page:number){
- await ensureDashboard();const db=getDbPool();
+ await ensureDashboard();await ensureOrderNotifications();const db=getDbPool();
  // Scope is derived from the recorded request; no email matching or guessed ownership.
  const request=await db.query('SELECT p.id::text,p.customer_id::text AS "customerId",p.kind,p.created_at AS "createdAt",p.resolved_at AS "resolvedAt",c.email,c.blocked_at AS "blockedAt" FROM rpm_customer_privacy_requests p LEFT JOIN rpm_native_customers c ON c.id=p.customer_id WHERE p.id=$1',[requestId]);
  if(!request.rowCount)return null;
@@ -22,6 +23,7 @@ export async function customerPrivacyInventory(requestId:string,page:number){
  (SELECT count(*)::int FROM rpm_dyno_review_events e JOIN rpm_partner_jobs j ON j.id=e.job_id WHERE j.customer_id=$1::bigint) AS "reviewEvents",
  (SELECT count(*)::int FROM rpm_partner_job_events e JOIN rpm_partner_jobs j ON j.id=e.job_id WHERE j.customer_id=$1::bigint) AS "partnerEvents",
  (SELECT count(*)::int FROM rpm_customer_notifications WHERE customer_id=$1::bigint) AS notifications,
+ (SELECT count(*)::int FROM rpm_order_notifications n JOIN rpm_orders o ON o.id=n.order_id WHERE o.customer->>'accountId'=$1 AND n.payload->>'kind' IS DISTINCT FROM 'new_admin') AS "emailNotices",
  (SELECT count(*)::int FROM rpm_native_admin_actions WHERE customer_id=$1::bigint) AS "adminEvents",
  (SELECT count(*)::int FROM rpm_customer_privacy_requests WHERE customer_id=$1::bigint) AS requests`,[id]),
  db.query(`SELECT j.id::text,j.status,j.setup_id IS NOT NULL AS linked,r.revision,r.chart IS NOT NULL AS "hasChart",COALESCE((SELECT jsonb_agg(jsonb_build_object('revision',h.revision,'hasChart',h.chart IS NOT NULL) ORDER BY h.revision) FROM rpm_partner_result_history h WHERE h.job_id=j.id),'[]'::jsonb) AS history FROM rpm_partner_jobs j LEFT JOIN rpm_partner_results r ON r.job_id=j.id WHERE j.customer_id=$1 ORDER BY j.id DESC LIMIT 26 OFFSET $2`,[id,(page-1)*25]),
