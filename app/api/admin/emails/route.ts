@@ -33,7 +33,7 @@ export async function GET(request:Request){
    paymentMethod:method,paymentInstructions,requestOnly:!confirmed
   };
   const preview=orderMailPreview(order);
-  if(row.status!=='new'&&(row.status!=='confirmed'||state==='paid'||state==='refunded')){
+  if(row.status!=='new'&&(row.status!=='confirmed'||state!=='pending'||method==='bank_transfer'&&!paymentInstructions)){
    const en=order.language==='en';
    const escape=(v:string)=>v.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]??ch));
    const english:Record<string,string>={confirmed:'Confirmed',processing:'In progress',shipped:'Shipped',completed:'Completed',cancelled:'Cancelled'};

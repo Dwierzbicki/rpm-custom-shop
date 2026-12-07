@@ -20,8 +20,8 @@ export function nextStatuses(order:WorkflowOrder):OrderStatus[]{
  const pay=paymentState(order.customer),pickup=order.customer.shipping?.method==='pickup';
  switch(order.status){
  case 'new':return ['confirmed','cancelled'];
- case 'confirmed':return [...(pay==='paid'||pickup?['processing' as const]:[]),...(pay!=='paid'?['cancelled' as const]:[])];
- case 'processing':return [...(pickup?['completed' as const]:['shipped' as const]),...(pay!=='paid'?['cancelled' as const]:[])].filter(s=>s!=='completed'||pay==='paid');
+ case 'confirmed':return [...(pay==='paid'||pickup&&pay!=='refunded'?['processing' as const]:[]),...(pay!=='paid'?['cancelled' as const]:[])];
+ case 'processing':return [...(pay==='paid'?(pickup?['completed' as const]:['shipped' as const]):[]),...(pay!=='paid'?['cancelled' as const]:[])];
  case 'shipped':return pay==='paid'?['completed']:[];
  default:return [];
  }

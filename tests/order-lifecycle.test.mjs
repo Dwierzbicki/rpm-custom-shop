@@ -41,3 +41,10 @@ test('stale status or revision rejects update and legacy payment remains unknown
  assert.equal(paymentState({}), 'unknown');
  assert.equal(act({status:'shipped',total:3500,customer:{}},{action:'status',target:'completed'}).ok,false);
 });
+
+test('refunded orders cannot restart fulfilment or ship',()=>{
+ for(const status of ['confirmed','processing'])for(const method of ['courier','pickup']){
+  const order={...base(method),status};order.customer.payment.status='refunded';
+  assert.deepEqual(Array.from(nextStatuses(order)),['cancelled']);
+ }
+});
