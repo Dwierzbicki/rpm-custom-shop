@@ -20,27 +20,31 @@ try {
   page.setDefaultNavigationTimeout(60_000);
   const errors=[];
   const orders=[];
+  let currentPrice=width===390?2599:2499;
+  let conflictOnce=width===390;
   page.on('pageerror',error=>errors.push(error.message));
   await page.addInitScript(()=>{
    localStorage.setItem('rpm-cart',JSON.stringify([{key:'shopping-style-fixture',productId:32,qty:1,unitPrice:2499}]));
   });
-  await page.route('**/api/catalog',route=>route.fulfill({json:{products:[{id:32,sku:'RPM-00032',name:'Kolektor testowy',price:2499,visible:true,stockStatus:'order',brand:'RPM Custom',category:'Kolektory',engine:'BMW',description:'Fixture'}]}}));
+  await page.route('**/api/catalog',route=>route.fulfill({json:{products:[{id:32,sku:'RPM-00032',name:'Kolektor testowy',price:currentPrice,visible:true,stockStatus:'order',brand:'RPM Custom',category:'Kolektory',engine:'BMW',description:'Fixture'}]}}));
   await page.route('**/api/settings',route=>route.fulfill({json:{shipping,payments}}));
   await page.route('**/api/orders',async route=>{
    assert.equal(route.request().method(),'POST');
    orders.push(route.request().postDataJSON());
    assert.ok(route.request().headers()['idempotency-key']);
-   assert.deepEqual(orders.at(-1).expected,{unitPrices:[2499],shippingCost:0,total:4998});
-   await route.fulfill({json:{orderId:'QA-012',subtotal:4998,total:4998,shipping:{cost:0},items:[{name:'Kolektor testowy',qty:2,unitPrice:2499}],payment:{method:width===1280?'bank_transfer':'pay_on_pickup',status:'pending'},paymentInstructions:null,requestOnly:true}});
+   assert.deepEqual(orders.at(-1).expected,{unitPrices:[currentPrice],shippingCost:0,total:currentPrice*2});
+   if(conflictOnce){conflictOnce=false;currentPrice=2699;return route.fulfill({status:409,json:{code:'PRICE_CHANGED',error:'Cena uległa zmianie'}})}
+   await route.fulfill({json:{orderId:'QA-012',subtotal:currentPrice*2,total:currentPrice*2,shipping:{cost:0},items:[{name:'Kolektor testowy',qty:2,unitPrice:currentPrice}],payment:{method:width===1280?'bank_transfer':'pay_on_pickup',status:'pending'},paymentInstructions:null,requestOnly:true}});
   });
   await page.goto(base+'/koszyk',{waitUntil:'domcontentloaded'});
   const cart=page.locator('.rpm-cart-page');
   const start=cart.getByRole('button',{name:'Przejdź do zamówienia',exact:true});
   await cart.getByText('SKU: RPM-00032').waitFor();
   assert.ok(await fits(page),'cart fits viewport');
+  if(width===390){const accept=cart.getByRole('button',{name:'Akceptuję aktualne ceny',exact:true});await accept.waitFor();assert.equal(await start.isEnabled(),false);await accept.click();await start.waitFor();}
   if(screenshots)await page.screenshot({...snapshot,path:screenshots+'/koszyk-'+width+'.png'});
   await cart.getByRole('button',{name:'Zwiększ ilość'}).click();
-  assert.match(await cart.locator('.rpm-cart-summary-total strong').innerText(),/4\s?998,00/);
+  assert.equal((await cart.locator('.rpm-cart-summary-total strong').innerText()).replace(/\s/g,''),`${currentPrice*2},00zł`);
   await start.click();
   const checkout=page.locator('.rpm-checkout-page');
   const summary=checkout.locator('.rpm-checkout-aside');
@@ -52,7 +56,7 @@ try {
   if(screenshots)await page.screenshot({...snapshot,path:screenshots+'/zamowienie-'+width+'.png'});
   await checkout.getByRole('radio',{name:'Odbiór osobisty — 0 zł'}).check();
   await checkout.getByRole('radio',{name:width===1280?'Przelew tradycyjny':'Płatność przy odbiorze osobistym',exact:true}).check();
-  assert.match(await summary.locator('.rpm-checkout-grand-total strong').innerText(),/4\s?998,00/);
+  assert.equal((await summary.locator('.rpm-checkout-grand-total strong').innerText()).replace(/\s/g,''),`${currentPrice*2},00zł`);
   assert.ok(await submit.isEnabled());
   assert.equal(orders.length,0);
 
@@ -63,6 +67,13 @@ try {
    assert.equal(orders.length,0,'native validation still requires consent');
    await summary.getByRole('checkbox').check();
    await submit.click();
+   if(width===390){
+    await cart.getByRole('button',{name:'Akceptuję aktualne ceny',exact:true}).waitFor();assert.equal(await start.isEnabled(),false);
+    assert.equal(orders.length,1);await cart.getByRole('button',{name:'Akceptuję aktualne ceny',exact:true}).click();await start.click();
+    await checkout.getByRole('heading',{name:'Dane kupującego'}).waitFor();await checkout.getByRole('radio',{name:'Odbiór osobisty — 0 zł'}).check();await checkout.getByRole('radio',{name:'Płatność przy odbiorze osobistym',exact:true}).check();
+    for(const [name,value] of Object.entries(fields))await checkout.locator('input[name='+name+']').fill(value);
+    await summary.getByRole('checkbox').check();await submit.click();
+   }
    await checkout.getByText('#QA-012',{exact:true}).waitFor();
    await page.waitForFunction(()=>{
     const heading=document.querySelector('.rpm-confirmation-heading h2');
@@ -72,8 +83,8 @@ try {
    assert.ok(await fits(page),'receipt fits viewport');
    assert.equal(await checkout.getByRole('button',{name:'Wróć do koszyka',exact:true}).count(),0);
    assert.equal(await checkout.locator('.rpm-receipt-copy input').count(),0);assert.ok(await checkout.getByText(/Nie dokonuj jeszcze płatności/).isVisible());
-   assert.equal(orders.length,1);
-   assert.equal(orders[0].shippingMethod,'pickup');
+   assert.equal(orders.length,width===390?2:1);
+   assert.equal(orders.at(-1).shippingMethod,'pickup');
    assert.equal(orders[0].lines[0].qty,2);
    if(screenshots)await page.screenshot({...snapshot,path:screenshots+'/potwierdzenie-'+width+'.png'});
   }else{

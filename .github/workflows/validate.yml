@@ -28,6 +28,16 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.typecheck.outcome == 'success' }}
         run: npm run build
 
+      - name: Install storefront browser
+        run: npx playwright install --with-deps chromium
+      - name: Storefront cart and checkout regression (mock APIs)
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/rpm-shop.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3000/koszyk >/dev/null && break; sleep 1; done
+          RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-shopping-flow-ui.mjs || { cat /tmp/rpm-shop.log; exit 1; }
+
   postgres_integration:
     name: Procurement PostgreSQL integration
     runs-on: ubuntu-latest

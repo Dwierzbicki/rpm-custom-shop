@@ -45,7 +45,7 @@ export function verifyManualLine(line:ManualLineInput,products:CatalogProduct[])
 export const cents=(value:number)=>Math.round(value*100);
 export type ReviewIssue={key:string;name:string;error?:string;previous?:number;current?:number};
 export function reviewManualCart(cart:CartLine[],products:CatalogProduct[]):ReviewIssue[]{
- return cart.filter(l=>!l.fmicSku).flatMap(l=>{
+ return cart.filter(l=>!l.fmicSku).flatMap<ReviewIssue>(l=>{
   const checked=verifyManualLine(l,products);
   if(!checked.ok)return [{key:l.key,name:products.find(p=>p.id===l.productId)?.name??'ID '+l.productId,error:checked.error}];
   const previous=l.unitPrice;
