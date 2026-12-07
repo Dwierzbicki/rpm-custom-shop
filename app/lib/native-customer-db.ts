@@ -19,6 +19,7 @@ export async function issueLink(email:string){
  await getDbPool().query("INSERT INTO rpm_native_auth_links(token_hash,email,expires_at) VALUES($1,$2,NOW()+($3::int*interval '1 minute'))",[tokenHash(token),email,LINK_MINUTES]);
  return token;
 }
+export async function discardLink(token:string){if(!validToken(token))return;await ensureNativeAccounts();await getDbPool().query('DELETE FROM rpm_native_auth_links WHERE token_hash=$1',[tokenHash(token)])}
 export async function linkEmail(token:string){
  if(!validToken(token))return null;await ensureNativeAccounts();
  const r=await getDbPool().query<{email:string}>('SELECT email FROM rpm_native_auth_links WHERE token_hash=$1 AND expires_at>NOW()',[tokenHash(token)]);

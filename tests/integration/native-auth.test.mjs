@@ -25,6 +25,7 @@ test('real PostgreSQL activation, single use, concurrent reset, session isolatio
   assert.equal((await db.nativeCustomer(otherSession)).email,other);
   const changed=await db.credential(email),a=await db.createSession(changed.id,changed.password_hash),b=await db.createSession(changed.id,changed.password_hash);
   await db.revokeSession(a,true);assert.equal(await db.nativeCustomer(a),null);assert.equal(await db.nativeCustomer(b),null);assert.ok(await db.nativeCustomer(otherSession));
+  const discarded=await db.issueLink(email);await db.discardLink(discarded);assert.equal(await db.linkEmail(discarded),null);
   const expired=await db.issueLink(email);await pool.query("UPDATE rpm_native_auth_links SET expires_at=NOW()-interval '1 minute' WHERE token_hash=$1",[security.tokenHash(expired)]);assert.equal(await db.linkEmail(expired),null);assert.equal(await db.completeLink(expired,email,'bad',''),false);
  }finally{await pool.query('DELETE FROM rpm_native_auth_links WHERE email=ANY($1)',[[email,other]]);await pool.query('DELETE FROM rpm_native_customers WHERE email=ANY($1)',[[email,other]]);await pool.end()}
 });

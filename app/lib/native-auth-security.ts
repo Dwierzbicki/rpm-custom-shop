@@ -1,5 +1,5 @@
 import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto';
-export const SESSION_COOKIE='rpm_native_session';
+export const SESSION_COOKIE=process.env.NODE_ENV==='production'?'__Host-rpm_native_session':'rpm_native_session';
 export const SESSION_SECONDS=7*86400;
 export const LINK_MINUTES=30;
 export const newToken=()=>randomBytes(32).toString('base64url');
@@ -30,6 +30,11 @@ export async function verifyPassword(password:string,stored:string|null){
  const [,salt,hash]=(valid?stored!:dummy).split(':');
  const actual=await derive(password,Buffer.from(salt,'hex'));
  return timingSafeEqual(actual,Buffer.from(hash,'hex'))&&valid;
+}
+export async function boundedAuthBody(request:Request,max=8192):Promise<string|null>{
+ const size=request.headers.get('content-length');if(size!==null&&(!/^\\d+$/.test(size)||Number(size)>max))return null;
+ if(!request.body)return '';const reader=request.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let n=0,value='';
+ try{while(true){const {done,value:chunk}=await reader.read();if(done)break;n+=chunk.byteLength;if(n>max){await reader.cancel();return null}value+=decoder.decode(chunk,{stream:true})}return value+decoder.decode()}catch{return null}finally{reader.releaseLock()}
 }
 export function trustedOrigin(request:Request){
  const origin=request.headers.get('origin'),host=request.headers.get('host');
