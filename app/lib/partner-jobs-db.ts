@@ -5,7 +5,7 @@ import type {PartnerJob,PartnerJobInput,PartnerStatus} from './partner-jobs';
 let setup:Promise<unknown>|undefined;
 export async function ensurePartnerJobs(){
  await ensureDashboard();
- setup??=getDbPool().query(`CREATE TABLE IF NOT EXISTS rpm_partner_jobs(id bigserial PRIMARY KEY,setup_id uuid REFERENCES rpm_customer_setups(id) ON DELETE SET NULL,status text NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','ready','sent','scheduled','completed','cancelled')),data jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT NOW()); CREATE INDEX IF NOT EXISTS rpm_partner_jobs_status ON rpm_partner_jobs(status,id DESC)`);
+ setup??=getDbPool().query(`CREATE TABLE IF NOT EXISTS rpm_partner_jobs(id bigserial PRIMARY KEY,setup_id uuid REFERENCES rpm_customer_setups(id) ON DELETE SET NULL,status text NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','ready','sent','scheduled','completed','cancelled')),data jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT NOW()); CREATE INDEX IF NOT EXISTS rpm_partner_jobs_status ON rpm_partner_jobs(status,id DESC); CREATE TABLE IF NOT EXISTS rpm_partner_results(job_id bigint PRIMARY KEY REFERENCES rpm_partner_jobs(id) ON DELETE CASCADE,run_id uuid REFERENCES rpm_customer_dyno_runs(id) ON DELETE SET NULL,data jsonb NOT NULL,chart bytea CHECK(chart IS NULL OR octet_length(chart)<=2097152),created_at timestamptz NOT NULL DEFAULT NOW())`);
  try{await setup}catch(e){setup=undefined;throw e}
 }
 const row=(r:{id:string;setupId:string|null;status:PartnerStatus;createdAt:string;data:PartnerJobInput}):PartnerJob=>({...r.data,id:r.id,setupId:r.setupId,status:r.status,createdAt:r.createdAt});
@@ -32,7 +32,7 @@ export async function createPartnerJob(input:PartnerJobInput,setupId:string|null
  return r.rowCount?row(r.rows[0]):null;
 }
 export async function updatePartnerJob(id:string,input:PartnerJobInput){
- await ensurePartnerJobs();const r=await getDbPool().query("UPDATE rpm_partner_jobs SET data=$2::jsonb WHERE id=$1 AND status IN ('draft','ready') RETURNING "+columns,[id,JSON.stringify(input)]);return r.rowCount?row(r.rows[0]):null;
+ await ensurePartnerJobs();const r=await getDbPool().query("UPDATE rpm_partner_jobs SET data=$2::jsonb WHERE id=$1 AND status IN ('draft','ready') AND NOT EXISTS(SELECT 1 FROM rpm_partner_results WHERE job_id=$1) RETURNING "+columns,[id,JSON.stringify(input)]);return r.rowCount?row(r.rows[0]):null;
 }
 export async function setPartnerJobStatus(id:string,status:PartnerStatus){
  await ensurePartnerJobs();const r=await getDbPool().query('UPDATE rpm_partner_jobs SET status=$2 WHERE id=$1 RETURNING '+columns,[id,status]);return r.rowCount?row(r.rows[0]):null;

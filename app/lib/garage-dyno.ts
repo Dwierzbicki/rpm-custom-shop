@@ -1,7 +1,7 @@
 import {parseDynoCsv,analyseDyno,type DynoMeasurement} from './motolab-dyno';
 export const DYNO_RUN_LIMIT=10;
 export type GarageDynoInput={title:string;basis:'crank'|'wheel';powerPs:number;torqueNm:number;powerRpm:number|null;torqueRpm:number|null;boostBar:number|null;fuel:string;dyno:string;correction:string;measurement:DynoMeasurement|null;inconsistentPoints:number|null};
-export type GarageDynoRun=GarageDynoInput&{id:string;setupId:string;createdAt:string};
+export type GarageDynoRun=GarageDynoInput&{id:string;setupId:string;createdAt:string;provenance?:'partner-reported'};
 export type GarageDynoSummary=Omit<GarageDynoRun,'measurement'>&{source:'csv'|'declared'};
 export function normalizeGarageDyno(input:unknown):GarageDynoInput|null{
  if(!input||typeof input!=='object'||Array.isArray(input))return null;
