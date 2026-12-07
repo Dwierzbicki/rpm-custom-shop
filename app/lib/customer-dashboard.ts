@@ -67,3 +67,32 @@ export async function submitPrivacyRequest(id:string,kind:'access'|'closure'){
  await db.query("INSERT INTO rpm_customer_privacy_requests(customer_id,kind) VALUES($1,$2) ON CONFLICT(customer_id,kind) WHERE resolved_at IS NULL DO NOTHING",[id,kind]);
  const r=await db.query('SELECT id::text,created_at FROM rpm_customer_privacy_requests WHERE customer_id=$1 AND kind=$2 AND resolved_at IS NULL',[id,kind]);return r.rows[0]??null;
 }
+
+// Customer-facing read models intentionally exclude admin analytics and internal workflow history.
+export const customerAccountViews=['orders','garage','profile','security','settings','checkout'] as const;
+export type CustomerAccountView=typeof customerAccountViews[number];
+export async function loadCustomerView(id:string,view:CustomerAccountView,page=1){
+ await ensureDashboard();const db=getDbPool();
+ switch(view){
+ case 'orders':{
+  const result=await db.query(`SELECT id::text,status,total::float8 AS total,created_at,
+   CASE WHEN customer->'payment'->>'status'='paid' THEN total::float8 WHEN customer->'payment'->>'status' IN ('pending','refunded') THEN 0::float8 ELSE NULL END AS paid_total,
+   CASE WHEN customer->'payment'->>'status'='refunded' THEN total::float8 ELSE 0::float8 END AS refunded_total,
+   customer->'payment'->>'status' AS payment,
+   customer->'lifecycle'->>'carrier' AS carrier,customer->'lifecycle'->>'tracking' AS tracking,customer->'lifecycle'->>'leadTime' AS lead_time,
+   (SELECT COALESCE(jsonb_agg(jsonb_build_object('sku',i->'sku','name',i->'name','qty',i->'qty','unitPrice',i->'unitPrice','options',COALESCE(i->'options','{}'::jsonb)) ORDER BY n),'[]'::jsonb) FROM jsonb_array_elements(items) WITH ORDINALITY AS line(i,n)) AS items
+   FROM rpm_orders WHERE customer->>'accountId'=$1 ORDER BY id DESC LIMIT 21 OFFSET $2`,[id,(page-1)*20]);
+  return {orders:result.rows.slice(0,20),hasMore:result.rows.length>20,page};
+ }
+ case 'garage':{
+  const r=await db.query("SELECT item_key AS key,jsonb_build_object('productId',item->'productId','sku',item->'sku','name',item->'name','qty',item->'qty','unitPrice',item->'unitPrice','options',COALESCE(item->'options','{}'::jsonb),'supplier',COALESCE(item->'supplier','false'::jsonb)) AS item FROM rpm_customer_garage WHERE customer_id=$1 ORDER BY created_at DESC",[id]);return {garage:r.rows};
+ }
+ case 'profile':case 'checkout':{
+  const r=await db.query('SELECT details FROM rpm_customer_profile WHERE customer_id=$1',[id]);return {profile:normalizeProfile(r.rows[0]?.details??{})??{}};
+ }
+ case 'security':return {};
+ case 'settings':{
+  const r=await db.query('SELECT id::text,kind,created_at,resolved_at FROM rpm_customer_privacy_requests WHERE customer_id=$1 ORDER BY id DESC LIMIT 20',[id]);return {privacy:r.rows};
+ }
+ }
+}

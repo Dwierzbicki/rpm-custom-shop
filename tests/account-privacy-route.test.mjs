@@ -6,7 +6,7 @@ const load=(deps)=>{const exports={};new Function('exports','require',ts.transpi
 const user={id:'42',email:'fixture@example.invalid',display_name:'Fixture'};
 function fixture({origin=true,authenticated=true,valid=true,session=true,limited=false}={}){
  const calls=[];
- const dashboard={accountFromRequest:async()=>authenticated?user:null,ensureDashboard:async()=>{},customerSessionToken:()=> 'fixture-token',exportAccount:async id=>{calls.push(['export',id]);return {account:{id}}},submitPrivacyRequest:async(id,kind)=>{calls.push(['request',id,kind]);return {id:'1'}},loadDashboard:async id=>{calls.push(['dashboard',id]);return {}},normalizeProfile:()=>null,saveGarage:async()=>false};
+ const dashboard={accountFromRequest:async()=>authenticated?user:null,ensureDashboard:async()=>{},customerSessionToken:()=> 'fixture-token',exportAccount:async id=>{calls.push(['export',id]);return {account:{id}}},submitPrivacyRequest:async(id,kind)=>{calls.push(['request',id,kind]);return {id:'1'}},customerAccountViews:['orders','garage','profile','security','settings','checkout'],loadCustomerView:async(id,view,page)=>{calls.push(['view',id,view,page]);return view==='checkout'?{profile:{city:'Fixture'}}:view==='orders'?{orders:[],hasMore:false,page}:{}},normalizeProfile:()=>null,saveGarage:async()=>false};
  const route=load({'next/server':{NextResponse:{json:(body,init)=>Response.json(body,init)}},'../../lib/customer-dashboard':dashboard,'../../lib/native-customer-db':{credential:async()=>({id:user.id,password_hash:'fixture'}),nativeCustomer:async()=>session?user:null},'../../lib/public-rate-limit':{allowPublicRequest:async()=>!limited},'../../lib/native-auth-security':{boundedAuthBody:async r=>r.text(),trustedOrigin:()=>origin,passwordInput:v=>typeof v==='string',verifyPassword:async()=>valid,tokenHash:v=>v},'../../lib/db':{getDbPool:()=>({query:async(sql,args)=>{calls.push(['query',args]);return {rows:[{details:{city:'Fixture'}}]}}})},'../../lib/catalog-db':{},'../../lib/manual-cart-review':{},'../../lib/fmic-catalog-access':{},'../../lib/fmic-category-membership':{}});
  return {route,calls};
 }
@@ -23,5 +23,7 @@ test('export and closure ignore supplied customer identity and return only sessi
  assert.deepEqual(f.calls,[['export','42'],['request','42','closure']]);
 });
 test('checkout profile endpoint does not load order history or garage',async()=>{
- const f=fixture();const r=await f.route.GET(new Request('https://rpmcustom.pl/api/account?view=checkout&customerId=999'));assert.equal(r.status,200);assert.deepEqual(await r.json(),{user:{email:user.email,display_name:user.display_name},profile:{city:'Fixture'}});assert.deepEqual(f.calls,[['query',['42']]]);
+ const f=fixture();const r=await f.route.GET(new Request('https://rpmcustom.pl/api/account?view=checkout&customerId=999'));assert.equal(r.status,200);assert.deepEqual(await r.json(),{user:{email:user.email,display_name:user.display_name},profile:{city:'Fixture'}});assert.deepEqual(f.calls,[['view','42','checkout',1]]);
 });
+
+test('customer API never loads analytics and rejects admin or unknown views',async()=>{const f=fixture();const r=await f.route.GET(new Request('https://rpmcustom.pl/api/account?view=orders&customerId=999'));assert.equal(r.status,200);assert.deepEqual(await r.json(),{user:{email:user.email,display_name:user.display_name},orders:[],hasMore:false,page:1});assert.equal((await f.route.GET(new Request('https://rpmcustom.pl/api/account?view=stats'))).status,400);assert.deepEqual(f.calls,[['view','42','orders',1]]);});

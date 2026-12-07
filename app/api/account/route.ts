@@ -1,5 +1,5 @@
 import {NextResponse} from 'next/server';
-import {accountFromRequest,ensureDashboard,loadDashboard,normalizeProfile,saveGarage,exportAccount,submitPrivacyRequest} from '../../lib/customer-dashboard';
+import {accountFromRequest,ensureDashboard,loadCustomerView,customerAccountViews,type CustomerAccountView,normalizeProfile,saveGarage,exportAccount,submitPrivacyRequest} from '../../lib/customer-dashboard';
 import {credential,nativeCustomer} from '../../lib/native-customer-db';
 import {allowPublicRequest} from '../../lib/public-rate-limit';
 import {customerSessionToken} from '../../lib/customer-dashboard';
@@ -16,9 +16,10 @@ const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers});
 export async function GET(request:Request){
  try{const user=await accountFromRequest(request);if(!user)return reply({error:'Zaloguj się.'},401);
  const params=new URL(request.url).searchParams;
- if(params.get('view')==='checkout'){await ensureDashboard();const r=await getDbPool().query('SELECT details FROM rpm_customer_profile WHERE customer_id=$1',[user.id]);return reply({user:{email:user.email,display_name:user.display_name},profile:r.rows[0]?.details??{}})}
- const page=Number(params.get('page')??'1');if(!Number.isInteger(page)||page<1||page>100000)return reply({error:'Niepoprawna strona.'},400);
- return reply({user,...await loadDashboard(user.id,page)});
+ const view=params.get('view')??'orders',page=Number(params.get('page')??'1');
+ if(!customerAccountViews.includes(view as CustomerAccountView)||!Number.isInteger(page)||page<1||page>100000)return reply({error:'Niepoprawny widok lub strona.'},400);
+ const details=await loadCustomerView(user.id,view as CustomerAccountView,page);
+ return reply({user:{email:user.email,display_name:user.display_name},...details});
  }catch{return reply({error:'Nie udało się pobrać konta.'},503)}
 }
 export async function POST(request:Request){
