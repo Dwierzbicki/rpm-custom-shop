@@ -9,8 +9,10 @@ import BoundedField from "./bounded-field";
 import BendXPanel from "./bend-x-panel";
 import type {GuideCamera} from "./guide-scene";
 import styles from "./tube.module.css";
+import PrintFitInfo from "./print-fit-info";
+import {workshopPrintMesh} from "./print-fit";
 const Scene=dynamic(()=>import("./guide-scene"),{ssr:false,loading:()=> <div className={styles.guideLoading}>3D…</div>});
-const download=(m:Surface,format:"stl"|"3mf",name:string)=>{const url=URL.createObjectURL(new Blob([format==="stl"?guideStl(m):guide3mf(m)],{type:"model/"+format}));const a=document.createElement("a");a.href=url;a.download=name+"."+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+const download=(m:Surface,format:"stl"|"3mf",name:string)=>{m=workshopPrintMesh(m);const url=URL.createObjectURL(new Blob([format==="stl"?guideStl(m):guide3mf(m)],{type:"model/"+format}));const a=document.createElement("a");a.href=url;a.download=name+"."+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 function StraightXPanel({lang}:{lang:"pl"|"en"}){
  const tr=(pl:string,en:string)=>lang==="en"?en:pl;
  const [p,setP]=useState<XParams>({...X_DEFAULT}),[view,setView]=useState<"jig"|"cut"|"assembly">("assembly"),[camera,setCamera]=useState<GuideCamera>("iso"),[revision,setRevision]=useState(0);
@@ -38,7 +40,7 @@ function StraightXPanel({lang}:{lang:"pl"|"en"}){
  <aside className={styles.panel}><h2>{tr("Wymiary i druk 3D","Dimensions & 3D print")}</h2>
  {parts&&<><div className={styles.metrics}>{[[tr("Kąt ostry / rozwarty","Acute / obtuse angle"),parts.acute.toFixed(1)+" / "+parts.obtuse.toFixed(1),"°"],[tr("Głębokość profilu cięcia","Cut profile depth"),parts.depth.toFixed(2),"mm"],[tr("Wysokość wzornika","Jig height"),parts.jig.height.toFixed(2),"mm"],[tr("Średnica wewnętrzna","Inner diameter"),parts.jig.inner.toFixed(2),"mm"]].map(([label,v,u])=><div key={label}><small>{label}</small><strong>{v} {u}</strong></div>)}</div>
  <p className={styles.hint}>{parts.jig.triangles.length.toLocaleString()} {tr("trójkątów","triangles")} · {(parts.jig.volume/1000).toFixed(2)} cm³</p>
- {[parts.jig.width,parts.jig.depth,parts.jig.height].some(x=>x>256)&&<p className={styles.warning}>{tr("Wzornik przekracza gabaryt P1S. Nie zmieniaj skali modelu w slicerze.","Jig exceeds P1S envelope. Do not rescale in slicer.")}</p>}
+ <PrintFitInfo mesh={parts.jig} lang={lang}/>
  <button className={styles.primary} onClick={()=>download(parts.jig,"3mf",stem)}><Download size={16}/>3MF</button><button className={styles.secondary} onClick={()=>download(parts.jig,"stl",stem)}>STL</button></>}
  <h3>{tr("Zastosowanie","Workshop use")}</h3><p className={styles.hint}>{tr("Trasuj cztery końce na zimno. Zaznacz orientację profilu i zdejmij wzornik przed cięciem. Sprawdź wszystkie styki na próbce przed spawaniem.","Mark four ends on cold metal. Mark profile orientation and remove jig before cutting. Verify all seams on scrap before welding.")}</p></aside></div>;
 }

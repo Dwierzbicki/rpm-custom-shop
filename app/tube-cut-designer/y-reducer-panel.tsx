@@ -7,6 +7,8 @@ import {Y_REDUCER_DEFAULT,yReducerParts,yReducerPreview,yReducerMinLength,yReduc
 import type {GuideCamera} from "./guide-scene";
 import BoundedField from "./bounded-field";
 import styles from "./tube.module.css";
+import PrintFitInfo from "./print-fit-info";
+import {workshopPrintMesh} from "./print-fit";
 const Scene=dynamic(()=>import("./guide-scene"),{ssr:false,loading:()=> <div className={styles.guideLoading}>3D…</div>});
 function save(data:BlobPart,name:string,type:string){const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 export default function YReducerPanel({lang}:{lang:"pl"|"en"}){
@@ -33,7 +35,7 @@ export default function YReducerPanel({lang}:{lang:"pl"|"en"}){
   {key:"clearance",pl:"Luz średnicowy",en:"Diametral clearance",min:0,max:2,step:.1,unit:"mm"},
   {key:"thickness",pl:"Grubość wzornika",en:"Jig thickness",min:1.5,max:8,step:.1,unit:"mm"}];
  const stem="RPM_Y_"+p.diameter+"x2_to_"+p.outlet+"_"+p.angle+"deg_L"+p.length;
- const exportMesh=(m:Surface,format:"stl"|"3mf",name:string)=>save(format==="stl"?guideStl(m):guide3mf(m),stem+"_"+name+"."+format,"model/"+format);
+ const exportMesh=(m:Surface,format:"stl"|"3mf",name:string)=>save(format==="stl"?guideStl(workshopPrintMesh(m)):guide3mf(workshopPrintMesh(m)),stem+"_"+name+"."+format,"model/"+format);
  const changeView=(v:string)=>{setView(v);setCamera("iso");setRevision(n=>n+1);};
  return <div className={styles.layout}>
  <aside className={styles.panel}><h2>Y-Pipe / Merge Reducer 2–1</h2>
@@ -51,7 +53,7 @@ export default function YReducerPanel({lang}:{lang:"pl"|"en"}){
  {parts&&<><div className={styles.metrics}>{[[tr("Kąt między odnogami","Included angle"),2*p.angle,"°"],[tr("Szerokość owalu","Ellipse width"),parts.ellipseWidth,"mm"],[tr("Wysokość owalu","Ellipse height"),parts.ellipseHeight,"mm"],[tr("Min. długość przejścia","Min. transition length"),parts.minLength,"mm"],[tr("Pole światła wylotu / suma odnóg","Outlet / combined branch bore area"),100*parts.areaRatio,"%"]].map(([label,v,u])=><div key={String(label)}><small>{label}</small><strong>{Number(v).toFixed(2)} {u}</strong></div>)}</div>
  {parts.areaRatio<.8&&<p className={styles.warning}>{tr("Wylot ma poniżej 80% sumy pól światła odnóg. Sprawdź wymagany przepływ; nie oznacza to błędu spasowania.","Outlet bore area is below 80% of combined branch bores. Check flow requirements; this is not a fit error.")}</p>}
  {([["branch",parts.branch],["gauge",parts.gauge]] as const).map(([name,m])=><div key={name}><h3>{name==="branch"?tr("Wzornik odnogi ×2 (ten sam)","Branch jig ×2 (same jig)"):tr("Sprawdzian owalu ×1","Ellipse gauge ×1")}</h3><p className={styles.hint}>{m.width.toFixed(1)} × {m.depth.toFixed(1)} × {m.height.toFixed(1)} mm</p>
- {[m.width,m.depth,m.height].some(x=>x>256)?<p className={styles.warning}>{tr("Wzornik przekracza pole P1S w pozycji roboczej. Wybierz mniejsze wymiary lub inną orientację w slicerze.","Jig exceeds P1S envelope in its working orientation. Reduce dimensions or check other slicer orientations.")}</p>:<p className={styles.hint}>{tr("Gabaryt mieści się w 256³ mm (bez brim).","Fits 256³ mm envelope (without brim).")}</p>}
+ <PrintFitInfo mesh={m} lang={lang}/>
  <button className={styles.primary} onClick={()=>exportMesh(m,"3mf",name)}><Download size={16}/>3MF</button><button className={styles.secondary} onClick={()=>exportMesh(m,"stl",name)}>STL</button></div>)}
  <h3>{tr("Rozwinięcie blachy ×2","Sheet pattern ×2")}</h3><p className={styles.hint}>{parts.pattern.width.toFixed(1)} × {parts.pattern.height.toFixed(1)} mm</p>
  <svg viewBox={`-2 -2 ${parts.pattern.width+4} ${parts.pattern.height+4}`} width="100%" aria-label={tr("Rozwinięcie jednej połówki","Flat pattern of one half")}><polygon points={parts.pattern.outline.map(v=>v.join(",")).join(" ")} fill="#e72d4b22" stroke="#e72d4b" strokeWidth=".4"/></svg>

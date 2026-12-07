@@ -24,7 +24,7 @@ export function flatPrintFit(m:Surface,bed=256){
   return {angle,width,depth,height,minX,minY,minZ,span:Math.max(width,depth)};
  };
  const initial=bounds(0);let best=initial;
- for(let i=1;i<=360;i++){const q=bounds(i/4);if(q.span<best.span-1e-8)best=q;}
+ if(initial.span>bed+1e-8&&height<=bed+1e-8)for(let i=1;i<=360;i++){const q=bounds(i/4);if(q.span<best.span-1e-8)best=q;}
  const selected=initial.span<=bed+1e-8?initial:best;
  const fits=selected.span<=bed+1e-8&&height<=bed+1e-8;
  const t=selected.angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
@@ -36,3 +36,11 @@ export function orientForPrint(m:Surface,fit:ReturnType<typeof flatPrintFit>):Su
  const t=fit.angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
  return {...m,vertices:m.vertices.map(([x,y,z])=>[x*c-y*s-fit.minX,x*s+y*c-fit.minY,z-fit.minZ])};
 }
+
+const fitCache=new WeakMap<Surface,ReturnType<typeof flatPrintFit>>();
+export function workshopPrintFit(m:Surface){
+ let fit=fitCache.get(m);
+ if(!fit){fit=flatPrintFit(m);fitCache.set(m,fit);}
+ return fit;
+}
+export function workshopPrintMesh(m:Surface){return orientForPrint(m,workshopPrintFit(m));}
