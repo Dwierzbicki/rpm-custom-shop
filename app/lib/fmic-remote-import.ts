@@ -1,3 +1,4 @@
+import {feedImportIssue} from './fmic-sync-policy';
 import {invalidateFmicSearchCache} from './fmic-search-performance';
 import {createHash} from 'node:crypto';
 import {configuredFeedUrl,setupFeedHistory,feedHeaders} from './fmic-feed-history';
@@ -21,6 +22,7 @@ export async function importFmicRemote(report:(p:ImportProgress)=>void=()=>{}){
   await client.query('BEGIN');
   const lock=await client.query('SELECT pg_try_advisory_xact_lock(27391,1) AS acquired');
   if(!lock.rows[0].acquired)throw new Error('Another FMIC import is running');
+  const before=(await client.query<{total:number;available:number}>(`SELECT count(*)::int AS total,count(*) FILTER (WHERE available)::int AS available FROM rpm_fmic_catalog WHERE COALESCE(data->>'feed_missing','false')<>'true'`)).rows[0];
   const settings=await client.query('SELECT discount FROM rpm_fmic_settings WHERE id=1');
   child=spawn(process.env.PYTHON_BIN||'python3',[join(process.cwd(),'scripts/fmic-feed-inspect.py'),'-','--jsonl','--allow-invalid-identity','--discount',String(settings.rows[0].discount)],{stdio:['pipe','pipe','pipe']});
   const proc=child;
@@ -58,13 +60,20 @@ export async function importFmicRemote(report:(p:ImportProgress)=>void=()=>{}){
   const skipped=Number(summary.counts?.invalid??0);
   if(summary.counts?.valid!==count||!Number.isInteger(skipped)||skipped<0)throw new Error('Feed report mismatch');
   console.info('FMIC import validation',JSON.stringify(summary));
+  const after={total:count,available:Number(summary.counts?.['in stock']??0)};
+  const issue=feedImportIssue(before,after);
+  if(issue){console.warn('[FMIC] suspicious snapshot rejected',{before,after,issue});throw new Error(issue)}
+  // All staged rows have this transaction's NOW(). Rows absent from a validated full
+  // snapshot are retained for references/history but no longer offered as available.
+  const missing=await client.query(`UPDATE rpm_fmic_catalog SET available=false,data=jsonb_set(data,'{feed_missing}','true'::jsonb,true)
+   WHERE updated_at<transaction_timestamp() AND COALESCE(data->>'feed_missing','false')<>'true'`);
   const sha256=digest.digest('hex'),meta=feedHeaders(response.headers);
   await client.query(`INSERT INTO rpm_fmic_feed_history(id,imported_at,sha256,bytes,imported,etag,last_modified) VALUES(1,NOW(),$1,$2,$3,$4,$5) ON CONFLICT(id) DO UPDATE SET previous_sha256=rpm_fmic_feed_history.sha256,sha256=EXCLUDED.sha256,imported_at=EXCLUDED.imported_at,bytes=EXCLUDED.bytes,imported=EXCLUDED.imported,etag=EXCLUDED.etag,last_modified=EXCLUDED.last_modified`,[sha256,bytes,count,meta.etag,meta.lastModified]);
   progress('commit',true);
   await client.query('COMMIT');
   invalidateFmicSearchCache();
   await seedAuditQueue().catch(e=>console.error('FMIC audit queue update failed',e));
-  return {imported:count,skipped,published:0};
+  return {imported:count,skipped,missing:missing.rowCount??0,published:0};
  }catch(e){child?.kill();await client.query('ROLLBACK').catch(()=>{});throw e}
  finally{if(timer)clearTimeout(timer);client.release()}
 }

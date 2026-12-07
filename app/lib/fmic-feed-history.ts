@@ -9,6 +9,10 @@ export async function setupFeedHistory(){
  id integer PRIMARY KEY CHECK(id=1), imported_at timestamptz NOT NULL, sha256 text NOT NULL,
  previous_sha256 text, bytes bigint NOT NULL, imported integer NOT NULL,
  etag text, last_modified text
+ );
+ CREATE TABLE IF NOT EXISTS rpm_fmic_sync_state (
+ id integer PRIMARY KEY CHECK(id=1), last_attempt_at timestamptz NOT NULL,
+ finished_at timestamptz, status text NOT NULL, message text, imported integer
  )`);
 }
 export function feedHeaders(headers:Headers){

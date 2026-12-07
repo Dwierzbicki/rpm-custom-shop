@@ -38,3 +38,13 @@ export function previewFmicDelivery(lines:{weight:string|null;qty:number}[],sett
  const tier=settings.tiers.find(t=>kg<=t.maxKg+1e-9);
  return tier?{kg:Math.round(kg*1000)/1000,gross:tier.gross}:null;
 }
+
+/** Net contribution, not a promise of profit; input costs must come from an actual supplier quote. */
+export function assessFmicMargin(saleGross:number,vatPercent:number,costNet:number,otherNet:number,targetMargin:number){
+ if(![saleGross,vatPercent,costNet,otherNet,targetMargin].every(Number.isFinite)||saleGross<=0||vatPercent<0||vatPercent>100||costNet<=0||otherNet<0||targetMargin<0||targetMargin>=100)return null;
+ const vat=1+vatPercent/100;
+ const net=saleGross/vat,expenses=costNet+otherNet;
+ const contribution=net-expenses;
+ const round=(n:number)=>Math.round(n*100)/100;
+ return {saleNet:round(net),contributionNet:round(contribution),marginPercent:round(contribution/net*100),breakEvenGross:Math.ceil(expenses*vat*100-1e-8)/100,targetGross:Math.ceil(expenses/(1-targetMargin/100)*vat*100-1e-8)/100};
+}
