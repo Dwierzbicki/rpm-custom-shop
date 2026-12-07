@@ -24,7 +24,8 @@ import {usePowerGuides} from './components/storefront/hooks/usePowerGuides';
 import {useCatalogFiltering} from './components/storefront/hooks/useCatalogFiltering';
 
 // Load secondary storefront views only when the customer navigates to them.
-const ViewLoading=()=> <main className="page" role="status" aria-live="polite">Ładowanie…</main>;
+import RpmLoader from './components/shared/RpmLoader';
+const ViewLoading=()=> <main className="page"><RpmLoader skeleton/></main>;
 const CatalogView=dynamic(()=>import('./components/storefront/CatalogView'),{loading:ViewLoading});
 const FmicPreview=dynamic(()=>import('./components/storefront/FmicPreview'),{loading:ViewLoading});
 const CartView=dynamic(()=>import('./components/storefront/CartView'),{loading:ViewLoading});

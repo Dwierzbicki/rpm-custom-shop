@@ -1,4 +1,5 @@
 'use client';
+import RpmLoader from '../shared/RpmLoader';
 import {type ProductTechnical} from '../../lib/fmic-technical';
 import {isManifoldCategory} from '../../lib/manifold-options';
 import {manifoldFamilies,manifoldConfiguratorPath,manifoldOptionQuery} from '../../lib/manifold-configurator';
@@ -109,7 +110,7 @@ export default function FmicProductPreview({sku,onBack,onOpen,initialData,initia
  const saveToGarage=async()=>{if(!p?.manual_id||!canBuy||addLock.current)return;addLock.current=true;setCartBusy(true);setCartError('');setGarageSaved(false);try{await addManualToCart(p.sku,p.manual_id,qty,unitPrice,chosenOptions,'garage');setGarageSaved(true)}catch(e){setCartError(e instanceof Error?e.message:t("Nie udało się dodać produktu."))}finally{addLock.current=false;setCartBusy(false)}};
  const move=(step:number)=>setPhoto(i=>(i+step+images.length)%images.length);
  return <section className={"fmic-pdp rpm-pdp-premium"+(hasTechnical?" has-technical":"")} data-product-profile={presentation.profile} data-product-density={presentation.density}><button className="back fmic-pdp-back" onClick={onBack}>{t("← Wróć do katalogu")}</button>
- {error?<div role="alert" className="rpm-pdp-load-error"><p>{t(error)}</p><button type="button" className="outline" onClick={()=>setRetry(v=>v+1)}>{t("Spróbuj ponownie")}</button></div>:!p?<div role="status" aria-label={t("Ładowanie produktu")} className="rpm-pdp-loading"><div className="rpm-pdp-skeleton-title"/><div className="rpm-pdp-skeleton-grid"><div/><div/></div><p>{t("Ładowanie produktu…")}</p></div>:<>
+ {error?<div role="alert" className="rpm-pdp-load-error"><p>{t(error)}</p><button type="button" className="outline" onClick={()=>setRetry(v=>v+1)}>{t("Spróbuj ponownie")}</button></div>:!p?<RpmLoader lang={lang} title={lang==='en'?'Loading product':'Ładowanie produktu'} skeleton/>:<>
  <nav aria-label={t("Ścieżka kategorii")} className="fmic-pdp-crumbs"><a href="/sklep">{t("Sklep")}</a>{p.target_category.map((name,i)=><span key={i}> / <a href={categoryPath(p.target_category.slice(0,i+1))} >{t(name)}</a></span>)}</nav>
  <div className={"fmic-pdp-grid"+(isConfiguredProduct?" rpm-pdp-configured-grid":"")}><header className="rpm-pdp-title"><h1>{p.name}</h1><div className="rpm-pdp-brandline">{p.brand&&<a className="rpm-pdp-brand" href={'/sklep?'+new URLSearchParams({q:p.brand})}><small>{t("Producent")}</small>{p.brand} <ChevronRight size={15}/></a>}<div className="rpm-product-sku"><span>{t("Kod produktu (SKU)")}</span><strong>{p.sku}</strong></div></div></header>
  <div className="rpm-pdp-offer">
