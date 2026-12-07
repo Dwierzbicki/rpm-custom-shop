@@ -3,6 +3,7 @@ import {getDbPool} from './db';
 import {ensureNativeAccounts,nativeCustomer} from './native-customer-db';
 import {SESSION_COOKIE} from './native-auth-security';
 import type {GarageSetup} from './garage-setup';
+import type {GarageDynoRun,GarageDynoSummary} from './garage-dyno';
 export function customerSessionToken(request:Request){return request.headers.get('cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith(SESSION_COOKIE+'='))?.slice(SESSION_COOKIE.length+1)}
 export async function accountFromRequest(request:Request){
  const token=customerSessionToken(request);
@@ -18,6 +19,8 @@ export async function ensureDashboard(){
  CREATE INDEX IF NOT EXISTS rpm_customer_vehicles_owner ON rpm_customer_vehicles(customer_id,created_at DESC,id);
  ALTER TABLE rpm_customer_vehicles ADD COLUMN IF NOT EXISTS next_setup_version integer NOT NULL DEFAULT 1;
  CREATE TABLE IF NOT EXISTS rpm_customer_setups(id uuid PRIMARY KEY,vehicle_id uuid NOT NULL REFERENCES rpm_customer_vehicles(id) ON DELETE CASCADE,version integer NOT NULL CHECK(version>0),title varchar(80) NOT NULL,fields jsonb NOT NULL,boost_bar numeric CHECK(boost_bar BETWEEN 0 AND 10),compression_ratio numeric CHECK(compression_ratio BETWEEN 4 AND 20),parts jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT NOW(),UNIQUE(vehicle_id,version));
+ CREATE TABLE IF NOT EXISTS rpm_customer_dyno_runs(id uuid PRIMARY KEY,setup_id uuid NOT NULL REFERENCES rpm_customer_setups(id) ON DELETE CASCADE,data jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT NOW());
+ CREATE INDEX IF NOT EXISTS rpm_customer_dyno_runs_setup ON rpm_customer_dyno_runs(setup_id,created_at DESC,id);
  CREATE TABLE IF NOT EXISTS rpm_customer_profile (customer_id bigint PRIMARY KEY REFERENCES rpm_native_customers(id) ON DELETE CASCADE, details jsonb NOT NULL DEFAULT '{}');
  CREATE TABLE IF NOT EXISTS rpm_customer_privacy_requests (id bigserial PRIMARY KEY,customer_id bigint NOT NULL,kind text NOT NULL CHECK(kind IN ('access','closure')),created_at timestamptz NOT NULL DEFAULT NOW(),resolved_at timestamptz, resolution text);
  CREATE UNIQUE INDEX IF NOT EXISTS rpm_customer_privacy_open ON rpm_customer_privacy_requests(customer_id,kind) WHERE resolved_at IS NULL;
@@ -45,17 +48,28 @@ export async function listCustomerSetups(customerId:string,vehicleId?:string):Pr
  const r=await getDbPool().query(`SELECT s.id::text,s.vehicle_id::text AS "vehicleId",s.version,s.title,s.fields,s.boost_bar::float8 AS "boostBar",s.compression_ratio::float8 AS "compressionRatio",s.parts,s.created_at AS "createdAt" FROM rpm_customer_setups s JOIN rpm_customer_vehicles v ON v.id=s.vehicle_id WHERE v.customer_id=$1 `+(vehicleId?'AND v.id=$2 ':'')+'ORDER BY s.vehicle_id,s.version DESC',vehicleId?[customerId,vehicleId]:[customerId]);
  return r.rows;
 }
+// Only requested setup has measurement points in normal customer API; admin detail uses summaries.
+export async function listCustomerDynoRuns(customerId:string,setupId?:string):Promise<GarageDynoRun[]>{
+ await ensureDashboard();
+ const r=await getDbPool().query(`SELECT r.id::text,r.setup_id::text AS "setupId",r.created_at AS "createdAt",r.data FROM rpm_customer_dyno_runs r JOIN rpm_customer_setups s ON s.id=r.setup_id JOIN rpm_customer_vehicles v ON v.id=s.vehicle_id WHERE v.customer_id=$1 `+(setupId?'AND r.setup_id=$2 ':'')+'ORDER BY r.created_at DESC,r.id',setupId?[customerId,setupId]:[customerId]);
+ return r.rows.map(({id,setupId,createdAt,data})=>({...data,id,setupId,createdAt}));
+}
+export async function listCustomerDynoSummaries(customerId:string):Promise<GarageDynoSummary[]>{
+ await ensureDashboard();
+ const r=await getDbPool().query(`SELECT r.id::text,r.setup_id::text AS "setupId",r.created_at AS "createdAt",r.data-'measurement' AS data,CASE WHEN jsonb_typeof(r.data->'measurement')='object' THEN 'csv' ELSE 'declared' END AS source FROM rpm_customer_dyno_runs r JOIN rpm_customer_setups s ON s.id=r.setup_id JOIN rpm_customer_vehicles v ON v.id=s.vehicle_id WHERE v.customer_id=$1 ORDER BY r.created_at DESC,r.id`,[customerId]);
+ return r.rows.map(({id,setupId,createdAt,data,source})=>({...data,id,setupId,createdAt,source}));
+}
 export async function loadDashboard(id:string,page=1){
  await ensureDashboard();const db=getDbPool();
- const [orders,stats,garage,profile,sessions,privacy,vehicles,setups]=await Promise.all([
+ const [orders,stats,garage,profile,sessions,privacy,vehicles,setups,dynoRuns]=await Promise.all([
  db.query(`SELECT id::text,status,total::float8 AS total,created_at,items,customer->'payment'->>'status' AS payment,customer->'lifecycle'->>'carrier' AS carrier,customer->'lifecycle'->>'tracking' AS tracking,customer->'lifecycle'->>'leadTime' AS lead_time FROM rpm_orders WHERE customer->>'accountId'=$1 ORDER BY id DESC LIMIT 20 OFFSET $2`,[id,(page-1)*20]),
  db.query(`SELECT count(*)::int AS orders,count(*) FILTER(WHERE status NOT IN ('cancelled','completed'))::int AS open,count(*) FILTER(WHERE status='completed')::int AS completed,COALESCE(sum(total) FILTER(WHERE status<>'cancelled' AND customer->'payment'->>'status'='paid'),0)::float8 AS spent,COALESCE(sum(CASE WHEN status<>'cancelled' AND customer->'payment'->>'status'='paid' THEN (SELECT COALESCE(sum(CASE WHEN jsonb_typeof(i->'qty')='number' THEN (i->>'qty')::numeric ELSE 0 END),0) FROM jsonb_array_elements(items) i) ELSE 0 END),0)::float8 AS purchased FROM rpm_orders WHERE customer->>'accountId'=$1`,[id]),
  db.query('SELECT item_key AS key,item,created_at FROM rpm_customer_garage WHERE customer_id=$1 ORDER BY created_at DESC',[id]),
  db.query('SELECT details FROM rpm_customer_profile WHERE customer_id=$1',[id]),
  db.query('SELECT count(*)::int AS count FROM rpm_native_sessions WHERE customer_id=$1 AND expires_at>NOW()',[id]),
- db.query('SELECT id::text,kind,created_at,resolved_at FROM rpm_customer_privacy_requests WHERE customer_id=$1 ORDER BY id DESC LIMIT 20',[id]),listVehicles(id),listCustomerSetups(id)
+ db.query('SELECT id::text,kind,created_at,resolved_at FROM rpm_customer_privacy_requests WHERE customer_id=$1 ORDER BY id DESC LIMIT 20',[id]),listVehicles(id),listCustomerSetups(id),listCustomerDynoSummaries(id)
  ]);
- return {orders:orders.rows,stats:stats.rows[0],garage:garage.rows,vehicles,setups,profile:profile.rows[0]?.details??{},sessions:sessions.rows[0].count,privacy:privacy.rows,page};
+ return {orders:orders.rows,stats:stats.rows[0],garage:garage.rows,vehicles,setups,dynoRuns,profile:profile.rows[0]?.details??{},sessions:sessions.rows[0].count,privacy:privacy.rows,page};
 }
 export function normalizeProfile(input:unknown){
  if(!input||typeof input!=='object'||Array.isArray(input))return null;
@@ -69,16 +83,16 @@ export function normalizeProfile(input:unknown){
 
 export async function exportAccount(id:string){
  await ensureDashboard();const db=getDbPool();
- const [account,profile,garage,orders,requests,notifications,vehicles,setups]=await Promise.all([
+ const [account,profile,garage,orders,requests,notifications,vehicles,setups,dynoRuns]=await Promise.all([
  db.query('SELECT id::text,email,display_name,verified_at,password_changed_at,last_login_at,terms_version,terms_accepted_at FROM rpm_native_customers WHERE id=$1 AND blocked_at IS NULL',[id]),
  db.query('SELECT details FROM rpm_customer_profile WHERE customer_id=$1',[id]),
  db.query('SELECT item,created_at FROM rpm_customer_garage WHERE customer_id=$1 ORDER BY created_at',[id]),
  db.query(`SELECT id::text,status,total::float8 AS total,created_at,items,customer-'lifecycle'-'accountId' AS customer,customer->'lifecycle'->>'carrier' AS carrier,customer->'lifecycle'->>'tracking' AS tracking FROM rpm_orders WHERE customer->>'accountId'=$1 ORDER BY id`,[id]),
  db.query('SELECT id::text,kind,created_at,resolved_at FROM rpm_customer_privacy_requests WHERE customer_id=$1 ORDER BY id',[id]),
- db.query("SELECT n.order_id::text,n.kind,n.created_at,n.read_at FROM rpm_customer_notifications n JOIN rpm_orders o ON o.id=n.order_id AND o.customer->>'accountId'=n.customer_id::text WHERE n.customer_id=$1 ORDER BY n.id",[id]),listVehicles(id),listCustomerSetups(id)
+ db.query("SELECT n.order_id::text,n.kind,n.created_at,n.read_at FROM rpm_customer_notifications n JOIN rpm_orders o ON o.id=n.order_id AND o.customer->>'accountId'=n.customer_id::text WHERE n.customer_id=$1 ORDER BY n.id",[id]),listVehicles(id),listCustomerSetups(id),listCustomerDynoRuns(id)
  ]);
  if(!account.rowCount)return null;
- return {format:'my-rpm-export-v1',exportedAt:new Date().toISOString(),account:account.rows[0],profile:profile.rows[0]?.details??{},garage:garage.rows,vehicles,setups,orders:orders.rows,privacyRequests:requests.rows,notifications:notifications.rows};
+ return {format:'my-rpm-export-v1',exportedAt:new Date().toISOString(),account:account.rows[0],profile:profile.rows[0]?.details??{},garage:garage.rows,vehicles,setups,dynoRuns,orders:orders.rows,privacyRequests:requests.rows,notifications:notifications.rows};
 }
 export async function submitPrivacyRequest(id:string,kind:'access'|'closure'){
  await ensureDashboard();const db=getDbPool();

@@ -203,3 +203,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-07 | GARAGE-01: create/edit/delete vehicle, optional data, limits, reject foreign ID and injected customerId, unauthorized/invalid origin; unit tests `tests/garage-vehicles.test.mjs`. Customer browser mock flow added to `scripts/test-customer-auth-ui.mjs` at six required viewports; admin visual and real PostgreSQL isolation still require dedicated verification. NOT RUN in this chat; production release not verified.
 
 - 2026-12-07 | GARAGE-02 version snapshots: validation, session identity, foreign vehicle, unavailable parts, immutable insert, retained version number and historical parts; `tests/garage-setups.test.mjs`. Customer browser mock setup flow added to auth UI script; actual PostgreSQL and admin RWD not verified. NOT RUN in this chat.
+
+- 2026-12-07 | GARAGE-03 private dyno: CSV peak derivation, declared data, invalid units/basis/ranges, ownership and no publication fields, `tests/garage-dyno.test.mjs`; customer browser mock flow in `scripts/test-customer-auth-ui.mjs`. Actual PostgreSQL, admin RWD and full CI not verified in this chat. NOT RUN.
