@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 const engine=process.env.RPM_UI_BROWSER??'chromium',browser=await ({chromium,firefox,webkit})[engine].launch();
 const base=process.env.RPM_BASE_URL??'http://127.0.0.1:3000';
 try{
- for(const width of [360,768,1280]){
-  const page=await browser.newPage({viewport:{width,height:900}});
+ for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1280,800],[1920,1080]]){
+  const page=await browser.newPage({viewport:{width,height}});
   const posts=[];let enabled=true,mailReady=true;let releaseAuth;const pendingAuth=new Promise(r=>{releaseAuth=r});let first=true;
   await page.route('**/api/auth/native',async route=>{
    if(route.request().method()==='GET'){if(first){first=false;await pendingAuth}return route.fulfill({json:{enabled,mailReady}});}
@@ -37,9 +37,11 @@ try{
   await page.getByLabel('Powtórz hasło',{exact:true}).fill('fixture long password');await page.getByRole('button',{name:'Zapisz hasło'}).click();await page.getByText('Hasło zostało ustawione.',{exact:false}).waitFor();assert.equal(posts.at(-1).action,'setup');assert.equal(await page.getByLabel('Adres e-mail',{exact:true}).inputValue(),'fixture@example.invalid');assert.equal(await page.getByLabel('Adres e-mail',{exact:true}).getAttribute('autocomplete'),'username');
   enabled=false;mailReady=false;await page.goto(base+'/register');await page.getByText('Konta jeszcze nieaktywne',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Wyślij link e-mail'}).isDisabled(),true);
   assert.equal(await page.locator('a[href*="/api/auth/google"]').count(),0);
-  await page.unroute('**/api/account?*');const views=[];
-  await page.route('**/api/account?*',route=>{const view=new URL(route.request().url()).searchParams.get('view');views.push(view);return route.fulfill({json:{user:{email:'fixture@example.invalid',display_name:'Fixture'},...(view==='orders'?{orders:[{id:'123',status:'confirmed',payment:'pending',total:3500,paid_total:0,refunded_total:0,created_at:'2026-12-07T10:00:00Z',items:[{sku:'TEST',name:'Kolektor',qty:1,unitPrice:3500,options:{}}]}],hasMore:false,page:1}:view==='garage'?{garage:[]}:{} )}})});
+  await page.unroute('**/api/account?*');const views=[];let vehicles=[];const vehicleId='12345678-1234-1234-1234-123456789abc';
+  await page.route('**/api/account/vehicles',route=>{const b=route.request().postDataJSON();if(b.action==='create')vehicles=[{id:vehicleId,...b.vehicle}];else if(b.action==='update')vehicles=[{id:vehicleId,...b.vehicle}];else if(b.action==='delete')vehicles=[];return route.fulfill({json:{ok:true}})});
+  await page.route('**/api/account?*',route=>{const view=new URL(route.request().url()).searchParams.get('view');views.push(view);return route.fulfill({json:{user:{email:'fixture@example.invalid',display_name:'Fixture'},...(view==='orders'?{orders:[{id:'123',status:'confirmed',payment:'pending',total:3500,paid_total:0,refunded_total:0,created_at:'2026-12-07T10:00:00Z',items:[{sku:'TEST',name:'Kolektor',qty:1,unitPrice:3500,options:{}}]}],hasMore:false,page:1}:view==='garage'?{garage:[],vehicles}:{} )}})});
   await page.goto(base+'/account');await page.getByRole('heading',{name:'Moje zamówienia'}).waitFor();await page.locator('.rpm-account-order summary').click();await page.getByText('Kolektor × 1',{exact:true}).waitFor();assert.equal(await page.getByText('Kupione produkty',{exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Statystyki',exact:true}).count(),0);await page.getByRole('button',{name:'Mój garaż',exact:true}).click();await page.getByRole('heading',{name:'Twój garaż jest pusty'}).waitFor();assert.deepEqual(views,['orders','garage']);
+  await page.getByRole('button',{name:'Dodaj samochód'}).click();await page.getByLabel('Marka',{exact:true}).fill('BMW');await page.getByLabel('Model / generacja',{exact:true}).fill('E46');await page.getByLabel('Silnik / kod silnika',{exact:true}).fill('M54B30');await page.getByLabel('Docelowa moc (KM)',{exact:true}).fill('500');await page.getByRole('button',{name:'Zapisz samochód'}).click();await page.getByRole('heading',{name:'BMW E46'}).waitFor();await page.getByRole('button',{name:'Edytuj',exact:true}).click();await page.getByLabel('Docelowa moc (KM)',{exact:true}).fill('550');await page.getByRole('button',{name:'Zapisz samochód'}).click();await page.getByText('550 KM',{exact:true}).waitFor();assert.equal(await page.locator('.rpm-garage-vehicles').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Usuń samochód'}).click();await page.getByRole('heading',{name:'Nie masz jeszcze samochodów'}).waitFor();
   await page.close();console.log('PASS auth UI',engine,width);
  }
 }finally{await browser.close()}
