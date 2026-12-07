@@ -27,7 +27,7 @@ export async function POST(request:Request){
  try{
   const raw=await boundedAuthBody(request,2048);if(raw===null)return reply({error:'Zbyt duże żądanie.'},413);
   let b;try{b=JSON.parse(raw)}catch{return reply({error:'Niepoprawne dane.'},400)}
-  if(!b||typeof b.id!=='string'||!/^[1-9][0-9]{0,18}$/.test(b.id)||BigInt(b.id)>9223372036854775807n||!['block','unblock','revoke'].includes(b.action))return reply({error:'Niepoprawna operacja.'},400);
+  if(!b||typeof b.id!=='string'||!/^[1-9][0-9]{0,18}$/.test(b.id)||(b.id.length===19&&b.id>'9223372036854775807')||!['block','unblock','revoke'].includes(b.action))return reply({error:'Niepoprawna operacja.'},400);
   if(!await manageNativeCustomer(b.id,b.action as AdminCustomerAction))return reply({error:'Nie znaleziono konta.'},404);
   return reply({ok:true});
  }catch{return reply({error:'Nie udało się zmienić statusu konta.'},503)}
