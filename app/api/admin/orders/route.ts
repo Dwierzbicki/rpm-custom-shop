@@ -7,8 +7,8 @@ import {ensureOrderNotifications,enqueueOrderNotice,dispatchOrderNotice} from '.
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 async function ensure(){await getDbPool().query("CREATE TABLE IF NOT EXISTS rpm_orders (id BIGSERIAL PRIMARY KEY, customer JSONB NOT NULL, items JSONB NOT NULL, total NUMERIC(12,2) NOT NULL, status TEXT NOT NULL DEFAULT 'new', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");}
-export async function GET(){
- try{await ensure();const result=await getDbPool().query('SELECT id::text, customer, items, total::float8 AS total, status, created_at FROM rpm_orders ORDER BY created_at DESC, id DESC LIMIT 500');return NextResponse.json({orders:result.rows},{headers:{'Cache-Control':'no-store'}})}
+export async function GET(request:Request){
+ try{await ensure();const id=new URL(request.url).searchParams.get('id');if(id!==null&&!/^[1-9][0-9]{0,17}$/.test(id))return NextResponse.json({error:'Niepoprawny numer zamówienia'},{status:400});const result=await getDbPool().query('SELECT id::text, customer, items, total::float8 AS total, status, created_at FROM rpm_orders'+(id?' WHERE id=$1':' ORDER BY created_at DESC, id DESC LIMIT 500'),id?[id]:[]);return NextResponse.json({orders:result.rows},{headers:{'Cache-Control':'no-store'}})}
  catch{return NextResponse.json({error:'Nie udało się pobrać zamówień'},{status:503})}
 }
 export async function PATCH(request:Request){

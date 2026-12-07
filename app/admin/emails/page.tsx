@@ -2,10 +2,12 @@
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import OrderStatusMailPreviews from './OrderStatusMailPreviews';
+import NotificationQueue from './NotificationQueue';
 import CustomerMailPreviews from './CustomerMailPreviews';
 type Order={id:string;customer:{name:string;email:string;language?:string}};
 type Preview={to:string;subject:string;text:string;html:string};
 export default function EmailsPage(){
+ const [tab,setTab]=useState('queue');useEffect(()=>{if(new URLSearchParams(location.search).get('orderId'))setTab('manual')},[]);
  const [orders,setOrders]=useState<Order[]>([]);
  const [id,setId]=useState('');
  const [language,setLanguage]=useState<'pl'|'en'>('pl');
@@ -24,8 +26,10 @@ export default function EmailsPage(){
   return()=>{cancelled=true};
  },[id,language]);
  return <main className="admin-page rpm-settings-page">
-  <div className="admin-top"><div><Link href="/admin/orders" className="admin-back">← Zamówienia</Link><span className="eyebrow">RPM CUSTOM / BACK OFFICE</span><h1>Przygotuj wiadomość</h1><p>Podgląd potwierdzeń zamówień. Żadna wiadomość nie jest wysyłana.</p></div></div>
-  <section className="rpm-settings-card"><h2>Podgląd wiadomości</h2>
+  <div className="admin-top"><div><Link href="/admin/orders" className="admin-back">← Zamówienia</Link><span className="eyebrow">RPM CUSTOM / BACK OFFICE</span><h1>Centrum wiadomości</h1><p>Kolejka automatycznych wiadomości i podglądy szablonów.</p></div></div>
+  <nav className="rpm-admin-card-tabs" aria-label="Centrum wiadomości">{[['queue','Kolejka'],['manual','Podgląd zamówienia'],['orders','Szablony zamówień'],['accounts','Szablony My RPM']].map(([key,label])=><button key={key} className="outline" aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
+  {tab==='queue'&&<NotificationQueue/>}
+  {tab==='manual'&&<section className="rpm-settings-card"><h2>Podgląd wiadomości</h2>
    <div className="rpm-settings-grid">
     <label className="rpm-settings-field">Zamówienie<select value={id} onChange={e=>{const next=e.target.value;setId(next);const order=orders.find(o=>o.id===next);setLanguage(order?.customer.language==='en'?'en':'pl')}}>{!id&&<option value="">{orders.length?'Wybierz zamówienie':'Brak zamówień'}</option>}{orders.map(o=><option key={o.id} value={o.id}>#{o.id} — {o.customer.name}</option>)}</select></label>
     <label className="rpm-settings-field">Język<select value={language} onChange={e=>setLanguage(e.target.value as 'pl'|'en')}><option value="pl">Polski</option><option value="en">Angielski</option></select></label>
@@ -45,8 +49,8 @@ export default function EmailsPage(){
      <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontFamily:'Arial,sans-serif',lineHeight:1.7}}>{preview.text}</pre>
     </div>
    </div>}
-  </section>
-  <OrderStatusMailPreviews/>
-  <CustomerMailPreviews/>
+  </section>}
+  {tab==='orders'&&<OrderStatusMailPreviews/>}
+  {tab==='accounts'&&<CustomerMailPreviews/>}
  </main>;
 }

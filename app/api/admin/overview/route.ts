@@ -10,7 +10,7 @@ async function readSummary(){
  try{
   await client.query('BEGIN READ ONLY');
   await client.query("SET LOCAL statement_timeout='5s'");
-  const tables=['rpm_fmic_catalog','rpm_fmic_image_audit','rpm_fmic_audit_control','rpm_fmic_enrichment','rpm_fmic_product_descriptions','rpm_fmic_description_queue','rpm_fmic_description_control','rpm_verified_product_data','rpm_fmic_quote_requests','rpm_orders'];
+  const tables=['rpm_fmic_catalog','rpm_fmic_image_audit','rpm_fmic_audit_control','rpm_fmic_enrichment','rpm_fmic_product_descriptions','rpm_fmic_description_queue','rpm_fmic_description_control','rpm_verified_product_data','rpm_fmic_quote_requests','rpm_orders','rpm_native_customers','rpm_customer_privacy_requests','rpm_order_notifications'];
   const present=new Set((await client.query<{name:string}>('SELECT name FROM unnest($1::text[]) AS name WHERE to_regclass(name) IS NOT NULL',[tables])).rows.map(r=>r.name));
   const one=async(table:string,sql:string):Promise<Row|null>=>present.has(table)?(await client.query(sql)).rows[0]??null:null;
   const counts=async(table:string)=>present.has(table)?Object.fromEntries((await client.query<{status:string;total:number}>('SELECT status,count(*)::int AS total FROM '+table+' GROUP BY status')).rows.map(r=>[r.status,r.total])):null;
@@ -24,8 +24,11 @@ async function readSummary(){
   const verified=await one('rpm_verified_product_data',"SELECT count(*) FILTER (WHERE v.status='verified' AND c.name=v.catalog_name)::int AS total FROM rpm_verified_product_data v JOIN rpm_fmic_catalog c USING(sku)");
   const quotes=await counts('rpm_fmic_quote_requests');
   const orders=await counts('rpm_orders');
+  const customers=await one('rpm_native_customers',"SELECT count(*)::int AS total,count(*) FILTER (WHERE verified_at>NOW()-interval '7 days')::int AS new_week FROM rpm_native_customers");
+  const privacy=await one('rpm_customer_privacy_requests',"SELECT count(*) FILTER(WHERE resolved_at IS NULL)::int AS pending,count(*) FILTER(WHERE resolved_at IS NULL AND created_at+interval '1 month'<NOW())::int AS overdue FROM rpm_customer_privacy_requests");
+  const mailQueue=await one('rpm_order_notifications',"SELECT count(*) FILTER(WHERE state IN ('pending','failed','review','sending'))::int AS attention,count(*) FILTER(WHERE state='failed')::int AS failed FROM rpm_order_notifications");
   await client.query('COMMIT');
-  return {catalog,images,imageControl,descriptions,published,descriptionQueue,descriptionControl,verified,quotes,orders,checkedAt:new Date().toISOString(),descriptionAllowed:process.env.FMIC_ENRICHMENT_ALLOWED==='1'};
+  return {catalog,images,imageControl,descriptions,published,descriptionQueue,descriptionControl,verified,quotes,orders,customers,privacy,mailQueue,checkedAt:new Date().toISOString(),descriptionAllowed:process.env.FMIC_ENRICHMENT_ALLOWED==='1'};
  }catch(e){await client.query('ROLLBACK').catch(()=>{});throw e}finally{client.release()}
 }
 let cached:Awaited<ReturnType<typeof readSummary>>|undefined,expires=0,inFlight:ReturnType<typeof readSummary>|undefined;
