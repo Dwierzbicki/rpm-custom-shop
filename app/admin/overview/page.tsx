@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState,useRef} from 'react';
 import Link from 'next/link';
+import SystemHealth from './SystemHealth';
 import {Package,ShoppingBag,FileText,ArrowRight,RefreshCw,Settings,ClipboardList} from 'lucide-react';
 type Counts=Record<string,number>;
 type Control={enabled:boolean;heartbeat:string|null;last_error:string|null;next_request_at?:string|null};
@@ -20,6 +21,7 @@ export default function Overview(){
  <div className="rpm-overview-stat"><ShoppingBag size={23}/><span>W realizacji</span><strong>{data?.orders?fmt((data.orders.confirmed??0)+(data.orders.processing??0)):'—'}</strong><Link href="/admin/orders">Zamówienia <ArrowRight size={15}/></Link></div>
  </div>
  <section className="rpm-overview-section"><h2>Wymaga uwagi</h2><div className="rpm-admin-price-map rpm-dashboard-attention">{data?.imageControl?.last_error&&<article><strong>Audyt zdjęć — ostatni błąd</strong><Link href="/admin/image-audit">Sprawdź kolejkę</Link></article>}{data?.descriptionControl?.last_error&&<article><strong>Opisy — ostatni błąd</strong><Link href="/admin/product-descriptions?mode=auto">Sprawdź kolejkę</Link></article>}<article><strong>Opisy oczekujące / do weryfikacji</strong><p className="rpm-dashboard-count">{data?.descriptionQueue?fmt((data.descriptionQueue.pending??0)+(data.descriptionQueue.review??0)):'—'}</p><Link className="outline" href="/admin/product-descriptions?mode=auto">Centrum jakości</Link></article><article><strong>Stan sprzedaży FMIC</strong><p>Zapytania ofertowe; automatyczny checkout FMIC nie jest aktywny.</p><Link className="outline" href="/admin/suppliers/pricing">Ceny i marże</Link></article></div></section>
+ <SystemHealth/>
  <details className="rpm-overview-section rpm-admin-fold"><summary>Stan katalogu i automatyzacji</summary><div className="rpm-admin-supplier-kpis"><Metric label="Wszystkie rekordy" value={data?.catalog?.total}/><Metric label="Widoczne" value={data?.catalog?.visible}/><Metric label="Dostępne wg XML" value={data?.catalog?.available}/><Metric label="Opisy opublikowane" value={data?.published?.published}/><Metric label="Zweryfikowane specyfikacje RPM" value={data?.verified?.total}/></div><p>Ostatni import: {date(data?.catalog?.updated_at)}.</p><div className="rpm-admin-quick-actions"><Link className="outline" href="/admin/suppliers/fmic?tab=imports">Import XML</Link><Link className="outline" href="/admin/variants">Warianty</Link><Link className="outline" href="/admin/product-descriptions">Centrum jakości</Link></div></details>
  </main>
 }

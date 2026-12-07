@@ -1,7 +1,8 @@
 import {imageOrderSql} from '../../../lib/fmic-image-ranking';
 import {NextResponse} from 'next/server';
 import {brandSearchNames} from '../../../lib/brand-search';
-import {getDbPool} from '../../../lib/db';
+import {catalogQuery,catalogTemporaryFailure} from '../../../lib/catalog-query-budget';
+import {recordOperation} from '../../../lib/operational-metrics';
 import {fmicSearchFacets,explicitProducerFilter} from '../../../lib/fmic-facets';
 import {visibleCatalog,categoryExpansion,listingCategoryMembership} from '../../../lib/fmic-category-membership';
 import {getCatalog} from '../../../lib/catalog-db';
@@ -13,7 +14,7 @@ export const dynamic='force-dynamic';
 import {cachedSearch,searchPatterns,searchConditions,listingCacheKeys} from '../../../lib/fmic-search-performance';
 import {compareOptions} from '../../../lib/fmic-filter-order';
 import {listingVariantLookupCtes,indexedListingVariantLookupCtes,variantListingJoin,listingCount,listingRepresentatives,listingVariantPath} from '../../../lib/listing-variants';
-export async function GET(request:Request){
+async function readListing(request:Request){
  const params=new URL(request.url).searchParams;
  const path=resolveCategoryPath(params.get('category')??'/sklep');
  if(!path)return NextResponse.json({error:'Wybierz kategorię sklepu'},{status:400});
@@ -34,13 +35,13 @@ export async function GET(request:Request){
  const conditions=(start:number)=>brandNames.length?"("+searchConditions(patterns,start)+" OR sku IN (SELECT e.sku FROM rpm_fmic_enrichment e JOIN rpm_fmic_catalog exact ON exact.sku=e.sku WHERE lower(trim(e.data->>'brand')) IN ("+brandSql+") AND e.source_url=exact.data->>'url' AND e.data->>'sku'=exact.sku AND e.data->>'name'=exact.name))":searchConditions(patterns,start);
  const where="WHERE "+visibleCatalog+" AND "+listingCategoryMembership('$1',path)+" AND ($2::text IS NOT NULL) AND "+conditions(6)+" AND ($3='all' OR ($3='available' AND available) OR ($3='unavailable' AND NOT available))";
  try{
- const db=getDbPool();
+ const db={query:catalogQuery};
  // Keep original indexed fast path when no family has been approved or optional table is absent.
  const variantPath=listingVariantPath(path,showCategories);
  const grouped=includeManual&&await cachedSearch('listing-variant-enabled-v3:'+JSON.stringify(variantPath),15000,async()=>{
   try{const exists=await db.query("SELECT to_regclass('rpm_variant_families') IS NOT NULL AS present");if(!exists.rows[0]?.present)return false;
    const result=await db.query("SELECT EXISTS(SELECT 1 FROM rpm_variant_families WHERE scope IN ('colors','hel') AND decision='approved' AND present AND fingerprint=reviewed_fingerprint"+(variantPath===null?"":" AND category[1:cardinality($1::text[])]=$1::text[]")+") AS enabled",variantPath===null?[]:[variantPath]);return result.rows[0]?.enabled===true;
-  }catch(e){console.error('Variant listing availability check failed',e);return false}
+  }catch(e){throw e}
  });
  const indexed=grouped&&await cachedSearch('listing-variant-index-v1',15000,async()=>{const result=await db.query("SELECT to_regclass('rpm_variant_members_v1') IS NOT NULL AS ready");return result.rows[0]?.ready===true});
  const membershipCtes=indexed?indexedListingVariantLookupCtes:listingVariantLookupCtes;
@@ -137,5 +138,7 @@ export async function GET(request:Request){
  const payload={items,total:count[0].total,page,size,path,facets,categories:[...categoryCounts.values()],includesManual:includeManual};
  return NextResponse.json(payload,{headers:{'Cache-Control':'private, no-store'}});
 
- }catch(e){console.error('FMIC preview failed',e);return NextResponse.json({error:'Nie udało się pobrać podglądu'},{status:500})}
+ }catch(e){const busy=catalogTemporaryFailure(e);console.warn('[catalog] listing failed',{temporary:busy,code:(e as {code?:string})?.code??'unknown'});return NextResponse.json({error:busy?'Katalog chwilowo obciążony. Spróbuj ponownie.':'Nie udało się pobrać podglądu'},{status:busy?503:500,headers:{'Cache-Control':'no-store',...(busy?{'Retry-After':'3'}:{})}})}
 }
+
+export async function GET(request:Request){const start=performance.now();try{const response=await readListing(request);recordOperation('catalog_listing',performance.now()-start,response.status>=500);return response}catch(error){recordOperation('catalog_listing',performance.now()-start,true);throw error}}

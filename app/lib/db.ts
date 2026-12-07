@@ -15,8 +15,13 @@ export function getDbPool():Pool {
   runtime.rpmDbPool=new Pool({
    connectionString,
    max:fmicWorkerPoolSize(),
+   connectionTimeoutMillis:5000,
+   idleTimeoutMillis:30000,
+   keepAlive:true,
    ssl:process.env.DATABASE_SSL==='require'?{rejectUnauthorized:true}:undefined,
   });
+  // Idle connection failures must not become unhandled EventEmitter errors.
+  runtime.rpmDbPool.on('error',error=>console.error('[db] idle connection error',{code:(error as NodeJS.ErrnoException).code??'unknown'}));
  }
  return runtime.rpmDbPool;
 }

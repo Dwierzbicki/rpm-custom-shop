@@ -461,3 +461,9 @@ html:has(.rpm-admin-shell),body:has(.rpm-admin-shell){overflow:hidden}
 .rpm-admin-shell .rpm-order-event>svg{flex:none}.rpm-admin-shell .rpm-order-event>div{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
 .rpm-admin-shell .rpm-order-event p{white-space:pre-wrap;margin:0}
 @media(max-width:700px){.rpm-admin-shell .rpm-order-workflow-grid{grid-template-columns:1fr}.rpm-admin-shell .rpm-order-progress{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Operational telemetry: readable on narrow admin screens. */
+.rpm-admin-shell .rpm-system-health .admin-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.rpm-admin-shell .rpm-system-health .admin-toolbar p{display:flex;align-items:center;gap:8px;margin:10px 0}
+.rpm-admin-shell .rpm-system-health .rpm-admin-table{overflow:auto;margin-top:12px}
+.rpm-admin-shell .rpm-system-health .rpm-admin-table table{min-width:620px}
