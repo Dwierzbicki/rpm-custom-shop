@@ -52,6 +52,9 @@ function syncWg(){
 }
 const steps=[...form.querySelectorAll('.choice-group')];
  const stage=document.getElementById('wizard-stage'),back=document.getElementById('wizard-back'),next=document.getElementById('wizard-next'),counter=document.getElementById('wizard-counter'),familyPage=document.getElementById('wizard-family'),finish=document.getElementById('wizard-finish');
+ const phone=window.matchMedia('(max-width:767px)');
+ const phoneBar=document.querySelector('.mobile-quote'),phoneNext=document.getElementById('phone-next'),phoneCart=phoneBar.querySelector('[data-cart-add]'),phoneBack=document.getElementById('phone-back'),phoneReview=document.getElementById('phone-review'),reviewDialog=document.getElementById('phone-review-dialog'),reviewRows=document.getElementById('phone-review-rows'),phoneProgress=document.getElementById('phone-progress'),phoneCounter=document.getElementById('phone-counter'),phoneContent=document.querySelector('.setup');
+ let pendingFamily=null;
  const answered=group=>!!group.querySelector('input:checked:not(:disabled)');
  let current=form.hidden?-1:steps.findIndex(group=>!answered(group));
  if(!form.hidden&&current===-1)current=steps.length;
@@ -73,13 +76,46 @@ const steps=[...form.querySelectorAll('.choice-group')];
   counter.textContent=current===-1&&form.hidden?'Krok 1 · Rodzina silnika':'Krok '+(current+2)+' z '+(steps.length+2);
   if(progress)progress.textContent=counter.textContent;
   if(progressBar){progressBar.max=steps.length+1;progressBar.value=current+1}
+  syncPhone();
  }
+ function syncPhone(){
+  if(!phone.matches){phoneBar.hidden=form.hidden;phoneCart.hidden=false;phoneNext.hidden=true;return}
+  phoneBar.hidden=false;
+  const complete=current===steps.length&&!form.hidden;
+  phoneCart.hidden=!complete;
+  phoneCart.disabled=busy||!latest?.canOrder||steps.some(group=>!answered(group));
+  phoneNext.hidden=complete;
+  phoneNext.disabled=current===-1?!pendingFamily:!answered(steps[current]);
+  phoneNext.textContent=current===steps.length-1&&current>=0?'Podsumowanie →':'Dalej →';
+  phoneBack.disabled=current===-1;
+  phoneReview.disabled=form.hidden;
+  phoneCounter.textContent=current===-1?'Krok 1 · Platforma':'Krok '+(current+2)+' / '+(steps.length+2);
+  phoneProgress.max=steps.length+2;phoneProgress.value=current+2;
+  if(form.hidden){phoneProgress.max=8;phoneProgress.value=1}
+ }
+ phone.addEventListener('change',()=>syncPhone());
+ phoneNext.addEventListener('click',()=>{
+  if(current===-1){if(!pendingFamily)return;if(pendingFamily.getAttribute('aria-current')==='true'){moveStep(0);return}location.assign(pendingFamily.href);return}
+  if(current<steps.length&&answered(steps[current]))moveStep(current+1);
+ });
+ phoneBack.addEventListener('click',()=>moveStep(current-1));
+ phoneReview.addEventListener('click',()=>{
+  reviewRows.replaceChildren();
+  const familyRow=document.createElement('div'),label=document.createElement('dt'),value=document.createElement('dd');
+  familyRow.className='line';label.textContent='Platforma';value.textContent=familyPage.querySelector('a[aria-current="true"]')?.textContent||'—';familyRow.append(label,value);reviewRows.append(familyRow);
+  for(const group of steps){const selected=group.querySelector('input:checked:not(:disabled)');if(!selected)continue;const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');row.className='line';dt.textContent=group.querySelector('legend').textContent;dd.textContent=selected.closest('label').querySelector('.choice-tile>span')?.textContent||selected.value;row.append(dt,dd);reviewRows.append(row)}
+  reviewDialog.showModal();
+ });
+ reviewDialog.querySelector('button').addEventListener('click',()=>reviewDialog.close());
+ reviewDialog.addEventListener('click',event=>{if(event.target===reviewDialog)reviewDialog.close()});
+
  function moveStep(target){
   if(target<-1||target>steps.length)return;
   const scrollY=window.scrollY;
   const active=document.activeElement;
   if(active instanceof HTMLElement&&active.closest('.setup'))active.blur();
   current=target;syncSteps();
+  if(phone.matches)phoneContent.scrollTop=0;
   window.scrollTo({top:scrollY,behavior:'instant'});
   const panel=current===-1?familyPage:current===steps.length?finish:steps[current];
   if(panel&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&panel.animate)panel.animate([{opacity:0,transform:'translateX(12px)'},{opacity:1,transform:'translateX(0)'}],{duration:180,easing:'ease-out'});
@@ -89,6 +125,7 @@ const steps=[...form.querySelectorAll('.choice-group')];
  finish.querySelector('button').addEventListener('click',()=>moveStep(0));
  familyPage.querySelectorAll('a').forEach(link=>link.addEventListener('click',e=>{
   if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
+  if(phone.matches){e.preventDefault();pendingFamily=link;familyPage.querySelectorAll('a').forEach(item=>{item.classList.toggle('phone-selected',item===link);item.setAttribute('aria-pressed',String(item===link))});syncPhone();return}
   if(link.getAttribute('aria-current')==='true'){e.preventDefault();moveStep(0);return}
   try{sessionStorage.setItem('rpm-manifold-scroll',String(window.scrollY))}catch{}
  }));
@@ -96,7 +133,7 @@ const steps=[...form.querySelectorAll('.choice-group')];
   const saved=sessionStorage.getItem('rpm-manifold-scroll');
   if(saved!==null){sessionStorage.removeItem('rpm-manifold-scroll');const top=Number(saved);if(Number.isFinite(top))window.addEventListener('load',()=>window.scrollTo({top,behavior:'instant'}),{once:true})}
  }catch{}
- function pending(){latest=null;order.hidden=true;addButtons.forEach(b=>b.disabled=true);notes.forEach(n=>n.textContent='Aktualizuję wycenę…')}
+ function pending(){latest=null;order.hidden=true;addButtons.forEach(b=>b.disabled=true);notes.forEach(n=>n.textContent='Aktualizuję wycenę…');syncPhone()}
 function apply(q){
  latest=q;prices.forEach(p=>p.textContent=q.price===null?'Wycena indywidualna':currency.format(q.price));notes.forEach(n=>n.textContent=q.status);
  detailList.replaceChildren();const review=document.getElementById('mobile-review');review.replaceChildren();
@@ -104,7 +141,7 @@ function apply(q){
 
  order.hidden=!q.canOrder||steps.some(group=>!answered(group));if(q.canOrder)order.href=q.orderLink;
  addButtons.forEach(b=>{b.disabled=!q.canOrder||steps.some(group=>!answered(group));b.textContent='Dodaj do koszyka'});
- document.getElementById('quote-invalid').hidden=!q.invalid;status.textContent='';
+ document.getElementById('quote-invalid').hidden=!q.invalid;status.textContent='';syncPhone();
 }
 async function requestQuote(signal){const p=params();p.set('format','quote');const response=await fetch(location.pathname+'?'+p,{cache:'no-store',signal});if(!response.ok)throw Error('Nie udało się przeliczyć. Spróbuj ponownie.');return response.json()}
 function update(delay=180){
@@ -112,7 +149,7 @@ function update(delay=180){
  clearTimeout(timer);controller?.abort();const id=++revision;pending();
  timer=setTimeout(async()=>{controller=new AbortController();try{const q=await requestQuote(controller.signal);if(id!==revision)return;apply(q);history.replaceState(null,'',location.pathname+'?'+params())}catch(e){if(id!==revision||e.name==='AbortError')return;prices.forEach(p=>p.textContent='—');notes.forEach(n=>n.textContent='Wycena chwilowo niedostępna');status.textContent='Nie udało się przeliczyć. Zmień opcję lub odśwież stronę.'}},delay)
 }
-form.addEventListener('change',event=>{const group=event.target.closest('.choice-group');const index=steps.indexOf(group);if(index>=0){syncWg();if(answered(group)&&index===current)moveStep(index+1)}update()});
+form.addEventListener('change',event=>{const group=event.target.closest('.choice-group');const index=steps.indexOf(group);if(index>=0){syncWg();if(!phone.matches&&answered(group)&&index===current)moveStep(index+1)}update()});
 form.addEventListener('submit',e=>{e.preventDefault();update(0)});
 async function addCart(){
  if(busy||!latest?.canOrder||steps.some(group=>!answered(group)))return;busy=true;const original=latest,version=revision;addButtons.forEach(b=>{b.disabled=true;b.textContent='Sprawdzam…'});
@@ -127,10 +164,10 @@ async function addCart(){
   localStorage.setItem('rpm-cart',JSON.stringify(current?lines.map(l=>l.key===line.key?{...line,qty:current.qty+1}:l):[...lines,line]));
   window.dispatchEvent(new Event('rpm-cart-change'));location.assign('/koszyk');
  }catch(e){status.textContent=e.message||'Nie udało się dodać do koszyka.';document.getElementById('cart-status').textContent=status.textContent;notes.forEach(n=>n.textContent=status.textContent)}
- finally{busy=false;if(version===revision&&latest?.canOrder)addButtons.forEach(b=>{b.disabled=false;b.textContent='Dodaj do koszyka'})}
+ finally{busy=false;if(version===revision&&latest?.canOrder)addButtons.forEach(b=>{b.disabled=steps.some(group=>!answered(group));b.textContent='Dodaj do koszyka'});syncPhone()}
 }
 addButtons.forEach(b=>{b.hidden=false;b.addEventListener('click',addCart)});
-document.querySelector('.mobile-quote').hidden=form.hidden;
+document.querySelector('.mobile-quote').hidden=form.hidden;syncPhone();
 const lightbox=document.getElementById('gallery-lightbox'),preview=document.getElementById('gallery-preview');
  let galleryTrigger=null;
  for(const link of document.querySelectorAll('[data-gallery-open]')){
@@ -256,7 +293,7 @@ export async function GET(request:Request){
  }
  const html=`<!doctype html>
 <html lang="pl"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${escape(title)}</title><meta name="description" content="${escape(description)}">
 <link rel="canonical" href="${socialOrigin+manifoldConfiguratorPath}">
 <meta property="og:type" content="website"><meta property="og:locale" content="pl_PL"><meta property="og:site_name" content="RPM Custom">
@@ -513,6 +550,67 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
 
 /* Hide footer only on phone-sized manifold configurator screens. */
 @media screen and (max-width:767px){.rpm-store-footer{display:none!important}}
+/* Phone app shell: header, progress, active page, gallery and bottom navigation. */
+.phone-step-header,#phone-back,#phone-next{display:none}
+#phone-review-dialog{border:1px solid var(--edge);background:var(--surface);color:var(--text);border-radius:16px;padding:0;width:min(420px,calc(100% - 24px));max-height:80dvh}
+#phone-review-dialog::backdrop{background:#000a}
+.phone-review-panel{padding:16px;display:grid;gap:12px}
+.phone-review-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.phone-review-heading button{width:44px;padding:0;font-size:24px}
+@media screen and (max-width:767px){
+ html{height:100%;overflow:hidden;scrollbar-gutter:auto}
+ body{height:100dvh;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;padding:0!important}
+ .rpm-config-header{min-width:0;padding-top:env(safe-area-inset-top,0px)}
+ .rpm-config-header .store-header{min-height:54px;padding:4px max(12px,env(safe-area-inset-right,0px)) 4px max(12px,env(safe-area-inset-left,0px));flex-wrap:nowrap;gap:4px}
+ .rpm-config-header .brand img{width:clamp(78px,23vw,110px);height:auto;max-height:36px}
+ .rpm-config-header .store-nav{gap:2px;margin:0}
+ .rpm-config-header .nav-link{padding-inline:6px;min-height:44px;font-size:.73rem}
+ .rpm-config-header .nav-icon{width:44px}
+ main{width:100%;min-height:0;min-width:0;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:10px;padding:10px max(14px,env(safe-area-inset-right,0px)) 8px max(14px,env(safe-area-inset-left,0px));overflow:hidden}
+ .intro{margin:0}
+ .intro .eyebrow,.intro-copy{display:none}
+ .intro h1{font-size:clamp(1.05rem,4.7vw,1.35rem);line-height:1.2;margin:0;letter-spacing:-.025em}
+ .phone-step-header{display:grid;gap:4px}
+ .phone-step-header>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ #phone-counter{font-size:.77rem;font-weight:650;color:var(--muted)}
+ #phone-review{min-height:44px;background:transparent;border:0;padding:0 6px;font-size:.78rem;color:var(--text)}
+ #phone-progress{width:100%;height:4px;appearance:none;border:0;border-radius:4px;overflow:hidden;background:var(--edge);color:var(--accent)}
+ #phone-progress::-webkit-progress-bar{background:var(--edge)}
+ #phone-progress::-webkit-progress-value{background:var(--accent)}
+ #phone-progress::-moz-progress-bar{background:var(--accent)}
+ .workspace{min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+ .workspace>.setup{min-height:0;display:block;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;padding:2px 2px 6px;container-type:normal}
+ .setup .setup-heading,.setup #configuration-progress,.setup .wizard-controls,.setup>.hint{display:none}
+ .setup .panel-heading{display:block}
+ .setup #wizard-stage,.setup #wizard-family{min-height:0;align-content:start;gap:8px}
+ .setup .choice-group>legend{font-size:1.25rem;line-height:1.2;margin:0 0 12px}
+ .setup .step-label{font-size:.78rem;margin:0}
+ .setup .family-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .setup .family-tabs a{min-height:58px;font-size:.95rem;background:#1a1c20;border-color:#34363d}
+ .setup .family-tabs a.phone-selected,.setup .other-manifolds a.phone-selected{background:#321b24;border-color:var(--accent)}
+ .setup .choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .setup .choice-tile,.setup .choices-wastegate .choice:not(.choice-full) .choice-tile{min-height:50px;padding:9px 26px 9px 10px;font-size:.88rem}
+ .setup .choice-group:not(:has(.choice:nth-child(5))) .choices:not(.choices-flange):not(.choices-wastegate){grid-template-columns:minmax(0,1fr)}
+ .setup .option-tip,.setup .wg-live{font-size:.75rem;line-height:1.3;margin-top:6px}
+ .setup #wizard-finish{gap:8px}
+ .setup #wizard-finish h3{font-size:1.3rem}
+ .mobile-review .line{padding:5px 0;font-size:.78rem}
+ .workspace>.results{display:block;min-height:0}
+ .results>.workshop-gallery{border:0;background:transparent;padding:0;gap:3px}
+ .results>.workshop-gallery h2{font-size:.72rem;color:var(--muted);padding:0}
+ .workshop-mosaic{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .mosaic-photo,.mosaic-main,.mosaic-photo:not(.mosaic-main){grid-column:auto;aspect-ratio:auto;height:clamp(44px,9dvh,72px)}
+ .gallery-caption{display:none}
+ .mobile-quote{position:relative;inset:auto;display:grid;grid-template-columns:44px minmax(0,1fr) minmax(104px,1fr);gap:8px;padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));background:#202228;box-shadow:none}
+ #phone-back,#phone-next{display:inline-flex}
+ #phone-back{min-width:44px;min-height:48px;padding:0;font-size:1.25rem;background:#292c32}
+ .mobile-quote button{min-height:48px;font-size:.84rem;padding:8px}
+ .mobile-quote strong{font-size:clamp(.95rem,4vw,1.25rem)}
+ .mobile-quote small{font-size:.66rem;max-height:3em;overflow:auto}
+ .mobile-quote .mobile-price-label{font-size:.68rem}
+}
+@media screen and (max-width:767px) and (max-height:710px){.workspace>.results{display:none}.workspace{grid-template-rows:minmax(0,1fr)}}
+@media screen and (max-width:360px){.rpm-config-header .nav-icon{width:36px}.rpm-config-header .nav-link{padding-inline:4px}.mobile-quote{gap:5px;grid-template-columns:44px minmax(0,1fr) minmax(94px,1fr)}}
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -523,7 +621,7 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
 </nav></div></header>
 <main><section class="intro" aria-labelledby="page-title"><p class="eyebrow">RPM Custom / Performance Builder</p>
 <h1 id="page-title">Konfigurator kolektora wydechowego Turbo</h1><p class="intro-copy">Wybierz platformę, dopasuj parametry i zamów kolektor wykonany specjalnie dla Ciebie.</p></section>
-<div class="workspace"><section class="panel setup" aria-labelledby="setup-title"><div class="panel-heading"><div class="setup-heading"><h2 id="setup-title">Skonfiguruj kolektor</h2>
+<div class="phone-step-header"><div><span id="phone-counter" aria-live="polite">Krok 1 · Platforma</span><button type="button" id="phone-review">Twój wybór ▾</button></div><progress id="phone-progress" max="8" value="1" aria-label="Postęp konfiguracji"></progress></div><div class="workspace"><section class="panel setup" aria-labelledby="setup-title"><div class="panel-heading"><div class="setup-heading"><h2 id="setup-title">Skonfiguruj kolektor</h2>
 ${requiredGroups.length?`<p class="choice-progress" id="choice-progress" aria-live="polite">${requiredGroups.length-missing} z ${requiredGroups.length} wymaganych</p>`:''}</div>
 ${requiredGroups.length?`<progress id="configuration-progress" class="configuration-progress" max="${requiredGroups.length}" value="${requiredGroups.length-missing}" aria-label="Postęp wymaganych opcji"></progress>`:''}
 <div id="wizard-family"><p class="step-label">01 / Rodzina silnika</p><nav class="tabs family-tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}"${familyChosen&&item.id===family.id&&(!explicitProduct||item.sku===explicitProduct.sku)?' aria-current="true"':''}>${item.label}</a>`).join('')}</nav>
@@ -545,7 +643,7 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
 <section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
 <h2 id="gallery-title">Kolektory z warsztatu</h2>
 <div class="workshop-mosaic" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,alt},index)=>`<a class="mosaic-photo${index===0?' mosaic-main':''}" href="${escape(photo)}" data-gallery-open aria-label="Powiększ zdjęcie: ${escape(alt)}"><img src="${escape(photo)}" alt="${escape(alt)}" width="1200" height="800" loading="lazy"></a>`).join('')}</div><p class="gallery-caption">Zdjęcia poglądowe · kliknij, aby powiększyć</p></section></aside></div>
-</main><div class="mobile-quote" hidden><div><span class="mobile-price-label">Cena brutto</span><strong data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Podgląd zdjęcia kolektora"><div class="gallery-lightbox-panel"><button type="button" class="gallery-close" aria-label="Zamknij podgląd" autofocus>×</button><img id="gallery-preview" alt=""></div></dialog><script>${pageScript}</script></body></html>`;
+</main><div class="mobile-quote" hidden><button type="button" id="phone-back" aria-label="Wstecz">←</button><div><span class="mobile-price-label">Cena brutto</span><strong data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" id="phone-next" hidden disabled>Dalej →</button><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<dialog id="phone-review-dialog" aria-label="Twoja konfiguracja"><div class="phone-review-panel"><div class="phone-review-heading"><h2>Twój wybór</h2><button type="button" aria-label="Zamknij podsumowanie">×</button></div><dl id="phone-review-rows"></dl></div></dialog><dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Podgląd zdjęcia kolektora"><div class="gallery-lightbox-panel"><button type="button" class="gallery-close" aria-label="Zamknij podgląd" autofocus>×</button><img id="gallery-preview" alt=""></div></dialog><script>${pageScript}</script></body></html>`;
  return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
   'Cache-Control':'private, no-store',
