@@ -99,7 +99,7 @@ async function addCart(){
  finally{busy=false;if(version===revision&&latest?.canOrder)addButtons.forEach(b=>{b.disabled=false;b.textContent='Dodaj do koszyka'})}
 }
 addButtons.forEach(b=>{b.hidden=false;b.addEventListener('click',addCart)});
-document.querySelector('.mobile-quote').hidden=false;
+document.querySelector('.mobile-quote').hidden=form.hidden;
 const galleryPhoto=document.getElementById('workshop-image');
 const photoButtons=document.querySelectorAll('[data-workshop-photo]');
 for(const button of photoButtons){button.addEventListener('click',()=>{galleryPhoto.src=button.dataset.workshopPhoto;galleryPhoto.alt=button.dataset.photoAlt;photoButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)))})}
@@ -120,7 +120,7 @@ const results=document.querySelector('.results'),summary=document.querySelector(
  function scheduleLayout(){if(layoutFrame)return;layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;fitGallery()})}
  if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(scheduleLayout);[summary,results,mobileQuote].filter(Boolean).forEach(el=>observer.observe(el))}
  window.addEventListener('resize',scheduleLayout);window.visualViewport?.addEventListener('resize',scheduleLayout);fitGallery();
- syncWg();syncSteps();if(document.getElementById('quote-invalid').hidden)update(0);`;
+ if(!form.hidden){syncWg();syncSteps();if(document.getElementById('quote-invalid').hidden)update(0);}`;
 const scriptHash=createHash('sha256').update(pageScript).digest('base64');
 const workshopPhoto='/manifold-workshop.webp';
 const workshopSocialPhoto=socialOrigin+'/manifold-workshop-social.jpg';
@@ -140,16 +140,18 @@ function cataloguePhoto(images:string[]|undefined){
 
 export async function GET(request:Request){
  const query=new URL(request.url).searchParams;
- const requestedFamily=manifoldFamilies.find(family=>family.id===query.get('rodzina'))??manifoldFamilies[0];
+ const selectedFamily=manifoldFamilies.find(family=>family.id===query.get('rodzina'));
+ const requestedFamily=selectedFamily??manifoldFamilies[0];
  let catalogError=false;
  const products=await getCatalog('published-manifolds').catch(()=>{catalogError=true;return []});
  if(catalogError&&query.get('format')==='quote')return Response.json({error:'Wycena chwilowo niedostępna'},{status:503,headers:{'Cache-Control':'private, no-store'}});
  const published=products.filter(product=>product.visible===true&&product.configurable&&isRpmManifold(product.brand,product.category)
   &&product.optionGroups?.some(group=>group.id==='rpm-flange')&&product.optionGroups.some(group=>group.id==='rpm-wg-diameter'));
  const explicitProduct=published.find(product=>product.sku===query.get('produkt'));
- const product=explicitProduct??(!query.has('produkt')?published.find(item=>item.sku===requestedFamily.sku):undefined);
+ const familyChosen=!!(selectedFamily||explicitProduct);
+ const product=explicitProduct??(selectedFamily&&!query.has('produkt')?published.find(item=>item.sku===selectedFamily.sku):undefined);
  const family=manifoldFamilies.find(item=>item.sku===product?.sku)??requestedFamily;
- const productLabel=product?.name||family.label;
+ const productLabel=familyChosen?(product?.name||family.label):'Wybierz rodzinę silnika';
  const groups=product?.optionGroups?.filter(group=>group.id!=='rpm-wastegate')??manifoldPreset(family.id);
  const {options,allowedGroups,invalid}=manifoldSelection(groups,query);
  const selected=manifoldOptionQuery(options);
@@ -158,9 +160,9 @@ export async function GET(request:Request){
  const descriptor=product?describeConfiguration(product,{chosenOptions:options,engine:'',flange:'',wg:'',egt:false,qty:1}):null;
  const canOrder=!!product&&!!descriptor?.canAdd&&!invalid&&['order','available'].includes(product.stockStatus)&&Number.isFinite(descriptor.unitPrice)&&descriptor.unitPrice>0;
  const orderLink=canOrder&&product?productPath(product.name,product.sku)+'?'+selected:'';
- const requiredGroups=allowedGroups.filter(group=>group.required);
+ const requiredGroups=familyChosen?allowedGroups.filter(group=>group.required):[];
  const missing=requiredGroups.filter(group=>!options[group.id]).length;
- const visibleGroups=allowedGroups;
+ const visibleGroups=familyChosen?allowedGroups:[];
  const details=visibleGroups.flatMap(group=>{
   const option=group.options.find(item=>item.id===options[group.id]);
   return option?[{label:group.name,value:option.label}]:[];
@@ -199,7 +201,7 @@ export async function GET(request:Request){
  })),{label:'Pozostałe opcje',groups:otherOptions}].filter(section=>section.groups.length);
  const extraProducts=published.filter(item=>!manifoldFamilies.some(known=>known.sku===item.sku));
  const price=product&&descriptor&&['order','available'].includes(product.stockStatus)&&Number.isFinite(descriptor.unitPrice)&&descriptor.unitPrice>0?descriptor.unitPrice:null;
- const status=canOrder?'Cena brutto za skonfigurowany kolektor':price!==null&&missing>0?'Cena wstępna brutto · uzupełnij wymagane opcje.':'Potwierdź wariant i cenę z RPM Custom.';
+ const status=!familyChosen?'Wybierz rodzinę silnika, aby rozpocząć konfigurację.':canOrder?'Cena brutto za skonfigurowany kolektor':price!==null&&missing>0?'Cena wstępna brutto · uzupełnij wymagane opcje.':'Potwierdź wariant i cenę z RPM Custom.';
  if(query.get('format')==='quote'){
   const line=canOrder&&product?configuredCartLine(product,{chosenOptions:options,engine:'',flange:'',wg:'',egt:false,qty:1}):null;
   return Response.json({price,status,details,invalid,canOrder,orderLink,line},{headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}});
@@ -316,18 +318,18 @@ main{max-width:1320px;padding-top:clamp(24px,4vw,48px)}
 <div class="workspace"><section class="panel setup" aria-labelledby="setup-title"><div class="panel-heading"><div class="setup-heading"><h2 id="setup-title">Skonfiguruj kolektor</h2>
 ${requiredGroups.length?`<p class="choice-progress" id="choice-progress" aria-live="polite">${requiredGroups.length-missing} z ${requiredGroups.length} wymaganych</p>`:''}</div>
 ${requiredGroups.length?`<progress id="configuration-progress" class="configuration-progress" max="${requiredGroups.length}" value="${requiredGroups.length-missing}" aria-label="Postęp wymaganych opcji"></progress>`:''}
-<p class="step-label">01 / Rodzina silnika</p><nav class="tabs family-tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}#setup-title"${item.id===family.id&&(!explicitProduct||item.sku===explicitProduct.sku)?' aria-current="true"':''}>${item.label}</a>`).join('')}</nav>
+<p class="step-label">01 / Rodzina silnika</p><nav class="tabs family-tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}#setup-title"${familyChosen&&item.id===family.id&&(!explicitProduct||item.sku===explicitProduct.sku)?' aria-current="true"':''}>${item.label}</a>`).join('')}</nav>
 ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(item=>item.sku===explicitProduct?.sku)?' open':''}>
 <summary>Inne kolektory</summary><nav class="tabs" aria-label="Inne kolektory">${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}#setup-title"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</nav></details>`:''}</div>
-<form class="setup-form" method="get" action="${manifoldConfiguratorPath}#wycena">
-<input type="hidden" name="rodzina" value="${family.id}">${explicitProduct?`<input type="hidden" name="produkt" value="${escape(explicitProduct.sku)}">`:''}
+<form class="setup-form"${familyChosen?'':' hidden'} method="get" action="${manifoldConfiguratorPath}#wycena">
+<input type="hidden" name="rodzina" value="${familyChosen?family.id:''}">${explicitProduct?`<input type="hidden" name="produkt" value="${escape(explicitProduct.sku)}">`:''}
 <div class="fieldsets">${fieldsets.map((section,index)=>`<fieldset class="fieldset"><legend><span class="step-number">${String(index+2).padStart(2,'0')}</span> ${section.label} <span class="step-state" aria-hidden="true"></span></legend><p class="step-locked" hidden>Uzupełnij wymagane opcje w poprzedniej sekcji, aby odblokować ten krok.</p><div class="fields">${section.groups.map(choiceGroup).join('')}</div></fieldset>`).join('')}</div>
 <p class="hint form-status" id="form-status" role="status"></p><noscript><button class="primary" type="submit">Pokaż wycenę</button></noscript></form>
 <p class="hint">Przed wykonaniem potwierdzamy położenie turbosprężarki, miejsce w nadwoziu i mocowanie wastegate.</p></section>
 <aside class="results" aria-label="Wycena kolektora">
 <section class="panel summary" id="wycena" aria-labelledby="summary-title" tabindex="-1"><div class="panel-heading"><p class="eyebrow">Twoja konfiguracja</p><h2 id="summary-title">${escape(productLabel)}</h2></div>
-<div class="price-block"><p class="price-label">Cena brutto</p><p class="price" data-quote-price>${price===null?'Wycena indywidualna':escape(money(price))}</p><p class="note" data-quote-note aria-live="polite">${status}</p></div>
-<dl id="quote-details">${details.map(({label,value})=>`<div class="line"><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl><p id="quote-empty" class="hint"${details.length?' hidden':''}>Wybierz opcje, aby zobaczyć podsumowanie.</p>
+<div class="price-block"><p class="price-label">Cena brutto</p><p class="price" data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</p><p class="note" data-quote-note aria-live="polite">${status}</p></div>
+<dl id="quote-details">${details.map(({label,value})=>`<div class="line"><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl><p id="quote-empty" class="hint"${details.length?' hidden':''}>${familyChosen?'Wybierz opcje, aby zobaczyć podsumowanie.':'Rozpocznij od wyboru BMW lub Toyota.'}</p>
 <p id="quote-invalid" class="message" role="status"${invalid?'':' hidden'}>Część opcji zmieniła się lub nie pasuje do wybranej flanszy. Sprawdź formularz.</p>
 ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilowo niedostępny w konfiguratorze.</p>':''}
 <div class="build-info"><strong>Ręczne wykonanie · TIG</strong>${product?.leadTime?`<span>Termin: ${escape(product.leadTime)}</span>`:'<span>Termin wykonania do potwierdzenia</span>'}${product?.attributes?.['Materiał']?`<span>Materiał: ${escape(product.attributes['Materiał'])}</span>`:''}</div><div class="actions"><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button><a class="button" data-order-link href="${escape(orderLink||'#setup-title')}"${canOrder?'':' hidden'}>Przejdź do produktu i koszyka</a>
@@ -340,7 +342,7 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
 <div class="workshop-thumbs" role="group" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,thumb,alt},index)=>
  `<button type="button" aria-pressed="${index===0}" aria-label="Pokaż zdjęcie ${index+1}: ${escape(alt)}" data-workshop-photo="${photo}" data-photo-alt="${escape(alt)}"><img src="${thumb}" alt="" width="180" height="120"></button>`
 ).join('')}</div></section></aside></div>
-</main><div class="mobile-quote" hidden><div><strong data-quote-price>${price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<script>${pageScript}</script></body></html>`;
+</main><div class="mobile-quote" hidden><div><strong data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<script>${pageScript}</script></body></html>`;
  return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
   'Cache-Control':'private, no-store',
