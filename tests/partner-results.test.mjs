@@ -20,3 +20,5 @@ test('partner result writes once, locks exact setup, and shares only on explicit
  calls.length=0;assert.equal(await mod.savePartnerResult('7',data,true,null),'ok');const insert=calls.find(([s])=>s.startsWith('INSERT INTO rpm_customer_dyno_runs'));assert.equal(insert[1][1],'setup');assert.equal(JSON.parse(insert[1][2]).provenance,'partner-reported');assert.deepEqual(calls.find(([s])=>s.startsWith('SELECT s.id'))[1],['setup','42']);assert.equal(calls.at(-1)[0],'COMMIT');
  exists=true;calls.length=0;assert.equal(await mod.savePartnerResult('7',data,true,null),'exists');assert.equal(calls.some(([s])=>s.startsWith('INSERT INTO')),false);assert.equal(calls.at(-1)[0],'ROLLBACK');
 });
+
+test('correction requires expected revision and reason',()=>{assert.equal(schema.normalizeResultCorrection({revision:10,reason:'corrected',keepChart:false}),null);assert.equal(schema.normalizeResultCorrection({revision:1,reason:'',keepChart:false}),null);assert.deepEqual(schema.normalizeResultCorrection({revision:2,reason:'new source',keepChart:true}),{revision:2,reason:'new source',keepChart:true})});
