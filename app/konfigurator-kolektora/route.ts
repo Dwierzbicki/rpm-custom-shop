@@ -76,14 +76,26 @@ const steps=[...form.querySelectorAll('.choice-group')];
  }
  function moveStep(target){
   if(target<-1||target>steps.length)return;
+  const scrollY=window.scrollY;
+  const active=document.activeElement;
+  if(active instanceof HTMLElement&&active.closest('.setup'))active.blur();
   current=target;syncSteps();
+  window.scrollTo({top:scrollY,behavior:'instant'});
   const panel=current===-1?familyPage:current===steps.length?finish:steps[current];
   if(panel&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&panel.animate)panel.animate([{opacity:0,transform:'translateX(12px)'},{opacity:1,transform:'translateX(0)'}],{duration:180,easing:'ease-out'});
  }
  back.addEventListener('click',()=>moveStep(current-1));
  next.addEventListener('click',()=>{if(current>=0&&current<steps.length&&answered(steps[current]))moveStep(current+1)});
  finish.querySelector('button').addEventListener('click',()=>moveStep(0));
- familyPage.querySelectorAll('a[aria-current="true"]').forEach(link=>link.addEventListener('click',e=>{e.preventDefault();moveStep(0)}));
+ familyPage.querySelectorAll('a').forEach(link=>link.addEventListener('click',e=>{
+  if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
+  if(link.getAttribute('aria-current')==='true'){e.preventDefault();moveStep(0);return}
+  try{sessionStorage.setItem('rpm-manifold-scroll',String(window.scrollY))}catch{}
+ }));
+ try{
+  const saved=sessionStorage.getItem('rpm-manifold-scroll');
+  if(saved!==null){sessionStorage.removeItem('rpm-manifold-scroll');const top=Number(saved);if(Number.isFinite(top))window.addEventListener('load',()=>window.scrollTo({top,behavior:'instant'}),{once:true})}
+ }catch{}
  function pending(){latest=null;order.hidden=true;addButtons.forEach(b=>b.disabled=true);notes.forEach(n=>n.textContent='Aktualizuję wycenę…')}
 function apply(q){
  latest=q;prices.forEach(p=>p.textContent=q.price===null?'Wycena indywidualna':currency.format(q.price));notes.forEach(n=>n.textContent=q.status);
@@ -98,7 +110,7 @@ async function requestQuote(signal){const p=params();p.set('format','quote');con
 function update(delay=180){
  syncWg();syncSteps();syncWg();
  clearTimeout(timer);controller?.abort();const id=++revision;pending();
- timer=setTimeout(async()=>{controller=new AbortController();try{const q=await requestQuote(controller.signal);if(id!==revision)return;apply(q);history.replaceState(null,'',location.pathname+'?'+params()+location.hash)}catch(e){if(id!==revision||e.name==='AbortError')return;prices.forEach(p=>p.textContent='—');notes.forEach(n=>n.textContent='Wycena chwilowo niedostępna');status.textContent='Nie udało się przeliczyć. Zmień opcję lub odśwież stronę.'}},delay)
+ timer=setTimeout(async()=>{controller=new AbortController();try{const q=await requestQuote(controller.signal);if(id!==revision)return;apply(q);history.replaceState(null,'',location.pathname+'?'+params())}catch(e){if(id!==revision||e.name==='AbortError')return;prices.forEach(p=>p.textContent='—');notes.forEach(n=>n.textContent='Wycena chwilowo niedostępna');status.textContent='Nie udało się przeliczyć. Zmień opcję lub odśwież stronę.'}},delay)
 }
 form.addEventListener('change',event=>{const group=event.target.closest('.choice-group');const index=steps.indexOf(group);if(index>=0){syncWg();if(answered(group)&&index===current)moveStep(index+1)}update()});
 form.addEventListener('submit',e=>{e.preventDefault();update(0)});
@@ -442,6 +454,13 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
  #wizard-finish h3{font-size:1.6rem;margin:0}
  @media(max-width:700px){.setup #wizard-stage{min-height:240px}.setup #wizard-family{min-height:180px}.wizard-controls{gap:6px}}
 }
+@media screen{
+ html,body{overflow-anchor:none}
+ .setup #wizard-stage,.setup #wizard-family{min-height:320px;align-content:start}
+ .setup .wizard-controls{min-height:61px}
+ .setup .choice-group>legend{margin-top:0}
+ @media(max-width:700px){.setup #wizard-stage,.setup #wizard-family{min-height:300px}}
+}
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -455,9 +474,9 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
 <div class="workspace"><section class="panel setup" aria-labelledby="setup-title"><div class="panel-heading"><div class="setup-heading"><h2 id="setup-title">Skonfiguruj kolektor</h2>
 ${requiredGroups.length?`<p class="choice-progress" id="choice-progress" aria-live="polite">${requiredGroups.length-missing} z ${requiredGroups.length} wymaganych</p>`:''}</div>
 ${requiredGroups.length?`<progress id="configuration-progress" class="configuration-progress" max="${requiredGroups.length}" value="${requiredGroups.length-missing}" aria-label="Postęp wymaganych opcji"></progress>`:''}
-<div id="wizard-family"><p class="step-label">01 / Rodzina silnika</p><nav class="tabs family-tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}#setup-title"${familyChosen&&item.id===family.id&&(!explicitProduct||item.sku===explicitProduct.sku)?' aria-current="true"':''}>${item.label}</a>`).join('')}</nav>
+<div id="wizard-family"><p class="step-label">01 / Rodzina silnika</p><nav class="tabs family-tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}"${familyChosen&&item.id===family.id&&(!explicitProduct||item.sku===explicitProduct.sku)?' aria-current="true"':''}>${item.label}</a>`).join('')}</nav>
 ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(item=>item.sku===explicitProduct?.sku)?' open':''}>
-<summary>Inne kolektory</summary><nav class="tabs" aria-label="Inne kolektory">${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}#setup-title"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</nav></details>`:''}</div></div>
+<summary>Inne kolektory</summary><nav class="tabs" aria-label="Inne kolektory">${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</nav></details>`:''}</div></div>
 <form class="setup-form"${familyChosen?'':' hidden'} method="get" action="${manifoldConfiguratorPath}#wycena">
 <input type="hidden" name="rodzina" value="${familyChosen?family.id:''}">${explicitProduct?`<input type="hidden" name="produkt" value="${escape(explicitProduct.sku)}">`:''}
 <div class="fieldsets" id="wizard-stage">${fieldsets.flatMap(section=>section.groups).map(group=>`<div class="fieldset"><div class="fields">${choiceGroup(group)}</div></div>`).join('')}<div id="wizard-finish" hidden><p class="step-label">Podsumowanie</p><h3>Konfiguracja gotowa</h3><p class="hint">Sprawdź wybrane opcje i cenę. Możesz wrócić i zmienić dowolny parametr.</p><button class="button" type="button">Edytuj konfigurację</button></div></div>
