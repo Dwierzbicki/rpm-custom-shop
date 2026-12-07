@@ -2,6 +2,8 @@ import {chromium,firefox,webkit} from 'playwright';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {Pool} from 'pg';
 const base=process.env.RPM_BASE_URL??'',engine=process.env.RPM_UI_BROWSER??'chromium';
 assert.equal(process.env.RPM_ADMIN_UI_FIXTURE,'1','explicit isolated fixture required');
 assert.equal(base,'http://127.0.0.1:3003','never run against production');
@@ -9,7 +11,7 @@ assert.equal(process.env.DATABASE_URL,'postgres://rpm_test:test_password@127.0.0
 assert.equal(process.env.ADMIN_USERNAME,'fixture-admin');assert.equal(process.env.ADMIN_PASSWORD,'fixture-password');
 const out='test-artifacts/admin-partner';await mkdir(out,{recursive:true});
 const browser=await ({chromium,firefox,webkit})[engine].launch();
-let cookie='';
+let cookie='';const db=new Pool({connectionString:process.env.DATABASE_URL});let fixtureOrder,fixtureCustomer,fixtureRequest;
 const origin='https://rpmcustom.pl',secret='PRIVATE_MARGIN_FIXTURE_'+engine;
 const call=(path,body,options={})=>fetch(base+path,{redirect:'manual',method:body===undefined?'GET':'POST',headers:{...(cookie?{cookie}:{}),...(body===undefined?{}:{'content-type':'application/json',origin,'sec-fetch-site':'same-origin'}),...options},...(body===undefined?{}:{body:JSON.stringify(body)})});
 const api=async(path,body)=>{const r=await call(path,body);assert.equal(r.status,200,path+' '+await r.clone().text());return r.json()};
@@ -33,6 +35,13 @@ try{
  await api(jobsPath,{action:'status',id,status:'sent',expected:'ready',reason:''});
  await api(jobsPath,{action:'appointment',id,appointment:'2026-12-20',expected:'sent'});
  await api(jobsPath,{action:'status',id,status:'scheduled',expected:'sent',reason:''});
+ // Isolated fixture only: create completed order, failed receipt and privacy request without any provider call.
+ await api('/api/admin/order-notifications?view=queue');
+ const email='admin-ui-'+randomUUID()+'@example.invalid';
+ fixtureCustomer=(await db.query("INSERT INTO rpm_native_customers(email,password_hash,display_name) VALUES($1,'fixture-no-login','Fixture') RETURNING id::text",[email])).rows[0].id;
+ fixtureOrder=(await db.query("INSERT INTO rpm_orders(customer,items,total,status) VALUES($1::jsonb,$2::jsonb,3500,'completed') RETURNING id::text",[JSON.stringify({name:'Fixture',email,city:'Fixture',address:'Fixture',postalCode:'00-001',accountId:fixtureCustomer,payment:{method:'bank_transfer',status:'paid'},shipping:{method:'courier',cost:0},language:'pl'}),JSON.stringify([{sku:'FIX',name:'Fixture',qty:1,unitPrice:3500,options:{}}])])).rows[0].id;
+ await db.query("INSERT INTO rpm_order_notifications(order_id,revision,payload,state,delivery_mode,error_code) VALUES($1,0,$2::jsonb,'failed','mock','transport_error')",[fixtureOrder,JSON.stringify({kind:'new',orderId:fixtureOrder,email,message:{subject:'Fixture',html:'Fixture',text:'Fixture'}})]);
+ fixtureRequest=(await db.query("INSERT INTO rpm_customer_privacy_requests(customer_id,kind) VALUES($1,'access') RETURNING id::text",[fixtureCustomer])).rows[0].id;
  for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1280,800],[1920,1080]]){
   const context=await browser.newContext({viewport:{width,height}});
   // Loopback HTTP transport only: verify production Secure header above, then install
@@ -40,6 +49,21 @@ try{
   await context.addCookies([{name:'rpm_admin_session',value:cookie.split('=')[1],url:base,httpOnly:true,secure:false,sameSite:'Strict'}]);
   const page=await context.newPage();page.setDefaultTimeout(15000);
   try{
+   await page.goto(base+'/admin/orders?orderId='+fixtureOrder);
+   await page.getByRole('heading',{name:'Zamówienie #'+fixtureOrder,exact:true}).waitFor();
+   await page.getByRole('button',{name:'Odnotuj pełny zwrot',exact:true}).click();
+   const refundAmount=page.getByLabel('Zwrócona kwota PLN',{exact:true});await refundAmount.waitFor();assert.equal(await refundAmount.evaluate(e=>e.validity.valueMissing),true);await refundAmount.fill('3500');assert.equal(await refundAmount.evaluate(e=>e.validity.valid),true);
+   await page.getByRole('checkbox',{name:'Potwierdzam wykonanie pełnego zwrotu.'}).waitFor();await checkBounds(page,'.rpm-admin-workspace');
+   await page.screenshot({path:out+'/'+engine+'-'+width+'-refund.png'});
+   await page.goto(base+'/admin/emails');
+   await page.getByRole('heading',{name:'Kolejka wiadomości zamówień'}).waitFor();
+   const receiptRow=page.getByRole('row').filter({has:page.getByRole('link',{name:'#'+fixtureOrder,exact:true})});
+   await receiptRow.getByText('Przyjęcie zgłoszenia – klient',{exact:true}).waitFor();await receiptRow.getByRole('button',{name:'Ponów',exact:true}).waitFor();
+   await checkBounds(page,'.rpm-admin-workspace');await page.screenshot({path:out+'/'+engine+'-'+width+'-mail-queue.png'});
+   await page.goto(base+'/admin/customers/privacy-inventory?requestId='+fixtureRequest);
+   await page.getByRole('heading',{name:'Inwentarz danych wniosku'}).waitFor();
+   const mailKpi=page.getByText('Wiadomości e-mail zamówień',{exact:true});await mailKpi.waitFor();assert.equal(await mailKpi.locator('..').locator('strong').innerText(),'1');
+   await checkBounds(page,'.rpm-admin-workspace');await page.screenshot({path:out+'/'+engine+'-'+width+'-privacy.png'});
    await page.goto(base+'/admin/partner-jobs');
    await page.getByRole('heading',{name:'Zlecenia partnerskie',exact:true}).waitFor();
    const card=page.locator('.rpm-partner-list article').filter({has:page.getByRole('heading',{name:input.vehicle+' · M54B30',exact:true})});
@@ -100,4 +124,4 @@ try{
  const logoutContext=await browser.newContext({viewport:{width:1280,height:800}});try{await logoutContext.addCookies([{name:'rpm_admin_session',value:cookie.split('=')[1],url:base,httpOnly:true,secure:false,sameSite:'Strict'}]);const logoutPage=await logoutContext.newPage();await logoutPage.goto(base+'/admin/partner-jobs');await logoutPage.route('**/api/admin/logout',route=>route.fulfill({status:503,json:{error:'fixture failure'}}));await logoutPage.getByRole('button',{name:'Wyloguj',exact:true}).click();await logoutPage.getByRole('alert').filter({hasText:'Nie udało się zakończyć sesji. Spróbuj ponownie.'}).waitFor();assert.match(logoutPage.url(),/\/admin\/partner-jobs/);assert.equal(await logoutPage.getByRole('button',{name:'Wyloguj',exact:true}).isEnabled(),true)}finally{await logoutContext.close()}
  const loggedOut=await call('/api/admin/logout',{});assert.equal(loggedOut.status,200);
  assert.equal((await call(jobsPath)).status,401,'revoked cookie must fail');
-}finally{await browser.close()}
+}finally{try{if(fixtureOrder){await db.query('DELETE FROM rpm_order_notifications WHERE order_id=$1',[fixtureOrder]);await db.query('DELETE FROM rpm_orders WHERE id=$1',[fixtureOrder])}if(fixtureRequest)await db.query('DELETE FROM rpm_customer_privacy_requests WHERE id=$1',[fixtureRequest]);if(fixtureCustomer)await db.query('DELETE FROM rpm_native_customers WHERE id=$1',[fixtureCustomer])}finally{await db.end();await browser.close()}}
