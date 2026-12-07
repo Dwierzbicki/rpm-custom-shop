@@ -18,7 +18,7 @@ export async function GET(request:Request){
    db.query("SELECT count(*)::int AS count FROM rpm_native_customers c"+where,args),
    db.query("SELECT count(*)::int AS total,count(*) FILTER(WHERE blocked_at IS NOT NULL)::int AS blocked,count(*) FILTER(WHERE verified_at>NOW()-interval '7 days')::int AS new_week FROM rpm_native_customers"),
    db.query("SELECT id::text,customer_id::text,action,created_at FROM rpm_native_admin_actions ORDER BY id DESC LIMIT 25"),
-   db.query("SELECT p.id::text,p.customer_id::text,p.kind,p.created_at,p.resolved_at,c.email FROM rpm_customer_privacy_requests p LEFT JOIN rpm_native_customers c ON c.id=p.customer_id ORDER BY (p.resolved_at IS NOT NULL),p.created_at LIMIT 100")
+   db.query("SELECT p.id::text,p.customer_id::text,p.kind,p.created_at,p.resolved_at,p.created_at+interval '1 month' AS due_at,c.email FROM rpm_customer_privacy_requests p LEFT JOIN rpm_native_customers c ON c.id=p.customer_id ORDER BY (p.resolved_at IS NOT NULL),p.created_at LIMIT 100")
   ]);
   return reply({customers:customers.rows,total:count.rows[0].count,summary:summary.rows[0],history:history.rows,privacy:privacy.rows,page});
  }catch{return reply({error:'Nie udało się odczytać użytkowników.'},503)}
