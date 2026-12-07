@@ -344,6 +344,27 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
 .gallery-close{position:absolute;top:20px;right:20px;z-index:1;width:44px;height:44px;padding:0;border:1px solid #ffffff44;border-radius:50%;background:#101114e8;color:#fff;font-size:28px;line-height:1;cursor:pointer}
 .mosaic-photo{cursor:zoom-in}
 @media(max-width:600px){.gallery-lightbox{width:calc(100% - 20px);max-width:calc(100% - 20px)}.gallery-lightbox-panel{padding:8px}.gallery-close{top:14px;right:14px}}
+/* Compact purchase summary: configuration, production details, total and actions. */
+@media screen{
+ .summary{padding:clamp(16px,2vw,24px);gap:14px;background:#191b20;border-color:#34363c;border-radius:14px}
+ .summary .panel-heading{gap:4px;padding-bottom:12px;border-bottom:1px solid var(--edge)}
+ .summary .eyebrow{font-size:.68rem;letter-spacing:.1em;color:var(--muted)}
+ .summary h2{font-size:clamp(1.2rem,1.8vw,1.55rem);line-height:1.2}
+ .summary-subtitle{color:var(--muted);font-size:.78rem}
+ .summary #quote-details:not(:empty){display:grid;gap:0;padding-bottom:10px;border-bottom:1px solid var(--edge)}
+ .summary #quote-details .line{padding:5px 0;font-size:.81rem}
+ .summary .build-info{display:grid;gap:7px;padding:0;border:0;background:transparent}
+ .build-item{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:10px;align-items:baseline;font-size:.78rem;line-height:1.35}
+ .build-label{color:var(--muted)}
+ .build-item strong{text-align:right;font-weight:600;overflow-wrap:anywhere}
+ .summary .price-block{border:0;border-top:1px solid var(--edge);padding:12px 0 0;background:transparent;border-radius:0;gap:4px}
+ .summary .price-label{font-size:.73rem;color:var(--muted)}
+ .summary .price{font-size:clamp(1.8rem,2.7vw,2.45rem);letter-spacing:-.045em}
+ .summary .actions{gap:7px}
+ .summary .actions>button,.summary .actions>.button{min-height:44px}
+ .summary .actions>a[href*="m.me"]{border:0;background:transparent;color:var(--muted);font-weight:500;min-height:32px;font-size:.8rem}
+ .summary .actions>a[href*="m.me"]:hover{color:var(--text);text-decoration:underline}
+}
 </style></head>
 <body><header><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -366,12 +387,11 @@ ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(ite
 <p class="hint form-status" id="form-status" role="status"></p><noscript><button class="primary" type="submit">Pokaż wycenę</button></noscript></form>
 <p class="hint">Przed wykonaniem potwierdzamy położenie turbosprężarki, miejsce w nadwoziu i mocowanie wastegate.</p></section>
 <aside class="results" aria-label="Wycena kolektora">
-<section class="panel summary" id="wycena" aria-labelledby="summary-title" tabindex="-1"><div class="panel-heading"><p class="eyebrow">Twoja konfiguracja</p><h2 id="summary-title">${escape(productLabel)}</h2></div>
-<div class="price-block"><p class="price-label">Cena brutto</p><p class="price" data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</p><p class="note" data-quote-note aria-live="polite">${status}</p></div>
+<section class="panel summary" id="wycena" aria-labelledby="summary-title" tabindex="-1"><div class="panel-heading"><p class="eyebrow">Twoja konfiguracja</p><h2 id="summary-title">${escape(familyChosen?(explicitProduct?productLabel:family.label):"Wybierz platformę")}</h2><p class="summary-subtitle">Kolektor wydechowy Turbo</p></div>
 <dl id="quote-details">${details.map(({label,value})=>`<div class="line"><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>
 <p id="quote-invalid" class="message" role="status"${invalid?'':' hidden'}>Część opcji zmieniła się lub nie pasuje do wybranej flanszy. Sprawdź formularz.</p>
 ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilowo niedostępny w konfiguratorze.</p>':''}
-<div class="build-info"><strong>Ręczne wykonanie · TIG</strong>${product?.leadTime?`<span>Termin: ${escape(product.leadTime)}</span>`:''}${product?.attributes?.['Materiał']?`<span>Materiał: ${escape(product.attributes['Materiał'])}</span>`:''}</div><div class="actions"><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button><a class="button" data-order-link href="${escape(orderLink||'#setup-title')}"${canOrder?'':' hidden'}>Przejdź do produktu i koszyka</a>
+<div class="build-info"><div class="build-item"><span class="build-label">Produkcja</span><strong>Ręczna · TIG</strong></div>${product?.leadTime?`<div class="build-item"><span class="build-label">Termin</span><strong>${escape(product.leadTime)}</strong></div>`:''}${product?.attributes?.['Materiał']?`<div class="build-item"><span class="build-label">Materiał</span><strong>${escape(product.attributes['Materiał'])}</strong></div>`:''}</div><div class="price-block"><p class="price-label">Cena brutto</p><p class="price" data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</p><p class="note" data-quote-note aria-live="polite">${status}</p></div><div class="actions"><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button><a class="button" data-order-link href="${escape(orderLink||'#setup-title')}"${canOrder?'':' hidden'}>Przejdź do produktu i koszyka</a>
 <a class="button" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a><p id="cart-status" class="hint" role="status"></p></div>
 </section>
 <section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
