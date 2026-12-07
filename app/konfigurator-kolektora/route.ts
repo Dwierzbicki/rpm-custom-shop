@@ -88,10 +88,12 @@ const steps=[...form.querySelectorAll('.choice-group')];
   phoneNext.textContent=current===steps.length-1&&current>=0?'Podsumowanie →':'Dalej →';
   phoneBack.disabled=current===-1;
   phoneReview.disabled=form.hidden;
-  const total=steps.length+2;
-  phoneCounter.textContent=complete?'Krok '+total+' / '+total+' · 100%':current===-1?'Krok 1 · Platforma':'Krok '+(current+2)+' / '+total;
-  phoneProgress.max=form.hidden?8:steps.length+2;
-  phoneProgress.value=complete?phoneProgress.max:current+2;
+  const total=form.hidden?8:steps.length+2;
+  const displayedStep=complete?total:current+2;
+  phoneCounter.textContent='Krok '+displayedStep+' / '+total+(complete?' · 100%':'');
+  phoneProgress.max=total;
+  phoneProgress.value=displayedStep;
+  phoneProgress.setAttribute('aria-valuetext',complete?'Podsumowanie — 100%':'Krok '+displayedStep+' z '+total);
   document.body.classList.toggle('phone-review-step',complete);
   document.body.classList.toggle('phone-family-step',current===-1);
  }
@@ -733,6 +735,21 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
 }
 @media screen and (max-width:767px) and (max-height:520px){body.phone-family-step #phone-gallery-toggle{display:flex}}
 @media screen and (max-width:767px) and (prefers-reduced-motion:no-preference){#phone-gallery-sheet[open]{animation:phoneGalleryReveal .2s ease-out}@keyframes phoneGalleryReveal{from{transform:translateY(100%);opacity:.5}to{transform:translateY(0);opacity:1}}}
+/* Compact mobile final review; reserve room even for iOS overlay scrollbars. */
+@media screen and (max-width:767px){
+ .workspace>.setup{padding-inline:2px 12px;scrollbar-gutter:stable;scrollbar-width:thin}
+ body:has(#wizard-finish:not([hidden])) .workspace>.results{display:none!important}
+ body:has(#wizard-finish:not([hidden])) .workspace>.setup{flex:1 1 auto;min-height:0}
+ #wizard-finish{min-width:0;gap:8px}
+ #wizard-finish>.step-label,#wizard-finish>.hint{display:none!important}
+ #wizard-finish>h3{margin:0 0 2px;font-size:1.2rem;line-height:1.25}
+ #wizard-finish .mobile-review{min-width:0;gap:0}
+ #wizard-finish .mobile-review .line{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);align-items:start;gap:10px;padding:6px 0;border-top:0;border-bottom:1px solid var(--edge);font-size:.79rem;line-height:1.3}
+ #wizard-finish .mobile-review dt,#wizard-finish .mobile-review dd{min-width:0;overflow-wrap:anywhere}
+ #wizard-finish .mobile-review dd{text-align:right}
+ #wizard-finish>.button,#wizard-finish>.mobile-contact{margin:0;min-height:44px;font-size:.81rem}
+ #wizard-finish>.mobile-contact{padding:0}
+}
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -743,7 +760,7 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
 </nav></div></header>
 <main><section class="intro" aria-labelledby="page-title"><p class="eyebrow">RPM Custom / Performance Builder</p>
 <h1 id="page-title">Konfigurator kolektora <span class="desktop-title-line">wydechowego Turbo</span></h1><p class="intro-copy">Wybierz platformę, dopasuj parametry i zamów kolektor wykonany specjalnie dla Ciebie.</p></section>
-<div class="phone-step-header"><div><span id="phone-counter" aria-live="polite">Krok 1 · Platforma</span><button type="button" id="phone-review">Twój wybór ▾</button></div><progress id="phone-progress" max="8" value="1" aria-label="Postęp konfiguracji"></progress></div><div class="workspace"><section class="panel setup" aria-labelledby="setup-title"><div class="panel-heading"><div class="setup-heading"><h2 id="setup-title">Skonfiguruj kolektor</h2>
+<div class="phone-step-header"><div><span id="phone-counter" aria-live="polite">Krok 1 / 8</span><button type="button" id="phone-review">Twój wybór ▾</button></div><progress id="phone-progress" max="8" value="1" aria-label="Postęp konfiguracji"></progress></div><div class="workspace"><section class="panel setup" aria-labelledby="setup-title"><div class="panel-heading"><div class="setup-heading"><h2 id="setup-title">Skonfiguruj kolektor</h2>
 ${requiredGroups.length?`<p class="choice-progress" id="choice-progress" aria-live="polite">${requiredGroups.length-missing} z ${requiredGroups.length} wymaganych</p>`:''}</div>
 ${requiredGroups.length?`<progress id="configuration-progress" class="configuration-progress" max="${requiredGroups.length}" value="${requiredGroups.length-missing}" aria-label="Postęp wymaganych opcji"></progress>`:''}
 <div id="wizard-family"><p class="step-label">01 / Rodzina silnika</p><nav class="tabs family-tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}"${familyChosen&&item.id===family.id&&(!explicitProduct||item.sku===explicitProduct.sku)?' aria-current="true"':''}>${item.label}</a>`).join('')}</nav>
