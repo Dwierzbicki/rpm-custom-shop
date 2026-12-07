@@ -1,5 +1,6 @@
+import {allowPublicRequest} from '../../lib/public-rate-limit';
 import {handleOrderEmail} from '../../lib/order-email';
-import {availablePaymentMethods,PaymentMethod} from '../../lib/payment-settings';
+import {availablePaymentMethods,PaymentMethod,publicPaymentSettings} from '../../lib/payment-settings';
 import {getShippingSettings,getPaymentSettings} from '../../lib/settings-db';
 import {isShippingMethod,shippingQuote} from '../../lib/shipping';
 import {NextResponse} from 'next/server';
@@ -35,11 +36,12 @@ function replayOrder(row:StoredOrderRequest,hash:string){
 export async function POST(request:Request){
  try{
   const origin=request.headers.get('origin'),host=request.headers.get('host');
-  if(origin&&(!host||new URL(origin).host!==host))return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403});
+  if(!origin||!host||new URL(origin).host!==host)return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403});
   if(!(request.headers.get('content-type')??'').includes('application/json'))return NextResponse.json({error:'Wymagany JSON'},{status:415});
-  const body=await request.json();
+  const raw=await request.text();if(raw.length>64000)return NextResponse.json({error:'Zbyt duże żądanie'},{status:413});
+  let body;try{body=JSON.parse(raw)}catch{return NextResponse.json({error:'Niepoprawny JSON'},{status:400})}
   const keyHeader=request.headers.get('Idempotency-Key');
-  if(keyHeader!==null&&!isValidIdempotencyKey(keyHeader))return NextResponse.json({error:'Niepoprawny identyfikator żądania'},{status:400});
+  if(!isValidIdempotencyKey(keyHeader))return NextResponse.json({error:'Niepoprawny identyfikator żądania'},{status:400});
   const requestKey=keyHeader;
   const customer=body?.customer;
   const language=body?.language==='en'?'en':'pl';
@@ -60,12 +62,13 @@ export async function POST(request:Request){
    const existing=await getDbPool().query<StoredOrderRequest>('SELECT request_hash,response FROM rpm_order_requests WHERE request_key=$1',[requestKey]);
    if(existing.rows[0])return replayOrder(existing.rows[0],requestHash);
   }
-  const payments=await getPaymentSettings();
+  if(!await allowPublicRequest(request,'order',12,600))return NextResponse.json({error:'Za dużo zgłoszeń. Spróbuj ponownie później.'},{status:429,headers:{'Retry-After':'600'}});
+  const payments=publicPaymentSettings(await getPaymentSettings());
   if(!availablePaymentMethods(payments,shippingMethod).includes(paymentMethod))return NextResponse.json({error:'Wybierz dostępną metodę płatności'},{status:400});
   const catalog=await getCatalog();
   const items=[] as {productId:number;sku:string;name:string;qty:number;unitPrice:number;options:Record<string,string>}[];
   for(const line of lines){
-   if(!Number.isSafeInteger(line.productId)||!Number.isSafeInteger(line.qty)||line.qty<1||line.qty>50)return NextResponse.json({error:'Niepoprawna ilość'},{status:400});
+   if(!line||!Number.isSafeInteger(line.productId)||!Number.isSafeInteger(line.qty)||line.qty<1||line.qty>50)return NextResponse.json({error:'Niepoprawna ilość'},{status:400});
    const p=catalog.find(p=>p.id===line.productId&&p.visible!==false&&p.stockStatus!=='unavailable');
    if(!p)return NextResponse.json({error:'Produkt jest niedostępny'},{status:409});
    const supplied=line.options??{};
@@ -80,7 +83,7 @@ export async function POST(request:Request){
     for(const group of groups){
      const chosen=supplied[group.name];
      const opt=group.options.find(o=>o.label===chosen);
-     if((group.required||((group.id==='rpm-thermal-insulation'||group.id==='rpm-egt')&&chosen!==undefined))&&!opt)return NextResponse.json({error:'Wybierz wymagane opcje: '+group.name},{status:400});
+     if((group.required||chosen!==undefined)&&!opt)return NextResponse.json({error:'Wybierz wymagane opcje: '+group.name},{status:400});
      if(opt){verified[group.name]=opt.label;extra+=opt.price;}
     }
     const egtNote=normalizeEgtMountingNote(supplied[egtMountingNoteLabel]);
@@ -107,7 +110,9 @@ export async function POST(request:Request){
   const makeReceipt=(id:string)=>({
    orderId:id,total:grandTotal,subtotal:total,shipping,items,
    payment:{method:paymentMethod,status:'pending' as const},
-   paymentInstructions:paymentMethod==='bank_transfer'?{recipient:payments.transferRecipient,account:payments.bankAccount,instructions:payments.transferInstructions,title:`RPM CUSTOM - Zamowienie #${id}`}:null,
+   requestOnly:true as const,
+   // A newly submitted request is not yet a binding order. Do not request money before confirmation.
+   paymentInstructions:null,
    status:'new' as const,
   });
   let orderId:string;
@@ -144,6 +149,7 @@ export async function POST(request:Request){
    await handleOrderEmail({
     orderId,language,customerName:customer.name.trim(),customerEmail:customer.email.trim(),
     items,subtotal:total,shippingCost:shipping.cost,total:grandTotal,shippingMethod,
+    requestOnly:true,
     paymentMethod,paymentInstructions
    });
   }catch(error){

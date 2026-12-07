@@ -1,3 +1,4 @@
+import {allowPublicRequest} from '../../../lib/public-rate-limit';
 import {NextResponse} from 'next/server';
 import {timingSafeEqual} from 'node:crypto';
 export const runtime='nodejs';
@@ -7,6 +8,7 @@ export async function POST(request:Request){
  if(!username||!password||!secret||secret.length<32)return NextResponse.json({error:'Brak konfiguracji administratora'},{status:503});
  const origin=request.headers.get('origin'),host=request.headers.get('host');
  if(!origin||!host||new URL(origin).host!==host)return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403});
+ try{if(!await allowPublicRequest(request,'admin-login',10,900))return NextResponse.json({error:'Za dużo prób. Spróbuj ponownie później.'},{status:429,headers:{'Retry-After':'900'}})}catch{return NextResponse.json({error:'Logowanie chwilowo niedostępne'},{status:503})}
  let input;
  try{input=await request.json()}catch{return NextResponse.json({error:'Niepoprawny JSON'},{status:400})}
  if(typeof input?.username!=='string'||typeof input?.password!=='string'||input.username.length>200||input.password.length>200||!safeEqual(input.username,username)||!safeEqual(input.password,password))return NextResponse.json({error:'Nieprawidłowy login lub hasło'},{status:401});

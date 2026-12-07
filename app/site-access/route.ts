@@ -1,3 +1,4 @@
+import {allowPublicRequest} from '../lib/public-rate-limit';
 import {NextResponse} from 'next/server';
 import {socialOrigin,socialFallback,siteTitle,siteDescription} from '../lib/social-metadata';
 import {authorizedBasic,signSiteSession,safeReturnPath,SITE_COOKIE} from '../lib/site-lock';
@@ -15,6 +16,7 @@ export async function POST(request:Request){
  const allowed=new Set(['https://rpmcustom.pl','https://www.rpmcustom.pl','https://rpm-custom-shop.onrender.com']);
  if(process.env.NODE_ENV!=='production')allowed.add(new URL(request.url).origin);
  if(!origin||!allowed.has(origin))return new NextResponse('Niedozwolone pochodzenie formularza. Otwórz stronę bezpośrednio na rpmcustom.pl.',{status:403,headers});
+ try{if(!await allowPublicRequest(request,'site-login',15,900))return new NextResponse('Za dużo prób. Spróbuj ponownie później.',{status:429,headers:{...headers,'Retry-After':'900'}})}catch{return new NextResponse('Logowanie chwilowo niedostępne',{status:503,headers})}
  let form:FormData;try{form=await request.formData()}catch{return new NextResponse('Invalid form',{status:400,headers})}
  const next=safeReturnPath(String(form.get('next')??'')),u=String(form.get('username')??''),p=String(form.get('password')??'');
  if(u.length>200||p.length>200||!(await authorizedBasic('Basic '+Buffer.from(u+':'+p).toString('base64'),user,password)))return page(next,true);

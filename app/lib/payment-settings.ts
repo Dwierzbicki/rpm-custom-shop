@@ -12,3 +12,23 @@ export function availablePaymentMethods(settings:PaymentSettings,shippingMethod:
  if(shippingMethod==='pickup'&&settings.payOnPickupEnabled)methods.push('pay_on_pickup');
  return methods;
 }
+
+// Polish NRB/IBAN: format and ISO 13616 checksum. No ownership claim.
+export function validPolishAccount(value:string):boolean{
+ const compact=value.replace(/\s/g,'').toUpperCase();
+ const iban=compact.startsWith('PL')?compact:'PL'+compact;
+ if(!/^PL[0-9]{26}$/.test(iban))return false;
+ const digits=iban.slice(4)+'2521'+iban.slice(2,4);
+ let remainder=0;for(const digit of digits)remainder=(remainder*10+Number(digit))%97;
+ return remainder===1;
+}
+export function paymentSettingsIssue(value:PaymentSettings):string{
+ if(!value.bankTransferEnabled)return '';
+ if(!validPolishAccount(value.bankAccount))return 'Wpisz poprawny polski NRB (26 cyfr) lub IBAN PL z prawidłową sumą kontrolną.';
+ if(!value.transferRecipient.trim())return 'Uzupełnij odbiorcę przelewu.';
+ if(/\btest(?:\s+test)+\b/i.test(value.transferInstructions)||/^\s*test\s*$/i.test(value.transferInstructions))return 'Usuń testową treść z instrukcji płatności.';
+ return '';
+}
+export function publicPaymentSettings(value:PaymentSettings):PaymentSettings{
+ return {...value,bankTransferEnabled:value.bankTransferEnabled&&!paymentSettingsIssue(value),bankAccount:'',transferRecipient:'',transferInstructions:''};
+}

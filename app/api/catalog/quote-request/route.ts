@@ -1,8 +1,10 @@
+import {allowPublicRequest} from '../../../lib/public-rate-limit';
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../../lib/db';
 import {ensureFmicRequests} from '../../../lib/fmic-quote-requests';
 import {visibleCatalog} from '../../../lib/fmic-category-membership';
 import {isValidIdempotencyKey,orderRequestHash} from '../../../lib/order-idempotency';
+import {isFmicCatalogEnabled} from '../../../lib/fmic-catalog-access';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store'};
@@ -10,8 +12,8 @@ const fail=(error:string,status:number)=>NextResponse.json({error},{status,heade
 const clean=(v:unknown,max:number)=>typeof v==='string'&&v.trim().length<=max?v.trim():null;
 export async function POST(request:Request){
  try{
-  // Keep this workflow behind the current test-store gate until public sales terms are ready.
-  if(process.env.SITE_LOCK_ENABLED!=='1')return fail('NOT_ENABLED',503);
+  // Public requests are independent from the protected pilot; the catalog must be enabled.
+  if(!isFmicCatalogEnabled()||(process.env.SITE_LOCK_ENABLED!=='1'&&process.env.FMIC_PUBLIC_QUOTE_ENABLED!=='1'))return fail('NOT_ENABLED',503);
   const origin=request.headers.get('origin');
   if(!origin||new URL(origin).host!==request.headers.get('host'))return fail('ORIGIN',403);
   if(!(request.headers.get('content-type')??'').includes('application/json'))return fail('INVALID',415);
@@ -27,6 +29,7 @@ export async function POST(request:Request){
   const hash=orderRequestHash({customer,lines});await ensureFmicRequests();const db=getDbPool();
   const replay=async()=>{const old=await db.query('SELECT id::text,request_hash,estimated_subtotal::float8 AS subtotal FROM rpm_fmic_quote_requests WHERE request_key=$1',[key]);if(!old.rows[0])return null;return old.rows[0].request_hash===hash?NextResponse.json({id:old.rows[0].id,subtotal:old.rows[0].subtotal},{headers}):fail('CONFLICT',409)};
   const existing=await replay();if(existing)return existing;
+  if(!await allowPublicRequest(request,'fmic-request',12,600))return fail('RATE_LIMIT',429);
   const found=await db.query('SELECT sku,name,available,proposed_gross,updated_at FROM rpm_fmic_catalog WHERE sku=ANY($1::text[]) AND '+visibleCatalog,[lines.map(l=>l.sku)]);
   const map=new Map(found.rows.map(r=>[r.sku,r]));const items=[];
   for(const l of lines){const p=map.get(l.sku);if(!p||!p.available||Number(p.proposed_gross)!==l.price)return fail('CATALOG_CHANGED',409);items.push({sku:l.sku,name:p.name,qty:l.qty,unitPrice:Number(p.proposed_gross),catalogUpdatedAt:p.updated_at})}
