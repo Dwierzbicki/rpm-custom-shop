@@ -11,6 +11,7 @@ test('production cookie has host-only prefix, secure HttpOnly and SameSite',()=>
 test('body limit counts bytes and rejects oversized or invalid content length',async()=>{
  assert.equal(await sec.boundedAuthBody(req({v:'ą'.repeat(5000)})),null);
  assert.equal(await sec.boundedAuthBody(req({v:'ok'},{'content-length':'9000'})),null);
+ assert.equal(await sec.boundedAuthBody(req({v:'ok'},{'content-length':'10'})),'{"v":"ok"}');
  assert.equal(await sec.boundedAuthBody(req({v:'ok'})),'{"v":"ok"}');
 });
 function fixture(overrides={}){
