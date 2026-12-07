@@ -8,3 +8,5 @@
 .rpm-login-card .primary{justify-content:center}
 .rpm-customer-google{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;margin:18px 0;padding:14px 18px;border-radius:8px}
 .rpm-login-note{font-size:12px;opacity:.75;line-height:1.5}
+
+.rpm-native-login{width:min(100%,480px)}.rpm-auth-logo{width:140px;height:auto;align-self:center}.rpm-auth-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rpm-auth-tabs button,.rpm-auth-form button{min-height:44px}.rpm-auth-form{display:grid;gap:14px}.rpm-auth-link{background:none;border:0;color:#ff8298;text-align:left;padding:8px 0;cursor:pointer}.rpm-native-login a{overflow-wrap:anywhere}.rpm-native-login input{font-size:16px;min-width:0}.rpm-native-login :focus-visible{outline:2px solid #ff8298;outline-offset:3px}@media(max-width:480px){.rpm-login-page{padding:16px;min-height:70svh}.rpm-login-card{padding:22px;gap:14px}.rpm-login-card h1{font-size:24px}}
