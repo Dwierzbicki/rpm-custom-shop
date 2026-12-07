@@ -1,13 +1,20 @@
 import {createHash} from 'node:crypto';
 import {getDbPool} from './db';
 import {ensureNativeAccounts,nativeCustomer} from './native-customer-db';
-import {SESSION_COOKIE} from './native-auth-security';
+import {SESSION_COOKIE,validToken,tokenHash} from './native-auth-security';
+import type {PoolClient} from 'pg';
 import type {GarageSetup} from './garage-setup';
 import type {GarageDynoRun,GarageDynoSummary} from './garage-dyno';
 export function customerSessionToken(request:Request){return request.headers.get('cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith(SESSION_COOKIE+'='))?.slice(SESSION_COOKIE.length+1)}
 export async function accountFromRequest(request:Request){
  const token=customerSessionToken(request);
  return process.env.CUSTOMER_ACCOUNTS_ENABLED==='1'&&token?await nativeCustomer(token):null;
+}
+// Caller owns a transaction. Serialize customer writes with account block/reset/logout.
+export async function lockCustomerMutation(db:PoolClient,id:string,token:string|undefined){
+ if(!validToken(token))return false;
+ const owner=await db.query('SELECT id FROM rpm_native_customers WHERE id=$1 AND blocked_at IS NULL FOR UPDATE',[id]);if(!owner.rowCount)return false;
+ const session=await db.query('SELECT 1 FROM rpm_native_sessions WHERE customer_id=$1 AND token_hash=$2 AND expires_at>clock_timestamp()',[id,tokenHash(token)]);return !!session.rowCount;
 }
 let setup:Promise<unknown>|undefined;
 export async function ensureDashboard(){

@@ -1,13 +1,12 @@
 import {randomUUID} from 'node:crypto';
 import {getDbPool} from './db';
-import {ensureDashboard} from './customer-dashboard';
+import {ensureDashboard,lockCustomerMutation} from './customer-dashboard';
 import {DYNO_RUN_LIMIT,type GarageDynoInput} from './garage-dyno';
-export async function mutateDynoRun(customerId:string,setupId:string,action:'create'|'delete',runId:string|null,input:GarageDynoInput|null){
+export async function mutateDynoRun(customerId:string,setupId:string,action:'create'|'delete',runId:string|null,input:GarageDynoInput|null,token:string|undefined){
  await ensureDashboard();const db=await getDbPool().connect();
  try{
   await db.query('BEGIN');
-  const customer=await db.query('SELECT id FROM rpm_native_customers WHERE id=$1 AND blocked_at IS NULL FOR UPDATE',[customerId]);
-  if(!customer.rowCount){await db.query('ROLLBACK');return 'inactive'}
+  if(!await lockCustomerMutation(db,customerId,token)){await db.query('ROLLBACK');return 'inactive'}
   const setup=await db.query('SELECT s.id FROM rpm_customer_setups s JOIN rpm_customer_vehicles v ON v.id=s.vehicle_id WHERE v.customer_id=$1 AND s.id=$2 FOR UPDATE OF s',[customerId,setupId]);
   if(!setup.rowCount){await db.query('ROLLBACK');return 'missing'}
   if(action==='delete'){

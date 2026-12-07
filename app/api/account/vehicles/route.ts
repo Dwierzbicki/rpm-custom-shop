@@ -1,5 +1,5 @@
 import {NextResponse} from 'next/server';
-import {accountFromRequest} from '../../../lib/customer-dashboard';
+import {customerSessionToken,accountFromRequest} from '../../../lib/customer-dashboard';
 import {boundedAuthBody,trustedOrigin} from '../../../lib/native-auth-security';
 import {normalizeVehicle,validVehicleId} from '../../../lib/garage-vehicle';
 import {mutateVehicle} from '../../../lib/customer-vehicles';
@@ -19,7 +19,7 @@ export async function POST(request:Request){
   if(b.action!=='create'&&!validVehicleId(id))return reply({error:'Niepoprawny pojazd.'},400);
   const vehicle=b.action==='delete'?null:normalizeVehicle(b.vehicle);
   if(b.action!=='delete'&&!vehicle)return reply({error:'Sprawdź dane samochodu.'},400);
-  const result=await mutateVehicle(user.id,b.action,id,vehicle);
+  const result=await mutateVehicle(user.id,b.action,id,vehicle,customerSessionToken(request));
   if(result==='inactive')return reply({error:'Sesja nieaktywna.'},401);
   if(result==='missing')return reply({error:'Nie znaleziono pojazdu.'},404);
   if(result==='limit')return reply({error:'Osiągnięto limit 20 samochodów.'},409);

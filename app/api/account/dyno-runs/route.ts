@@ -1,5 +1,5 @@
 import {NextResponse} from 'next/server';
-import {accountFromRequest,listCustomerDynoRuns} from '../../../lib/customer-dashboard';
+import {customerSessionToken,accountFromRequest,listCustomerDynoRuns} from '../../../lib/customer-dashboard';
 import {boundedAuthBody,trustedOrigin} from '../../../lib/native-auth-security';
 import {validVehicleId} from '../../../lib/garage-vehicle';
 import {normalizeGarageDyno} from '../../../lib/garage-dyno';
@@ -24,7 +24,7 @@ export async function POST(request:Request){
  if(!b||!validVehicleId(b.setupId)||!['create','delete'].includes(b.action))return reply({error:'Niepoprawna operacja.'},400);
  const input=b.action==='create'?normalizeGarageDyno(b.run):null;
  if(b.action==='create'&&!input||b.action==='delete'&&!validVehicleId(b.runId))return reply({error:'Sprawdź dane pomiaru, jednostki i format CSV.'},400);
- const r=await mutateDynoRun(user.id,b.setupId,b.action,b.action==='delete'?b.runId:null,input);
+ const r=await mutateDynoRun(user.id,b.setupId,b.action,b.action==='delete'?b.runId:null,input,customerSessionToken(request));
  if(r==='inactive')return reply({error:'Sesja nieaktywna.'},401);
  if(r==='missing')return reply({error:'Nie znaleziono pomiaru lub konfiguracji.'},404);
  if(r==='limit')return reply({error:'Limit 10 pomiarów na konfigurację.'},409);

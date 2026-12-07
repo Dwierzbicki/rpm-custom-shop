@@ -1,14 +1,13 @@
 import {randomUUID} from 'node:crypto';
 import {getDbPool} from './db';
-import {ensureDashboard} from './customer-dashboard';
+import {ensureDashboard,lockCustomerMutation} from './customer-dashboard';
 import {VEHICLE_LIMIT,type VehicleInput} from './garage-vehicle';
-export async function mutateVehicle(customerId:string,action:'create'|'update'|'delete',id:string|null,vehicle:VehicleInput|null){
+export async function mutateVehicle(customerId:string,action:'create'|'update'|'delete',id:string|null,vehicle:VehicleInput|null,token:string|undefined){
  await ensureDashboard();
  const db=await getDbPool().connect();
  try{
   await db.query('BEGIN');
-  const owner=await db.query('SELECT id FROM rpm_native_customers WHERE id=$1 AND blocked_at IS NULL FOR UPDATE',[customerId]);
-  if(!owner.rowCount){await db.query('ROLLBACK');return 'inactive'}
+  if(!await lockCustomerMutation(db,customerId,token)){await db.query('ROLLBACK');return 'inactive'}
   if(action==='create'){
    const count=await db.query('SELECT count(*)::int AS count FROM rpm_customer_vehicles WHERE customer_id=$1',[customerId]);
    if(count.rows[0].count>=VEHICLE_LIMIT){await db.query('ROLLBACK');return 'limit'}

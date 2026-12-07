@@ -1,5 +1,5 @@
 import {NextResponse} from 'next/server';
-import {accountFromRequest,listCustomerSetups} from '../../../lib/customer-dashboard';
+import {customerSessionToken,accountFromRequest,listCustomerSetups} from '../../../lib/customer-dashboard';
 import {boundedAuthBody,trustedOrigin} from '../../../lib/native-auth-security';
 import {validVehicleId} from '../../../lib/garage-vehicle';
 import {normalizeSetup} from '../../../lib/garage-setup';
@@ -24,7 +24,7 @@ export async function POST(request:Request){
  if(!b||!validVehicleId(b.vehicleId)||!['create','delete'].includes(b.action))return reply({error:'Niepoprawna operacja.'},400);
  const input=b.action==='create'?normalizeSetup(b.setup):null;
  if(b.action==='create'&&!input||b.action==='delete'&&!validVehicleId(b.setupId))return reply({error:'Sprawdź dane konfiguracji.'},400);
- const r=await mutateSetup(user.id,b.vehicleId,b.action,b.action==='delete'?b.setupId:null,input);
+ const r=await mutateSetup(user.id,b.vehicleId,b.action,b.action==='delete'?b.setupId:null,input,customerSessionToken(request));
  if(r==='inactive')return reply({error:'Sesja nieaktywna.'},401);
  if(r==='missing')return reply({error:'Nie znaleziono konfiguracji lub samochodu.'},404);
  if(r==='limit')return reply({error:'Limit 10 konfiguracji na samochód.'},409);

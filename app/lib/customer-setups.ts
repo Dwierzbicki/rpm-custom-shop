@@ -1,14 +1,13 @@
 import {randomUUID} from 'node:crypto';
 import {getDbPool} from './db';
-import {ensureDashboard} from './customer-dashboard';
+import {ensureDashboard,lockCustomerMutation} from './customer-dashboard';
 import {SETUP_LIMIT,type SetupInput} from './garage-setup';
-export async function mutateSetup(customerId:string,vehicleId:string,action:'create'|'delete',setupId:string|null,input:SetupInput|null){
+export async function mutateSetup(customerId:string,vehicleId:string,action:'create'|'delete',setupId:string|null,input:SetupInput|null,token:string|undefined){
  await ensureDashboard();
  const db=await getDbPool().connect();
  try{
   await db.query('BEGIN');
-  const customer=await db.query('SELECT id FROM rpm_native_customers WHERE id=$1 AND blocked_at IS NULL FOR UPDATE',[customerId]);
-  if(!customer.rowCount){await db.query('ROLLBACK');return 'inactive'}
+  if(!await lockCustomerMutation(db,customerId,token)){await db.query('ROLLBACK');return 'inactive'}
   const vehicle=await db.query('SELECT next_setup_version FROM rpm_customer_vehicles WHERE customer_id=$1 AND id=$2 FOR UPDATE',[customerId,vehicleId]);
   if(!vehicle.rowCount){await db.query('ROLLBACK');return 'missing'}
   if(action==='delete'){
