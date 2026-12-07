@@ -95,8 +95,12 @@ const results=document.querySelector('.results'),summary=document.querySelector(
   const desktop=window.matchMedia('(min-width:1025px)').matches;
   const mobileHeight=mobileQuote?.getBoundingClientRect().height||0;
   document.documentElement.style.setProperty('--mobile-quote-height',Math.ceil(mobileHeight)+'px');
-  if(!desktop){results.classList.remove('results-too-tall');return}
-  results.classList.toggle('results-too-tall',results.getBoundingClientRect().height>window.innerHeight-24);
+  if(!desktop){results.style.removeProperty('--gallery-height');results.classList.remove('results-too-tall');return}
+  const available=window.innerHeight-32;
+  const gallery=results.querySelector('.workshop-gallery'),image=gallery?.querySelector('#workshop-image');
+  const overhead=gallery&&image?gallery.getBoundingClientRect().height-image.getBoundingClientRect().height:80;
+  results.style.setProperty('--gallery-height',Math.max(100,Math.min(280,Math.floor(available-summary.getBoundingClientRect().height-14-overhead)))+'px');
+  results.classList.toggle('results-too-tall',results.getBoundingClientRect().height>available+1);
  }
  function scheduleLayout(){if(layoutFrame)return;layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;fitGallery()})}
  if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(scheduleLayout);[summary,results,mobileQuote].filter(Boolean).forEach(el=>observer.observe(el))}
@@ -258,6 +262,23 @@ main{max-width:1320px;padding-top:clamp(24px,4vw,48px)}
 @media screen and (max-width:1024px){.workspace{grid-template-columns:minmax(0,1fr);gap:28px}.results{position:static}.summary{max-width:none}.mobile-quote{background:#191b20f7}.workshop-gallery{grid-template-columns:minmax(0,1fr)}.workshop-thumbs{max-width:360px}.summary .price{font-size:2rem}}
 @media screen and (max-width:480px){main{padding-top:24px}.intro{margin-bottom:24px}.setup{gap:18px}.fieldsets{gap:22px}.fields{gap:18px}.choice-tile{font-size:.8rem;min-height:48px}.family-tabs a{min-height:48px}.summary{padding:16px}.workshop-gallery{margin-top:36px}}
 @media(prefers-reduced-motion:reduce){.configuration-progress::-webkit-progress-value,.choice-tile{transition:none}}
+/* Keep quote and workshop photographs in one sticky column. */
+@media screen{
+ .results{gap:14px}
+ .results .workshop-gallery{margin:0;padding:14px;border:1px solid var(--edge);border-radius:14px;background:var(--surface);grid-template-columns:minmax(0,1fr);gap:8px}
+ .results .workshop-gallery h2{padding:0 0 2px;font-size:.95rem}
+ .results .workshop-thumbs{max-width:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ .results .workshop-thumbs button{min-height:44px}
+ .results .workshop-thumbs img{max-height:56px;object-fit:cover}
+ .results .workshop-gallery figcaption{padding:4px 0 0;font-size:.7rem}
+}
+@media screen and (min-width:1025px){
+ .results .workshop-gallery{grid-template-columns:minmax(0,1fr) 64px;gap:6px 10px;padding:10px}
+ .results #workshop-image{height:var(--gallery-height,150px);max-height:none;aspect-ratio:auto}
+ .results .workshop-thumbs{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));height:var(--gallery-height,150px);gap:4px}
+ .results .workshop-thumbs button{min-height:0;height:100%;padding:2px;overflow:hidden}
+ .results .workshop-thumbs img{height:100%;max-height:none;aspect-ratio:auto;object-fit:cover}
+}
 </style></head>
 <body><header><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -288,13 +309,13 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
 <div class="build-info"><strong>Ręczne wykonanie · TIG</strong>${product?.leadTime?`<span>Termin: ${escape(product.leadTime)}</span>`:'<span>Termin wykonania do potwierdzenia</span>'}${product?.attributes?.['Materiał']?`<span>Materiał: ${escape(product.attributes['Materiał'])}</span>`:''}</div><div class="actions"><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button><a class="button" data-order-link href="${escape(orderLink||'#setup-title')}"${canOrder?'':' hidden'}>Przejdź do produktu i koszyka</a>
 <a class="button" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a><p id="cart-status" class="hint" role="status"></p></div>
 </section>
-</aside></div><section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
+<section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
 <h2 id="gallery-title">Kolektory z warsztatu</h2>
 <figure><img id="workshop-image" src="${workshopPhoto}" alt="${workshopPhotoAlt}" width="1200" height="800">
 <figcaption>Zdjęcie poglądowe</figcaption></figure>
 <div class="workshop-thumbs" role="group" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,thumb,alt},index)=>
  `<button type="button" aria-pressed="${index===0}" aria-label="Pokaż zdjęcie ${index+1}: ${escape(alt)}" data-workshop-photo="${photo}" data-photo-alt="${escape(alt)}"><img src="${thumb}" alt="" width="180" height="120"></button>`
-).join('')}</div></section>
+).join('')}</div></section></aside></div>
 </main><div class="mobile-quote" hidden><div><strong data-quote-price>${price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<script>${pageScript}</script></body></html>`;
  return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
