@@ -33,3 +33,19 @@ test('locked sitemap does not read catalog; live sitemap propagates database err
  await assert.rejects(live.default(),/DB/);
 });
 test('approved robots exposes sitemap but locked mode does not; admin blocked',()=>{const r=policy.publicRobots(approved);assert.equal(r.sitemap,content.origin+'/sitemap.xml');assert.ok(r.rules.disallow.includes('/api/admin/'));assert.equal(policy.publicRobots({SITE_LOCK_ENABLED:'1',SEO_INDEXING_ENABLED:'1'}).sitemap,undefined)});
+
+test('blank image and domain root cannot make a product eligible',()=>{
+ for(const images of [[''],['   '],['https://example.test/'],['/']])assert.equal(content.ownProductEligible({...product,images}),false);
+});
+test('direct product URL cannot bypass public supplier catalogue flag',async()=>{
+ const loadReader=(enabled,products)=>{
+  let reads=0;
+  const mod=load('app/lib/read-product.ts',{'react':{cache:f=>f},'./fmic-catalog-access':{isFmicCatalogEnabled:()=>enabled},'./catalog-db':{getCatalog:async()=>products},'../api/admin/fmic-preview/product/route':{GET:async()=>{reads++;return Response.json({product:{sku:'RPM-00032'},related:[{sku:'SUPPLIER'},{sku:'RPM-00033'}],variantFamily:{id:'fixture'}})}}});
+  return {read:mod.readProduct,reads:()=>reads};
+ };
+ const locked=loadReader(false,[{sku:'RPM-00032',visible:true},{sku:'RPM-00033',visible:true},{sku:'HIDDEN',visible:false}]);
+ for(const sku of ['SUPPLIER','HIDDEN','', 'x'.repeat(121)])assert.equal(await locked.read(sku),null);
+ assert.equal(locked.reads(),0);
+ const own=await locked.read('RPM-00032');assert.deepEqual(own.related.map(x=>x.sku),['RPM-00033']);assert.equal(own.variantFamily,null);
+ const live=loadReader(true,[]);await live.read('SUPPLIER');assert.equal(live.reads(),1);
+});
