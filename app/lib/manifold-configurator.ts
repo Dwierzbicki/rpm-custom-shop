@@ -5,8 +5,8 @@ import {allowedConfigurationGroups} from './product-configuration';
 export const manifoldConfiguratorPath='/konfigurator-kolektora';
 
 export const manifoldFamilies=[
- {id:'bmw',sku:'RPM-00032',label:'BMW M50 / M52 / M54'},
- {id:'2jz-ge',sku:'RPM-00033',label:'Toyota 2JZ GE'},
+ {id:'bmw',sku:'RPM-00032',label:'BMW'},
+ {id:'2jz-ge',sku:'RPM-00033',label:'Toyota 2JZ'},
 ] as const;
 
 export function isRpmManifold(brand:string,category:string){
