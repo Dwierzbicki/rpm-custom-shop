@@ -1,3 +1,4 @@
+import {boundedAuthBody,trustedOrigin} from '../../../lib/native-auth-security';
 import {allowPublicRequest} from '../../../lib/public-rate-limit';
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../../lib/db';
@@ -14,11 +15,10 @@ export async function POST(request:Request){
  try{
   // Public requests are independent from the protected pilot; the catalog must be enabled.
   if(!isFmicCatalogEnabled()||(process.env.SITE_LOCK_ENABLED!=='1'&&process.env.FMIC_PUBLIC_QUOTE_ENABLED!=='1'))return fail('NOT_ENABLED',503);
-  const origin=request.headers.get('origin');
-  if(!origin||new URL(origin).host!==request.headers.get('host'))return fail('ORIGIN',403);
-  if(!(request.headers.get('content-type')??'').includes('application/json'))return fail('INVALID',415);
-  const raw=await request.text();if(raw.length>16000)return fail('INVALID',413);
-  const b=JSON.parse(raw);const key=request.headers.get('Idempotency-Key');
+  if(!trustedOrigin(request))return fail('ORIGIN',403);
+  if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return fail('INVALID',415);
+  const raw=await boundedAuthBody(request,16000);if(raw===null)return fail('INVALID',413);
+  let b;try{b=JSON.parse(raw)}catch{return fail('INVALID',400)}const key=request.headers.get('Idempotency-Key');
   if(!isValidIdempotencyKey(key))return fail('INVALID',400);
   const name=clean(b?.name,120),email=clean(b?.email,200),postalCode=clean(b?.postalCode,20),notes=clean(b?.notes,1000);
   if(!name||!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||postalCode===null||notes===null||b?.consent!==true)return fail('INVALID',400);

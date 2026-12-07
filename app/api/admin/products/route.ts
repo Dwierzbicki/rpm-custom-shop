@@ -1,3 +1,4 @@
+import {boundedAuthBody,trustedOrigin} from '../../../lib/native-auth-security';
 import {manualCategoryPath,validCategoryPath,legacyManualCategory} from '../../../category-routing';
 import {validRpmFitment} from '../../../lib/motolab-rpm-parts';
 import {NextResponse} from 'next/server';
@@ -32,11 +33,11 @@ function validOptions(groups:unknown):boolean {
 }
 function validAttributes(value:unknown){return value===undefined||!!value&&typeof value==='object'&&!Array.isArray(value)&&Object.entries(value).length<=80&&Object.entries(value).every(([key,v])=>key.trim().length>0&&key.length<=120&&typeof v==='string'&&v.length<=500)}
 function valid(input:Partial<CatalogItem>){return (input.targetCategory===undefined?manualCategoryPath({category:input.category??''}).length>0:validCategoryPath(input.targetCategory))&&validAttributes(input.attributes)&&(input.motolab===undefined||input.motolab===null||validRpmFitment(input.motolab))&&validOptions(input.optionGroups)&&(!input.images||(Array.isArray(input.images)&&input.images.length<=10&&input.images.every(url=>typeof url==='string'&&url.length<1200&&/^https:\/\/res\.cloudinary\.com\/[a-zA-Z0-9_-]+\/image\/upload\//.test(url))))&&typeof input.name==='string'&&!!input.name.trim()&&input.name.length<=200&&typeof input.price==='number'&&Number.isFinite(input.price)&&input.price>=0&&input.price<=10000000&&typeof input.description==='string'&&input.description.length<=10000&&typeof input.brand==='string'&&input.brand.length<=120&&typeof input.category==='string'&&input.category.length<=80&&typeof input.engine==='string'&&input.engine.length<=120&&['available','order','unavailable'].includes(input.stockStatus??'')&&typeof input.leadTime==='string'&&input.leadTime.length<=200&&typeof input.visible==='boolean'}
-function allowed(request:Request){const origin=request.headers.get('origin');const host=request.headers.get('host');try{return !origin||!!host&&new URL(origin).host===host}catch{return false}}
+const allowed=trustedOrigin;
 export async function PATCH(request:Request){try{
- const origin=request.headers.get('origin');const host=request.headers.get('host');if(origin&&(!host||new URL(origin).host!==host))return NextResponse.json({error:'Niedozwolone pochodzenie żądania'},{status:403});
- const contentType=request.headers.get('content-type')||'';if(!contentType.includes('application/json'))return NextResponse.json({error:'Wymagany JSON'},{status:415});
- const input=await request.json() as Partial<CatalogItem>;
+ if(!allowed(request))return NextResponse.json({error:'Niedozwolone pochodzenie żądania'},{status:403});
+ if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return NextResponse.json({error:'Wymagany JSON'},{status:415});
+ const raw=await boundedAuthBody(request,512*1024);if(raw===null)return NextResponse.json({error:'Zbyt duże żądanie'},{status:413});let input:Partial<CatalogItem>;try{input=JSON.parse(raw)}catch{return NextResponse.json({error:'Niepoprawny JSON'},{status:400})}if(!input||typeof input!=='object'||Array.isArray(input))return NextResponse.json({error:'Niepoprawne dane produktu'},{status:400});
  const current=(await getCatalog()).find(p=>p.id===input.id);
  if(!current)return NextResponse.json({error:'Nieznany produkt'},{status:404});
  if(!valid(input))return NextResponse.json({error:'Niepoprawne dane produktu'},{status:400});
@@ -51,8 +52,8 @@ export async function PATCH(request:Request){try{
 
 export async function POST(request:Request){try{
  if(!allowed(request))return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403});
- if(!(request.headers.get('content-type')||'').includes('application/json'))return NextResponse.json({error:'Wymagany JSON'},{status:415});
- const input=await request.json() as Partial<CatalogItem>;
+ if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return NextResponse.json({error:'Wymagany JSON'},{status:415});
+ const raw=await boundedAuthBody(request,512*1024);if(raw===null)return NextResponse.json({error:'Zbyt duże żądanie'},{status:413});let input:Partial<CatalogItem>;try{input=JSON.parse(raw)}catch{return NextResponse.json({error:'Niepoprawny JSON'},{status:400})}if(!input||typeof input!=='object'||Array.isArray(input))return NextResponse.json({error:'Niepoprawne dane produktu'},{status:400});
  if(!valid(input)||typeof input.configurable!=='boolean')return NextResponse.json({error:'Niepoprawne dane produktu'},{status:400});
  const {name,brand,category,price,engine,configurable,description,stockStatus,leadTime,visible,images,optionGroups,motolab,targetCategory,attributes}=input;
  const product=await createCatalog({name:name!.trim(),brand:brand!,category:targetCategory?legacyManualCategory(targetCategory):category!,targetCategory:manualCategoryPath({category:category!,targetCategory}),attributes,price:price!,engine:engine!,configurable,description:description!,stockStatus:stockStatus!,leadTime:leadTime!,visible,images:images??[],optionGroups:optionGroups??[],motolab:motolab??null});
@@ -60,8 +61,8 @@ export async function POST(request:Request){try{
 }catch{return NextResponse.json({error:'Nie udało się dodać produktu'},{status:500})}}
 export async function DELETE(request:Request){try{
  if(!allowed(request))return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403});
- if(!(request.headers.get('content-type')||'').includes('application/json'))return NextResponse.json({error:'Wymagany JSON'},{status:415});
- const {id}=await request.json();
+ if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return NextResponse.json({error:'Wymagany JSON'},{status:415});
+ const raw=await boundedAuthBody(request,1024);if(raw===null)return NextResponse.json({error:'Zbyt duże żądanie'},{status:413});let input;try{input=JSON.parse(raw)}catch{return NextResponse.json({error:'Niepoprawny JSON'},{status:400})}const id=input?.id;
  if(!Number.isSafeInteger(id)||id<1)return NextResponse.json({error:'Niepoprawne ID'},{status:400});
  if(!(await getCatalog()).some(p=>p.id===id))return NextResponse.json({error:'Nieznany produkt'},{status:404});
  await deleteCatalog(id);return NextResponse.json({success:true});

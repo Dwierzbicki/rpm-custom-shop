@@ -1,3 +1,4 @@
+import {boundedAuthBody,trustedOrigin} from '../../../../lib/native-auth-security';
 import {NextResponse} from 'next/server';
 import {cleanVoiceDraft,voiceSchema,warsawReference} from '../../../../lib/office-voice';
 export const runtime='nodejs';
@@ -9,11 +10,11 @@ const key=()=>process.env.RPM_OFFICE_AI_KEY?.trim();
 let active=false,last=0;
 export async function GET(){return reply({configured:Boolean(key())})}
 export async function POST(request:Request){
- try{const origin=request.headers.get('origin'),host=request.headers.get('host');if(!origin||!host||new URL(origin).host!==host)return reply({error:'Niedozwolone pochodzenie'},403)}catch{return reply({error:'Niedozwolone pochodzenie'},403)}
- if(!(request.headers.get('content-type')||'').includes('application/json'))return reply({error:'Wymagany JSON'},415);
+ if(!trustedOrigin(request))return reply({error:'Niedozwolone pochodzenie'},403);
+ if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return reply({error:'Wymagany JSON'},415);
  if(!key())return reply({error:'AI nie jest skonfigurowane. Możesz zapisać zwykłą notatkę.'},503);
  let raw:string,jobContext=false;
- try{const body=await request.text();if(body.length>24000)return reply({error:'Notatka jest za długa'},413);const v=JSON.parse(body);if(typeof v.text!=='string'||!v.text.trim()||v.text.length>4000)return reply({error:'Wpisz maksymalnie 4000 znaków'},400);raw=v.text.trim();jobContext=v.jobContext===true}catch{return reply({error:'Nieprawidłowa notatka'},400)}
+ try{const body=await boundedAuthBody(request,24000);if(body===null)return reply({error:'Notatka jest za długa'},413);const v=JSON.parse(body);if(typeof v.text!=='string'||!v.text.trim()||v.text.length>4000)return reply({error:'Wpisz maksymalnie 4000 znaków'},400);raw=v.text.trim();jobContext=v.jobContext===true}catch{return reply({error:'Nieprawidłowa notatka'},400)}
  if(active||Date.now()-last<2000)return reply({error:'Poczekaj chwilę przed kolejną analizą'},429);
  active=true;last=Date.now();
  try{

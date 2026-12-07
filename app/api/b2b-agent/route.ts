@@ -1,3 +1,4 @@
+import {boundedAuthBody} from '../../lib/native-auth-security';
 import {NextResponse} from 'next/server';
 import {verifyB2BAgentBearer,agentAuthConfigured,InvalidAgentEvent} from '../../lib/b2b-agent-protocol';
 import {recordB2BAgentEvent,QueueConflict,QueueInvalid} from '../../lib/b2b-queue-db';
@@ -17,17 +18,13 @@ export async function POST(request:Request){
   return NextResponse.json({error:'Nieprawidłowy token agenta'},{status:401,
    headers:{'WWW-Authenticate':'Bearer','Cache-Control':'no-store'}});
  }
- if(!(request.headers.get('content-type')??'').toLowerCase().startsWith('application/json')){
+ if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json'){
   return NextResponse.json({error:'Wymagany JSON'},{status:415});
- }
- const length=Number(request.headers.get('content-length'));
- if(Number.isFinite(length)&&length>3000){
-  return NextResponse.json({error:'Zbyt duży raport etapu'},{status:413});
  }
  let body:unknown;
  try{
-  const raw=await request.text();
-  if(raw.length>3000)return NextResponse.json({error:'Zbyt duży raport etapu'},{status:413});
+  const raw=await boundedAuthBody(request,3000);
+  if(raw===null)return NextResponse.json({error:'Zbyt duży raport etapu'},{status:413});
   body=JSON.parse(raw);
  }catch{return NextResponse.json({error:'Niepoprawny JSON'},{status:400})}
  try{
