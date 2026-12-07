@@ -84,7 +84,7 @@ const steps=[...form.querySelectorAll('.choice-group')];
   phoneCart.hidden=!complete;
   phoneCart.disabled=busy||!latest?.canOrder||steps.some(group=>!answered(group));
   phoneNext.hidden=complete;
-  phoneNext.disabled=current===-1?!pendingFamily:!answered(steps[current]);
+  phoneNext.disabled=complete||current===-1&&!pendingFamily||current>=0&&!complete&&!answered(steps[current]);
   phoneNext.textContent=current===steps.length-1&&current>=0?'Podsumowanie →':'Dalej →';
   phoneBack.disabled=current===-1;
   phoneReview.disabled=form.hidden;
