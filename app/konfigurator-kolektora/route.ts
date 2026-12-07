@@ -50,7 +50,22 @@ function syncWg(){
  const output=document.getElementById('wg-live'),wg=form.querySelector('input[name="wg"]:checked:not(:disabled)');
  if(output){const id=flange?.value||'';output.textContent=!id?'Najpierw wybierz flanszę.':!wg?'Wybierz średnicę WG.':wg.value==='internal'?'0 wyjść WG · wewnętrzny wastegate':(/^t4(?:-|$)/i.test(id)||id.endsWith('-twin')?'2 × ':'1 × ')+wg.closest('label').querySelector('.choice-tile>span').textContent+' · zewnętrzny WG'}
 }
-function pending(){latest=null;order.hidden=true;addButtons.forEach(b=>b.disabled=true);notes.forEach(n=>n.textContent='Aktualizuję wycenę…')}
+const steps=[...form.querySelectorAll('.fieldset')];
+ function syncSteps(){
+  let unlocked=true;
+  for(const step of steps){
+   const required=[...step.querySelectorAll('[data-required]')];
+   const complete=required.every(g=>g.querySelector('input:checked:not(:disabled)'));
+   const fields=step.querySelector('.fields'),hint=step.querySelector('.step-locked'),badge=step.querySelector('.step-state');
+   fields.hidden=!unlocked;
+   if(hint)hint.hidden=unlocked;
+   if(badge)badge.textContent=!unlocked?'Zablokowany':complete&&required.length?'Gotowe':'Do wyboru';
+   step.classList.toggle('is-locked',!unlocked);
+   step.classList.toggle('is-complete',unlocked&&complete&&required.length>0);
+   unlocked=unlocked&&complete;
+  }
+ }
+ function pending(){latest=null;order.hidden=true;addButtons.forEach(b=>b.disabled=true);notes.forEach(n=>n.textContent='Aktualizuję wycenę…')}
 function apply(q){
  latest=q;prices.forEach(p=>p.textContent=q.price===null?'Wycena indywidualna':currency.format(q.price));notes.forEach(n=>n.textContent=q.status);
  detailList.replaceChildren();
@@ -62,7 +77,7 @@ function apply(q){
 }
 async function requestQuote(signal){const p=params();p.set('format','quote');const response=await fetch(location.pathname+'?'+p,{cache:'no-store',signal});if(!response.ok)throw Error('Nie udało się przeliczyć. Spróbuj ponownie.');return response.json()}
 function update(delay=180){
- syncWg();if(progress){const completed=requiredGroups.filter(g=>g.querySelector('input:checked:not(:disabled)')).length;progress.textContent=completed+' z '+requiredGroups.length+' wymaganych';if(progressBar)progressBar.value=completed}
+ syncWg();syncSteps();if(progress){const completed=requiredGroups.filter(g=>g.querySelector('input:checked:not(:disabled)')).length;progress.textContent=completed+' z '+requiredGroups.length+' wymaganych';if(progressBar)progressBar.value=completed}
  clearTimeout(timer);controller?.abort();const id=++revision;pending();
  timer=setTimeout(async()=>{controller=new AbortController();try{const q=await requestQuote(controller.signal);if(id!==revision)return;apply(q);history.replaceState(null,'',location.pathname+'?'+params()+location.hash)}catch(e){if(id!==revision||e.name==='AbortError')return;prices.forEach(p=>p.textContent='—');notes.forEach(n=>n.textContent='Wycena chwilowo niedostępna');status.textContent='Nie udało się przeliczyć. Zmień opcję lub odśwież stronę.'}},delay)
 }
@@ -105,7 +120,7 @@ const results=document.querySelector('.results'),summary=document.querySelector(
  function scheduleLayout(){if(layoutFrame)return;layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;fitGallery()})}
  if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(scheduleLayout);[summary,results,mobileQuote].filter(Boolean).forEach(el=>observer.observe(el))}
  window.addEventListener('resize',scheduleLayout);window.visualViewport?.addEventListener('resize',scheduleLayout);fitGallery();
- syncWg();if(document.getElementById('quote-invalid').hidden)update(0);`;
+ syncWg();syncSteps();if(document.getElementById('quote-invalid').hidden)update(0);`;
 const scriptHash=createHash('sha256').update(pageScript).digest('base64');
 const workshopPhoto='/manifold-workshop.webp';
 const workshopSocialPhoto=socialOrigin+'/manifold-workshop-social.jpg';
@@ -279,6 +294,15 @@ main{max-width:1320px;padding-top:clamp(24px,4vw,48px)}
  .results .workshop-thumbs button{min-height:0;height:100%;padding:2px;overflow:hidden}
  .results .workshop-thumbs img{height:100%;max-height:none;aspect-ratio:auto;object-fit:cover}
 }
+@media screen{
+ .fieldset .step-state{font-size:.68rem;font-weight:600;letter-spacing:0;color:var(--muted);margin-left:8px;white-space:nowrap}
+ .fieldset.is-complete .step-state{color:#a7c8b0}
+ .fieldset.is-locked{padding-top:8px}
+ .fieldset.is-locked>legend{color:var(--muted)}
+ .step-locked{font-size:.8rem;color:var(--muted);padding:4px 0 0}
+ .fieldset .fields[hidden],.step-locked[hidden]{display:none!important}
+ .fieldset>legend{max-width:100%;overflow-wrap:anywhere}
+}
 </style></head>
 <body><header><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -297,7 +321,7 @@ ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(ite
 <summary>Inne kolektory</summary><nav class="tabs" aria-label="Inne kolektory">${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}#setup-title"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</nav></details>`:''}</div>
 <form class="setup-form" method="get" action="${manifoldConfiguratorPath}#wycena">
 <input type="hidden" name="rodzina" value="${family.id}">${explicitProduct?`<input type="hidden" name="produkt" value="${escape(explicitProduct.sku)}">`:''}
-<div class="fieldsets">${fieldsets.map((section,index)=>`<fieldset class="fieldset"><legend><span class="step-number">${String(index+2).padStart(2,'0')}</span> ${section.label}</legend><div class="fields">${section.groups.map(choiceGroup).join('')}</div></fieldset>`).join('')}</div>
+<div class="fieldsets">${fieldsets.map((section,index)=>`<fieldset class="fieldset"><legend><span class="step-number">${String(index+2).padStart(2,'0')}</span> ${section.label} <span class="step-state" aria-hidden="true"></span></legend><p class="step-locked" hidden>Uzupełnij wymagane opcje w poprzedniej sekcji, aby odblokować ten krok.</p><div class="fields">${section.groups.map(choiceGroup).join('')}</div></fieldset>`).join('')}</div>
 <p class="hint form-status" id="form-status" role="status"></p><noscript><button class="primary" type="submit">Pokaż wycenę</button></noscript></form>
 <p class="hint">Przed wykonaniem potwierdzamy położenie turbosprężarki, miejsce w nadwoziu i mocowanie wastegate.</p></section>
 <aside class="results" aria-label="Wycena kolektora">
