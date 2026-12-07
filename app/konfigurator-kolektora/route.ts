@@ -511,15 +511,8 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
 }
 @media screen and (max-width:360px){.rpm-config-header .store-header{flex-wrap:wrap}.rpm-config-header .store-nav{margin-left:auto}.setup .choice-tile{font-size:.82rem}}
 
-/* Phone footer: keep essential customer information without the large navigation grid. */
-@media screen and (max-width:767px){
- .rpm-store-footer{margin-top:24px;border-top-width:1px}
- .rpm-store-footer .rpm-footer-inner{padding:0 16px}
- .rpm-store-footer .rpm-footer-grid{display:none!important}
- .rpm-store-footer .rpm-footer-bottom{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:0;margin:0;padding:4px 0 calc(4px + env(safe-area-inset-bottom,0px));border:0}
- .rpm-store-footer .rpm-footer-bottom>span{display:none}
- .rpm-store-footer .rpm-footer-bottom>a{display:flex;align-items:center;justify-content:center;min-height:44px;font-size:12px}
-}
+/* Hide footer only on phone-sized manifold configurator screens. */
+@media screen and (max-width:767px){.rpm-store-footer{display:none!important}}
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
