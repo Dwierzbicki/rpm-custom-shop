@@ -100,7 +100,23 @@ async function addCart(){
 }
 addButtons.forEach(b=>{b.hidden=false;b.addEventListener('click',addCart)});
 document.querySelector('.mobile-quote').hidden=form.hidden;
-const results=document.querySelector('.results'),summary=document.querySelector('.summary'),workspace=document.querySelector('.workspace'),mobileQuote=document.querySelector('.mobile-quote');
+const lightbox=document.getElementById('gallery-lightbox'),preview=document.getElementById('gallery-preview'),previewCaption=document.getElementById('gallery-preview-caption');
+ let galleryTrigger=null;
+ for(const link of document.querySelectorAll('[data-gallery-open]')){
+  link.addEventListener('click',event=>{
+   if(!lightbox||typeof lightbox.showModal!=='function')return;
+   event.preventDefault();
+   galleryTrigger=link;
+   preview.src=link.href;
+   preview.alt=link.querySelector('img')?.alt||'Zdjęcie kolektora';
+   previewCaption.textContent=preview.alt;
+   lightbox.showModal();
+  });
+ }
+ lightbox?.querySelector('.gallery-close')?.addEventListener('click',()=>lightbox.close());
+ lightbox?.addEventListener('click',event=>{if(event.target===lightbox)lightbox.close()});
+ lightbox?.addEventListener('close',()=>{preview.removeAttribute('src');galleryTrigger?.focus({preventScroll:true});galleryTrigger=null});
+ const results=document.querySelector('.results'),summary=document.querySelector('.summary'),workspace=document.querySelector('.workspace'),mobileQuote=document.querySelector('.mobile-quote');
  let layoutFrame=0;
  function fitGallery(){
   if(!results||!summary||!workspace)return;
@@ -319,6 +335,16 @@ main{max-width:1320px;padding-top:clamp(24px,4vw,48px)}
  .mosaic-photo,.mosaic-main,.mosaic-photo:not(.mosaic-main){aspect-ratio:auto}
 }
 @media screen{[data-quote-note]:empty{display:none}.summary .build-info{border-top:0;padding-top:0}}
+/* Native modal photo preview; stays on the configurator. */
+.gallery-lightbox{position:fixed;inset:0;margin:auto;padding:0;border:0;background:transparent;color:inherit;width:min(1100px,calc(100% - 32px));max-width:calc(100% - 32px);max-height:calc(100dvh - 32px);overflow:auto}
+.gallery-lightbox::backdrop{background:rgba(5,7,10,.88);backdrop-filter:blur(8px)}
+html:has(.gallery-lightbox[open]){overflow:hidden}
+.gallery-lightbox-panel{position:relative;display:grid;gap:12px;padding:12px;background:#191b20;border:1px solid var(--edge);border-radius:14px}
+.gallery-lightbox-panel img{display:block;width:100%;height:auto;max-height:calc(100dvh - 120px);object-fit:contain;background:#101114;border-radius:9px}
+.gallery-lightbox-panel p{padding:0 4px;color:var(--muted);font-size:.82rem}
+.gallery-close{position:absolute;top:20px;right:20px;z-index:1;width:44px;height:44px;padding:0;border:1px solid #ffffff44;border-radius:50%;background:#101114e8;color:#fff;font-size:28px;line-height:1;cursor:pointer}
+.mosaic-photo{cursor:zoom-in}
+@media(max-width:600px){.gallery-lightbox{width:calc(100% - 20px);max-width:calc(100% - 20px)}.gallery-lightbox-panel{padding:8px}.gallery-close{top:14px;right:14px}}
 </style></head>
 <body><header><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -351,8 +377,8 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
 </section>
 <section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
 <h2 id="gallery-title">Kolektory z warsztatu</h2>
-<div class="workshop-mosaic" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,alt},index)=>`<a class="mosaic-photo${index===0?' mosaic-main':''}" href="${escape(photo)}" target="_blank" rel="noopener noreferrer" aria-label="Powiększ zdjęcie: ${escape(alt)}"><img src="${escape(photo)}" alt="${escape(alt)}" width="1200" height="800" loading="lazy"></a>`).join('')}</div><p class="gallery-caption">Zdjęcia poglądowe · kliknij, aby powiększyć</p></section></aside></div>
-</main><div class="mobile-quote" hidden><div><strong data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<script>${pageScript}</script></body></html>`;
+<div class="workshop-mosaic" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,alt},index)=>`<a class="mosaic-photo${index===0?' mosaic-main':''}" href="${escape(photo)}" data-gallery-open aria-label="Powiększ zdjęcie: ${escape(alt)}"><img src="${escape(photo)}" alt="${escape(alt)}" width="1200" height="800" loading="lazy"></a>`).join('')}</div><p class="gallery-caption">Zdjęcia poglądowe · kliknij, aby powiększyć</p></section></aside></div>
+</main><div class="mobile-quote" hidden><div><strong data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Podgląd zdjęcia kolektora"><div class="gallery-lightbox-panel"><button type="button" class="gallery-close" aria-label="Zamknij podgląd" autofocus>×</button><img id="gallery-preview" alt=""><p id="gallery-preview-caption"></p></div></dialog><script>${pageScript}</script></body></html>`;
  return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
   'Cache-Control':'private, no-store',
