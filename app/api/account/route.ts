@@ -1,6 +1,9 @@
 import {NextResponse} from 'next/server';
-import {accountFromRequest,ensureDashboard,loadDashboard,normalizeProfile,saveGarage} from '../../lib/customer-dashboard';
-import {boundedAuthBody,trustedOrigin} from '../../lib/native-auth-security';
+import {accountFromRequest,ensureDashboard,loadDashboard,normalizeProfile,saveGarage,exportAccount,submitPrivacyRequest} from '../../lib/customer-dashboard';
+import {credential,nativeCustomer} from '../../lib/native-customer-db';
+import {allowPublicRequest} from '../../lib/public-rate-limit';
+import {customerSessionToken} from '../../lib/customer-dashboard';
+import {boundedAuthBody,trustedOrigin,passwordInput,verifyPassword,tokenHash} from '../../lib/native-auth-security';
 import {getDbPool} from '../../lib/db';
 import {getCatalog} from '../../lib/catalog-db';
 import {verifyManualLine} from '../../lib/manual-cart-review';
@@ -25,6 +28,20 @@ export async function POST(request:Request){
  let b;try{b=JSON.parse(raw)}catch{return reply({error:'Niepoprawne dane.'},400)}
  if(!b||typeof b!=='object')return reply({error:'Niepoprawne dane.'},400);
  await ensureDashboard();const db=getDbPool();
+ if(['export','privacy'].includes(b.action)){
+  if(b.action==='privacy'&&!['access','closure'].includes(b.kind))return reply({error:'Niepoprawny typ wniosku.'},400);
+  const scope=new Request('https://rpmcustom.pl',{headers:{'x-forwarded-for':tokenHash(user.id)}});
+  if(!await allowPublicRequest(request,'account-sensitive',10,900)||!await allowPublicRequest(scope,'account-sensitive-user',5,900))return reply({error:'Za dużo prób. Spróbuj później.'},429);
+  const current=await credential(user.email);
+  if(!passwordInput(b.password)||!current||current.id!==user.id||!await verifyPassword(b.password,current.password_hash))return reply({error:'Nieprawidłowe hasło.'},403);
+  const session=await nativeCustomer(customerSessionToken(request));if(session?.id!==user.id)return reply({error:'Sesja nieaktywna.'},401);
+  if(b.action==='export'){
+   const data=await exportAccount(user.id);if(!data)return reply({error:'Sesja nieaktywna.'},401);
+   return NextResponse.json(data,{headers:{...headers,'Content-Disposition':'attachment; filename="my-rpm-dane.json"'}});
+  }
+  const submitted=await submitPrivacyRequest(user.id,b.kind);if(!submitted)return reply({error:'Nie udało się zapisać wniosku.'},503);
+  return reply({ok:true,request:submitted});
+ }
  if(b.action==='profile'){
  const profile=normalizeProfile(b.profile);if(!profile)return reply({error:'Sprawdź dane profilu.'},400);
  const client=await db.connect();try{await client.query('BEGIN');const r=await client.query('UPDATE rpm_native_customers SET display_name=$2 WHERE id=$1 AND blocked_at IS NULL RETURNING id',[user.id,profile.name]);if(!r.rowCount){await client.query('ROLLBACK');return reply({error:'Sesja nieaktywna.'},401)}
