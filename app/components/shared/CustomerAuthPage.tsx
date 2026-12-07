@@ -25,7 +25,7 @@ export default function CustomerAuthPage({initialMode}:{initialMode:Exclude<Mode
   inFlight.current=true;setBusy(true);
   try{
    const action=mode==='login'?'login':mode==='setup'?'setup':'link';
-   const body=action==='login'?{action,email,password}:action==='setup'?{action,token:token.current,name,password,confirm}:{action,email,purpose:mode};
+   const body=action==='login'?{action,email,password}:action==='setup'?{action,token:token.current,name,password,confirm}:{action,email,purpose:mode,language:lang};
    const r=await fetch('/api/auth/native',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(body)});
    const d=await r.json();if(!r.ok)throw Error(d.error??tr('Nie udało się wykonać operacji.','The request could not be completed.'));
    if(action==='login'){clearPasswords();location.assign('/account');return}

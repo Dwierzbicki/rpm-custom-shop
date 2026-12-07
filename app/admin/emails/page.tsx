@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
+import CustomerMailPreviews from './CustomerMailPreviews';
 type Order={id:string;customer:{name:string;email:string;language?:string}};
 type Preview={to:string;subject:string;text:string;html:string};
 export default function EmailsPage(){
@@ -44,5 +45,6 @@ export default function EmailsPage(){
     </div>
    </div>}
   </section>
+  <CustomerMailPreviews/>
  </main>;
 }
