@@ -21,3 +21,6 @@ export function partnerPrint(job:PartnerJob):PartnerPrint{
  return {id,createdAt,partner,service,vehicle,engine,setupVersion,technical,scope,targetPower,appointment};
 }
 export function validPartnerJobId(v:unknown):v is string{return typeof v==='string'&&/^[1-9][0-9]{0,17}$/.test(v)}
+
+export function nextPartnerStatuses(status:PartnerStatus,service:PartnerService):PartnerStatus[]{switch(status){case 'draft':return ['ready','cancelled'];case 'ready':return ['draft','sent','cancelled'];case 'sent':return ['scheduled','cancelled',...(service==='diagnostics'||service==='tuning'?['completed' as const]:[])];case 'scheduled':return ['cancelled',...(service==='diagnostics'||service==='tuning'?['completed' as const]:[])];default:return []}}
+export function validPartnerAppointment(v:unknown):v is string|null{return v===null||typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v}

@@ -1,18 +1,13 @@
 import {getDbPool} from './db';
 import {ensureDashboard} from './customer-dashboard';
 import {setupFields} from './garage-setup';
-import type {PartnerJob,PartnerJobInput,PartnerStatus} from './partner-jobs';
-let setup:Promise<unknown>|undefined;
-export async function ensurePartnerJobs(){
- await ensureDashboard();
- setup??=getDbPool().query(`CREATE TABLE IF NOT EXISTS rpm_partner_jobs(id bigserial PRIMARY KEY,setup_id uuid REFERENCES rpm_customer_setups(id) ON DELETE SET NULL,status text NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','ready','sent','scheduled','completed','cancelled')),data jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT NOW()); CREATE INDEX IF NOT EXISTS rpm_partner_jobs_status ON rpm_partner_jobs(status,id DESC); CREATE TABLE IF NOT EXISTS rpm_partner_results(job_id bigint PRIMARY KEY REFERENCES rpm_partner_jobs(id) ON DELETE CASCADE,run_id uuid REFERENCES rpm_customer_dyno_runs(id) ON DELETE SET NULL,data jsonb NOT NULL,chart bytea CHECK(chart IS NULL OR octet_length(chart)<=2097152),created_at timestamptz NOT NULL DEFAULT NOW())`);
- try{await setup}catch(e){setup=undefined;throw e}
-}
+import {nextPartnerStatuses,type PartnerJob,type PartnerJobInput,type PartnerStatus} from './partner-jobs';
+export async function ensurePartnerJobs(){await ensureDashboard()}
 const row=(r:{id:string;setupId:string|null;status:PartnerStatus;createdAt:string;data:PartnerJobInput}):PartnerJob=>({...r.data,id:r.id,setupId:r.setupId,status:r.status,createdAt:r.createdAt});
 const columns='id::text,setup_id::text AS "setupId",status,created_at AS "createdAt",data';
-export async function listPartnerJobs(page:number,status:string){
+export async function listPartnerJobs(page:number,status:string,customerId:string|null=null){
  await ensurePartnerJobs();
- const r=await getDbPool().query('SELECT '+columns+' FROM rpm_partner_jobs WHERE ($1=\'\' OR status=$1) ORDER BY id DESC LIMIT 26 OFFSET $2',[status,(page-1)*25]);
+ const r=await getDbPool().query('SELECT '+columns+' FROM rpm_partner_jobs WHERE ($1=\'\' OR status=$1) AND ($3::bigint IS NULL OR customer_id=$3) ORDER BY id DESC LIMIT 26 OFFSET $2',[status,(page-1)*25,customerId]);
  return {jobs:r.rows.slice(0,25).map(row),hasMore:r.rows.length>25};
 }
 export async function getPartnerJob(id:string){
@@ -28,15 +23,23 @@ export async function partnerSetupPreview(id:string){
 }
 export async function createPartnerJob(input:PartnerJobInput,setupId:string|null){
  await ensurePartnerJobs();const db=getDbPool();
- const r=await db.query('INSERT INTO rpm_partner_jobs(setup_id,data) SELECT $1::uuid,$2::jsonb WHERE $1::uuid IS NULL OR EXISTS(SELECT 1 FROM rpm_customer_setups WHERE id=$1::uuid) RETURNING '+columns,[setupId,JSON.stringify(input)]);
+ const r=await db.query('INSERT INTO rpm_partner_jobs(setup_id,customer_id,data) SELECT $1::uuid,(SELECT v.customer_id FROM rpm_customer_setups s JOIN rpm_customer_vehicles v ON v.id=s.vehicle_id WHERE s.id=$1::uuid),$2::jsonb WHERE $1::uuid IS NULL OR EXISTS(SELECT 1 FROM rpm_customer_setups WHERE id=$1::uuid) RETURNING '+columns,[setupId,JSON.stringify(input)]);
  return r.rowCount?row(r.rows[0]):null;
 }
 export async function updatePartnerJob(id:string,input:PartnerJobInput){
  await ensurePartnerJobs();const r=await getDbPool().query("UPDATE rpm_partner_jobs SET data=$2::jsonb WHERE id=$1 AND status IN ('draft','ready') AND NOT EXISTS(SELECT 1 FROM rpm_partner_results WHERE job_id=$1) RETURNING "+columns,[id,JSON.stringify(input)]);return r.rowCount?row(r.rows[0]):null;
 }
-export async function setPartnerJobStatus(id:string,status:PartnerStatus){
- await ensurePartnerJobs();const r=await getDbPool().query('UPDATE rpm_partner_jobs SET status=$2 WHERE id=$1 RETURNING '+columns,[id,status]);return r.rowCount?row(r.rows[0]):null;
+export async function setPartnerJobStatus(id:string,status:PartnerStatus,expected:PartnerStatus,reason:string){
+ await ensurePartnerJobs();const db=await getDbPool().connect();
+ try{await db.query('BEGIN');const r=await db.query('SELECT '+columns+' FROM rpm_partner_jobs WHERE id=$1 FOR UPDATE',[id]);if(!r.rowCount){await db.query('ROLLBACK');return null}const job=row(r.rows[0]);
+ if(job.status!==expected||!nextPartnerStatuses(job.status,job.service).includes(status)||(status==='scheduled'&&!job.appointment)||(status==='cancelled'&&!reason.trim())){await db.query('ROLLBACK');return null}
+ const saved=await db.query('UPDATE rpm_partner_jobs SET status=$2 WHERE id=$1 RETURNING '+columns,[id,status]);await db.query('INSERT INTO rpm_partner_job_events(job_id,action,previous,next,reason) VALUES($1,$2,$3,$4,$5)',[id,'status',expected,status,reason]);await db.query('COMMIT');return row(saved.rows[0]);
+ }catch(e){await db.query('ROLLBACK').catch(()=>{});throw e}finally{db.release()}
 }
+export async function setPartnerAppointment(id:string,appointment:string|null,expected:PartnerStatus){
+ await ensurePartnerJobs();const db=await getDbPool().connect();try{await db.query('BEGIN');const r=await db.query('SELECT '+columns+' FROM rpm_partner_jobs WHERE id=$1 FOR UPDATE',[id]);if(!r.rowCount){await db.query('ROLLBACK');return null}const job=row(r.rows[0]);if(job.status!==expected||!['sent','scheduled'].includes(job.status)||job.status==='scheduled'&&!appointment){await db.query('ROLLBACK');return null}const saved=await db.query("UPDATE rpm_partner_jobs SET data=jsonb_set(data,'{appointment}',COALESCE(to_jsonb($2::text),'null'::jsonb)) WHERE id=$1 RETURNING "+columns,[id,appointment]);await db.query('INSERT INTO rpm_partner_job_events(job_id,action,previous,next) VALUES($1,$2,$3,$4)',[id,'appointment',job.appointment,appointment]);await db.query('COMMIT');return row(saved.rows[0]);}catch(e){await db.query('ROLLBACK').catch(()=>{});throw e}finally{db.release()}
+}
+export async function listPartnerEvents(id:string){await ensurePartnerJobs();const r=await getDbPool().query('SELECT action,previous,next,reason,created_at AS "createdAt" FROM rpm_partner_job_events WHERE job_id=$1 ORDER BY id DESC LIMIT 100',[id]);return r.rows}
 export async function deletePartnerJob(id:string){
- await ensurePartnerJobs();const r=await getDbPool().query('DELETE FROM rpm_partner_jobs WHERE id=$1',[id]);return !!r.rowCount;
+ await ensurePartnerJobs();const r=await getDbPool().query('DELETE FROM rpm_partner_jobs WHERE id=$1 AND status IN (\'draft\',\'ready\') AND NOT EXISTS(SELECT 1 FROM rpm_partner_results WHERE job_id=$1)',[id]);return !!r.rowCount;
 }

@@ -1,8 +1,8 @@
 import {NextResponse} from 'next/server';
 import {boundedAuthBody,trustedOrigin} from '../../../lib/native-auth-security';
 import {validVehicleId} from '../../../lib/garage-vehicle';
-import {normalizePartnerJob,partnerPrint,partnerStatuses,validPartnerJobId,type PartnerStatus} from '../../../lib/partner-jobs';
-import {listPartnerJobs,getPartnerJob,partnerSetupPreview,createPartnerJob,updatePartnerJob,setPartnerJobStatus,deletePartnerJob} from '../../../lib/partner-jobs-db';
+import {normalizePartnerJob,partnerPrint,partnerStatuses,validPartnerAppointment,validPartnerJobId,type PartnerStatus} from '../../../lib/partner-jobs';
+import {listPartnerJobs,getPartnerJob,partnerSetupPreview,createPartnerJob,updatePartnerJob,setPartnerJobStatus,setPartnerAppointment,listPartnerEvents,deletePartnerJob} from '../../../lib/partner-jobs-db';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
@@ -12,9 +12,10 @@ export async function GET(request:Request){
  const p=new URL(request.url).searchParams,printId=p.get('printId'),setupId=p.get('setupId');
  if(printId!==null){if(!validPartnerJobId(printId))return reply({error:'Niepoprawne zlecenie.'},400);const job=await getPartnerJob(printId);return job?reply({job:partnerPrint(job)}):reply({error:'Nie znaleziono zlecenia.'},404)}
  if(setupId!==null){if(!validVehicleId(setupId))return reply({error:'Niepoprawna konfiguracja.'},400);const preview=await partnerSetupPreview(setupId);return preview?reply({preview}):reply({error:'Nie znaleziono konfiguracji.'},404)}
- const page=Number(p.get('page')??'1'),status=p.get('status')??'';
+ const eventId=p.get('eventId');if(eventId!==null){if(!validPartnerJobId(eventId))return reply({error:'Niepoprawne zlecenie.'},400);return reply({events:await listPartnerEvents(eventId)})}
+ const page=Number(p.get('page')??'1'),status=p.get('status')??'',customerId=p.get('customerId');if(customerId!==null&&!validPartnerJobId(customerId))return reply({error:'Niepoprawne konto.'},400);
  if(!Number.isInteger(page)||page<1||page>100000||status&&!Object.hasOwn(partnerStatuses,status))return reply({error:'Niepoprawne filtry.'},400);
- return reply(await listPartnerJobs(page,status));
+ return reply(await listPartnerJobs(page,status,customerId));
  }catch{return reply({error:'Nie udało się pobrać zleceń.'},503)}
 }
 export async function POST(request:Request){
@@ -34,8 +35,9 @@ export async function POST(request:Request){
   const job=await updatePartnerJob(b.id,input);return job?reply({job}):reply({error:'Zlecenie nie istnieje lub zostało już przekazane.'},409)
  }
  if(!validPartnerJobId(b.id))return reply({error:'Niepoprawne zlecenie.'},400);
- if(b.action==='status'&&typeof b.status==='string'&&Object.hasOwn(partnerStatuses,b.status)){const job=await setPartnerJobStatus(b.id,b.status as PartnerStatus);return job?reply({job}):reply({error:'Nie znaleziono zlecenia.'},404)}
- if(b.action==='delete'){return await deletePartnerJob(b.id)?reply({ok:true}):reply({error:'Nie znaleziono zlecenia.'},404)}
+ if(b.action==='status'&&typeof b.status==='string'&&Object.hasOwn(partnerStatuses,b.status)&&typeof b.expected==='string'&&Object.hasOwn(partnerStatuses,b.expected)){const reason=typeof b.reason==='string'?b.reason.trim():'';if(reason.length>500||/[\u0000-\u001f\u007f]/.test(reason)||(['cancelled','completed'].includes(b.status)&&!reason))return reply({error:'Podaj uzasadnienie operacji.'},400);const job=await setPartnerJobStatus(b.id,b.status as PartnerStatus,b.expected as PartnerStatus,reason);return job?reply({job}):reply({error:'Niedozwolone przejście lub zmiana równoległa. Sprawdź termin i odśwież.'},409)}
+ if(b.action==='appointment'&&validPartnerAppointment(b.appointment)&&typeof b.expected==='string'&&Object.hasOwn(partnerStatuses,b.expected)){const job=await setPartnerAppointment(b.id,b.appointment,b.expected as PartnerStatus);return job?reply({job}):reply({error:'Termin nieaktualny lub niedozwolona zmiana.'},409)}
+ if(b.action==='delete'){return await deletePartnerJob(b.id)?reply({ok:true}):reply({error:'Można usunąć tylko niewysłany szkic lub gotowe zlecenie bez wyniku.'},409)}
  return reply({error:'Nieznana operacja.'},400);
  }catch{return reply({error:'Nie udało się zapisać zlecenia.'},503)}
 }

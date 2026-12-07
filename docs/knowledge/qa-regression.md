@@ -211,3 +211,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-07 | PARTNER-02: explicit review/share confirmation, no injected provenance, transactional result, exact setup owner locking, no duplicate, `tests/partner-results.test.mjs`. Actual image sanitation/download, admin RWD and PostgreSQL integration not verified in this chat. NOT RUN; no production migration.
 
 - 2026-12-07 | DYNO-REVIEW-01: input allowlist, filter ranges, authorization/review gates, no approval without evidence or on discrepancy, pending-only transaction, `tests/dyno-review.test.mjs`. Actual PostgreSQL queries, admin RWD and end-to-end permissions/withdrawal not verified. NOT RUN in this chat; no production migration.
+
+- 2026-12-07 | Audit A01–A03: native-auth PostgreSQL export injection regression and partner transition unit checks added; CI not yet verified. Verify customer association after garage deletion, separate appointment, audit events, wrong expected status, no deletion of sent job, export without internal fields, six RWD profiles and privacy case handling.

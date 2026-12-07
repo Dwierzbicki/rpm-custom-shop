@@ -19,3 +19,5 @@ test('partner job API requires origin and review, returns only explicit print fi
  const r=await route.GET(new Request('https://rpmcustom.pl/api/admin/partner-jobs?printId=7'));assert.equal(r.headers.get('cache-control'),'private, no-store');assert.deepEqual((await r.json()).job,schema.partnerPrint(job));
  assert.equal((await post({action:'update',id:'7',job:input,reviewed:true})).status,409);
 });
+
+test('partner state machine prevents reopen, completion without dyno and invalid date',()=>{assert.deepEqual(schema.nextPartnerStatuses('completed','package'),[]);assert.deepEqual(schema.nextPartnerStatuses('sent','package'),['scheduled','cancelled']);assert.ok(schema.nextPartnerStatuses('scheduled','diagnostics').includes('completed'));assert.equal(schema.validPartnerAppointment('2026-02-31'),false);assert.equal(schema.validPartnerAppointment('2026-12-20'),true)});
