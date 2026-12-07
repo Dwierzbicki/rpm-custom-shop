@@ -32,7 +32,11 @@ jobs:
       - name: Install dependencies
         id: deps
         run: npm install --no-audit --no-fund
+      - name: Dependency advisory scan (production dependencies)
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm audit --omit=dev --audit-level=high
       - name: Unit tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm test
       - name: TypeScript check
         id: typecheck
