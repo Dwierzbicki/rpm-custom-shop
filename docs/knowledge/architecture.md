@@ -95,3 +95,5 @@
 - 2026-12-07 | Audit A04: versioned partner result corrections (up to 10 revisions, expected revision, reason, archived previous data/chart, same transaction updates customer copy, invalidates technical catalogue approval; private history download). Review tied to source revision. Completion recorded in partner job events. No automatic publication. W KODZIE / DO WERYFIKACJI.
 
 - 2026-12-07 | Audit A05: purpose-versioned basis and opaque evidence reference, review event log, revision-specific review and customer-level pause (owner lock serializes pause/submit/decision; existing reviews rejected and withdrawn, future submission denied). No automatic resume or publication. Admin still shared credential; evidence must be verified by operator and policy/legal owner. W KODZIE / DO WERYFIKACJI.
+
+- 2026-12-07 | A06 admin auth hardening: opaque DB-backed revocable 12h sessions, credential-key rotation invalidates old sessions, Node middleware fail-closed, bounded JSON and trustedOrigin on login/logout, optional TOTP with replay prevention; no environment changes or staff RBAC. W KODZIE / DO WERYFIKACJI.

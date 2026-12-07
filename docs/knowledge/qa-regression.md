@@ -217,3 +217,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-07 | A04: correction validation added; PostgreSQL concurrency, archive and chart handling, customer-copy replacement and catalogue re-review require E2E proof. NOT RUN in this chat.
 
 - 2026-12-07 | A05 permission reference validation, owner lock and pause flow added; verify real PostgreSQL pause/approval race, owner isolation, status and no resubmission, settings mobile and admin RWD. NOT RUN in this chat.
+
+- 2026-12-07 | A06 admin sessions: RFC TOTP vector, invalid config, credential rotation, real PG replay/revocation test. Verify full admin middleware HTTP, production build and RWD login, enrolment and Render proxy. NOT RUN in this chat.

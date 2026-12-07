@@ -1,11 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {verifySiteSession,SITE_COOKIE,isRoadAssistance,isAdminPath,isPublicSocialArtwork,isPublicManifoldPage} from './app/lib/site-lock';
-const COOKIE='rpm_admin_session';
-async function sign(value:string,secret:string){
- const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
- const bytes=new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(value)));
- return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
-}
+import {adminConfig,adminCredentialKey,ADMIN_COOKIE} from './app/lib/admin-session-security';
+import {verifyAdminSession} from './app/lib/admin-session-db';
 export async function middleware(request:NextRequest){
  const path=request.nextUrl.pathname;
  if(path==='/api/health'&&(request.method==='GET'||request.method==='HEAD'))return NextResponse.next();
@@ -25,29 +21,22 @@ export async function middleware(request:NextRequest){
   if(!isAdminPath(path)){const response=NextResponse.next();for(const [k,v] of Object.entries(headers))response.headers.set(k,v);return response;}
  }
  if(!isAdminPath(path))return NextResponse.next();
- const secret=process.env.ADMIN_SESSION_SECRET;
- if(!username||!password||!secret||secret.length<32)return new NextResponse('Admin unavailable: configure ADMIN_USERNAME, ADMIN_PASSWORD and ADMIN_SESSION_SECRET (32+ characters).',{status:503});
- const token=request.cookies.get(COOKIE)?.value??'';
+ const config=adminConfig();
+ const privateHeaders={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
+ if(!config)return new NextResponse('Admin unavailable',{status:503,headers:privateHeaders});
  let authenticated=false;
- const parts=token.split('.');
- if(parts.length===2&&/^\d{10,13}$/.test(parts[0])&&/^[a-f0-9]{64}$/.test(parts[1])){
-  const expires=Number(parts[0]);
-  if(expires>Date.now()&&expires<Date.now()+86400001){
-   const expected=await sign(parts[0]+':'+username+':'+password,secret);
-   let diff=0;for(let i=0;i<64;i++)diff|=expected.charCodeAt(i)^parts[1].charCodeAt(i);
-   authenticated=diff===0;
-  }
- }
+ try{authenticated=await verifyAdminSession(request.cookies.get(ADMIN_COOKIE)?.value,adminCredentialKey(config))}
+ catch{return new NextResponse('Admin unavailable',{status:503,headers:privateHeaders})}
  if(path==='/admin/login'||path==='/api/admin/login'){
   if(authenticated&&path==='/admin/login')return NextResponse.redirect(new URL(request.nextUrl.searchParams?.get('next')==='/admin/office'?'/admin/office':'/admin/overview',request.url));
   return NextResponse.next();
  }
  if(!authenticated){
-  if(path.startsWith('/api/'))return NextResponse.json({error:'Wymagane logowanie administratora'},{status:401});
+  if(path.startsWith('/api/'))return NextResponse.json({error:'Wymagane logowanie administratora'},{status:401,headers:privateHeaders});
   const url=new URL('/admin/login',request.url);
   if(path==='/admin/office')url.searchParams.set('next','/admin/office');
   return NextResponse.redirect(url);
  }
- return NextResponse.next();
+ const response=NextResponse.next();for(const [k,v] of Object.entries(privateHeaders))response.headers.set(k,v);return response;
 }
-export const config={matcher:['/:path*']};
+export const config={matcher:['/:path*'],runtime:'nodejs'};
