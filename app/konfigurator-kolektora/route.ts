@@ -169,7 +169,13 @@ async function addCart(){
 }
 addButtons.forEach(b=>{b.hidden=false;b.addEventListener('click',addCart)});
 document.querySelector('.mobile-quote').hidden=form.hidden;syncPhone();
-const lightbox=document.getElementById('gallery-lightbox'),preview=document.getElementById('gallery-preview');
+const gallerySheet=document.getElementById('phone-gallery-sheet'),galleryToggle=document.getElementById('phone-gallery-toggle');
+ galleryToggle.addEventListener('click',()=>{if(!gallerySheet.open){gallerySheet.showModal();galleryToggle.setAttribute('aria-expanded','true')}});
+ gallerySheet.querySelector('.phone-gallery-close').addEventListener('click',()=>gallerySheet.close());
+ gallerySheet.addEventListener('click',event=>{if(event.target===gallerySheet)gallerySheet.close()});
+ gallerySheet.addEventListener('close',()=>{galleryToggle.setAttribute('aria-expanded','false');if(phone.matches)galleryToggle.focus({preventScroll:true})});
+ phone.addEventListener('change',()=>{if(!phone.matches&&gallerySheet.open)gallerySheet.close()});
+ const lightbox=document.getElementById('gallery-lightbox'),preview=document.getElementById('gallery-preview');
  let galleryTrigger=null;
  for(const link of document.querySelectorAll('[data-gallery-open]')){
   link.addEventListener('click',event=>{
@@ -702,6 +708,31 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
  body.phone-family-step .workspace>.results{display:none}
  body.phone-family-step .workspace>.setup{flex:1 1 auto}
 }
+/* Mobile workshop bottom sheet: no changes to the wizard's scroll or step state. */
+#phone-gallery-toggle{display:none}
+#phone-gallery-sheet{display:none}
+@media screen and (max-width:767px){
+ .mobile-quote{row-gap:6px}
+ #phone-gallery-toggle{grid-column:1/-1;min-height:44px;display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;margin:0;padding:0 4px 4px;border:0;border-bottom:1px solid var(--edge);border-radius:0;background:transparent;color:var(--text);font-size:.78rem;text-align:left}
+ #phone-gallery-toggle svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:var(--muted)}
+ #phone-gallery-toggle small{margin-left:auto;font-size:.7rem;white-space:nowrap;color:var(--muted)}
+ #phone-gallery-toggle .phone-gallery-chevron{width:20px;height:20px}
+ body.phone-family-step #phone-gallery-toggle{display:none}
+ #phone-gallery-sheet[open]{display:block;position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:none;max-height:85dvh;padding:0;border:1px solid var(--edge);border-bottom:0;border-radius:20px 20px 0 0;background:#191b20;color:var(--text);overflow-y:auto;overscroll-behavior:contain}
+ #phone-gallery-sheet::backdrop{background:#0009}
+ .phone-gallery-sheet-content{padding:10px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:grid;gap:12px}
+ .phone-gallery-grip{width:36px;height:4px;background:#777b83;border-radius:8px;justify-self:center}
+ .phone-gallery-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+ .phone-gallery-heading h2{font-size:1.08rem}
+ .phone-gallery-close{width:44px;height:44px;flex:none;border-radius:50%;padding:0;font-size:1.6rem}
+ .phone-gallery-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .phone-gallery-photo{display:block;min-width:0;overflow:hidden;border-radius:8px;background:#25272c;aspect-ratio:3/2}
+ .phone-gallery-photo-main{grid-column:1/-1;aspect-ratio:16/9}
+ .phone-gallery-photo img{width:100%;height:100%;display:block;object-fit:contain}
+ .phone-gallery-note{font-size:.75rem;color:var(--muted)}
+}
+@media screen and (max-width:767px) and (max-height:520px){body.phone-family-step #phone-gallery-toggle{display:flex}}
+@media screen and (max-width:767px) and (prefers-reduced-motion:no-preference){#phone-gallery-sheet[open]{animation:phoneGalleryReveal .2s ease-out}@keyframes phoneGalleryReveal{from{transform:translateY(100%);opacity:.5}to{transform:translateY(0);opacity:1}}}
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -734,7 +765,7 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
 <section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
 <h2 id="gallery-title">Kolektory z warsztatu</h2>
 <div class="workshop-mosaic" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,alt},index)=>`<a class="mosaic-photo${index===0?' mosaic-main':''}" href="${escape(photo)}" data-gallery-open aria-label="Powiększ zdjęcie: ${escape(alt)}"><img src="${escape(photo)}" alt="${escape(alt)}" width="1200" height="800" loading="lazy"></a>`).join('')}</div><p class="gallery-caption">Zdjęcia poglądowe · kliknij, aby powiększyć</p></section></aside></div>
-</main><div class="mobile-quote" hidden><button type="button" id="phone-back" aria-label="Wstecz">←</button><div><span class="mobile-price-label">Cena brutto</span><strong data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" id="phone-next" hidden disabled>Dalej →</button><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<dialog id="phone-review-dialog" aria-label="Twoja konfiguracja"><div class="phone-review-panel"><div class="phone-review-heading"><h2>Twój wybór</h2><button type="button" aria-label="Zamknij podsumowanie">×</button></div><dl id="phone-review-rows"></dl></div></dialog><dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Podgląd zdjęcia kolektora"><div class="gallery-lightbox-panel"><button type="button" class="gallery-close" aria-label="Zamknij podgląd" autofocus>×</button><img id="gallery-preview" alt=""></div></dialog><script>${pageScript}</script></body></html>`;
+</main><div class="mobile-quote" hidden><button type="button" id="phone-gallery-toggle" aria-controls="phone-gallery-sheet" aria-expanded="false" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 5"/></svg><span>Zdjęcia kolektorów</span><small>${workshopGallery.length} zdjęcia</small><svg class="phone-gallery-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button><button type="button" id="phone-back" aria-label="Wstecz">←</button><div><span class="mobile-price-label">Cena brutto</span><strong data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" id="phone-next" hidden disabled>Dalej →</button><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<dialog id="phone-review-dialog" aria-label="Twoja konfiguracja"><div class="phone-review-panel"><div class="phone-review-heading"><h2>Twój wybór</h2><button type="button" aria-label="Zamknij podsumowanie">×</button></div><dl id="phone-review-rows"></dl></div></dialog><dialog id="phone-gallery-sheet" aria-labelledby="phone-gallery-title"><div class="phone-gallery-sheet-content"><div class="phone-gallery-grip" aria-hidden="true"></div><div class="phone-gallery-heading"><h2 id="phone-gallery-title">Kolektory z warsztatu</h2><button class="phone-gallery-close" type="button" aria-label="Zamknij galerię">×</button></div><div class="phone-gallery-photos">${workshopGallery.map(({photo,alt},index)=>`<a class="phone-gallery-photo${index===0?' phone-gallery-photo-main':''}" href="${escape(photo)}" data-gallery-open aria-label="Powiększ zdjęcie: ${escape(alt)}"><img src="${escape(photo)}" alt="${escape(alt)}" width="1200" height="800" loading="lazy"></a>`).join('')}</div><p class="phone-gallery-note">Zdjęcia poglądowe · dotknij, aby powiększyć</p></div></dialog><dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Podgląd zdjęcia kolektora"><div class="gallery-lightbox-panel"><button type="button" class="gallery-close" aria-label="Zamknij podgląd" autofocus>×</button><img id="gallery-preview" alt=""></div></dialog><script>${pageScript}</script></body></html>`;
  return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
   'Cache-Control':'private, no-store',
