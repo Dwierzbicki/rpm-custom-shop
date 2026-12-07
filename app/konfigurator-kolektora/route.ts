@@ -88,17 +88,22 @@ document.querySelector('.mobile-quote').hidden=false;
 const galleryPhoto=document.getElementById('workshop-image');
 const photoButtons=document.querySelectorAll('[data-workshop-photo]');
 for(const button of photoButtons){button.addEventListener('click',()=>{galleryPhoto.src=button.dataset.workshopPhoto;galleryPhoto.alt=button.dataset.photoAlt;photoButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)))})}
-const results=document.querySelector('.results'),summary=document.querySelector('.summary'),workspace=document.querySelector('.workspace');
-function fitGallery(){
- if(!results||!summary||!workspace)return;
- if(!window.matchMedia('(min-width:1025px)').matches){results.style.removeProperty('--gallery-height');return}
- const start=Math.max(12,workspace.getBoundingClientRect().top+window.scrollY);
- const remaining=window.innerHeight-start-summary.getBoundingClientRect().height-70;
- results.style.setProperty('--gallery-height',Math.max(100,Math.min(340,Math.floor(remaining)))+'px');
-}
-if(typeof ResizeObserver!=='undefined'&&summary){new ResizeObserver(fitGallery).observe(summary)}
-window.addEventListener('resize',fitGallery);fitGallery();
-syncWg();if(document.getElementById('quote-invalid').hidden)update(0);`;
+const results=document.querySelector('.results'),summary=document.querySelector('.summary'),workspace=document.querySelector('.workspace'),mobileQuote=document.querySelector('.mobile-quote');
+ let layoutFrame=0;
+ function fitGallery(){
+  if(!results||!summary||!workspace)return;
+  const desktop=window.matchMedia('(min-width:1025px)').matches;
+  const mobileHeight=mobileQuote?.getBoundingClientRect().height||0;
+  document.documentElement.style.setProperty('--mobile-quote-height',Math.ceil(mobileHeight)+'px');
+  if(!desktop){results.style.removeProperty('--gallery-height');results.classList.remove('results-too-tall');return}
+  const remaining=window.innerHeight-24-summary.getBoundingClientRect().height-70;
+  results.style.setProperty('--gallery-height',Math.max(100,Math.min(340,Math.floor(remaining)))+'px');
+  results.classList.toggle('results-too-tall',results.getBoundingClientRect().height>window.innerHeight-24);
+ }
+ function scheduleLayout(){if(layoutFrame)return;layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;fitGallery()})}
+ if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(scheduleLayout);[summary,results,mobileQuote].filter(Boolean).forEach(el=>observer.observe(el))}
+ window.addEventListener('resize',scheduleLayout);window.visualViewport?.addEventListener('resize',scheduleLayout);fitGallery();
+ syncWg();if(document.getElementById('quote-invalid').hidden)update(0);`;
 const scriptHash=createHash('sha256').update(pageScript).digest('base64');
 const workshopPhoto='/manifold-workshop.webp';
 const workshopSocialPhoto=socialOrigin+'/manifold-workshop-social.jpg';
@@ -190,7 +195,11 @@ export async function GET(request:Request){
 <meta property="og:type" content="website"><meta property="og:locale" content="pl_PL"><meta property="og:site_name" content="RPM Custom">
 <meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(description)}"><meta property="og:url" content="${escape(shareUrl)}">
 <meta property="og:image" content="${escape(photo??workshopSocialPhoto)}"><meta property="og:image:alt" content="${escape(photo?productLabel:workshopPhotoAlt)}">
-<meta name="twitter:card" content="summary_large_image"><style>${styles}\n${footerStyles}\n.form-status:empty{display:none}</style></head>
+<meta name="twitter:card" content="summary_large_image"><style>${styles}\n${footerStyles}\n.form-status:empty{display:none}
+@media screen and (min-width:1025px){.results.results-too-tall{position:static}.results{overflow:visible;max-height:none}}
+@media screen and (max-width:1024px){body:has(.mobile-quote:not([hidden])){padding-bottom:var(--mobile-quote-height,105px)}html:has(.mobile-quote:not([hidden])){scroll-padding-bottom:calc(var(--mobile-quote-height,105px) + 12px)}}
+#setup-title,#wycena,#galeria{scroll-margin-top:12px}
+</style></head>
 <body><header><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
 <nav class="store-nav" aria-label="Nawigacja sklepu">
