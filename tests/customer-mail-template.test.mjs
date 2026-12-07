@@ -26,3 +26,5 @@ test('live email builder and registration endpoint use branded template and lang
  assert.match(source('app/api/auth/native/route.ts'),/sendCustomerLink\(email,token,b.purpose/);
  assert.match(source('app/admin/emails/CustomerMailPreviews.tsx'),/sandbox=""/);
 });
+
+test('all six transactional notice variants contain no activation token or expiry copy',()=>{for(const kind of ['welcome','password_changed','login_notice'])for(const lang of ['pl','en']){const m=template.customerMailTemplate(kind,lang,null);assert.ok(m.html.includes('https://rpmcustom.pl/account'));assert.ok(!m.html.includes('#setup='));assert.ok(!m.text.includes('#setup='));assert.doesNotMatch(m.text,/Ważność linku|Link validity/);assert.throws(()=>template.customerMailTemplate(kind,lang,token))}});

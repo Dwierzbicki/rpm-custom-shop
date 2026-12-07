@@ -1,15 +1,22 @@
 import {ACCOUNT_TERMS_VERSION} from '../../../lib/account-terms';
 import {recordSecurityEvent,eventAction,type AuthAction,type AuthReason} from '../../../lib/customer-security-events';
-import {NextRequest,NextResponse} from 'next/server';
+import {NextRequest,NextResponse,after} from 'next/server';
 import {allowPublicRequest} from '../../../lib/public-rate-limit';
 import {normalizeEmail,passwordInput,passwordIssue,hashPassword,verifyPassword,validToken,tokenHash,HashBusy,boundedAuthBody,trustedOrigin,SESSION_COOKIE,sessionCookie} from '../../../lib/native-auth-security';
-import {credential,createSession,issueLink,linkEmail,completeLink,cleanNativeAuth,revokeSession,discardLink} from '../../../lib/native-customer-db';
-import {customerMailReady,sendCustomerLink} from '../../../lib/customer-mail';
+import {credential,createSession,issueLink,linkEmail,completeLinkResult,cleanNativeAuth,revokeSession,discardLink} from '../../../lib/native-customer-db';
+import {customerMailReady,sendCustomerLink,sendCustomerNotice} from '../../../lib/customer-mail';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'};
 const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers});
 const error=(message:string,status=400)=>reply({error:message},status);
+function scheduleNotice(email:string,kind:'welcome'|'password_changed'|'login_notice',language:'pl'|'en',customerId?:string){
+ // Next's post-response lifecycle keeps delivery independent of the authentication result.
+ try{after(async()=>{try{
+  if(kind==='login_notice'){const scope=new Request('https://rpmcustom.pl',{headers:{'x-forwarded-for':tokenHash(customerId??email)}});if(!await allowPublicRequest(scope,'native-login-notice',1,3600))return}
+  await sendCustomerNotice(email,kind,language);
+ }catch{console.warn('[native-auth] notification delivery failed',{kind})}})}catch{console.warn('[native-auth] notification scheduling failed',{kind})}
+}
 export function GET(){return reply({enabled:process.env.CUSTOMER_ACCOUNTS_ENABLED==='1',mailReady:customerMailReady()})}
 export async function POST(request:NextRequest){
  let action:AuthAction='unknown',mailbox:string|null=null;
@@ -52,7 +59,8 @@ export async function POST(request:NextRequest){
    const name=typeof b.name==='string'?b.name.trim():'';
    if(name.length>80||/[\u0000-\u001f\u007f]/.test(name))return fail('invalid_name','Niepoprawne imię.');
    const hash=await hashPassword(b.password);
-   if(!await completeLink(b.token,email,hash,name,b.termsVersion===ACCOUNT_TERMS_VERSION?ACCOUNT_TERMS_VERSION:null))return fail('invalid_link','Link nieprawidłowy lub wygasł.');
+   const result=await completeLinkResult(b.token,email,hash,name,b.termsVersion===ACCOUNT_TERMS_VERSION?ACCOUNT_TERMS_VERSION:null);if(!result)return fail('invalid_link','Link nieprawidłowy lub wygasł.');
+   scheduleNotice(email,result==='created'?'welcome':'password_changed',b.language==='en'?'en':'pl');
    await log('completed');const response=reply({ok:true});response.cookies.set(SESSION_COOKIE,'',{...sessionCookie(),maxAge:0});return response;
   }
   const email=normalizeEmail(b.email);if(!email||!passwordInput(b.password))return fail('invalid_credentials','Nieprawidłowy e-mail lub hasło.',401);
@@ -63,6 +71,7 @@ export async function POST(request:NextRequest){
   if(!valid||!user)return fail('invalid_credentials','Nieprawidłowy e-mail lub hasło.',401);
   const token=await createSession(user.id,user.password_hash);if(!token)return fail('session_conflict','Nieprawidłowy e-mail lub hasło.',401);
   await revokeSession(request.cookies.get(SESSION_COOKIE)?.value);
+  scheduleNotice(email,'login_notice',b.language==='en'?'en':'pl',user.id);
   await log('completed');const response=reply({ok:true});response.cookies.set(SESSION_COOKIE,token,sessionCookie());return response;
  }catch(e){if(e instanceof HashBusy)return fail('busy','Logowanie chwilowo obciążone. Spróbuj ponownie.',503);console.error('[native-auth] operation failed');return fail('internal_error','Usługa kont chwilowo niedostępna.',503)}
 }

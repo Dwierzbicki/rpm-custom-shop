@@ -15,11 +15,11 @@ test('body limit counts bytes and rejects oversized or invalid content length',a
  assert.equal(await sec.boundedAuthBody(req({v:'ok'})),'{"v":"ok"}');
 });
 function fixture(overrides={}){
- const events=[],calls=[],cookies=[];
- const db={credential:async()=>null,createSession:async()=>null,issueLink:async()=>{calls.push('issue');return 'x'.repeat(43)},linkEmail:async()=>null,completeLink:async()=>false,cleanNativeAuth:async()=>{},revokeSession:async()=>{},discardLink:async()=>{calls.push('discard')},...overrides.db};
+ const events=[],calls=[],cookies=[],notices=[],scheduled=[];
+ const db={credential:async()=>null,createSession:async()=>null,issueLink:async()=>{calls.push('issue');return 'x'.repeat(43)},linkEmail:async()=>null,completeLinkResult:async()=>null,cleanNativeAuth:async()=>{},revokeSession:async()=>{},discardLink:async()=>{calls.push('discard')},...overrides.db};
  const response={json:(body,init)=>{const r=Response.json(body,init);r.cookies={set:(...args)=>cookies.push(args)};return r}};
- const route=load('app/api/auth/native/route.ts',{'../../../lib/account-terms':{ACCOUNT_TERMS_VERSION:'2026-12-07-v1'},'next/server':{NextResponse:response},'../../../lib/public-rate-limit':{allowPublicRequest:async()=>overrides.limit!==false},'../../../lib/native-auth-security':{...sec,verifyPassword:async()=>false},'../../../lib/native-customer-db':db,'../../../lib/customer-mail':{customerMailReady:()=>overrides.mail!==false,sendCustomerLink:async()=>{calls.push('send');if(overrides.failMail)throw Error('fixture')}},'../../../lib/customer-security-events':{eventAction:v=>v,recordSecurityEvent:async(_r,a,reason,email)=>events.push({a,reason,email})}}, {...env,...overrides.env});
- return {route,events,calls,cookies}
+ const route=load('app/api/auth/native/route.ts',{'../../../lib/account-terms':{ACCOUNT_TERMS_VERSION:'2026-12-07-v1'},'next/server':{NextResponse:response,after:fn=>scheduled.push(fn)},'../../../lib/public-rate-limit':{allowPublicRequest:async()=>overrides.limit!==false},'../../../lib/native-auth-security':{...sec,verifyPassword:async()=>overrides.validPassword===true,hashPassword:async()=> 'fixture-hash'},'../../../lib/native-customer-db':db,'../../../lib/customer-mail':{customerMailReady:()=>overrides.mail!==false,sendCustomerLink:async()=>{calls.push('send');if(overrides.failMail)throw Error('fixture')},sendCustomerNotice:async(...args)=>{notices.push(args);if(overrides.failNotice)throw Error('fixture')}},'../../../lib/customer-security-events':{eventAction:v=>v,recordSecurityEvent:async(_r,a,reason,email)=>events.push({a,reason,email})}}, {...env,...overrides.env});
+ return {route,events,calls,cookies,notices,scheduled}
 }
 for(const [label,body,options,status,reason] of [
  ['disabled',{action:'link',email:'qa@example.test'},{env:{CUSTOMER_ACCOUNTS_ENABLED:'0'}},503,'disabled'],
@@ -57,7 +57,7 @@ test('registration behind proxy accepts trusted domain but not forged forwarded 
 
 test('valid activation link reveals only its own verified email without consuming it',async()=>{
  const token='x'.repeat(43),calls=[];
- const f=fixture({db:{linkEmail:async t=>{calls.push(t);return t===token?'fixture@example.invalid':null},completeLink:async()=>{throw Error('inspect must not consume token')}}});
+ const f=fixture({db:{linkEmail:async t=>{calls.push(t);return t===token?'fixture@example.invalid':null},completeLinkResult:async()=>{throw Error('inspect must not consume token')}}});
  const r=await f.route.POST(req({action:'inspect',token,email:'other@example.invalid'}));assert.equal(r.status,200);assert.deepEqual(await r.json(),{email:'fixture@example.invalid',requiresTerms:true});assert.equal(r.headers.get('cache-control'),'private, no-store');assert.equal(f.cookies.length,0);assert.deepEqual(calls,[token]);
  assert.equal((await f.route.POST(req({action:'inspect',token:'y'.repeat(43)}))).status,400);
  assert.equal((await f.route.POST(req({action:'inspect',token:'bad'}))).status,400);
@@ -65,3 +65,18 @@ test('valid activation link reveals only its own verified email without consumin
 });
 
 test('new account cannot be created without accepting versioned terms',async()=>{const f=fixture({db:{linkEmail:async()=> 'fixture@example.invalid'}});const r=await f.route.POST(req({action:'setup',token:'x'.repeat(43),password:'a long fixture password',confirm:'a long fixture password'}));assert.equal(r.status,400);assert.match((await r.json()).error,/regulamin/)});
+
+test('welcome and password change notices are queued only after successful activation or reset',async()=>{
+ for(const [result,kind] of [['created','welcome'],['changed','password_changed'],[null,null]]){
+  const f=fixture({db:{linkEmail:async()=> 'fixture@example.invalid',completeLinkResult:async()=>result}});
+  const r=await f.route.POST(req({action:'setup',token:'x'.repeat(43),password:'a long fixture password',confirm:'a long fixture password',termsVersion:'2026-12-07-v1',language:'en'}));
+  assert.equal(r.status,kind?200:400);assert.equal(f.notices.length,0);assert.equal(f.scheduled.length,kind?1:0);
+  for(const fn of f.scheduled)await fn();assert.deepEqual(f.notices,kind?[['fixture@example.invalid',kind,'en']]:[]);
+ }
+});
+test('successful login remains successful when notification delivery fails',async()=>{
+ const f=fixture({validPassword:true,failNotice:true,db:{credential:async()=>({id:'42',password_hash:'fixture'}),createSession:async()=> 'x'.repeat(43)}});
+ const request=req({action:'login',email:'fixture@example.invalid',password:'fixture'});request.cookies={get:()=>undefined};
+ const r=await f.route.POST(request);assert.equal(r.status,200);assert.equal(f.cookies.length,1);assert.equal(f.notices.length,0);
+ await f.scheduled[0]();assert.deepEqual(f.notices,[['fixture@example.invalid','login_notice','pl']]);assert.equal(r.status,200);
+});

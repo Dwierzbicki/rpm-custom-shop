@@ -38,21 +38,23 @@ export async function linkEmail(token:string){
  const r=await getDbPool().query<{email:string}>('SELECT email FROM rpm_native_auth_links WHERE token_hash=$1 AND expires_at>NOW() AND NOT EXISTS(SELECT 1 FROM rpm_native_customers c WHERE c.email=rpm_native_auth_links.email AND c.blocked_at IS NOT NULL)',[tokenHash(token)]);
  return r.rows[0]?.email??null;
 }
-export async function completeLink(token:string,email:string,passwordHash:string,name:string,termsVersion:string|null=null){
+export async function completeLink(token:string,email:string,passwordHash:string,name:string,termsVersion:string|null=null){return !!await completeLinkResult(token,email,passwordHash,name,termsVersion)}
+export async function completeLinkResult(token:string,email:string,passwordHash:string,name:string,termsVersion:string|null=null):Promise<'created'|'changed'|null>{
  await ensureNativeAccounts();const db=await getDbPool().connect();
  try{
   await db.query('BEGIN');
   // Serialize all password changes for the same mailbox. Re-check token after locking.
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 72719))',[email]);
   const link=await db.query('DELETE FROM rpm_native_auth_links WHERE token_hash=$1 AND email=$2 AND expires_at>NOW() RETURNING email',[tokenHash(token),email]);
-  if(!link.rowCount){await db.query('ROLLBACK');return false}
-  if(!termsVersion){const existing=await db.query('SELECT id FROM rpm_native_customers WHERE email=$1',[email]);if(!existing.rowCount){await db.query('ROLLBACK');return false}}
+  if(!link.rowCount){await db.query('ROLLBACK');return null}
+  const existing=await db.query('SELECT id FROM rpm_native_customers WHERE email=$1',[email]);
+  if(!termsVersion&&!existing.rowCount){await db.query('ROLLBACK');return null}
   const user=await db.query<{id:string}>(`INSERT INTO rpm_native_customers(email,password_hash,display_name,terms_version,terms_accepted_at) VALUES($1,$2,$3,$4,CASE WHEN $4::text IS NULL THEN NULL ELSE NOW() END)
    ON CONFLICT(email) DO UPDATE SET password_hash=EXCLUDED.password_hash,password_changed_at=NOW() WHERE rpm_native_customers.blocked_at IS NULL RETURNING id::text`,[email,passwordHash,name,termsVersion]);
-  if(!user.rowCount){await db.query('ROLLBACK');return false}
+  if(!user.rowCount){await db.query('ROLLBACK');return null}
   await db.query('DELETE FROM rpm_native_auth_links WHERE email=$1',[email]);
   await db.query('DELETE FROM rpm_native_sessions WHERE customer_id=$1',[user.rows[0].id]);
-  await db.query('COMMIT');return true;
+  await db.query('COMMIT');return existing.rowCount?'changed':'created';
  }catch(e){await db.query('ROLLBACK').catch(()=>{});throw e}finally{db.release()}
 }
 export async function credential(email:string){

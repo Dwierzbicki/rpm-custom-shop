@@ -14,7 +14,7 @@ test('real PostgreSQL activation, single use, concurrent reset, session isolatio
   await db.ensureNativeAccounts();
   const token=await db.issueLink(email);
   assert.equal(await db.credential(email),null);assert.equal(await db.linkEmail(token),email);
-  assert.equal(await db.completeLink(token,email,'fixture-hash-one','Fixture','2026-12-07-v1'),true);assert.equal(await db.completeLink(token,email,'fixture-hash-two','Fixture'),false);
+  assert.equal(await db.completeLinkResult(token,email,'fixture-hash-one','Fixture','2026-12-07-v1'),'created');assert.equal(await db.completeLink(token,email,'fixture-hash-two','Fixture'),false);
   assert.equal((await pool.query('SELECT terms_version FROM rpm_native_customers WHERE email=$1',[email])).rows[0].terms_version,'2026-12-07-v1');
   const user=await db.credential(email),session=await db.createSession(user.id,user.password_hash);
   assert.equal((await db.nativeCustomer(session)).email,email);
@@ -33,7 +33,7 @@ test('real PostgreSQL activation, single use, concurrent reset, session isolatio
   const exported=await dash.exportAccount(user.id);assert.equal(exported.account.email,email);assert.equal(exported.garage.length,1);assert.equal(exported.privacyRequests.length,1);assert.ok(!JSON.stringify(exported).includes('password_hash'));assert.equal((await dash.exportAccount(otherUser.id)).privacyRequests.length,0);
   await pool.query('DELETE FROM rpm_customer_privacy_requests WHERE customer_id=$1',[user.id]);
   const reset=await db.issueLink(email),second=await db.issueLink(email);
-  const outcomes=await Promise.all([db.completeLink(reset,email,'new-hash-one',''),db.completeLink(second,email,'new-hash-two','')]);assert.equal(outcomes.filter(Boolean).length,1);
+  const outcomes=await Promise.all([db.completeLinkResult(reset,email,'new-hash-one',''),db.completeLinkResult(second,email,'new-hash-two','')]);assert.deepEqual(outcomes.filter(Boolean),['changed']);
   assert.equal(await db.nativeCustomer(session),null);assert.equal(await db.createSession(user.id,user.password_hash),null);
   assert.equal((await db.nativeCustomer(otherSession)).email,other);
   const changed=await db.credential(email),a=await db.createSession(changed.id,changed.password_hash),b=await db.createSession(changed.id,changed.password_hash);
