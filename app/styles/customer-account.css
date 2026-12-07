@@ -65,3 +65,5 @@
 @media(max-width:480px){.rpm-my-account{padding:22px 12px 32px}.rpm-account-heading{gap:10px}.rpm-account-avatar{width:44px;height:44px}.rpm-account-logout{margin-left:auto}.rpm-account-shortcuts{grid-template-columns:1fr}.rpm-account-panel h2{font-size:21px}}
 
 .rpm-account-item-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.rpm-account-item-actions button{min-height:44px}
+
+.rpm-auth-form label.rpm-auth-consent{display:flex;align-items:flex-start;gap:10px;font-size:13px;font-weight:400;line-height:1.55}.rpm-auth-consent input[type=checkbox]{width:20px;height:20px;min-width:20px;accent-color:#d52346;margin:2px 0 0}.rpm-auth-consent a,.rpm-auth-hint a{color:#ff9caf;text-decoration:underline}

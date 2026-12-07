@@ -14,10 +14,11 @@ test('real PostgreSQL activation, single use, concurrent reset, session isolatio
   await db.ensureNativeAccounts();
   const token=await db.issueLink(email);
   assert.equal(await db.credential(email),null);assert.equal(await db.linkEmail(token),email);
-  assert.equal(await db.completeLink(token,email,'fixture-hash-one','Fixture'),true);assert.equal(await db.completeLink(token,email,'fixture-hash-two','Fixture'),false);
+  assert.equal(await db.completeLink(token,email,'fixture-hash-one','Fixture','2026-12-07-v1'),true);assert.equal(await db.completeLink(token,email,'fixture-hash-two','Fixture'),false);
+  assert.equal((await pool.query('SELECT terms_version FROM rpm_native_customers WHERE email=$1',[email])).rows[0].terms_version,'2026-12-07-v1');
   const user=await db.credential(email),session=await db.createSession(user.id,user.password_hash);
   assert.equal((await db.nativeCustomer(session)).email,email);
-  const otherToken=await db.issueLink(other);await db.completeLink(otherToken,other,'other-hash','Other');
+  const otherToken=await db.issueLink(other);await db.completeLink(otherToken,other,'other-hash','Other','2026-12-07-v1');
   const otherUser=await db.credential(other),otherSession=await db.createSession(otherUser.id,otherUser.password_hash);
   const dash=load('app/lib/customer-dashboard.ts',{'node:crypto':crypto,'./db':{getDbPool:()=>pool},'./native-customer-db':db,'./native-auth-security':security});
   await dash.ensureDashboard();

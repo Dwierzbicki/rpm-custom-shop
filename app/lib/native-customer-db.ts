@@ -7,6 +7,8 @@ export async function ensureNativeAccounts(){
  verified_at timestamptz NOT NULL DEFAULT NOW(),password_changed_at timestamptz NOT NULL DEFAULT NOW());
  ALTER TABLE rpm_native_customers ADD COLUMN IF NOT EXISTS blocked_at timestamptz;
  ALTER TABLE rpm_native_customers ADD COLUMN IF NOT EXISTS last_login_at timestamptz;
+ ALTER TABLE rpm_native_customers ADD COLUMN IF NOT EXISTS terms_version text;
+ ALTER TABLE rpm_native_customers ADD COLUMN IF NOT EXISTS terms_accepted_at timestamptz;
  CREATE TABLE IF NOT EXISTS rpm_native_admin_actions (
  id BIGSERIAL PRIMARY KEY,customer_id bigint NOT NULL,action text NOT NULL CHECK(action IN ('block','unblock','revoke')),created_at timestamptz NOT NULL DEFAULT NOW());
  CREATE INDEX IF NOT EXISTS rpm_native_admin_actions_customer ON rpm_native_admin_actions(customer_id,created_at DESC);
@@ -36,7 +38,7 @@ export async function linkEmail(token:string){
  const r=await getDbPool().query<{email:string}>('SELECT email FROM rpm_native_auth_links WHERE token_hash=$1 AND expires_at>NOW() AND NOT EXISTS(SELECT 1 FROM rpm_native_customers c WHERE c.email=rpm_native_auth_links.email AND c.blocked_at IS NOT NULL)',[tokenHash(token)]);
  return r.rows[0]?.email??null;
 }
-export async function completeLink(token:string,email:string,passwordHash:string,name:string){
+export async function completeLink(token:string,email:string,passwordHash:string,name:string,termsVersion:string|null=null){
  await ensureNativeAccounts();const db=await getDbPool().connect();
  try{
   await db.query('BEGIN');
@@ -44,8 +46,9 @@ export async function completeLink(token:string,email:string,passwordHash:string
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 72719))',[email]);
   const link=await db.query('DELETE FROM rpm_native_auth_links WHERE token_hash=$1 AND email=$2 AND expires_at>NOW() RETURNING email',[tokenHash(token),email]);
   if(!link.rowCount){await db.query('ROLLBACK');return false}
-  const user=await db.query<{id:string}>(`INSERT INTO rpm_native_customers(email,password_hash,display_name) VALUES($1,$2,$3)
-   ON CONFLICT(email) DO UPDATE SET password_hash=EXCLUDED.password_hash,password_changed_at=NOW() WHERE rpm_native_customers.blocked_at IS NULL RETURNING id::text`,[email,passwordHash,name]);
+  if(!termsVersion){const existing=await db.query('SELECT id FROM rpm_native_customers WHERE email=$1',[email]);if(!existing.rowCount){await db.query('ROLLBACK');return false}}
+  const user=await db.query<{id:string}>(`INSERT INTO rpm_native_customers(email,password_hash,display_name,terms_version,terms_accepted_at) VALUES($1,$2,$3,$4,CASE WHEN $4::text IS NULL THEN NULL ELSE NOW() END)
+   ON CONFLICT(email) DO UPDATE SET password_hash=EXCLUDED.password_hash,password_changed_at=NOW() WHERE rpm_native_customers.blocked_at IS NULL RETURNING id::text`,[email,passwordHash,name,termsVersion]);
   if(!user.rowCount){await db.query('ROLLBACK');return false}
   await db.query('DELETE FROM rpm_native_auth_links WHERE email=$1',[email]);
   await db.query('DELETE FROM rpm_native_sessions WHERE customer_id=$1',[user.rows[0].id]);

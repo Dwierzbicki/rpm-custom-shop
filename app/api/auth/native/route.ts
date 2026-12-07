@@ -1,3 +1,4 @@
+import {ACCOUNT_TERMS_VERSION} from '../../../lib/account-terms';
 import {recordSecurityEvent,eventAction,type AuthAction,type AuthReason} from '../../../lib/customer-security-events';
 import {NextRequest,NextResponse} from 'next/server';
 import {allowPublicRequest} from '../../../lib/public-rate-limit';
@@ -40,17 +41,18 @@ export async function POST(request:NextRequest){
    if(!validToken(b.token))return fail('invalid_link','Link nieprawidłowy lub wygasł.');
    const email=await linkEmail(b.token);if(!email)return fail('invalid_link','Link nieprawidłowy lub wygasł.');
    // Proof of mailbox possession: never disclose an address without a valid unexpired token.
-   return reply({email});
+   return reply({email,requiresTerms:!await credential(email)});
   }
   if(b.action==='setup'){
    if(!validToken(b.token))return fail('invalid_link','Link nieprawidłowy lub wygasł.');
    const email=await linkEmail(b.token);mailbox=email;if(!email)return fail('invalid_link','Link nieprawidłowy lub wygasł.');
+   if(!await credential(email)&&b.termsVersion!==ACCOUNT_TERMS_VERSION)return fail('invalid_request','Zaakceptuj aktualny regulamin konta.');
    const issue=passwordIssue(b.password,email);if(issue)return fail('weak_password',issue);
    if(b.password!==b.confirm)return fail('password_mismatch','Hasła muszą być identyczne.');
    const name=typeof b.name==='string'?b.name.trim():'';
    if(name.length>80||/[\u0000-\u001f\u007f]/.test(name))return fail('invalid_name','Niepoprawne imię.');
    const hash=await hashPassword(b.password);
-   if(!await completeLink(b.token,email,hash,name))return fail('invalid_link','Link nieprawidłowy lub wygasł.');
+   if(!await completeLink(b.token,email,hash,name,b.termsVersion===ACCOUNT_TERMS_VERSION?ACCOUNT_TERMS_VERSION:null))return fail('invalid_link','Link nieprawidłowy lub wygasł.');
    await log('completed');const response=reply({ok:true});response.cookies.set(SESSION_COOKIE,'',{...sessionCookie(),maxAge:0});return response;
   }
   const email=normalizeEmail(b.email);if(!email||!passwordInput(b.password))return fail('invalid_credentials','Nieprawidłowy e-mail lub hasło.',401);

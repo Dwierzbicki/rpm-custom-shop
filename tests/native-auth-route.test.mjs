@@ -18,7 +18,7 @@ function fixture(overrides={}){
  const events=[],calls=[],cookies=[];
  const db={credential:async()=>null,createSession:async()=>null,issueLink:async()=>{calls.push('issue');return 'x'.repeat(43)},linkEmail:async()=>null,completeLink:async()=>false,cleanNativeAuth:async()=>{},revokeSession:async()=>{},discardLink:async()=>{calls.push('discard')},...overrides.db};
  const response={json:(body,init)=>{const r=Response.json(body,init);r.cookies={set:(...args)=>cookies.push(args)};return r}};
- const route=load('app/api/auth/native/route.ts',{'next/server':{NextResponse:response},'../../../lib/public-rate-limit':{allowPublicRequest:async()=>overrides.limit!==false},'../../../lib/native-auth-security':{...sec,verifyPassword:async()=>false},'../../../lib/native-customer-db':db,'../../../lib/customer-mail':{customerMailReady:()=>overrides.mail!==false,sendCustomerLink:async()=>{calls.push('send');if(overrides.failMail)throw Error('fixture')}},'../../../lib/customer-security-events':{eventAction:v=>v,recordSecurityEvent:async(_r,a,reason,email)=>events.push({a,reason,email})}}, {...env,...overrides.env});
+ const route=load('app/api/auth/native/route.ts',{'../../../lib/account-terms':{ACCOUNT_TERMS_VERSION:'2026-12-07-v1'},'next/server':{NextResponse:response},'../../../lib/public-rate-limit':{allowPublicRequest:async()=>overrides.limit!==false},'../../../lib/native-auth-security':{...sec,verifyPassword:async()=>false},'../../../lib/native-customer-db':db,'../../../lib/customer-mail':{customerMailReady:()=>overrides.mail!==false,sendCustomerLink:async()=>{calls.push('send');if(overrides.failMail)throw Error('fixture')}},'../../../lib/customer-security-events':{eventAction:v=>v,recordSecurityEvent:async(_r,a,reason,email)=>events.push({a,reason,email})}}, {...env,...overrides.env});
  return {route,events,calls,cookies}
 }
 for(const [label,body,options,status,reason] of [
@@ -58,8 +58,10 @@ test('registration behind proxy accepts trusted domain but not forged forwarded 
 test('valid activation link reveals only its own verified email without consuming it',async()=>{
  const token='x'.repeat(43),calls=[];
  const f=fixture({db:{linkEmail:async t=>{calls.push(t);return t===token?'fixture@example.invalid':null},completeLink:async()=>{throw Error('inspect must not consume token')}}});
- const r=await f.route.POST(req({action:'inspect',token,email:'other@example.invalid'}));assert.equal(r.status,200);assert.deepEqual(await r.json(),{email:'fixture@example.invalid'});assert.equal(r.headers.get('cache-control'),'private, no-store');assert.equal(f.cookies.length,0);assert.deepEqual(calls,[token]);
+ const r=await f.route.POST(req({action:'inspect',token,email:'other@example.invalid'}));assert.equal(r.status,200);assert.deepEqual(await r.json(),{email:'fixture@example.invalid',requiresTerms:true});assert.equal(r.headers.get('cache-control'),'private, no-store');assert.equal(f.cookies.length,0);assert.deepEqual(calls,[token]);
  assert.equal((await f.route.POST(req({action:'inspect',token:'y'.repeat(43)}))).status,400);
  assert.equal((await f.route.POST(req({action:'inspect',token:'bad'}))).status,400);
  assert.equal((await f.route.POST(req({action:'inspect',token},{origin:'https://evil.example'}))).status,403);
 });
+
+test('new account cannot be created without accepting versioned terms',async()=>{const f=fixture({db:{linkEmail:async()=> 'fixture@example.invalid'}});const r=await f.route.POST(req({action:'setup',token:'x'.repeat(43),password:'a long fixture password',confirm:'a long fixture password'}));assert.equal(r.status,400);assert.match((await r.json()).error,/regulamin/)});

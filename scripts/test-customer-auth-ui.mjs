@@ -9,7 +9,7 @@ try{
   await page.route('**/api/auth/native',async route=>{
    if(route.request().method()==='GET'){if(first){first=false;await pendingAuth}return route.fulfill({json:{enabled,mailReady}});}
    const body=route.request().postDataJSON();posts.push(body);
-   if(body.action==='inspect')return route.fulfill({json:{email:'fixture@example.invalid'}});
+   if(body.action==='inspect')return route.fulfill({json:{email:'fixture@example.invalid',requiresTerms:true}});
    return route.fulfill({status:body.action==='login'?401:200,json:body.action==='login'?{error:'Nieprawidłowy e-mail lub hasło.'}:{ok:true}});
   });
   await page.route('**/api/auth/me',route=>route.fulfill({json:{user:null}}));
@@ -32,6 +32,7 @@ try{
   await page.goto(base+'/forgot-password');await page.getByLabel('Adres e-mail',{exact:true}).fill('fixture@example.invalid');await page.getByRole('button',{name:'Wyślij link e-mail'}).click();await page.getByText('Sprawdź skrzynkę pocztową',{exact:false}).waitFor();assert.equal(posts.at(-1).purpose,'reset');
   await page.goto(base+'/login#setup='+'x'.repeat(43));await page.getByRole('heading',{name:'Ustaw nowe hasło'}).waitFor();assert.equal(new URL(page.url()).hash,'');
   const verified=page.getByLabel('Potwierdzony adres e-mail',{exact:true});await page.waitForFunction(()=>document.querySelector('#rpm-auth-verified-email')?.value==='fixture@example.invalid');assert.equal(await verified.getAttribute('autocomplete'),'username');assert.equal(await verified.getAttribute('readonly'),'');
+  await page.locator('.rpm-auth-consent input').check();
   await page.getByLabel('Hasło',{exact:true}).fill('fixture long password');await page.getByLabel('Powtórz hasło',{exact:true}).fill('different long password');await page.getByRole('button',{name:'Zapisz hasło'}).click();await page.locator('.rpm-auth-error[role="alert"]').waitFor();assert.notEqual(posts.at(-1).action,'setup');
   await page.getByLabel('Powtórz hasło',{exact:true}).fill('fixture long password');await page.getByRole('button',{name:'Zapisz hasło'}).click();await page.getByText('Hasło zostało ustawione.',{exact:false}).waitFor();assert.equal(posts.at(-1).action,'setup');assert.equal(await page.getByLabel('Adres e-mail',{exact:true}).inputValue(),'fixture@example.invalid');assert.equal(await page.getByLabel('Adres e-mail',{exact:true}).getAttribute('autocomplete'),'username');
   enabled=false;mailReady=false;await page.goto(base+'/register');await page.getByText('Konta jeszcze nieaktywne',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Wyślij link e-mail'}).isDisabled(),true);
