@@ -44,12 +44,24 @@ test('real PostgreSQL garage ownership, concurrent setup versions, partner trans
  result=await results.getPartnerResult(job.id);assert.equal(result.revision,2);assert.equal(result.run.powerPs,299);assert.equal((await results.listPartnerResultHistory(job.id))[0].revision,1);
  const shared=await dash.listCustomerDynoRuns(a.id,setup.id);assert.equal(shared.length,1);assert.equal(shared[0].powerPs,299);assert.equal(shared[0].provenance,'partner-reported');assert.equal(await review.getDynoReview(job.id),null);
  assert.ok(await review.submitDynoReview(job.id,technical,permission));assert.equal(await review.decideDynoReview(job.id,'approved','fixture checked again'),'ok');
+ const second=await jobs.createPartnerJob(ps.normalizePartnerJob({...preview,partner:'Fixture partner',service:'package',scope:'Fixture tune',appointment:null}),setup.id);
+ assert.ok(await jobs.setPartnerJobStatus(second.id,'ready','draft',''));assert.ok(await jobs.setPartnerJobStatus(second.id,'sent','ready',''));
+ assert.equal(await results.savePartnerResult(second.id,run,false,null),'ok');assert.ok(await review.submitDynoReview(second.id,technical,permission));
+ assert.ok(await review.withdrawDynoReview(second.id,'Fixture permission withdrawn'));
+ assert.equal(await results.savePartnerResult(second.id,corrected,false,null,{revision:1,reason:'fixture corrected',keepChart:false}),'ok');
+ assert.equal(await review.submitDynoReview(second.id,technical,permission),false,'withdrawal survives source correction');
+ const part={sku:'TEST-3076',name:'Fixture turbo',productId:1,qty:1,unitPrice:20,options:{AR:'0.82'}};
+ assert.equal(await dash.saveGarage(a.id,part,a.token),true);const partKey=dash.garageKey(part);
+ const snapshot=ss.normalizeSetup({title:'Parts snapshot',fields:{engine:'M54B30'},partKeys:[partKey]});
+ assert.equal(await setups.mutateSetup(a.id,vehicle.id,'create',null,snapshot,a.token),'ok');
+ assert.equal(await dash.saveGarage(a.id,{...part,qty:3},a.token),true);
+ assert.equal((await dash.listCustomerSetups(a.id,vehicle.id)).find(s=>s.title==='Parts snapshot').parts[0].qty,1);
  assert.equal(await dash.pauseCustomerDynoUsage(a.id,b.token),false);
  assert.ok(await dash.pauseCustomerDynoUsage(a.id,a.token));assert.equal((await review.getDynoReview(job.id)).state,'rejected');assert.ok((await review.getDynoReview(job.id)).withdrawnAt);assert.equal(await review.submitDynoReview(job.id,technical,permission),false);
  assert.equal((await dash.loadCustomerView(b.id,'settings')).dynoUsagePaused,false);
  assert.equal(await vehicles.mutateVehicle(a.id,'delete',vehicle.id,null,a.token),'ok');
- assert.equal((await jobs.getPartnerJob(job.id)).setupId,null);assert.equal((await jobs.listPartnerJobs(1,'',a.id)).jobs[0].id,job.id);assert.equal((await jobs.listPartnerJobs(1,'',b.id)).jobs.length,0);
- const exported=await dash.exportAccount(a.id);assert.equal(exported.partnerJobs.length,1);assert.ok(!JSON.stringify(exported).includes('INTERNAL_FIXTURE_MARGIN'));assert.equal((await dash.exportAccount(b.id)).partnerJobs.length,0);
+ assert.equal((await jobs.getPartnerJob(job.id)).setupId,null);assert.ok((await jobs.listPartnerJobs(1,'',a.id)).jobs.some(j=>j.id===job.id));assert.equal((await jobs.listPartnerJobs(1,'',b.id)).jobs.length,0);
+ const exported=await dash.exportAccount(a.id);assert.equal(exported.partnerJobs.length,2);assert.ok(!JSON.stringify(exported).includes('INTERNAL_FIXTURE_MARGIN'));assert.equal((await dash.exportAccount(b.id)).partnerJobs.length,0);
  assert.equal((await dash.listCustomerDynoRuns(a.id)).length,0);
  await auth.revokeSession(a.token,true);assert.equal(await vehicles.mutateVehicle(a.id,'create',null,v,a.token),'inactive');assert.equal(await dash.pauseCustomerDynoUsage(a.id,a.token),false);
  }finally{
