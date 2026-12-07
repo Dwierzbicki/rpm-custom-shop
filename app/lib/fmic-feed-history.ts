@@ -13,7 +13,9 @@ export async function setupFeedHistory(){
  CREATE TABLE IF NOT EXISTS rpm_fmic_sync_state (
  id integer PRIMARY KEY CHECK(id=1), last_attempt_at timestamptz NOT NULL,
  finished_at timestamptz, status text NOT NULL, message text, imported integer
- )`);
+ );
+ CREATE TABLE IF NOT EXISTS rpm_fmic_sync_config (id integer PRIMARY KEY CHECK(id=1),enabled boolean NOT NULL DEFAULT false,updated_at timestamptz NOT NULL DEFAULT NOW());
+ INSERT INTO rpm_fmic_sync_config(id,enabled) VALUES(1,false) ON CONFLICT DO NOTHING`);
 }
 export function feedHeaders(headers:Headers){
  return {etag:headers.get('etag')?.slice(0,512)||null,lastModified:headers.get('last-modified')?.slice(0,128)||null};
