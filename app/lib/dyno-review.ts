@@ -1,7 +1,7 @@
 export const reviewStates={pending:'Do weryfikacji',approved:'Dopuszczony technicznie',rejected:'Odrzucony'} as const;
 export type ReviewState=keyof typeof reviewStates;
 export type ReviewTechnical={engine:string;turbo:string;ar:number|null;fuel:string;ecu:string;compressionRatio:number|null;internals:string};
-export type ReviewRow={jobId:string;state:ReviewState;technical:ReviewTechnical;powerPs:number;torqueNm:number;basis:'crank'|'wheel';boostBar:number|null;powerRpm:number|null;torqueRpm:number|null;hasChart:boolean;hasCsv:boolean;inconsistentPoints:number|null;permissionAt:string;reviewedAt:string|null;reason:string};
+export type ReviewRow={jobId:string;state:ReviewState;technical:ReviewTechnical;powerPs:number;torqueNm:number;basis:'crank'|'wheel';boostBar:number|null;powerRpm:number|null;torqueRpm:number|null;hasChart:boolean;hasCsv:boolean;inconsistentPoints:number|null;permissionAt:string;permissionBasis:string;permissionRef:string;permissionVersion:string;sourceRevision:number;withdrawnAt:string|null;reviewedAt:string|null;reason:string};
 export type ReviewFilters={page:number;state:string;engine:string;turbo:string;fuel:string;basis:string;ar:number|null;minPower:number|null;maxPower:number|null;minTorque:number|null;maxTorque:number|null;minBoost:number|null;maxBoost:number|null};
 export function normalizeReviewTechnical(raw:unknown):ReviewTechnical|null{
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
@@ -24,3 +24,6 @@ export function normalizeReviewFilters(p:URLSearchParams):ReviewFilters|null{
  return {page,state,basis,engine,turbo,fuel,ar,minPower,maxPower,minTorque,maxTorque,minBoost,maxBoost};
 }
 export function canApproveReview(row:Pick<ReviewRow,'hasChart'|'hasCsv'|'inconsistentPoints'>){return (row.hasChart||row.hasCsv)&&(row.inconsistentPoints===null||row.inconsistentPoints===0)}
+
+export type ReviewPermission={basis:'consent'|'other';ref:string;version:'internal-technical-v1'};
+export function normalizeReviewPermission(raw:unknown):ReviewPermission|null{if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;const p=raw as Record<string,unknown>;if(p.basis!=='consent'&&p.basis!=='other'||typeof p.ref!=='string'||p.ref.trim().length<3||p.ref.length>160||! /^[A-Za-z0-9._:/ -]+$/.test(p.ref))return null;return {basis:p.basis,ref:p.ref.trim(),version:'internal-technical-v1'}}

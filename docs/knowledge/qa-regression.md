@@ -215,3 +215,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-07 | Audit A01–A03: native-auth PostgreSQL export injection regression and partner transition unit checks added; CI not yet verified. Verify customer association after garage deletion, separate appointment, audit events, wrong expected status, no deletion of sent job, export without internal fields, six RWD profiles and privacy case handling.
 
 - 2026-12-07 | A04: correction validation added; PostgreSQL concurrency, archive and chart handling, customer-copy replacement and catalogue re-review require E2E proof. NOT RUN in this chat.
+
+- 2026-12-07 | A05 permission reference validation, owner lock and pause flow added; verify real PostgreSQL pause/approval race, owner isolation, status and no resubmission, settings mobile and admin RWD. NOT RUN in this chat.
