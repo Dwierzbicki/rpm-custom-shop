@@ -19,7 +19,7 @@ export function paymentState(customer:WorkflowCustomer):PaymentState{
 export function nextStatuses(order:WorkflowOrder):OrderStatus[]{
  const pay=paymentState(order.customer),pickup=order.customer.shipping?.method==='pickup';
  switch(order.status){
- case 'new':return ['confirmed','cancelled'];
+ case 'new':return [...(pay!=='refunded'?['confirmed' as const]:[]),...(pay!=='paid'?['cancelled' as const]:[])];
  case 'confirmed':return [...(pay==='paid'||pickup&&pay!=='refunded'?['processing' as const]:[]),...(pay!=='paid'?['cancelled' as const]:[])];
  case 'processing':return [...(pay==='paid'?(pickup?['completed' as const]:['shipped' as const]):[]),...(pay!=='paid'?['cancelled' as const]:[])];
  case 'shipped':return pay==='paid'?['completed']:[];
@@ -29,6 +29,9 @@ export function nextStatuses(order:WorkflowOrder):OrderStatus[]{
 function text(value:unknown,max:number):string|null{
  return typeof value==='string'&&value.trim().length>0&&value.trim().length<=max?value.trim():null;
 }
+export function canRecordPayment(order:WorkflowOrder){return ['confirmed','processing','shipped'].includes(order.status)&&['pending','unknown'].includes(paymentState(order.customer))}
+export function canRecordRefund(order:WorkflowOrder){return orderStatuses.includes(order.status as OrderStatus)&&paymentState(order.customer)==='paid'&&Number.isFinite(order.total)&&order.total>0}
+export function exactFullAmount(value:unknown,total:number){return typeof value==='number'&&Number.isFinite(value)&&Number.isFinite(total)&&total>0&&value===Math.round(total*100)/100&&value>0}
 export function applyOrderAction(order:WorkflowOrder,input:unknown,now:string):{ok:true;status:string;customer:WorkflowCustomer}|{ok:false;error:string;conflict?:boolean}{
  const fail=(error:string,conflict=false)=>({ok:false as const,error,conflict});
  if(!input||typeof input!=='object')return fail('Niepoprawna operacja.');
@@ -58,10 +61,11 @@ export function applyOrderAction(order:WorkflowOrder,input:unknown,now:string):{
   const note=text(body.note,1000);
   if(!note||body.verified!==true)return fail('Potwierdź rzeczywistą operację i podaj odniesienie do wpłaty lub zwrotu.');
   if(target==='paid'){
-   if(!['confirmed','processing','shipped'].includes(order.status)||!['pending','unknown'].includes(pay))return fail('Nie można oznaczyć tej płatności jako otrzymanej.');
-   if(typeof body.amount!=='number'||!Number.isFinite(body.amount)||!Number.isFinite(order.total)||order.total<=0||Math.round(body.amount*100)!==Math.round(order.total*100))return fail('Kwota musi odpowiadać pełnej wartości zamówienia. Częściowe płatności nie są obsługiwane.');
+   if(!canRecordPayment(order))return fail('Nie można oznaczyć tej płatności jako otrzymanej.');
+   if(!exactFullAmount(body.amount,order.total))return fail('Kwota musi odpowiadać pełnej wartości zamówienia. Częściowe płatności nie są obsługiwane.');
   }else if(target==='refunded'){
-   if(pay!=='paid'||order.status==='completed'||order.status==='shipped')return fail('Zwrot można odnotować dla opłaconego zamówienia przed wysyłką lub zakończeniem.');
+   if(!canRecordRefund(order))return fail('Zwrot można odnotować wyłącznie dla opłaconego zamówienia.');
+   if(!exactFullAmount(body.amount,order.total))return fail('Podaj rzeczywistą kwotę pełnego zwrotu. Częściowe zwroty nie są jeszcze obsługiwane.');
   }else return fail('Niepoprawny status płatności.');
   customer={...customer,payment:{...customer.payment,status:target}};
   event={at:now,action:'payment',from:pay,to:target,note:(target==='paid'?'Wpłata ':'Zwrot ')+order.total.toFixed(2)+' PLN · '+note};

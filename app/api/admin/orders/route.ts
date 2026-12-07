@@ -16,7 +16,7 @@ export async function GET(request:Request){
 export async function PATCH(request:Request){
  try{
   if(!trustedOrigin(request))return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403});
-  if(!(request.headers.get('content-type')??'').includes('application/json'))return NextResponse.json({error:'Wymagany JSON'},{status:415});
+  if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return NextResponse.json({error:'Wymagany JSON'},{status:415});
   const raw=await boundedAuthBody(request,16000);if(raw===null)return NextResponse.json({error:'Zbyt duże żądanie'},{status:413});
   let input;try{input=JSON.parse(raw)}catch{return NextResponse.json({error:'Niepoprawny JSON'},{status:400})}
   if(!input||typeof input.id!=='string'||!/^[1-9][0-9]{0,17}$/.test(input.id))return NextResponse.json({error:'Niepoprawne dane'},{status:400});

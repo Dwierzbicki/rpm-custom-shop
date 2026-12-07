@@ -5,7 +5,7 @@ import ProcurementPanel from './ProcurementPanel';
 import {hasUnsavedChanges} from '../settings/power-guides/useUnsavedChanges';
 import {RefreshCw,Package,Search,CheckCircle2,Truck,CreditCard,Clock} from 'lucide-react';
 import OrderNotifications from './OrderNotifications';
-import {statusLabels as labels,paymentLabels,paymentState,nextStatuses,workflowState,type WorkflowCustomer} from '../../lib/order-lifecycle';
+import {statusLabels as labels,paymentLabels,paymentState,nextStatuses,workflowState,canRecordPayment,canRecordRefund,type WorkflowCustomer} from '../../lib/order-lifecycle';
 type OrderItem={productId:number;sku:string;name:string;qty:number;unitPrice:number;options:Record<string,string>};
 type Customer=WorkflowCustomer&{name:string;email:string;city:string;postalCode:string;address:string;shipping?:{method:string;cost:number}};
 type Order={id:string;customer:Customer;items:OrderItem[];total:number;status:string;created_at:string};
@@ -40,8 +40,8 @@ function OrderWorkflow({order,busy,save}:{order:Order;busy:boolean;save:(action:
   if(result)select('');
  }
  const steps=['new','confirmed','processing',...(order.customer.shipping?.method==='pickup'?[]:['shipped']),'completed'];
- const payAvailable=['confirmed','processing','shipped'].includes(order.status)&&['pending','unknown'].includes(payment);
- const refundAvailable=payment==='paid'&&!['completed','shipped'].includes(order.status);
+ const payAvailable=canRecordPayment(order);
+ const refundAvailable=canRecordRefund(order);
  return <div className="rpm-order-workflow">
   <div className="rpm-order-progress" aria-label="Etapy realizacji">{steps.map((step,i)=><div key={step} className={order.status===step?'is-current':order.status!=='cancelled'&&steps.indexOf(order.status)>i?'is-done':''}><span>{i+1}</span><small>{labels[step]}</small></div>)}</div>
   {order.status==='cancelled'&&<p role="status">Zamówienie anulowane.</p>}
@@ -54,9 +54,9 @@ function OrderWorkflow({order,busy,save}:{order:Order;busy:boolean;save:(action:
   {action&&<form className="rpm-order-action-form" onSubmit={submit}>
    {action==='confirmed'&&<><label className="rpm-settings-field">Termin realizacji<input required maxLength={120} value={leadTime} onChange={e=>setLeadTime(e.target.value)} placeholder="Np. 3 tygodnie od wpłaty"/></label><label className="rpm-settings-field">Źródło akceptacji i uzgodnione warunki<textarea required maxLength={1000} rows={3} value={note} onChange={e=>setNote(e.target.value)} placeholder="Np. e-mail z datą, potwierdzona konfiguracja i kwota"/></label><label><input type="checkbox" required checked={verified} onChange={e=>setVerified(e.target.checked)}/> Klient zaakceptował ostateczne warunki, w tym łączną cenę {money(order.total)}.</label></>}
    {action==='shipped'&&<><label className="rpm-settings-field">Przewoźnik<input required maxLength={120} value={carrier} onChange={e=>setCarrier(e.target.value)}/></label><label className="rpm-settings-field">Numer przesyłki<input required maxLength={160} value={tracking} onChange={e=>setTracking(e.target.value)}/></label></>}
-   {(action==='paid'||action==='refunded')&&<>{action==='paid'&&<label className="rpm-settings-field">Otrzymana kwota PLN<input required type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)}/></label>}<label className="rpm-settings-field">Odniesienie do operacji / notatka<textarea required maxLength={1000} rows={2} value={note} onChange={e=>setNote(e.target.value)}/></label><label><input type="checkbox" required checked={verified} onChange={e=>setVerified(e.target.checked)}/> {action==='paid'?'Potwierdzam otrzymanie pełnej wpłaty.':'Potwierdzam wykonanie pełnego zwrotu.'}</label></>}
+   {(action==='paid'||action==='refunded')&&<><label className="rpm-settings-field">{action==='paid'?'Otrzymana kwota PLN':'Zwrócona kwota PLN'}<input required type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)}/></label>{action==='refunded'&&<p>Odnotuj wyłącznie rzeczywiście wykonany pełny zwrot {money(order.total)}. Status realizacji i historia wysyłki pozostaną bez zmian. Częściowe zwroty wymagają osobnej obsługi.</p>}<label className="rpm-settings-field">Odniesienie do operacji / notatka<textarea required maxLength={1000} rows={2} value={note} onChange={e=>setNote(e.target.value)}/></label><label><input type="checkbox" required checked={verified} onChange={e=>setVerified(e.target.checked)}/> {action==='paid'?'Potwierdzam otrzymanie pełnej wpłaty.':'Potwierdzam wykonanie pełnego zwrotu.'}</label></>}
    {action==='cancelled'&&<label className="rpm-settings-field">Powód anulowania<textarea required maxLength={1000} value={note} onChange={e=>setNote(e.target.value)}/></label>}
-   <p className="muted">Operacja zapisze historię. Nie wyśle automatycznie e-maila ani nie wykona przelewu.</p>
+   <p className="muted">Operacja zapisze historię i zleci powiadomienie e-mail zgodnie z konfiguracją wysyłki. Nie wykona przelewu, zwrotu ani operacji bankowej.</p>
    <div className="rpm-order-action-buttons"><button type="submit" className="primary" disabled={busy}>{busy?'Zapisywanie…':'Zapisz operację'}</button><button type="button" className="outline" disabled={busy} onClick={()=>select('')}>Wróć</button></div>
   </form>}</div>
  </div>

@@ -32,7 +32,7 @@ test('pickup can be prepared before payment but cannot be completed unpaid',()=>
 test('cancellation of a paid unshipped order requires recorded refund',()=>{
  let order=ok(base(),confirm);order=ok(order,{action:'payment',target:'paid',verified:true,note:'bank',amount:3500});
  assert.equal(act(order,{action:'status',target:'cancelled',note:'Cancelled'}).ok,false);
- order=ok(order,{action:'payment',target:'refunded',verified:true,note:'Refund reference'});
+ order=ok(order,{action:'payment',target:'refunded',verified:true,note:'Refund reference',amount:3500});
  assert.equal(ok(order,{action:'status',target:'cancelled',note:'Cancelled'}).status,'cancelled');
 });
 test('stale status or revision rejects update and legacy payment remains unknown',()=>{
@@ -48,3 +48,5 @@ test('refunded orders cannot restart fulfilment or ship',()=>{
   assert.deepEqual(Array.from(nextStatuses(order)),['cancelled']);
  }
 });
+
+test('full refund requires exact amount and can be recorded after shipment or completion without changing fulfilment',()=>{for(const status of ['shipped','completed','cancelled','new']){const order={...base(),status};order.customer.payment.status='paid';for(const amount of [undefined,0,3499,3500.001,3501,Infinity,'3500'])assert.equal(act(order,{action:'payment',target:'refunded',verified:true,note:'Refund',amount}).ok,false);const refunded=ok(order,{action:'payment',target:'refunded',verified:true,note:'Refund ref',amount:3500});assert.equal(refunded.status,status);assert.equal(paymentState(refunded.customer),'refunded');assert.equal(act(refunded,{action:'payment',target:'refunded',verified:true,note:'Duplicate',amount:3500}).ok,false);if(status==='new')assert.deepEqual(Array.from(nextStatuses(refunded)),['cancelled']);}const paidNew=base();paidNew.customer.payment.status='paid';assert.equal(nextStatuses(paidNew).includes('cancelled'),false);});
