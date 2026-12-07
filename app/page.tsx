@@ -8,6 +8,8 @@ import {useStorefrontLanguage} from './components/storefront/hooks/useStorefront
 import type {View} from './lib/storefront-config';
 import {useShopCollections} from './components/storefront/hooks/useShopCollections';
 import {productPath} from './lib/product-path';
+import {reviewManualCart,acceptManualPrices} from './lib/manual-cart-review';
+import {shippingQuote} from './lib/shipping';
 import {cartReadiness,type CatalogState} from './lib/cart-readiness';
 import {useCheckoutDetails} from './components/storefront/hooks/useCheckoutDetails';
 import {useEffect,useMemo,useState} from 'react';
@@ -38,14 +40,17 @@ export default function Shop(){
  const [catalogRetry,setCatalogRetry]=useState(0);
  const [shopSubcategory,setShopSubcategory]=useState<ShopSubcategory|null>(null);
  const [mobileFiltersOpen,setMobileFiltersOpen]=useState(false);
- useEffect(()=>{const ctrl=new AbortController();setCatalogState('loading');fetch('/api/catalog',{cache:'no-store',signal:ctrl.signal}).then(async response=>{if(!response.ok)throw Error('catalog');const data=await response.json();if(!Array.isArray(data.products))throw Error('catalog');if(!ctrl.signal.aborted){setProducts(data.products);setCatalogState('ready')}}).catch(()=>{if(!ctrl.signal.aborted)setCatalogState('error')});return()=>ctrl.abort()},[catalogRetry]);
  const {lang,t,changeLang}=useStorefrontLanguage();
 
  const [view,setView]=useState<View>('home'),[query,setQuery]=useState(''),[category,setCategory]=useState('Wszystkie'),[engineFilter,setEngineFilter]=useState('Wszystkie'),[sort,setSort]=useState('featured'),[toast,setToast]=useState('');
+ useEffect(()=>{const ctrl=new AbortController();setCatalogState('loading');fetch('/api/catalog',{cache:'no-store',signal:ctrl.signal}).then(async response=>{if(!response.ok)throw Error('catalog');const data=await response.json();if(!Array.isArray(data.products))throw Error('catalog');if(!ctrl.signal.aborted){setProducts(data.products);setCatalogState('ready')}}).catch(()=>{if(!ctrl.signal.aborted)setCatalogState('error')});return()=>ctrl.abort()},[catalogRetry,view==='cart'||view==='checkout']);
  const {mobileMenu,setMobileMenu,activeFmicRoot,setActiveFmicRoot,activeFmicSub,setActiveFmicSub,compactCategories,setFmicMenuOpen}=useStorefrontMenu(view);
  const {technicalFilters,setTechnicalFilters,catalogCategories,catalogEngines,technicalFilterOptions,filtered}=useCatalogFiltering({enabled:view==='catalog'&&!fmicPreview,products,category,shopSubcategory,engineFilter,setEngineFilter,query,sort});
  const {checkoutType,setCheckoutType,shippingMethod,setShippingMethod,shippingSettings,shippingSettingsReady,paymentSettings,paymentMethod,setPaymentMethod,phonePrefix,setPhonePrefix,phoneMenuOpen,setPhoneMenuOpen,companyName,setCompanyName,companyNip,setCompanyNip,companyAddress,setCompanyAddress,deliveryAddress,setDeliveryAddress,deliveryPostalCode,setDeliveryPostalCode,deliveryCity,setDeliveryCity,deliveryNotice,companyLookupBusy,companyLookupMessage,setCompanyLookupMessage,companyLookupState,setCompanyLookupState,copyCompanyAddress,lookupCompany}=useCheckoutDetails(t,view==='checkout');
  const {quoteState,retryQuote,cart,setCart,garage,setGarage,storageReady,linesTotal,count,changeQuantity,removeLine}=useShopCollections(products,view,setView);
+ const manualReview=useMemo(()=>catalogState==='ready'?reviewManualCart(cart,products):[],[cart,products,catalogState]);
+ const reviewRequired=manualReview.length>0;
+ const [checkoutNotice,setCheckoutNotice]=useState(false);
  const ownSuggestions=useMemo(()=>products.map(p=>({id:String(p.id),name:p.name,sku:p.sku,price:p.price,image:p.images?.[0],keywords:[p.brand,p.engine,p.description].join(' ')})),[products]);
  const notify=(t:string)=>{setToast(t);window.setTimeout(()=>setToast(''),3200)};
  const {guideEngine,setGuideEngine,guideVersion,setGuideVersion,guideRange,setGuideRange,guideUsage,setGuideUsage,guideTier,setGuideTier,guideParts,guideOpenCategories,setGuideOpenCategories,guideCartSelection,guideConfigOpen,setGuideConfigOpen,guideConfigValues,setGuideConfigValues,guideConfigError,setGuideConfigError,guideDiscount,guideDataError,matchedGuideParts,updateGuideSelection,selectedGuideProducts,guideCartTotal,guideEligibleProducts,guideConfigItems,guideConfigGroups,guideConfigKey,confirmGuideCart,addGuideProductsToCart,exportGuidePdf,resetGuide}=usePowerGuides({enabled:view==='guides',products,storageReady,setCart,onCart:()=>navigate('cart'),notify});
@@ -57,7 +62,7 @@ export default function Shop(){
  useEffect(()=>{const id=Number(new URLSearchParams(window.location.search).get('product'));if(!Number.isSafeInteger(id)||id<=0)return;const found=products.find(p=>p.id===id);if(found)window.location.replace(productPath(found.name,found.sku));},[products]);
  const openProduct=(p:Product)=>{window.location.assign(productPath(p.name,p.sku))};
  const cartList=(lines:CartLine[],editable:boolean)=><CartLineList lines={lines} editable={editable} products={products} onQuantityChange={changeQuantity} onRemove={removeLine}/>;
- const {checkoutDone,receipt,orderBusy,orderError,handleCheckoutSubmit,resetCheckout}=useCheckoutSubmission({cart,lang,phonePrefix,shippingMethod,paymentMethod,shippingSettingsReady,clearCart:()=>setCart([]),t});
+ const {checkoutDone,receipt,orderBusy,orderError,handleCheckoutSubmit,resetCheckout}=useCheckoutSubmission({cart,lang,phonePrefix,shippingMethod,paymentMethod,shippingSettingsReady,checkoutReady:storageReady&&cartReadiness(cart,products,catalogState,quoteState).canCheckout&&!reviewRequired,cartTotal:linesTotal(cart),shippingCost:shippingQuote(shippingMethod,linesTotal(cart),shippingSettings).cost,onReviewRequired:()=>{setCheckoutNotice(true);setCatalogRetry(v=>v+1);navigate('cart')},clearCart:()=>setCart([]),t});
  return <><StorefrontHeader
  compactCategories={compactCategories} lang={lang} query={query} count={count}
  fmicPreview={fmicPreview} ownSuggestions={ownSuggestions} onOwnSuggestion={id=>{const p=products.find(p=>String(p.id)===id);if(p)openProduct(p)}}
@@ -116,8 +121,8 @@ export default function Shop(){
  onSort={setSort}
  />}
  {view==='cart'&&<CartView
- cart={cart} products={products} count={count} total={linesTotal(cart)} t={t} quoteState={quoteState} catalogState={catalogState} onRetryQuote={retryQuote} onRetryCatalog={()=>setCatalogRetry(v=>v+1)}
- onBrowseCatalog={()=>navigate('catalog')} onCheckout={()=>{if(cartReadiness(cart,products,catalogState,quoteState).canCheckout)navigate('checkout')}}
+ cart={cart} products={products} count={count} total={linesTotal(cart)} t={t} quoteState={quoteState} catalogState={catalogState} onRetryQuote={retryQuote} onRetryCatalog={()=>setCatalogRetry(v=>v+1)} manualReview={manualReview} checkoutNotice={checkoutNotice} onAcceptPrices={()=>{setCart(old=>acceptManualPrices(old,products).map(l=>l.fmicSku?{...l,fmicPreviousPrice:undefined}:l));setCheckoutNotice(false)}}
+ onBrowseCatalog={()=>navigate('catalog')} onCheckout={()=>{if(cartReadiness(cart,products,catalogState,quoteState).canCheckout&&!reviewRequired){setCheckoutNotice(false);navigate('checkout')}}}
  onQuantityChange={changeQuantity}
  onRemove={removeLine}
 />}
@@ -145,7 +150,7 @@ export default function Shop(){
   shippingMethod={shippingMethod} setShippingMethod={setShippingMethod}
   shippingSettings={shippingSettings} shippingSettingsReady={shippingSettingsReady}
   paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} paymentSettings={paymentSettings}
-  orderBusy={orderBusy} orderError={orderError}
+  orderBusy={orderBusy} orderError={orderError} checkoutReady={storageReady&&cartReadiness(cart,products,catalogState,quoteState).canCheckout&&!reviewRequired} reviewRequired={reviewRequired}
 />}
  {view==='garage'&&<main className="page narrow"><div className="page-heading"><span className="eyebrow">RPM CUSTOM / PROJECT SPACE</span><h1>{t("Twój garaż")}</h1><p>{t("Tutaj znajdziesz części zapisane w tej przeglądarce.")}</p></div>{garage.length?<>{cartList(garage,false)}<div className="summary"><span>{t("Wartość zapisanych części")}</span><strong>{money(linesTotal(garage))}</strong><button className="outline" onClick={()=>{setGarage([]);notify(t('Garaż został wyczyszczony'))}}>{t("Wyczyść garaż")}</button></div></>:<div className="empty"><Warehouse size={48}/><h2>{t("Twój garaż jest pusty")}</h2><p>{t("Otwórz kartę produktu i wybierz „Zapisz w garażu”.")}</p><button className="primary" onClick={()=>navigate('catalog')}>{t("Przejdź do sklepu")}</button></div>}</main>}
  <StorefrontFooter lang={lang}/>{toast&&<div className="rpm-toast-overlay" role="status" aria-live="polite"><div className="rpm-toast-card"><div className="rpm-toast-icon"><Check size={30}/></div><strong>{toast==='Dodano do koszyka'?'Produkt dodany do koszyka!':toast}</strong><span>{toast==='Dodano do koszyka'?'Możesz kontynuować zakupy lub przejść do koszyka.':'Operacja zakończona pomyślnie.'}</span>{toast==='Dodano do koszyka'&&<button type="button" className="primary" onClick={()=>{setToast('');navigate('cart')}}><ShoppingCart size={18}/> Przejdź do koszyka</button>}<button type="button" className="rpm-toast-close" onClick={()=>setToast('')} aria-label="Zamknij komunikat"><X size={20}/></button></div></div>}</>}

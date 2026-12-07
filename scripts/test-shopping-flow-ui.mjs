@@ -24,12 +24,14 @@ try {
   await page.addInitScript(()=>{
    localStorage.setItem('rpm-cart',JSON.stringify([{key:'shopping-style-fixture',productId:32,qty:1,unitPrice:2499}]));
   });
+  await page.route('**/api/catalog',route=>route.fulfill({json:{products:[{id:32,sku:'RPM-00032',name:'Kolektor testowy',price:2499,visible:true,stockStatus:'order',brand:'RPM Custom',category:'Kolektory',engine:'BMW',description:'Fixture'}]}}));
   await page.route('**/api/settings',route=>route.fulfill({json:{shipping,payments}}));
   await page.route('**/api/orders',async route=>{
    assert.equal(route.request().method(),'POST');
    orders.push(route.request().postDataJSON());
    assert.ok(route.request().headers()['idempotency-key']);
-   await route.fulfill({json:{orderId:'QA-012',subtotal:4998,total:4998,shipping:{cost:0},items:[{name:'Kolektor testowy',qty:2,unitPrice:2499}],payment:{method:width===1280?'bank_transfer':'pay_on_pickup',status:'pending'},paymentInstructions:width===1280?{recipient:'RPM QA',account:'QA-ACCOUNT-012345678901234567890',title:'QA-012',instructions:'Test instrukcji płatności'}:null}});
+   assert.deepEqual(orders.at(-1).expected,{unitPrices:[2499],shippingCost:0,total:4998});
+   await route.fulfill({json:{orderId:'QA-012',subtotal:4998,total:4998,shipping:{cost:0},items:[{name:'Kolektor testowy',qty:2,unitPrice:2499}],payment:{method:width===1280?'bank_transfer':'pay_on_pickup',status:'pending'},paymentInstructions:null,requestOnly:true}});
   });
   await page.goto(base+'/koszyk',{waitUntil:'domcontentloaded'});
   const cart=page.locator('.rpm-cart-page');
@@ -69,7 +71,7 @@ try {
    });
    assert.ok(await fits(page),'receipt fits viewport');
    assert.equal(await checkout.getByRole('button',{name:'Wróć do koszyka',exact:true}).count(),0);
-   if(width===1280){await checkout.getByRole('button',{name:'Kopiuj numer konta',exact:true}).waitFor();assert.equal(await checkout.locator('.rpm-receipt-copy input').count(),3);assert.ok(await checkout.getByText('Test instrukcji płatności',{exact:true}).isVisible())}
+   assert.equal(await checkout.locator('.rpm-receipt-copy input').count(),0);assert.ok(await checkout.getByText(/Nie dokonuj jeszcze płatności/).isVisible());
    assert.equal(orders.length,1);
    assert.equal(orders[0].shippingMethod,'pickup');
    assert.equal(orders[0].lines[0].qty,2);

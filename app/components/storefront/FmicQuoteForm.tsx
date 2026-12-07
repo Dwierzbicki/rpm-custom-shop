@@ -5,7 +5,7 @@ import type {CartLine} from '../../data';
 import {money} from '../../data';
 import {useStorefrontLanguage} from './hooks/useStorefrontLanguage';
 import {checkoutRequestKey} from '../../lib/checkout-idempotency';
-export default function FmicQuoteForm({cart,ready}:{cart:CartLine[];ready:boolean}){
+export default function FmicQuoteForm({cart,ready,onCatalogChanged}:{cart:CartLine[];ready:boolean;onCatalogChanged?:()=>void}){
  const {lang}=useStorefrontLanguage();
  const tr=(pl:string,en:string)=>lang==='en'?en:pl;
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[receipt,setReceipt]=useState<{id:string;subtotal:number}|null>(null);
@@ -20,7 +20,7 @@ export default function FmicQuoteForm({cart,ready}:{cart:CartLine[];ready:boolea
    const key=await checkoutRequestKey('fmic-quote:'+body);
    const response=await fetch('/api/catalog/quote-request',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body});
    const data=await response.json();
-   if(!response.ok){setError(data.error==='CATALOG_CHANGED'?'changed':'failed');return}
+   if(!response.ok){setError(data.error==='CATALOG_CHANGED'?'changed':'failed');if(data.error==='CATALOG_CHANGED')onCatalogChanged?.();return}
    setReceipt({id:data.id,subtotal:data.subtotal});
   }catch{setError('failed')}finally{lock.current=false;setBusy(false)}
  }

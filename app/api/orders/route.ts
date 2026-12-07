@@ -6,7 +6,7 @@ import {isShippingMethod,shippingQuote} from '../../lib/shipping';
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../lib/db';
 import {getCatalog} from '../../lib/catalog-db';
-import {automaticWastegate,allowedConfigurationGroups,flangeType,egtMountingNoteLabel,normalizeEgtMountingNote} from '../../lib/product-configuration';
+import {verifyManualLine,checkoutMatches,type VerifiedManualLine} from '../../lib/manual-cart-review';
 import {isValidIdempotencyKey,orderRequestHash} from '../../lib/order-idempotency';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -56,7 +56,7 @@ export async function POST(request:Request){
   const paymentMethod=body?.paymentMethod as PaymentMethod;
   const lines=body?.lines as IncomingLine[];
   if(!Array.isArray(lines)||lines.length<1||lines.length>30)return NextResponse.json({error:'Niepoprawny koszyk'},{status:400});
-  const requestHash=requestKey?orderRequestHash({customer,language,shippingMethod,paymentMethod,lines}):null;
+  const requestHash=requestKey?orderRequestHash({customer,language,shippingMethod,paymentMethod,lines,expected:body.expected}):null;
   if(requestKey&&requestHash){
    await ensureOrderSchema();
    const existing=await getDbPool().query<StoredOrderRequest>('SELECT request_hash,response FROM rpm_order_requests WHERE request_key=$1',[requestKey]);
@@ -66,44 +66,18 @@ export async function POST(request:Request){
   const payments=publicPaymentSettings(await getPaymentSettings());
   if(!availablePaymentMethods(payments,shippingMethod).includes(paymentMethod))return NextResponse.json({error:'Wybierz dostępną metodę płatności'},{status:400});
   const catalog=await getCatalog();
-  const items=[] as {productId:number;sku:string;name:string;qty:number;unitPrice:number;options:Record<string,string>}[];
+  const items:VerifiedManualLine[]=[];
   for(const line of lines){
-   if(!line||!Number.isSafeInteger(line.productId)||!Number.isSafeInteger(line.qty)||line.qty<1||line.qty>50)return NextResponse.json({error:'Niepoprawna ilość'},{status:400});
-   const p=catalog.find(p=>p.id===line.productId&&p.visible!==false&&p.stockStatus!=='unavailable');
-   if(!p)return NextResponse.json({error:'Produkt jest niedostępny'},{status:409});
-   const supplied=line.options??{};
-   if(typeof supplied!=='object'||Array.isArray(supplied))return NextResponse.json({error:'Niepoprawne opcje'},{status:400});
-   const rawGroups=(p.optionGroups??[]).filter(g=>g.id!=='rpm-wastegate');
-   const flangeGroup=rawGroups.find(g=>g.id==='rpm-flange');
-   const flangeId=flangeGroup?.options.find(opt=>opt.label===supplied[flangeGroup.name])?.id;
-   const groups=allowedConfigurationGroups(rawGroups,flangeId);
-   let extra=0;
-   const verified:Record<string,string>={};
-   if(groups.length){
-    for(const group of groups){
-     const chosen=supplied[group.name];
-     const opt=group.options.find(o=>o.label===chosen);
-     if((group.required||chosen!==undefined)&&!opt)return NextResponse.json({error:'Wybierz wymagane opcje: '+group.name},{status:400});
-     if(opt){verified[group.name]=opt.label;extra+=opt.price;}
-    }
-    const egtNote=normalizeEgtMountingNote(supplied[egtMountingNoteLabel]);
-    const egtGroup=groups.find(g=>g.id==='rpm-egt');
-    const chosenEgt=egtGroup?.options.find(o=>o.label===supplied[egtGroup.name]);
-    if(egtNote===null||egtNote&&!chosenEgt?.id.startsWith('egt-count-'))return NextResponse.json({error:'Niepoprawna notatka EGT'},{status:400});
-    if(egtNote)verified[egtMountingNoteLabel]=egtNote;
-    const flange=groups.find(g=>g.id==='rpm-flange');
-    if(flange){
-     const chosen=flange.options.find(o=>o.label===supplied[flange.name]);
-     if(chosen){const wg=groups.find(g=>g.id==='rpm-wg-diameter');verified.Wastegate=automaticWastegate(flangeType(chosen.id,chosen.label),wg?.options.find(opt=>opt.label===supplied[wg.name])?.id);}
-    }
-   }else if(p.configurable)return NextResponse.json({error:'Konfiguracja produktu wymaga potwierdzenia'},{status:409});
-   items.push({productId:p.id,sku:p.sku,name:p.name,qty:line.qty,unitPrice:Math.round((p.price+extra)*100)/100,options:verified});
+   const checked=verifyManualLine(line,catalog);
+   if(!checked.ok)return NextResponse.json({error:checked.error,code:checked.code},{status:checked.code==='INVALID'?400:409});
+   items.push(checked.item);
   }
   const total=Math.round(items.reduce((sum,item)=>sum+item.unitPrice*item.qty,0)*100)/100;
   const shippingSettings=await getShippingSettings();
   if(shippingMethod==='pickup'&&!shippingSettings.pickupEnabled||shippingMethod==='courier'&&!shippingSettings.courierEnabled)return NextResponse.json({error:'Wybrany sposób dostawy jest niedostępny'},{status:400});
   const shipping=shippingQuote(shippingMethod,total,shippingSettings);
   const grandTotal=Math.round((total+shipping.cost)*100)/100;
+  if(!checkoutMatches(body.expected,items,shipping.cost,grandTotal))return NextResponse.json({error:'Cena produktów lub dostawy uległa zmianie. Sprawdź aktualne podsumowanie przed ponownym wysłaniem.',code:'PRICE_CHANGED'},{status:409,headers:{'Cache-Control':'no-store'}});
   await ensureOrderSchema();
   const customerData={language,type,name:customer.name.trim(),email:customer.email.trim(),phone:customer.phone?.trim()??'',company:type==='company'?customer.company.trim():'',nip:type==='company'?customer.nip.trim():'',city:customer.city.trim(),postalCode:customer.postalCode.trim(),address:customer.address.trim(),notes:customer.notes?.trim()??'',shipping,payment:{method:paymentMethod,status:'pending'}};
   const params=[JSON.stringify(customerData),JSON.stringify(items),grandTotal];
