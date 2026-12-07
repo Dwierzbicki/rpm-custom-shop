@@ -49,9 +49,9 @@ export async function ensureDashboard(){
 }
 export type GarageItem={productId:number;sku:string;name:string;qty:number;unitPrice:number;options:Record<string,string>;supplier?:boolean};
 export function garageKey(item:GarageItem){return createHash('sha256').update(JSON.stringify([item.supplier?'supplier':'manual',item.sku,Object.entries(item.options).sort(([a],[b])=>a.localeCompare(b))])).digest('hex')}
-export async function saveGarage(id:string,item:GarageItem){
+export async function saveGarage(id:string,item:GarageItem,token:string|undefined){
  await ensureDashboard();const db=await getDbPool().connect();
- try{await db.query('BEGIN');const row=await db.query('SELECT id FROM rpm_native_customers WHERE id=$1 AND blocked_at IS NULL FOR UPDATE',[id]);if(!row.rowCount){await db.query('ROLLBACK');return false}
+ try{await db.query('BEGIN');if(!await lockCustomerMutation(db,id,token)){await db.query('ROLLBACK');return false}
  const key=garageKey(item);
  const result=await db.query(`INSERT INTO rpm_customer_garage(customer_id,item_key,item) SELECT $1,$2,$3::jsonb WHERE (SELECT count(*) FROM rpm_customer_garage WHERE customer_id=$1)<100 OR EXISTS(SELECT 1 FROM rpm_customer_garage WHERE customer_id=$1 AND item_key=$2) ON CONFLICT(customer_id,item_key) DO UPDATE SET item=EXCLUDED.item RETURNING item_key`,[id,key,JSON.stringify(item)]);
  await db.query('COMMIT');return !!result.rowCount;
@@ -112,10 +112,11 @@ export async function exportAccount(id:string){
  if(!account.rowCount)return null;
  return {format:'my-rpm-export-v1',exportedAt:new Date().toISOString(),account:account.rows[0],profile:profile.rows[0]?.details??{},garage:garage.rows,vehicles,setups,dynoRuns,partnerJobs:partnerJobs.rows,dynoUsagePausedAt:dynoPreference.rows[0]?.paused_at??null,orders:orders.rows,privacyRequests:requests.rows,notifications:notifications.rows};
 }
-export async function submitPrivacyRequest(id:string,kind:'access'|'closure'){
- await ensureDashboard();const db=getDbPool();
+export async function submitPrivacyRequest(id:string,kind:'access'|'closure',token:string|undefined){
+ await ensureDashboard();const db=await getDbPool().connect();try{await db.query('BEGIN');if(!await lockCustomerMutation(db,id,token)){await db.query('ROLLBACK');return null}
  await db.query("INSERT INTO rpm_customer_privacy_requests(customer_id,kind) VALUES($1,$2) ON CONFLICT(customer_id,kind) WHERE resolved_at IS NULL DO NOTHING",[id,kind]);
- const r=await db.query('SELECT id::text,created_at FROM rpm_customer_privacy_requests WHERE customer_id=$1 AND kind=$2 AND resolved_at IS NULL',[id,kind]);return r.rows[0]??null;
+ const r=await db.query('SELECT id::text,created_at FROM rpm_customer_privacy_requests WHERE customer_id=$1 AND kind=$2 AND resolved_at IS NULL',[id,kind]);await db.query('COMMIT');return r.rows[0]??null;
+ }catch(e){await db.query('ROLLBACK').catch(()=>{});throw e}finally{db.release()}
 }
 
 // Customer-facing read models intentionally exclude admin analytics and internal workflow history.
@@ -147,5 +148,5 @@ export async function loadCustomerView(id:string,view:CustomerAccountView,page=1
  }
 }
 
-export async function pauseCustomerDynoUsage(id:string){
- await ensureDashboard();const db=await getDbPool().connect();try{await db.query('BEGIN');const c=await db.query('SELECT id FROM rpm_native_customers WHERE id=$1 AND blocked_at IS NULL FOR UPDATE',[id]);if(!c.rowCount){await db.query('ROLLBACK');return false}await db.query('INSERT INTO rpm_customer_dyno_preferences(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING',[id]);const r=await db.query(`UPDATE rpm_dyno_reviews d SET state='rejected',withdrawn_at=NOW(),reviewed_at=NOW(),reason='Klient wstrzymał wykorzystanie danych.' FROM rpm_partner_jobs j WHERE j.id=d.job_id AND j.customer_id=$1 AND d.withdrawn_at IS NULL RETURNING d.job_id,d.source_revision`,[id]);for(const x of r.rows)await db.query("INSERT INTO rpm_dyno_review_events(job_id,action,source_revision) VALUES($1,'customer_pause',$2)",[x.job_id,x.source_revision]);await db.query('COMMIT');return true}catch(e){await db.query('ROLLBACK').catch(()=>{});throw e}finally{db.release()}}
+export async function pauseCustomerDynoUsage(id:string,token:string|undefined){
+ await ensureDashboard();const db=await getDbPool().connect();try{await db.query('BEGIN');if(!await lockCustomerMutation(db,id,token)){await db.query('ROLLBACK');return false}await db.query('INSERT INTO rpm_customer_dyno_preferences(customer_id) VALUES($1) ON CONFLICT(customer_id) DO NOTHING',[id]);const r=await db.query(`UPDATE rpm_dyno_reviews d SET state='rejected',withdrawn_at=NOW(),reviewed_at=NOW(),reason='Klient wstrzymał wykorzystanie danych.' FROM rpm_partner_jobs j WHERE j.id=d.job_id AND j.customer_id=$1 AND d.withdrawn_at IS NULL RETURNING d.job_id,d.source_revision`,[id]);for(const x of r.rows)await db.query("INSERT INTO rpm_dyno_review_events(job_id,action,source_revision) VALUES($1,'customer_pause',$2)",[x.job_id,x.source_revision]);await db.query('COMMIT');return true}catch(e){await db.query('ROLLBACK').catch(()=>{});throw e}finally{db.release()}}

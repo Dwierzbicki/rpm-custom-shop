@@ -1,5 +1,5 @@
 import {NextResponse} from 'next/server';
-import {accountFromRequest,pauseCustomerDynoUsage} from '../../../lib/customer-dashboard';
+import {customerSessionToken,accountFromRequest,pauseCustomerDynoUsage} from '../../../lib/customer-dashboard';
 import {boundedAuthBody,trustedOrigin} from '../../../lib/native-auth-security';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -9,6 +9,6 @@ export async function POST(request:Request){
  if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return reply({error:'Wymagany JSON.'},415);
  try{const user=await accountFromRequest(request);if(!user)return reply({error:'Zaloguj się.'},401);const raw=await boundedAuthBody(request,1024);if(raw===null)return reply({error:'Zbyt duże żądanie.'},413);
  let b;try{b=JSON.parse(raw)}catch{return reply({error:'Niepoprawne dane.'},400)}if(b?.action!=='pause')return reply({error:'Niepoprawna operacja.'},400);
- return await pauseCustomerDynoUsage(user.id)?reply({ok:true}):reply({error:'Sesja nieaktywna.'},401);
+ return await pauseCustomerDynoUsage(user.id,customerSessionToken(request))?reply({ok:true}):reply({error:'Sesja nieaktywna.'},401);
  }catch{return reply({error:'Nie udało się zapisać ustawienia.'},503)}
 }

@@ -1,5 +1,5 @@
 import {NextResponse} from 'next/server';
-import {accountFromRequest} from '../../../lib/customer-dashboard';
+import {accountFromRequest,customerSessionToken} from '../../../lib/customer-dashboard';
 import {notificationCount,listCustomerNotifications,markCustomerNotifications,validNotificationId} from '../../../lib/customer-notifications';
 import {trustedOrigin,boundedAuthBody} from '../../../lib/native-auth-security';
 export const runtime='nodejs';
@@ -20,6 +20,6 @@ export async function POST(request:Request){
  const raw=await boundedAuthBody(request,1024);if(raw===null)return reply({error:'Zbyt duże żądanie.'},413);
  let b;try{b=JSON.parse(raw)}catch{return reply({error:'Niepoprawne dane.'},400)}
  if(!validNotificationId(b?.id)||!['read','read_all'].includes(b.action))return reply({error:'Niepoprawna operacja.'},400);
- await markCustomerNotifications(user.id,b.id,b.action==='read_all');return reply({ok:true});
+ const changed=await markCustomerNotifications(user.id,b.id,b.action==='read_all',customerSessionToken(request));if(changed===null)return reply({error:'Sesja nieaktywna.'},401);return reply({ok:true});
  }catch{return reply({error:'Nie udało się zapisać powiadomienia.'},503)}
 }

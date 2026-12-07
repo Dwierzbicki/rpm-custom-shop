@@ -219,3 +219,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-07 | A05 permission reference validation, owner lock and pause flow added; verify real PostgreSQL pause/approval race, owner isolation, status and no resubmission, settings mobile and admin RWD. NOT RUN in this chat.
 
 - 2026-12-07 | A06 admin sessions: RFC TOTP vector, invalid config, credential rotation, real PG replay/revocation test. Verify full admin middleware HTTP, production build and RWD login, enrolment and Render proxy. NOT RUN in this chat.
+
+- 2026-12-07 | A07: mocks pass request session token and real native-auth test checks rejected writes after logout-all. Concurrent mutation versus block/reset/logout and actual browser admin/customer flows need targeted tests. NOT RUN in this chat.

@@ -97,3 +97,5 @@
 - 2026-12-07 | Audit A05: purpose-versioned basis and opaque evidence reference, review event log, revision-specific review and customer-level pause (owner lock serializes pause/submit/decision; existing reviews rejected and withdrawn, future submission denied). No automatic resume or publication. Admin still shared credential; evidence must be verified by operator and policy/legal owner. W KODZIE / DO WERYFIKACJI.
 
 - 2026-12-07 | A06 admin auth hardening: opaque DB-backed revocable 12h sessions, credential-key rotation invalidates old sessions, Node middleware fail-closed, bounded JSON and trustedOrigin on login/logout, optional TOTP with replay prevention; no environment changes or staff RBAC. W KODZIE / DO WERYFIKACJI.
+
+- 2026-12-07 | A07: mutation transaction rechecks session token hash and expiration after acquiring the customer row lock. Garage vehicles/setups/dyno, saved parts, profile/remove, privacy requests/pause, read notifications use it; logout now serializes on same customer row as block/reset. Read-only requests already started may complete; order checkout in-flight boundary still separate. W KODZIE / DO WERYFIKACJI.
