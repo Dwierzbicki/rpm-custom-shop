@@ -176,3 +176,8 @@
 .fmic-pdp.rpm-pdp-premium .rpm-pdp-source-links>a small{font-size:11px;color:var(--rpm-color-muted)}
 .fmic-pdp.rpm-pdp-premium .rpm-pdp-source-disclosure svg{flex-shrink:0}
 @media(max-width:700px){.fmic-pdp.rpm-pdp-premium .rpm-pdp-tech-panel .rpm-pdp-spec-groups{gap:18px}}
+
+/* Dedicated manifold configurator is the sole purchase path for BMW and 2JZ. */
+.fmic-pdp .rpm-manifold-cta{display:grid;gap:12px;padding:8px 0}
+.fmic-pdp .rpm-manifold-cta .rpm-pdp-add{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;text-align:center;text-decoration:none}
+.fmic-pdp .rpm-manifold-cta .rpm-pdp-add svg{flex:none}

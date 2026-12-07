@@ -189,3 +189,12 @@
 .rpm-hp-v2 .rpm-hp-hero .hero-buttons>a{min-height:48px;max-width:100%;white-space:normal;justify-content:center;text-align:center}
 @media (min-width:641px) and (max-width:1024px){.rpm-hp-v2 .rpm-hp-hero .hero-buttons{gap:10px}}
 @media (max-width:640px){.rpm-hp-v2 .rpm-hp-hero .hero-buttons{flex-direction:column;align-items:stretch;width:min(100%,360px)}.rpm-hp-v2 .rpm-hp-hero .hero-buttons>a{width:100%;min-height:48px}}
+
+/* Homepage recommendations only: compact media and card rhythm, preserve readable prices. */
+.rpm-hp-v2 .rpm-home-merch:has(.rpm-home-featured-grid){padding-block:clamp(14px,1.6vw,27px)}
+.rpm-hp-v2 .rpm-home-merch .rpm-home-featured-grid{gap:clamp(8px,.9vw,12px)}
+.rpm-hp-v2 .rpm-home-featured-grid .product-art{height:158px;min-height:0}
+.rpm-hp-v2 .rpm-home-featured-grid .product-info{padding:14px;gap:8px}
+.rpm-hp-v2 .rpm-home-featured-grid .product-info strong{min-height:30px}
+@media(max-width:780px){.rpm-hp-v2 .rpm-home-featured-grid .product-art{height:113px}.rpm-hp-v2 .rpm-home-featured-grid .product-info{padding:10px;gap:7px}.rpm-hp-v2 .rpm-home-featured-grid .product-info strong{min-height:0}}
+@media(max-width:480px){.rpm-hp-v2 .rpm-home-featured-grid .product-art{height:96px}.rpm-hp-v2 .rpm-home-featured-grid .product-info{padding:8px;gap:6px}}

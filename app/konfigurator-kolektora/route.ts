@@ -35,7 +35,6 @@ const pageScript=`const form=document.querySelector('.setup-form');
 const internal=form.querySelector('input[name="wg"][value="internal"]');
 const requiredGroups=[...form.querySelectorAll('[data-required]')];
 const progress=document.getElementById('choice-progress'),progressBar=document.getElementById('configuration-progress');
-const order=document.querySelector('[data-order-link]');
 const addButtons=[...document.querySelectorAll('[data-cart-add]')];
 const prices=[...document.querySelectorAll('[data-quote-price]')];
 const notes=[...document.querySelectorAll('[data-quote-note]')];
@@ -135,13 +134,12 @@ const steps=[...form.querySelectorAll('.choice-group')];
   const saved=sessionStorage.getItem('rpm-manifold-scroll');
   if(saved!==null){sessionStorage.removeItem('rpm-manifold-scroll');const top=Number(saved);if(Number.isFinite(top))window.addEventListener('load',()=>window.scrollTo({top,behavior:'instant'}),{once:true})}
  }catch{}
- function pending(){latest=null;order.hidden=true;addButtons.forEach(b=>b.disabled=true);notes.forEach(n=>n.textContent='Aktualizuję wycenę…');syncPhone()}
+ function pending(){latest=null;addButtons.forEach(b=>b.disabled=true);notes.forEach(n=>n.textContent='Aktualizuję wycenę…');syncPhone()}
 function apply(q){
  latest=q;prices.forEach(p=>p.textContent=q.price===null?'Wycena indywidualna':currency.format(q.price));notes.forEach(n=>n.textContent=q.status);
  detailList.replaceChildren();const review=document.getElementById('mobile-review');review.replaceChildren();
  for(const item of q.details){const row=document.createElement('div'),label=document.createElement('dt'),value=document.createElement('dd');row.className='line';label.textContent=item.label;value.textContent=item.value;row.append(label,value);detailList.append(row);review.append(row.cloneNode(true))}
 
- order.hidden=!q.canOrder||steps.some(group=>!answered(group));if(q.canOrder)order.href=q.orderLink;
  addButtons.forEach(b=>{b.disabled=!q.canOrder||steps.some(group=>!answered(group));b.textContent='Dodaj do koszyka'});
  document.getElementById('quote-invalid').hidden=!q.invalid;status.textContent='';syncPhone();
 }
@@ -718,7 +716,7 @@ ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(ite
 <dl id="quote-details">${details.map(({label,value})=>`<div class="line"><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>
 <p id="quote-invalid" class="message" role="status"${invalid?'':' hidden'}>Część opcji zmieniła się lub nie pasuje do wybranej flanszy. Sprawdź formularz.</p>
 ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilowo niedostępny w konfiguratorze.</p>':''}
-<div class="build-info"><div class="build-item"><span class="build-label">Produkcja</span><strong>Ręczna · TIG</strong></div>${product?.leadTime?`<div class="build-item"><span class="build-label">Termin</span><strong>${escape(product.leadTime)}</strong></div>`:''}${product?.attributes?.['Materiał']?`<div class="build-item"><span class="build-label">Materiał</span><strong>${escape(product.attributes['Materiał'])}</strong></div>`:''}</div><div class="price-block"><p class="price-label">Cena brutto</p><p class="price" data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</p><p class="note" data-quote-note aria-live="polite">${status}</p></div><div class="actions"><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button><a class="button" data-order-link href="${escape(orderLink||'#setup-title')}"${canOrder?'':' hidden'}>Przejdź do produktu i koszyka</a>
+<div class="build-info"><div class="build-item"><span class="build-label">Produkcja</span><strong>Ręczna · TIG</strong></div>${product?.leadTime?`<div class="build-item"><span class="build-label">Termin</span><strong>${escape(product.leadTime)}</strong></div>`:''}${product?.attributes?.['Materiał']?`<div class="build-item"><span class="build-label">Materiał</span><strong>${escape(product.attributes['Materiał'])}</strong></div>`:''}</div><div class="price-block"><p class="price-label">Cena brutto</p><p class="price" data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</p><p class="note" data-quote-note aria-live="polite">${status}</p></div><div class="actions"><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button>
 <a class="button" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a><p id="cart-status" class="hint" role="status"></p></div>
 </section>
 <section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
