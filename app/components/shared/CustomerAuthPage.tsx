@@ -5,7 +5,6 @@ import {ArrowLeft,ArrowRight,CheckCircle2,Eye,EyeOff,KeyRound,LockKeyhole,Mail,S
 import StandaloneStorefrontHeader from '../storefront/StandaloneStorefrontHeader';
 import StorefrontFooter from '../storefront/StorefrontFooter';
 import {useStorefrontLanguage} from '../storefront/hooks/useStorefrontLanguage';
-import RpmLoader from './RpmLoader';
 import '../../styles/customer-account.css';
 type Mode='login'|'register'|'reset'|'setup';
 export default function CustomerAuthPage({initialMode}:{initialMode:Exclude<Mode,'setup'>}){
@@ -13,7 +12,7 @@ export default function CustomerAuthPage({initialMode}:{initialMode:Exclude<Mode
  const [mode,setMode]=useState<Mode>(initialMode),[email,setEmail]=useState(''),[name,setName]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[visible,setVisible]=useState(false),[availability,setAvailability]=useState<{enabled:boolean;mailReady:boolean}|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const token=useRef(''),inFlight=useRef(false);
  useEffect(()=>{const t=new URLSearchParams(location.hash.slice(1)).get('setup');if(t){token.current=t;setMode('setup');history.replaceState(null,'',location.pathname)}},[]);
- useEffect(()=>{const c=new AbortController();setAvailability(null);fetch('/api/auth/native',{cache:'no-store',signal:c.signal}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>setAvailability({enabled:d.enabled===true,mailReady:d.mailReady===true})).catch(()=>{if(!c.signal.aborted)setAvailability({enabled:false,mailReady:false})});return()=>c.abort()},[retry]);
+ useEffect(()=>{const c=new AbortController();setAvailability(null);fetch('/api/auth/native',{cache:'no-store',signal:c.signal}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(!c.signal.aborted)setAvailability({enabled:d.enabled===true,mailReady:d.mailReady===true})}).catch(()=>{if(!c.signal.aborted)setAvailability({enabled:false,mailReady:false})});return()=>c.abort()},[retry]);
  const needsMail=mode==='register'||mode==='reset';
  const ready=!!availability?.enabled&&(!needsMail||availability.mailReady);
  const title=mode==='login'?tr('Witaj ponownie','Welcome back'):mode==='register'?tr('Dołącz do My RPM','Join My RPM'):mode==='reset'?tr('Odzyskaj dostęp','Recover access'):tr('Ustaw nowe hasło','Set your password');
@@ -45,9 +44,9 @@ export default function CustomerAuthPage({initialMode}:{initialMode:Exclude<Mode
     </nav>
     <header className="rpm-auth-heading"><h1 id="rpm-auth-heading">{title}</h1><p>{subtitle}</p></header>
     
-    {!availability?<RpmLoader variant="section" lang={lang} title={tr('Sprawdzamy dostępność kont','Checking account availability')}/>:<>
+    <>
      <form className="rpm-auth-form" onSubmit={submit} aria-busy={busy}>
-      <fieldset disabled={!ready||busy}>
+      <fieldset disabled={busy||availability!==null&&!ready}>
        {mode!=='setup'&&<label htmlFor="rpm-auth-email">{tr('Adres e-mail','Email address')}<div className="rpm-auth-input"><Mail size={18} aria-hidden="true"/><input id="rpm-auth-email" name="email" type="email" autoComplete="email" required maxLength={254} placeholder="np. kierowca@example.com" value={email} onChange={e=>setEmail(e.target.value)}/></div></label>}
        {mode==='setup'&&<label htmlFor="rpm-auth-name">{tr('Imię (opcjonalnie)','First name (optional)')}<div className="rpm-auth-input"><UserRound size={18} aria-hidden="true"/><input id="rpm-auth-name" name="name" autoComplete="given-name" maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></div></label>}
        {(mode==='login'||mode==='setup')&&<><label htmlFor="rpm-auth-password">{tr('Hasło','Password')}<div className="rpm-auth-input"><KeyRound size={18} aria-hidden="true"/><input id="rpm-auth-password" name="password" type={visible?'text':'password'} required autoComplete={mode==='login'?'current-password':'new-password'} minLength={mode==='setup'?15:undefined} maxLength={256} value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" className="rpm-auth-eye" aria-label={visible?tr('Ukryj hasło','Hide password'):tr('Pokaż hasło','Show password')} aria-pressed={visible} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={19}/>:<Eye size={19}/>}</button></div></label>
@@ -56,10 +55,10 @@ export default function CustomerAuthPage({initialMode}:{initialMode:Exclude<Mode
        <button className="rpm-auth-submit" type="submit" disabled={!ready||busy}>{busy?tr('Przetwarzanie…','Processing…'):mode==='login'?tr('Zaloguj się','Sign in'):mode==='setup'?tr('Zapisz hasło','Save password'):tr('Wyślij link e-mail','Send email link')}<ArrowRight size={18} aria-hidden="true"/></button>
       </fieldset>
      </form>
-     {!ready&&<div className="rpm-auth-alert" role="status"><ShieldCheck size={20} aria-hidden="true"/><div><strong>{availability.enabled?tr('Poczta aktywacyjna niedostępna','Activation email unavailable'):tr('Konta jeszcze nieaktywne','Accounts not yet available')}</strong><p>{tr('Funkcja będzie wkrótce dostępna. Możesz nadal przeglądać sklep.','Coming soon. You can still browse the shop.')}</p><button className="rpm-auth-inline" type="button" onClick={()=>setRetry(x=>x+1)}>{tr('Sprawdź ponownie','Check again')}</button></div></div>}
+     {availability!==null&&!ready&&<div className="rpm-auth-alert" role="status"><ShieldCheck size={20} aria-hidden="true"/><div><strong>{availability.enabled?tr('Poczta aktywacyjna niedostępna','Activation email unavailable'):tr('Konta jeszcze nieaktywne','Accounts not yet available')}</strong><p>{tr('Funkcja będzie wkrótce dostępna. Możesz nadal przeglądać sklep.','Coming soon. You can still browse the shop.')}</p><button className="rpm-auth-inline" type="button" onClick={()=>setRetry(x=>x+1)}>{tr('Sprawdź ponownie','Check again')}</button></div></div>}
      {error&&<div className="rpm-auth-alert rpm-auth-error" role="alert">{error}</div>}
      {message&&<div className="rpm-auth-alert rpm-auth-success" role="status"><CheckCircle2 size={20} aria-hidden="true"/><p>{message}</p></div>}
-    </>}
+    </>
     {mode!=='login'&&<Link className="rpm-auth-return" href="/login"><ArrowLeft size={16} aria-hidden="true"/>{tr('Wróć do logowania','Back to sign in')}</Link>}
     <div className="rpm-auth-bottom"><p><ShieldCheck size={15} aria-hidden="true"/>{tr('Bezpieczne logowanie do My RPM','Secure My RPM sign-in')}</p><Link className="rpm-auth-shop" href="/sklep"><ArrowLeft size={16} aria-hidden="true"/>{tr('Wróć do sklepu','Back to shop')}</Link><Link href="/informacje#dane-osobowe">{tr('Informacje o danych osobowych','Personal data information')}</Link></div>
    </section>

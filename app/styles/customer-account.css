@@ -45,3 +45,5 @@
 .rpm-auth-alert{background:#24252c;border-color:#40424c;color:#d1d3da;font-size:12px}.rpm-auth-alert.rpm-auth-error{background:#321c23;border-color:#6a303b;color:#ffc1ca}.rpm-auth-alert.rpm-auth-success{background:#1a3026;border-color:#38624d;color:#bcf2d0}
 .rpm-auth-bottom{text-align:center;gap:12px}.rpm-auth-bottom p,.rpm-auth-shop{display:flex;align-items:center;justify-content:center;gap:7px}.rpm-auth-bottom p{color:#b6b9c3}.rpm-auth-shop{font-size:14px;font-weight:650;min-height:44px;border:1px solid #42444e;border-radius:8px;text-decoration:none}
 @media(max-width:480px){.rpm-auth-page{padding:24px 12px}.rpm-auth-content{padding:22px 18px;gap:16px}.rpm-auth-shell{border-radius:12px}}
+
+.rpm-account-pending{min-height: min(520px,65svh)}

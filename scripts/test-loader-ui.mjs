@@ -15,5 +15,13 @@ try{
    release();await loader.waitFor({state:'hidden',timeout:15000});
    console.log('PASS loader',engine,width);
   }finally{release();await page.close()}
+  const fast=await browser.newPage({viewport:{width,height:800}});
+  try{
+   await fast.addInitScript(()=>{window.__rpmLoaderFlashes=0;new MutationObserver(()=>{if(document.querySelector('[data-rpm-loader]'))window.__rpmLoaderFlashes++}).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['data-rpm-loader']})});
+   await fast.route('**/api/catalog/fmic?**',route=>route.fulfill({json:{items:[],total:0,page:1,size:24,path:['Układ paliwowy'],facets:[],includesManual:true}}));
+   await fast.goto((process.env.RPM_BASE_URL??'http://127.0.0.1:3000')+'/sklep/uklad-paliwowy');
+   await fast.waitForTimeout(1000);
+   assert.equal(await fast.evaluate(()=>window.__rpmLoaderFlashes),0,'fast catalog must not flash the branded loader');
+  }finally{await fast.close()}
  }
 }finally{await browser.close()}

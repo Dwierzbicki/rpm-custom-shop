@@ -23,3 +23,6 @@
 @keyframes rpm-loader-pulse{0%,100%{opacity:.25}45%{opacity:1}}
 @media(max-width:480px){.rpm-loader{gap:12px}.rpm-loader--page{min-height:320px}.rpm-loader-panel{border-radius:12px;padding:24px 16px}.rpm-loader-brand{margin-bottom:14px}.rpm-loader-skeletons{grid-template-columns:repeat(2,minmax(0,1fr))}.rpm-loader-skeletons>div:last-child{display:none}}
 @media(prefers-reduced-motion:reduce){.rpm-loader-track span,.rpm-loader-dots i{animation:none;will-change:auto}.rpm-loader-track span{transform:translateX(90%)}.rpm-loader-dots i{opacity:.8}}
+
+/* Reserve the final layout, but suppress branding and animation for short requests. */
+.rpm-loader--pending{visibility:hidden}.rpm-loader--pending .rpm-loader-track span,.rpm-loader--pending .rpm-loader-dots i{animation:none;will-change:auto}

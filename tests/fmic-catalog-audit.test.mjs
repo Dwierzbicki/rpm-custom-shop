@@ -16,6 +16,8 @@ test('compare exact SKU sets; equal counts do not imply matching membership',()=
 });
 test('shared loader uses real brand, no fake percentages, status and reduced motion',()=>{
  const component=source('app/components/shared/RpmLoader.tsx'),css=source('app/styles/rpm-loader.css');
- assert.match(component,/\/optimized\/logo\.webp/);assert.match(component,/role="status"/);assert.match(component,/aria-busy="true"/);assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.match(component,/\/optimized\/logo\.webp/);assert.match(component,/role=\{visible\?\x27status\x27:undefined\}/);assert.match(component,/RPM_LOADER_DELAY_MS=700/);assert.match(component,/clearTimeout\(timer\)/);assert.match(component,/aria-busy="true"/);assert.match(css,/prefers-reduced-motion:reduce/);
  for(const p of ['app/Storefront.tsx','app/components/storefront/FmicPreview.tsx','app/components/storefront/FmicProductPreview.tsx','app/admin/loading.tsx'])assert.match(source(p),/<RpmLoader/);
 });
+
+test('account and auth forms never render the shared loading screen',()=>{for(const p of ['app/account/page.tsx','app/components/shared/CustomerAuthPage.tsx'])assert.doesNotMatch(source(p),/<RpmLoader/)});
