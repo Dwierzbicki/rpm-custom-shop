@@ -119,24 +119,75 @@
 }
 
 
-/* Order confirmation */
-.rpm-order-confirmation{display:flex;flex-direction:column;gap:24px;max-width:1100px}
-.rpm-confirmation-heading{padding:28px 30px;background:#171d26;border:1px solid #394250;border-radius:12px}
-.rpm-confirmation-heading>svg{color:var(--rpm-color-accent);margin-bottom:12px}
-.rpm-confirmation-heading h2{font-size:clamp(25px,3vw,36px);margin-bottom:12px}
-.rpm-confirmation-heading p{margin:8px 0}
-.rpm-confirmation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
-.rpm-confirmation-grid .rpm-settings-card{width:100%;max-width:none;min-width:0;gap:16px}
-.rpm-confirmation-grid .rpm-settings-card h3{margin:0;font-size:19px}
-.rpm-confirmation-grid .rpm-checkout-total{padding-top:12px}
-.rpm-confirmation-detail{display:flex;flex-direction:column;align-items:flex-start;gap:7px;border-top:1px solid #394250;padding-top:14px;min-width:0}
-.rpm-confirmation-detail span{font-size:12px;color:#aeb9c7}
-.rpm-confirmation-detail strong{font-size:15px;overflow-wrap:anywhere}
-.rpm-confirmation-detail .outline{padding:9px 12px;font-size:12px}
-.rpm-order-confirmation>.primary{align-self:flex-start}
-@media(max-width:760px){.rpm-confirmation-grid{grid-template-columns:1fr}.rpm-confirmation-heading{padding:22px}.rpm-confirmation-grid .rpm-settings-card{padding:20px}}
-
-
+/* Order receipt: compact confirmation, clear totals and transfer details. */
+.rpm-checkout-page.rpm-receipt-page{padding-top:clamp(20px,3vw,40px);padding-bottom:48px}
+.rpm-receipt-page .rpm-order-confirmation{display:grid;gap:20px;max-width:none;min-width:0}
+.rpm-receipt-page .rpm-confirmation-heading{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:18px;padding:22px 24px;border:1px solid var(--rpm-color-panel-border);border-radius:10px;background:var(--rpm-color-surface)}
+.rpm-receipt-check{width:52px;height:52px;display:grid;place-items:center;border:1px solid #426354;background:#1d3028;color:#8fd6aa;border-radius:50%}
+.rpm-receipt-heading-text{min-width:0}
+.rpm-receipt-heading-text .eyebrow{display:block;font-size:10px;letter-spacing:.11em;font-weight:750;color:var(--rpm-color-accent-hover);margin:0 0 6px}
+.rpm-receipt-page .rpm-confirmation-heading h2{font-size:clamp(22px,2.4vw,32px);line-height:1.2;letter-spacing:-.03em;margin:0 0 6px}
+.rpm-receipt-page .rpm-confirmation-heading p{font-size:13px;line-height:1.55;color:var(--rpm-color-muted);margin:0}
+.rpm-receipt-id{display:grid;gap:5px;align-self:stretch;align-content:center;padding-left:22px;border-left:1px solid var(--rpm-color-panel-border);text-align:right}
+.rpm-receipt-id span{font-size:12px;color:var(--rpm-color-muted)}
+.rpm-receipt-id strong{font-size:24px;color:var(--rpm-color-text);overflow-wrap:anywhere}
+.rpm-receipt-page .rpm-confirmation-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:20px;align-items:start}
+.rpm-receipt-page .rpm-confirmation-grid .rpm-settings-card{display:flex;flex-direction:column;gap:14px;padding:clamp(16px,2.1vw,25px);width:100%;max-width:none;min-width:0;margin:0}
+.rpm-receipt-page .rpm-confirmation-grid h3{display:flex;align-items:center;gap:9px;font-size:18px;line-height:1.35;margin:0}
+.rpm-receipt-page .rpm-confirmation-grid h3 svg{flex:none;color:var(--rpm-color-muted)}
+.rpm-receipt-items{display:grid;gap:12px}
+.rpm-receipt-item{min-width:0;padding:14px 0;border-bottom:1px solid var(--rpm-color-panel-border)}
+.rpm-receipt-item-title{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start;font-size:14px;line-height:1.45}
+.rpm-receipt-item-title>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.rpm-receipt-item-title small{font-size:12px;color:var(--rpm-color-muted)}
+.rpm-receipt-item-title>strong{text-align:right;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rpm-receipt-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;padding:12px 0 0;margin:0}
+.rpm-receipt-options>div{min-width:0;overflow-wrap:anywhere}
+.rpm-receipt-options dt{font-size:11px;color:var(--rpm-color-muted);margin-bottom:3px}
+.rpm-receipt-options dd{margin:0;font-size:13px;line-height:1.4;white-space:pre-wrap}
+.rpm-receipt-options>.rpm-receipt-option-wide{grid-column:1/-1}
+.rpm-receipt-totals{display:grid;gap:10px}
+.rpm-receipt-page .rpm-receipt-totals .rpm-checkout-total{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0;margin:0;border:0;font-size:14px;color:var(--rpm-color-muted)}
+.rpm-receipt-page .rpm-receipt-totals .rpm-checkout-total strong{font-size:15px;color:var(--rpm-color-text);text-align:right;font-variant-numeric:tabular-nums}
+.rpm-receipt-page .rpm-receipt-totals .rpm-receipt-grand-total{border-top:1px solid var(--rpm-color-panel-border);padding-top:16px;margin-top:3px;color:var(--rpm-color-text);font-weight:750}
+.rpm-receipt-grand-total>span{display:grid;gap:3px}
+.rpm-receipt-grand-total small{font-size:11px;font-weight:400;color:var(--rpm-color-muted)}
+.rpm-receipt-page .rpm-receipt-grand-total strong{font-size:clamp(22px,2.4vw,30px)!important;overflow-wrap:anywhere}
+.rpm-receipt-intro{font-size:13px;line-height:1.5;color:var(--rpm-color-muted);margin:0}
+.rpm-receipt-amount{display:grid;gap:5px;padding:16px;border:1px solid var(--rpm-color-panel-border);background:var(--rpm-color-background);border-radius:8px}
+.rpm-receipt-amount>span,.rpm-receipt-page .rpm-confirmation-detail>span{font-size:12px;color:var(--rpm-color-muted)}
+.rpm-receipt-amount>strong{font-size:clamp(25px,3vw,34px);line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.rpm-receipt-page .rpm-confirmation-detail{display:grid;gap:6px;min-width:0;padding:10px 0 0;border-top:1px solid var(--rpm-color-panel-border)}
+.rpm-receipt-page .rpm-confirmation-detail>strong{font-size:14px;overflow-wrap:anywhere}
+.rpm-receipt-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;min-width:0}
+.rpm-receipt-page .rpm-receipt-copy input{min-width:0;width:100%;padding:10px 9px;border:1px solid var(--rpm-color-panel-border);border-radius:6px;background:var(--rpm-color-background);color:var(--rpm-color-text);font:inherit;font-size:13px;min-height:44px;text-overflow:ellipsis}
+.rpm-receipt-page .rpm-receipt-copy button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:0;padding:8px 10px;font-size:12px;white-space:nowrap}
+.rpm-receipt-copy-status{grid-column:1/-1;font-size:11px;color:var(--rpm-color-muted)}
+.rpm-receipt-copy-status:empty{display:none}
+.rpm-receipt-instructions{display:grid;gap:6px;min-width:0;border-top:1px solid var(--rpm-color-panel-border);padding-top:12px;font-size:13px}
+.rpm-receipt-instructions p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--rpm-color-muted);line-height:1.5}
+.rpm-receipt-info{display:flex;align-items:flex-start;gap:8px;padding:12px;background:var(--rpm-color-background);border-radius:7px;color:var(--rpm-color-muted)}
+.rpm-receipt-info svg{flex:none}
+.rpm-receipt-info p{margin:0;font-size:12px;line-height:1.5}
+.rpm-receipt-footer{display:flex;justify-content:flex-end}
+.rpm-receipt-footer>.primary{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;margin:0;padding:12px 24px}
+@media(max-width:850px){.rpm-receipt-page .rpm-confirmation-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+ .rpm-receipt-page .rpm-order-confirmation{gap:14px}
+ .rpm-receipt-page .rpm-confirmation-heading{grid-template-columns:40px minmax(0,1fr);gap:12px;padding:16px;align-items:start}
+ .rpm-receipt-check{width:40px;height:40px}
+ .rpm-receipt-check svg{width:23px}
+ .rpm-receipt-id{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;border-left:0;border-top:1px solid var(--rpm-color-panel-border);padding:10px 0 0;text-align:left}
+ .rpm-receipt-id strong{font-size:20px}
+ .rpm-receipt-page .rpm-confirmation-grid{gap:14px}
+ .rpm-receipt-page .rpm-confirmation-grid .rpm-settings-card{padding:16px}
+ .rpm-receipt-item-title{grid-template-columns:minmax(0,1fr);gap:4px}
+ .rpm-receipt-item-title>strong{text-align:left}
+ .rpm-receipt-page .rpm-receipt-copy input{font-size:16px}
+ .rpm-receipt-footer>.primary{width:100%}
+}
+@media(max-width:360px){.rpm-receipt-page .rpm-receipt-copy button>span{display:none}.rpm-receipt-page .rpm-receipt-copy button{width:44px}.rpm-receipt-options{gap:8px}}
+ 
 /* Distinct feedback panel for VAT registry lookup */
 .rpm-checkout-page .rpm-company-lookup-alert{
  display:flex;

@@ -29,7 +29,7 @@ try {
    assert.equal(route.request().method(),'POST');
    orders.push(route.request().postDataJSON());
    assert.ok(route.request().headers()['idempotency-key']);
-   await route.fulfill({json:{orderId:'QA-012',subtotal:4998,total:4998,shipping:{cost:0},items:[{name:'Kolektor testowy',qty:2,unitPrice:2499}],payment:{method:'pay_on_pickup',status:'pending'},paymentInstructions:null}});
+   await route.fulfill({json:{orderId:'QA-012',subtotal:4998,total:4998,shipping:{cost:0},items:[{name:'Kolektor testowy',qty:2,unitPrice:2499}],payment:{method:width===1280?'bank_transfer':'pay_on_pickup',status:'pending'},paymentInstructions:width===1280?{recipient:'RPM QA',account:'QA-ACCOUNT-012345678901234567890',title:'QA-012',instructions:'Test instrukcji płatności'}:null}});
   });
   await page.goto(base+'/koszyk',{waitUntil:'domcontentloaded'});
   const cart=page.locator('.rpm-cart-page');
@@ -49,7 +49,7 @@ try {
   if(width<=800)assert.equal(await checkout.locator('input[name=name]').evaluate(el=>getComputedStyle(el).fontSize),'16px');
   if(screenshots)await page.screenshot({...snapshot,path:screenshots+'/zamowienie-'+width+'.png'});
   await checkout.getByRole('radio',{name:'Odbiór osobisty — 0 zł'}).check();
-  await checkout.getByRole('radio',{name:'Płatność przy odbiorze osobistym'}).check();
+  await checkout.getByRole('radio',{name:width===1280?'Przelew tradycyjny':'Płatność przy odbiorze osobistym',exact:true}).check();
   assert.match(await summary.locator('.rpm-checkout-grand-total strong').innerText(),/4\s?998,00/);
   assert.ok(await submit.isEnabled());
   assert.equal(orders.length,0);
@@ -68,6 +68,8 @@ try {
     return heading===document.activeElement&&heading.getBoundingClientRect().top>=header.getBoundingClientRect().bottom&&heading.getBoundingClientRect().bottom<=innerHeight;
    });
    assert.ok(await fits(page),'receipt fits viewport');
+   assert.equal(await checkout.getByRole('button',{name:'Wróć do koszyka',exact:true}).count(),0);
+   if(width===1280){await checkout.getByRole('button',{name:'Kopiuj numer konta',exact:true}).waitFor();assert.equal(await checkout.locator('.rpm-receipt-copy input').count(),3);assert.ok(await checkout.getByText('Test instrukcji płatności',{exact:true}).isVisible())}
    assert.equal(orders.length,1);
    assert.equal(orders[0].shippingMethod,'pickup');
    assert.equal(orders[0].lines[0].qty,2);
