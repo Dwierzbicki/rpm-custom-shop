@@ -34,7 +34,7 @@ function storefrontFooter(){
 const pageScript=`const form=document.querySelector('.setup-form');
 const internal=form.querySelector('input[name="wg"][value="internal"]');
 const requiredGroups=[...form.querySelectorAll('[data-required]')];
-const progress=document.getElementById('choice-progress');
+const progress=document.getElementById('choice-progress'),progressBar=document.getElementById('configuration-progress');
 const order=document.querySelector('[data-order-link]');
 const addButtons=[...document.querySelectorAll('[data-cart-add]')];
 const prices=[...document.querySelectorAll('[data-quote-price]')];
@@ -62,7 +62,7 @@ function apply(q){
 }
 async function requestQuote(signal){const p=params();p.set('format','quote');const response=await fetch(location.pathname+'?'+p,{cache:'no-store',signal});if(!response.ok)throw Error('Nie udało się przeliczyć. Spróbuj ponownie.');return response.json()}
 function update(delay=180){
- syncWg();if(progress){const completed=requiredGroups.filter(g=>g.querySelector('input:checked:not(:disabled)')).length;progress.textContent=completed+' z '+requiredGroups.length+' wymaganych'}
+ syncWg();if(progress){const completed=requiredGroups.filter(g=>g.querySelector('input:checked:not(:disabled)')).length;progress.textContent=completed+' z '+requiredGroups.length+' wymaganych';if(progressBar)progressBar.value=completed}
  clearTimeout(timer);controller?.abort();const id=++revision;pending();
  timer=setTimeout(async()=>{controller=new AbortController();try{const q=await requestQuote(controller.signal);if(id!==revision)return;apply(q);history.replaceState(null,'',location.pathname+'?'+params()+location.hash)}catch(e){if(id!==revision||e.name==='AbortError')return;prices.forEach(p=>p.textContent='—');notes.forEach(n=>n.textContent='Wycena chwilowo niedostępna');status.textContent='Nie udało się przeliczyć. Zmień opcję lub odśwież stronę.'}},delay)
 }
@@ -95,9 +95,7 @@ const results=document.querySelector('.results'),summary=document.querySelector(
   const desktop=window.matchMedia('(min-width:1025px)').matches;
   const mobileHeight=mobileQuote?.getBoundingClientRect().height||0;
   document.documentElement.style.setProperty('--mobile-quote-height',Math.ceil(mobileHeight)+'px');
-  if(!desktop){results.style.removeProperty('--gallery-height');results.classList.remove('results-too-tall');return}
-  const remaining=window.innerHeight-24-summary.getBoundingClientRect().height-70;
-  results.style.setProperty('--gallery-height',Math.max(100,Math.min(340,Math.floor(remaining)))+'px');
+  if(!desktop){results.classList.remove('results-too-tall');return}
   results.classList.toggle('results-too-tall',results.getBoundingClientRect().height>window.innerHeight-24);
  }
  function scheduleLayout(){if(layoutFrame)return;layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;fitGallery()})}
@@ -199,6 +197,67 @@ export async function GET(request:Request){
 @media screen and (min-width:1025px){.results.results-too-tall{position:static}.results{overflow:visible;max-height:none}}
 @media screen and (max-width:1024px){body:has(.mobile-quote:not([hidden])){padding-bottom:var(--mobile-quote-height,105px)}html:has(.mobile-quote:not([hidden])){scroll-padding-bottom:calc(var(--mobile-quote-height,105px) + 12px)}}
 #setup-title,#wycena,#galeria{scroll-margin-top:12px}
+
+/* Performance Builder: flat layout, single page scroll, native controls. */
+@media screen {
+:root{--surface:#17191d;--field:#101114;--edge:#303238;--muted:#a9adb6;--accent:#ed2548;--red:#d41134;font-family:Inter,Arial,system-ui,sans-serif}
+body{background:var(--field)}
+header{background:#121317}
+main{max-width:1320px;padding-top:clamp(24px,4vw,48px)}
+.intro{margin-bottom:clamp(24px,3vw,40px)}
+.intro h1{font-size:clamp(1.85rem,3.8vw,3.25rem);letter-spacing:-.045em;line-height:1.12;margin-top:8px}
+.intro-copy{font-size:.94rem;margin-top:10px}
+.workspace{gap:clamp(24px,4vw,56px);grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
+.setup{padding:0;border:0;border-radius:0;background:transparent;gap:22px}
+.setup .panel-heading{gap:13px}
+.setup-heading h2{font-size:1.2rem}
+.choice-progress{background:transparent;border:0;padding:0;color:var(--muted);font-size:.76rem}
+.configuration-progress{width:100%;height:4px;appearance:none;border:0;border-radius:8px;background:#303238;color:var(--accent);overflow:hidden}
+.configuration-progress::-webkit-progress-bar{background:#303238;border-radius:8px}
+.configuration-progress::-webkit-progress-value{background:var(--accent);border-radius:8px;transition:width .2s ease}
+.configuration-progress::-moz-progress-bar{background:var(--accent);border-radius:8px}
+.step-label{margin-top:12px;color:var(--muted);font-size:.74rem;letter-spacing:.1em}
+.family-tabs a{min-height:54px;background:#1a1c20;border-color:#34363d;font-size:.95rem;text-align:center}
+.tabs a[aria-current]{background:#2c1b22;border-color:var(--accent)}
+.setup-form,.fieldsets{gap:26px}
+.fieldset{border:0;border-top:1px solid var(--edge);border-radius:0;background:transparent;padding:16px 0 0}
+.fieldset>legend{font-size:1.05rem;padding:0 12px 0 0;color:#f5f5f7;letter-spacing:-.02em}
+.step-number{color:var(--muted);margin-right:8px;font-size:.72rem}
+.fields{gap:21px}
+.choice-group legend{font-size:.83rem;color:#c9ccd3;margin-bottom:9px}
+.choices{gap:8px}
+.choice-tile{background:#1b1d22;border:1px solid #383b42;border-radius:8px;min-height:50px;padding:10px 29px 10px 12px;font-size:.85rem;font-weight:600;transition:background .15s,border-color .15s}
+.choice input:checked+.choice-tile{background:#2b1a21;border-color:var(--accent)}
+.choice input:checked+.choice-tile::after,.choices-wastegate .choice:not(.choice-full) input:checked+.choice-tile::after{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 2px #2b1a21}
+.option-tip{color:#999da7;font-size:.78rem}
+.wg-live{background:transparent;color:var(--muted);padding:4px 10px}
+.results{grid-template-columns:minmax(0,1fr);gap:0;overflow:visible}
+.summary{background:#191b20;border:1px solid #34363c;border-radius:14px;padding:clamp(16px,2.4vw,26px);gap:14px}
+.summary h2{font-size:clamp(1.12rem,1.6vw,1.45rem)}
+.summary .eyebrow{color:var(--muted)}
+.summary .price-block{background:transparent;border:0;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);border-radius:0;padding:14px 0;gap:6px;grid-row:auto}
+.price-label{font-size:.76rem;color:var(--muted)}
+.summary .price{font-size:clamp(1.7rem,2.8vw,2.4rem)}
+#quote-details{display:block}
+#quote-details .line{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:8px;padding:7px 0;border-top:0;font-size:.81rem;line-height:1.35}
+#quote-details dd{text-align:right}
+.summary .build-info{background:transparent;border:0;border-top:1px solid var(--edge);border-radius:0;padding:12px 0 0;font-size:.79rem;gap:4px}
+.summary .actions{gap:8px;grid-template-columns:minmax(0,1fr)}
+.summary .actions>button,.summary .actions>.button{min-height:44px;font-size:.85rem;border-radius:8px}
+.summary .actions>[data-order-link]{min-height:44px;background:transparent;border-color:#484b53}
+.summary .actions>.button:not([data-order-link]){background:transparent}
+.workshop-gallery{margin-top:clamp(36px,6vw,72px);border:0;border-top:1px solid var(--edge);border-radius:0;background:transparent;padding:24px 0 0;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px 20px;align-items:start}
+.workshop-gallery h2{grid-column:1/-1;padding:0 0 8px;font-size:1.25rem}
+#workshop-image{height:auto;max-height:420px;aspect-ratio:3/2;object-fit:contain;background:#191b20;border-radius:10px}
+.workshop-gallery figcaption{padding:8px 0;font-size:.75rem}
+.workshop-thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;gap:8px;height:auto;padding:0}
+.workshop-thumbs button{width:100%;height:auto;min-height:44px;padding:3px}
+.workshop-thumbs img{width:100%;height:auto;max-height:none;aspect-ratio:3/2;object-fit:cover}
+}
+@media screen and (min-width:1025px){.results{position:sticky;top:16px;max-height:none}.results.results-too-tall{position:static}}
+@media screen and (max-width:1024px){.workspace{grid-template-columns:minmax(0,1fr);gap:28px}.results{position:static}.summary{max-width:none}.mobile-quote{background:#191b20f7}.workshop-gallery{grid-template-columns:minmax(0,1fr)}.workshop-thumbs{max-width:360px}.summary .price{font-size:2rem}}
+@media screen and (max-width:480px){main{padding-top:24px}.intro{margin-bottom:24px}.setup{gap:18px}.fieldsets{gap:22px}.fields{gap:18px}.choice-tile{font-size:.8rem;min-height:48px}.family-tabs a{min-height:48px}.summary{padding:16px}.workshop-gallery{margin-top:36px}}
+@media(prefers-reduced-motion:reduce){.configuration-progress::-webkit-progress-value,.choice-tile{transition:none}}
 </style></head>
 <body><header><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -207,10 +266,11 @@ export async function GET(request:Request){
 <a class="nav-icon" href="/account" aria-label="Moje konto"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></a>
 <a class="nav-icon" href="/koszyk" aria-label="Koszyk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h3l2.5 12h11l3-9h-16"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg></a>
 </nav></div></header>
-<main><section class="intro" aria-labelledby="page-title"><p class="eyebrow">RPM Custom · ręczne wykonanie</p>
-<h1 id="page-title">Konfigurator kolektora turbo</h1><p class="intro-copy">Dopasuj kolektor do swojego projektu. Wybierz opcje i sprawdź aktualną cenę.</p></section>
+<main><section class="intro" aria-labelledby="page-title"><p class="eyebrow">RPM Custom / Performance Builder</p>
+<h1 id="page-title">Konfigurator kolektora turbo</h1><p class="intro-copy">Wybierz platformę, dopasuj parametry i zamów kolektor wykonany specjalnie dla Ciebie.</p></section>
 <div class="workspace"><section class="panel setup" aria-labelledby="setup-title"><div class="panel-heading"><div class="setup-heading"><h2 id="setup-title">Skonfiguruj kolektor</h2>
 ${requiredGroups.length?`<p class="choice-progress" id="choice-progress" aria-live="polite">${requiredGroups.length-missing} z ${requiredGroups.length} wymaganych</p>`:''}</div>
+${requiredGroups.length?`<progress id="configuration-progress" class="configuration-progress" max="${requiredGroups.length}" value="${requiredGroups.length-missing}" aria-label="Postęp wymaganych opcji"></progress>`:''}
 <p class="step-label">01 / Rodzina silnika</p><nav class="tabs family-tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}#setup-title"${item.id===family.id&&(!explicitProduct||item.sku===explicitProduct.sku)?' aria-current="true"':''}>${item.label}</a>`).join('')}</nav>
 ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(item=>item.sku===explicitProduct?.sku)?' open':''}>
 <summary>Inne kolektory</summary><nav class="tabs" aria-label="Inne kolektory">${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}#setup-title"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</nav></details>`:''}</div>
@@ -219,22 +279,22 @@ ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(ite
 <div class="fieldsets">${fieldsets.map((section,index)=>`<fieldset class="fieldset"><legend><span class="step-number">${String(index+2).padStart(2,'0')}</span> ${section.label}</legend><div class="fields">${section.groups.map(choiceGroup).join('')}</div></fieldset>`).join('')}</div>
 <p class="hint form-status" id="form-status" role="status"></p><noscript><button class="primary" type="submit">Pokaż wycenę</button></noscript></form>
 <p class="hint">Przed wykonaniem potwierdzamy położenie turbosprężarki, miejsce w nadwoziu i mocowanie wastegate.</p></section>
-<aside class="results" aria-label="Wycena i zdjęcia kolektorów">
+<aside class="results" aria-label="Wycena kolektora">
 <section class="panel summary" id="wycena" aria-labelledby="summary-title" tabindex="-1"><div class="panel-heading"><p class="eyebrow">Twoja konfiguracja</p><h2 id="summary-title">${escape(productLabel)}</h2></div>
-<div class="price-block"><p class="price" data-quote-price>${price===null?'Wycena indywidualna':escape(money(price))}</p><p class="note" data-quote-note aria-live="polite">${status}</p></div>
+<div class="price-block"><p class="price-label">Cena brutto</p><p class="price" data-quote-price>${price===null?'Wycena indywidualna':escape(money(price))}</p><p class="note" data-quote-note aria-live="polite">${status}</p></div>
 <dl id="quote-details">${details.map(({label,value})=>`<div class="line"><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl><p id="quote-empty" class="hint"${details.length?' hidden':''}>Wybierz opcje, aby zobaczyć podsumowanie.</p>
 <p id="quote-invalid" class="message" role="status"${invalid?'':' hidden'}>Część opcji zmieniła się lub nie pasuje do wybranej flanszy. Sprawdź formularz.</p>
 ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilowo niedostępny w konfiguratorze.</p>':''}
 <div class="build-info"><strong>Ręczne wykonanie · TIG</strong>${product?.leadTime?`<span>Termin: ${escape(product.leadTime)}</span>`:'<span>Termin wykonania do potwierdzenia</span>'}${product?.attributes?.['Materiał']?`<span>Materiał: ${escape(product.attributes['Materiał'])}</span>`:''}</div><div class="actions"><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button><a class="button" data-order-link href="${escape(orderLink||'#setup-title')}"${canOrder?'':' hidden'}>Przejdź do produktu i koszyka</a>
 <a class="button" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a><p id="cart-status" class="hint" role="status"></p></div>
 </section>
-<section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
+</aside></div><section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
 <h2 id="gallery-title">Kolektory z warsztatu</h2>
 <figure><img id="workshop-image" src="${workshopPhoto}" alt="${workshopPhotoAlt}" width="1200" height="800">
 <figcaption>Zdjęcie poglądowe</figcaption></figure>
 <div class="workshop-thumbs" role="group" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,thumb,alt},index)=>
  `<button type="button" aria-pressed="${index===0}" aria-label="Pokaż zdjęcie ${index+1}: ${escape(alt)}" data-workshop-photo="${photo}" data-photo-alt="${escape(alt)}"><img src="${thumb}" alt="" width="180" height="120"></button>`
-).join('')}</div></section></aside></div>
+).join('')}</div></section>
 </main><div class="mobile-quote" hidden><div><strong data-quote-price>${price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<script>${pageScript}</script></body></html>`;
  return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
