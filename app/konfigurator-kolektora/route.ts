@@ -43,7 +43,7 @@ const status=document.getElementById('form-status');
 const detailList=document.getElementById('quote-details');
 const currency=new Intl.NumberFormat('pl-PL',{style:'currency',currency:'PLN'});
 let timer,controller,revision=0,latest=null,busy=false;
-const params=()=>{const p=new URLSearchParams(new FormData(form));for(const [key,value] of [...p])if(!value)p.delete(key);return p};
+const params=()=>{const p=new URLSearchParams(new FormData(form));return p};
 function syncWg(){
  const flange=form.querySelector('input[name="flansza"]:checked');
  if(internal){internal.disabled=flange?.dataset.iwg!=='1';if(internal.disabled)internal.checked=false}
@@ -54,15 +54,20 @@ const steps=[...form.querySelectorAll('.fieldset')];
  function syncSteps(){
   let unlocked=true;
   for(const step of steps){
-   const required=[...step.querySelectorAll('[data-required]')];
-   const complete=required.every(g=>g.querySelector('input:checked:not(:disabled)'));
-   const fields=step.querySelector('.fields'),hint=step.querySelector('.step-locked'),badge=step.querySelector('.step-state');
-   fields.hidden=!unlocked;
-   if(hint)hint.hidden=unlocked;
-   if(badge)badge.textContent=!unlocked?'Zablokowany':complete&&required.length?'Gotowe':'Do wyboru';
-   step.classList.toggle('is-locked',!unlocked);
-   step.classList.toggle('is-complete',unlocked&&complete&&required.length>0);
-   unlocked=unlocked&&complete;
+   const groups=[...step.querySelectorAll('.choice-group')];
+   const visible=unlocked;
+   step.hidden=!visible;
+   let allComplete=true;
+   for(const group of groups){
+    group.hidden=!unlocked;
+    const complete=!!group.querySelector('input:checked:not(:disabled)');
+    if(!unlocked)group.querySelectorAll('input:checked').forEach(input=>{input.checked=false});
+    allComplete=allComplete&&complete;
+    unlocked=unlocked&&complete;
+   }
+   const badge=step.querySelector('.step-state');
+   if(badge)badge.textContent=allComplete&&visible?'Gotowe':'Do wyboru';
+   step.classList.toggle('is-complete',visible&&allComplete);
   }
  }
  function pending(){latest=null;order.hidden=true;addButtons.forEach(b=>b.disabled=true);notes.forEach(n=>n.textContent='Aktualizuję wycenę…')}
@@ -77,7 +82,7 @@ function apply(q){
 }
 async function requestQuote(signal){const p=params();p.set('format','quote');const response=await fetch(location.pathname+'?'+p,{cache:'no-store',signal});if(!response.ok)throw Error('Nie udało się przeliczyć. Spróbuj ponownie.');return response.json()}
 function update(delay=180){
- syncWg();syncSteps();if(progress){const completed=requiredGroups.filter(g=>g.querySelector('input:checked:not(:disabled)')).length;progress.textContent=completed+' z '+requiredGroups.length+' wymaganych';if(progressBar)progressBar.value=completed}
+ syncWg();syncSteps();syncWg();if(progress){const completed=requiredGroups.filter(g=>g.querySelector('input:checked:not(:disabled)')).length;progress.textContent=completed+' z '+requiredGroups.length+' wymaganych';if(progressBar)progressBar.value=completed}
  clearTimeout(timer);controller?.abort();const id=++revision;pending();
  timer=setTimeout(async()=>{controller=new AbortController();try{const q=await requestQuote(controller.signal);if(id!==revision)return;apply(q);history.replaceState(null,'',location.pathname+'?'+params()+location.hash)}catch(e){if(id!==revision||e.name==='AbortError')return;prices.forEach(p=>p.textContent='—');notes.forEach(n=>n.textContent='Wycena chwilowo niedostępna');status.textContent='Nie udało się przeliczyć. Zmień opcję lub odśwież stronę.'}},delay)
 }
@@ -197,7 +202,7 @@ export async function GET(request:Request){
 <div class="choices${gridClass}">${choices.map(option=>{
    const disabled=option.id!==''&&!group.options.some(item=>item.id===option.id);
    const internal=group.id==='rpm-flange'&&supportsInternalWastegate(option.id);
-   return `<label class="choice${isWastegate&&option.id==='internal'?' choice-full':''}"><input type="radio" name="${field}" value="${escape(option.id)}"${(options[group.id]??'')===option.id?' checked':''}${disabled?' disabled':''}${internal?' data-iwg="1"':''}>
+   return `<label class="choice${isWastegate&&option.id==='internal'?' choice-full':''}"><input type="radio" name="${field}" value="${escape(option.id)}"${(option.id!==''?options[group.id]===option.id:query.has(manifoldParam(group.id))&&query.get(manifoldParam(group.id))==='')?' checked':''}${disabled?' disabled':''}${internal?' data-iwg="1"':''}>
 <span class="choice-tile"><span>${escape(option.label)}</span>${product&&option.price!==0?`<small>${option.price>0?'+':''}${escape(money(option.price))}</small>`:''}</span></label>`;
   }).join('')}</div>${tips[group.id]?`<p class="option-tip">${escape(tips[group.id])}</p>`:''}${isWastegate?'<p class="wg-live" id="wg-live" aria-live="polite"></p>':''}</fieldset>`;
  };
@@ -365,6 +370,7 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
  .summary .actions>a[href*="m.me"]{border:0;background:transparent;color:var(--muted);font-weight:500;min-height:32px;font-size:.8rem}
  .summary .actions>a[href*="m.me"]:hover{color:var(--text);text-decoration:underline}
 }
+@media screen{.fieldset[hidden],.choice-group[hidden]{display:none!important}.fieldset .fields{gap:20px}}
 </style></head>
 <body><header><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -383,7 +389,7 @@ ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(ite
 <summary>Inne kolektory</summary><nav class="tabs" aria-label="Inne kolektory">${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}#setup-title"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</nav></details>`:''}</div>
 <form class="setup-form"${familyChosen?'':' hidden'} method="get" action="${manifoldConfiguratorPath}#wycena">
 <input type="hidden" name="rodzina" value="${familyChosen?family.id:''}">${explicitProduct?`<input type="hidden" name="produkt" value="${escape(explicitProduct.sku)}">`:''}
-<div class="fieldsets">${fieldsets.map((section,index)=>`<fieldset class="fieldset"><legend><span class="step-number">${String(index+2).padStart(2,'0')}</span> ${section.label} <span class="step-state" aria-hidden="true"></span></legend><p class="step-locked" hidden>Uzupełnij wymagane opcje w poprzedniej sekcji, aby odblokować ten krok.</p><div class="fields">${section.groups.map(choiceGroup).join('')}</div></fieldset>`).join('')}</div>
+<div class="fieldsets">${fieldsets.map((section,index)=>`<fieldset class="fieldset"><legend><span class="step-number">${String(index+2).padStart(2,'0')}</span> ${section.label} <span class="step-state" aria-hidden="true"></span></legend><div class="fields">${section.groups.map(choiceGroup).join('')}</div></fieldset>`).join('')}</div>
 <p class="hint form-status" id="form-status" role="status"></p><noscript><button class="primary" type="submit">Pokaż wycenę</button></noscript></form>
 <p class="hint">Przed wykonaniem potwierdzamy położenie turbosprężarki, miejsce w nadwoziu i mocowanie wastegate.</p></section>
 <aside class="results" aria-label="Wycena kolektora">
