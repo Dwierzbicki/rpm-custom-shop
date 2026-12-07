@@ -54,3 +54,12 @@ test('registration behind proxy accepts trusted domain but not forged forwarded 
  assert.equal((await f.route.POST(req(body,{origin:'https://evil.example','x-forwarded-host':'rpmcustom.pl'}))).status,403);
  assert.deepEqual(f.calls,['issue','send']);
 });
+
+test('valid activation link reveals only its own verified email without consuming it',async()=>{
+ const token='x'.repeat(43),calls=[];
+ const f=fixture({db:{linkEmail:async t=>{calls.push(t);return t===token?'fixture@example.invalid':null},completeLink:async()=>{throw Error('inspect must not consume token')}}});
+ const r=await f.route.POST(req({action:'inspect',token,email:'other@example.invalid'}));assert.equal(r.status,200);assert.deepEqual(await r.json(),{email:'fixture@example.invalid'});assert.equal(r.headers.get('cache-control'),'private, no-store');assert.equal(f.cookies.length,0);assert.deepEqual(calls,[token]);
+ assert.equal((await f.route.POST(req({action:'inspect',token:'y'.repeat(43)}))).status,400);
+ assert.equal((await f.route.POST(req({action:'inspect',token:'bad'}))).status,400);
+ assert.equal((await f.route.POST(req({action:'inspect',token},{origin:'https://evil.example'}))).status,403);
+});

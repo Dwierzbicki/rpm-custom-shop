@@ -47,3 +47,9 @@
 @media(max-width:480px){.rpm-auth-page{padding:24px 12px}.rpm-auth-content{padding:22px 18px;gap:16px}.rpm-auth-shell{border-radius:12px}}
 
 .rpm-account-pending{min-height: min(520px,65svh)}
+
+/* Keep browser autofill readable in dark mode without disabling password managers. */
+.rpm-auth-input input:-webkit-autofill,.rpm-auth-input input:-webkit-autofill:hover,.rpm-auth-input input:-webkit-autofill:focus{-webkit-text-fill-color:#fff!important;-webkit-box-shadow:0 0 0 1000px #111216 inset!important;box-shadow:0 0 0 1000px #111216 inset!important;caret-color:#fff;color-scheme:dark}
+.rpm-auth-input input:autofill{box-shadow:0 0 0 1000px #111216 inset!important;color:#fff!important;caret-color:#fff}
+.rpm-auth-input input[readonly]{color:#c8cbd3;cursor:default;font-weight:500;text-overflow:ellipsis}
+.rpm-auth-error a{color:inherit;text-decoration:underline}

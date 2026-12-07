@@ -20,8 +20,8 @@ export async function POST(request:NextRequest){
   const raw=await boundedAuthBody(request);if(raw===null)return fail('invalid_request','Zbyt duże żądanie.',413);
   let b;try{b=JSON.parse(raw)}catch{return fail('invalid_request','Niepoprawne dane.')}
   if(!b||typeof b!=='object')return fail('invalid_request','Niepoprawne dane.');
-  action=eventAction(b.action==='link'?(b.purpose==='reset'?'reset':'register'):b.action);mailbox=normalizeEmail(b.email);
-  if(!['link','setup','login'].includes(b.action))return fail('invalid_request','Nieznana operacja.');
+  action=eventAction(b.action==='link'?(b.purpose==='reset'?'reset':'register'):b.action==='inspect'?'setup':b.action);mailbox=normalizeEmail(b.email);
+  if(!['link','setup','login','inspect'].includes(b.action))return fail('invalid_request','Nieznana operacja.');
   if(process.env.CUSTOMER_ACCOUNTS_ENABLED!=='1')return fail('disabled','Konta klientów nie są jeszcze aktywne.',503);
   if(!await allowPublicRequest(request,'native-'+b.action,b.action==='link'?5:15,900))return fail('rate_limit','Za dużo prób. Spróbuj później.',429);
   if(b.action==='link'){
@@ -35,6 +35,12 @@ export async function POST(request:NextRequest){
    try{await sendCustomerLink(email,token,b.purpose==='reset'?'reset':'register',b.language==='en'?'en':'pl')}catch{await discardLink(token).catch(()=>{});console.warn('[native-auth] email delivery failed');return fail('mail_failed','Nie udało się wysłać wiadomości. Spróbuj później.',503)}
    if(Math.random()<.05)await cleanNativeAuth().catch(()=>{});
    await log('accepted');return reply({ok:true});
+  }
+  if(b.action==='inspect'){
+   if(!validToken(b.token))return fail('invalid_link','Link nieprawidłowy lub wygasł.');
+   const email=await linkEmail(b.token);if(!email)return fail('invalid_link','Link nieprawidłowy lub wygasł.');
+   // Proof of mailbox possession: never disclose an address without a valid unexpired token.
+   return reply({email});
   }
   if(b.action==='setup'){
    if(!validToken(b.token))return fail('invalid_link','Link nieprawidłowy lub wygasł.');
