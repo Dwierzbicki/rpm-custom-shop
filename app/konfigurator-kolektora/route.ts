@@ -99,8 +99,8 @@ const steps=[...form.querySelectorAll('.choice-group')];
  function pending(){latest=null;order.hidden=true;addButtons.forEach(b=>b.disabled=true);notes.forEach(n=>n.textContent='Aktualizuję wycenę…')}
 function apply(q){
  latest=q;prices.forEach(p=>p.textContent=q.price===null?'Wycena indywidualna':currency.format(q.price));notes.forEach(n=>n.textContent=q.status);
- detailList.replaceChildren();
- for(const item of q.details){const row=document.createElement('div'),label=document.createElement('dt'),value=document.createElement('dd');row.className='line';label.textContent=item.label;value.textContent=item.value;row.append(label,value);detailList.append(row)}
+ detailList.replaceChildren();const review=document.getElementById('mobile-review');review.replaceChildren();
+ for(const item of q.details){const row=document.createElement('div'),label=document.createElement('dt'),value=document.createElement('dd');row.className='line';label.textContent=item.label;value.textContent=item.value;row.append(label,value);detailList.append(row);review.append(row.cloneNode(true))}
 
  order.hidden=!q.canOrder||steps.some(group=>!answered(group));if(q.canOrder)order.href=q.orderLink;
  addButtons.forEach(b=>{b.disabled=!q.canOrder||steps.some(group=>!answered(group));b.textContent='Dodaj do koszyka'});
@@ -466,6 +466,50 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
  .results>.summary{display:none!important}
  .results{gap:0}
 }
+/* Phone-first controls: one document scroll, large targets and a single purchase bar. */
+.mobile-review,.mobile-contact{display:none}
+@media screen and (max-width:767px){
+ main{padding:18px 14px 0}
+ .intro{margin-bottom:20px}
+ .intro .eyebrow{font-size:.64rem;letter-spacing:.08em}
+ .intro h1{font-size:clamp(1.65rem,6.6vw,2.1rem);line-height:1.12;letter-spacing:-.04em}
+ .intro-copy{font-size:.83rem;line-height:1.45;margin-top:8px}
+ .workspace{gap:20px}
+ .setup{gap:12px}
+ .setup .panel-heading{gap:10px}
+ .setup-heading h2{font-size:1rem}
+ .choice-progress{display:none}
+ .setup #wizard-stage,.setup #wizard-family{min-height:230px;align-content:start}
+ .setup-form,.fieldsets,.fields{gap:12px}
+ .setup .choice-group>legend{font-size:1.35rem;margin-bottom:12px}
+ .setup .choice-group>legend span{font-size:.75rem}
+ .setup .choices,.setup .choices-flange,.setup .choices-wastegate{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .setup .choice-tile,.setup .choices-wastegate .choice:not(.choice-full) .choice-tile{min-height:56px;padding:12px 25px 12px 10px;font-size:.88rem;text-align:left;overflow-wrap:anywhere}
+ .setup .choice-tile::after,.setup .choices-wastegate .choice:not(.choice-full) .choice-tile::after{right:9px;top:50%;width:14px;height:14px;transform:translateY(-50%)}
+ .family-tabs a{min-height:64px;font-size:1rem}
+ .setup .wizard-controls{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;min-height:60px;padding-top:10px}
+ #wizard-back{grid-column:1;grid-row:1}
+ #wizard-counter{grid-column:2;grid-row:1;font-size:.75rem;white-space:nowrap}
+ #wizard-next{grid-column:3;grid-row:1}
+ .wizard-controls button{min-height:48px;padding:10px 8px;font-size:.86rem}
+ .setup>.hint,.option-tip,.wg-live{font-size:.77rem;line-height:1.4}
+ .mobile-review:not(:empty){display:grid;gap:0;width:100%;margin:0}
+ .mobile-review .line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;font-size:.83rem;padding:8px 0;border-bottom:1px solid var(--edge)}
+ .mobile-review dd{margin:0;text-align:right;overflow-wrap:anywhere}
+ .mobile-contact{display:inline-flex;align-items:center;min-height:44px;font-size:.85rem;color:var(--muted)}
+ .mobile-quote{grid-template-columns:minmax(0,1fr) minmax(128px,1fr);gap:10px;padding:8px max(14px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+ .mobile-price-label{font-size:.68rem;color:var(--muted);line-height:1.2}
+ .mobile-quote strong{font-size:1.2rem}
+ .mobile-quote button{min-height:50px;padding:10px 8px;line-height:1.2;font-size:.85rem}
+ .mobile-quote button:disabled{opacity:.5}
+ .results>.workshop-gallery{margin-top:0}
+ .rpm-config-header .store-header{gap:6px}
+ .rpm-config-header .store-nav{gap:3px;flex-shrink:1;min-width:0}
+ .rpm-config-header .nav-link{padding-inline:6px;font-size:.74rem;min-height:44px}
+ .rpm-config-header .nav-icon{width:36px;min-height:44px}
+ .rpm-config-header .brand{flex-shrink:0}
+}
+@media screen and (max-width:360px){.rpm-config-header .store-header{flex-wrap:wrap}.rpm-config-header .store-nav{margin-left:auto}.setup .choice-tile{font-size:.82rem}}
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -484,7 +528,7 @@ ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(ite
 <summary>Inne kolektory</summary><nav class="tabs" aria-label="Inne kolektory">${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</nav></details>`:''}</div></div>
 <form class="setup-form"${familyChosen?'':' hidden'} method="get" action="${manifoldConfiguratorPath}#wycena">
 <input type="hidden" name="rodzina" value="${familyChosen?family.id:''}">${explicitProduct?`<input type="hidden" name="produkt" value="${escape(explicitProduct.sku)}">`:''}
-<div class="fieldsets" id="wizard-stage">${fieldsets.flatMap(section=>section.groups).map(group=>`<div class="fieldset"><div class="fields">${choiceGroup(group)}</div></div>`).join('')}<div id="wizard-finish" hidden><p class="step-label">Podsumowanie</p><h3>Konfiguracja gotowa</h3><p class="hint">Sprawdź wybrane opcje i cenę. Możesz wrócić i zmienić dowolny parametr.</p><button class="button" type="button">Edytuj konfigurację</button></div></div>
+<div class="fieldsets" id="wizard-stage">${fieldsets.flatMap(section=>section.groups).map(group=>`<div class="fieldset"><div class="fields">${choiceGroup(group)}</div></div>`).join('')}<div id="wizard-finish" hidden><p class="step-label">Podsumowanie</p><h3>Konfiguracja gotowa</h3><p class="hint">Sprawdź wybrane opcje i cenę. Możesz wrócić i zmienić dowolny parametr.</p><dl id="mobile-review" class="mobile-review"></dl><button class="button" type="button">Edytuj konfigurację</button><a class="mobile-contact" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a></div></div>
 <p class="hint form-status" id="form-status" role="status"></p><noscript><button class="primary" type="submit">Pokaż wycenę</button></noscript></form><div class="wizard-controls"><button type="button" class="button" id="wizard-back" hidden>← Wstecz</button><span id="wizard-counter" aria-live="polite"></span><button type="button" class="primary" id="wizard-next" hidden>Dalej →</button></div>
 <p class="hint">Przed wykonaniem potwierdzamy położenie turbosprężarki, miejsce w nadwoziu i mocowanie wastegate.</p></section>
 <aside class="results" aria-label="Wycena kolektora">
@@ -498,7 +542,7 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
 <section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
 <h2 id="gallery-title">Kolektory z warsztatu</h2>
 <div class="workshop-mosaic" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,alt},index)=>`<a class="mosaic-photo${index===0?' mosaic-main':''}" href="${escape(photo)}" data-gallery-open aria-label="Powiększ zdjęcie: ${escape(alt)}"><img src="${escape(photo)}" alt="${escape(alt)}" width="1200" height="800" loading="lazy"></a>`).join('')}</div><p class="gallery-caption">Zdjęcia poglądowe · kliknij, aby powiększyć</p></section></aside></div>
-</main><div class="mobile-quote" hidden><div><strong data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Podgląd zdjęcia kolektora"><div class="gallery-lightbox-panel"><button type="button" class="gallery-close" aria-label="Zamknij podgląd" autofocus>×</button><img id="gallery-preview" alt=""></div></dialog><script>${pageScript}</script></body></html>`;
+</main><div class="mobile-quote" hidden><div><span class="mobile-price-label">Cena brutto</span><strong data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Podgląd zdjęcia kolektora"><div class="gallery-lightbox-panel"><button type="button" class="gallery-close" aria-label="Zamknij podgląd" autofocus>×</button><img id="gallery-preview" alt=""></div></dialog><script>${pageScript}</script></body></html>`;
  return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
   'Cache-Control':'private, no-store',
