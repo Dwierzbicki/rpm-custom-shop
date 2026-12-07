@@ -100,9 +100,6 @@ async function addCart(){
 }
 addButtons.forEach(b=>{b.hidden=false;b.addEventListener('click',addCart)});
 document.querySelector('.mobile-quote').hidden=form.hidden;
-const galleryPhoto=document.getElementById('workshop-image');
-const photoButtons=document.querySelectorAll('[data-workshop-photo]');
-for(const button of photoButtons){button.addEventListener('click',()=>{galleryPhoto.src=button.dataset.workshopPhoto;galleryPhoto.alt=button.dataset.photoAlt;photoButtons.forEach(item=>item.setAttribute('aria-pressed',String(item===button)))})}
 const results=document.querySelector('.results'),summary=document.querySelector('.summary'),workspace=document.querySelector('.workspace'),mobileQuote=document.querySelector('.mobile-quote');
  let layoutFrame=0;
  function fitGallery(){
@@ -112,9 +109,10 @@ const results=document.querySelector('.results'),summary=document.querySelector(
   document.documentElement.style.setProperty('--mobile-quote-height',Math.ceil(mobileHeight)+'px');
   if(!desktop){results.style.removeProperty('--gallery-height');results.classList.remove('results-too-tall');return}
   const available=window.innerHeight-32;
-  const gallery=results.querySelector('.workshop-gallery'),image=gallery?.querySelector('#workshop-image');
-  const overhead=gallery&&image?gallery.getBoundingClientRect().height-image.getBoundingClientRect().height:80;
-  results.style.setProperty('--gallery-height',Math.max(100,Math.min(280,Math.floor(available-summary.getBoundingClientRect().height-14-overhead)))+'px');
+  const gallery=results.querySelector('.workshop-gallery');
+  const mosaic=gallery?.querySelector('.workshop-mosaic');
+  const overhead=gallery&&mosaic?gallery.getBoundingClientRect().height-mosaic.getBoundingClientRect().height:60;
+  results.style.setProperty('--gallery-height',Math.max(160,Math.min(340,Math.floor(available-summary.getBoundingClientRect().height-14-overhead)))+'px');
   results.classList.toggle('results-too-tall',results.getBoundingClientRect().height>available+1);
  }
  function scheduleLayout(){if(layoutFrame)return;layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;fitGallery()})}
@@ -305,6 +303,21 @@ main{max-width:1320px;padding-top:clamp(24px,4vw,48px)}
  .fieldset .fields[hidden],.step-locked[hidden]{display:none!important}
  .fieldset>legend{max-width:100%;overflow-wrap:anywhere}
 }
+/* Workshop mosaic: three actual photographs, no thumbnail rail. */
+@media screen{
+ .results .workshop-gallery{grid-template-columns:minmax(0,1fr);gap:8px;padding:12px}
+ .workshop-mosaic{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
+ .mosaic-photo{display:block;position:relative;min-width:0;min-height:0;overflow:hidden;border-radius:7px;background:#202124}
+ .mosaic-photo img{display:block;width:100%;height:100%;object-fit:contain}
+ .mosaic-main{grid-column:1/-1;aspect-ratio:16/9}
+ .mosaic-photo:not(.mosaic-main){aspect-ratio:16/10}
+ .mosaic-photo:hover{outline:1px solid var(--accent)}
+ .gallery-caption{color:var(--muted);font-size:.7rem;line-height:1.3}
+}
+@media screen and (min-width:1025px){
+ .workshop-mosaic{height:var(--gallery-height,240px);grid-template-rows:minmax(0,1.65fr) minmax(0,1fr)}
+ .mosaic-photo,.mosaic-main,.mosaic-photo:not(.mosaic-main){aspect-ratio:auto}
+}
 </style></head>
 <body><header><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -337,11 +350,7 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
 </section>
 <section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
 <h2 id="gallery-title">Kolektory z warsztatu</h2>
-<figure><img id="workshop-image" src="${workshopPhoto}" alt="${workshopPhotoAlt}" width="1200" height="800">
-<figcaption>Zdjęcie poglądowe</figcaption></figure>
-<div class="workshop-thumbs" role="group" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,thumb,alt},index)=>
- `<button type="button" aria-pressed="${index===0}" aria-label="Pokaż zdjęcie ${index+1}: ${escape(alt)}" data-workshop-photo="${photo}" data-photo-alt="${escape(alt)}"><img src="${thumb}" alt="" width="180" height="120"></button>`
-).join('')}</div></section></aside></div>
+<div class="workshop-mosaic" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,alt},index)=>`<a class="mosaic-photo${index===0?' mosaic-main':''}" href="${escape(photo)}" target="_blank" rel="noopener noreferrer" aria-label="Powiększ zdjęcie: ${escape(alt)}"><img src="${escape(photo)}" alt="${escape(alt)}" width="1200" height="800" loading="lazy"></a>`).join('')}</div><p class="gallery-caption">Zdjęcia poglądowe · kliknij, aby powiększyć</p></section></aside></div>
 </main><div class="mobile-quote" hidden><div><strong data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<script>${pageScript}</script></body></html>`;
  return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
