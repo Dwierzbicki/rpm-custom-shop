@@ -461,6 +461,11 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
  .setup .choice-group>legend{margin-top:0}
  @media(max-width:700px){.setup #wizard-stage,.setup #wizard-family{min-height:300px}}
 }
+/* Mobile: the fixed purchase bar replaces the duplicate quote card. */
+@media screen and (max-width:767px){
+ .results>.summary{display:none!important}
+ .results{gap:0}
+}
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
