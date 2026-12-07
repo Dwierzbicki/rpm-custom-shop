@@ -151,7 +151,9 @@ test('Retired homepage editor is not mounted or linked',async()=>{
  const css=await readFile(new URL('../app/styles/customer-account.css',import.meta.url),'utf8');
  assert.ok(rootRules(css).length>0);
  for(const selector of ['.rpm-login-page','.rpm-login-card','.rpm-customer-google','.rpm-settings-error'])assert.ok(css.includes(selector));
- for(const route of ['login','account'])assert.ok((await readFile(new URL('../app/'+route+'/page.tsx',import.meta.url),'utf8')).includes("import '../styles/customer-account.css';"));
+ for(const route of ['login','register','forgot-password'])assert.ok((await readFile(new URL('../app/'+route+'/page.tsx',import.meta.url),'utf8')).includes('CustomerAuthPage'));
+ assert.ok((await readFile(new URL('../app/components/shared/CustomerAuthPage.tsx',import.meta.url),'utf8')).includes("import '../../styles/customer-account.css';"));
+ assert.ok((await readFile(new URL('../app/account/page.tsx',import.meta.url),'utf8')).includes("import '../styles/customer-account.css';"));
  });
 
 test('Legacy radial navigation is retired while shop layout remains',async()=>{

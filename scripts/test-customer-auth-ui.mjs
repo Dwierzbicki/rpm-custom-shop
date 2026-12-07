@@ -11,7 +11,8 @@ try{
    const body=route.request().postDataJSON();posts.push(body);
    return route.fulfill({status:body.action==='login'?401:200,json:body.action==='login'?{error:'Nieprawidłowy e-mail lub hasło.'}:{ok:true}});
   });
-  await page.goto(base+'/login');
+  await page.route('**/api/auth/me',route=>route.fulfill({json:{user:null}}));
+  await page.goto(base+'/account');await page.waitForURL('**/login');
   await page.getByRole('heading',{name:'Witaj ponownie'}).waitFor();
   const email=page.getByLabel('Adres e-mail',{exact:true}),pass=page.getByLabel('Hasło',{exact:true});
   await email.fill('fixture@example.invalid');await pass.fill('fixture-only-password');
@@ -19,7 +20,7 @@ try{
   await page.getByRole('button',{name:'Ukryj hasło',exact:true}).click();assert.equal(await pass.getAttribute('type'),'password');
   await page.getByRole('button',{name:'Zaloguj się',exact:true}).click();await page.getByRole('alert').waitFor();
   assert.equal(posts[0].action,'login');
-  assert.equal(await page.locator('.rpm-auth-shell').evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1),true);
+  assert.equal(await page.locator('.rpm-auth-shell').evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1&&e.getBoundingClientRect().width<=461),true);
   await page.getByRole('link',{name:'Załóż konto',exact:true}).click();await page.getByRole('heading',{name:'Dołącz do My RPM'}).waitFor();
   await page.getByLabel('Adres e-mail',{exact:true}).fill('fixture@example.invalid');await page.getByRole('button',{name:'Wyślij link e-mail'}).click();await page.getByText('Sprawdź skrzynkę pocztową',{exact:false}).waitFor();assert.equal(posts.at(-1).purpose,'register');
   await page.goto(base+'/forgot-password');await page.getByLabel('Adres e-mail',{exact:true}).fill('fixture@example.invalid');await page.getByRole('button',{name:'Wyślij link e-mail'}).click();await page.getByText('Sprawdź skrzynkę pocztową',{exact:false}).waitFor();assert.equal(posts.at(-1).purpose,'reset');

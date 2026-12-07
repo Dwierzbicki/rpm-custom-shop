@@ -17,7 +17,7 @@ export default function CustomerAuthPage({initialMode}:{initialMode:Exclude<Mode
  const needsMail=mode==='register'||mode==='reset';
  const ready=!!availability?.enabled&&(!needsMail||availability.mailReady);
  const title=mode==='login'?tr('Witaj ponownie','Welcome back'):mode==='register'?tr('Dołącz do My RPM','Join My RPM'):mode==='reset'?tr('Odzyskaj dostęp','Recover access'):tr('Ustaw nowe hasło','Set your password');
- const subtitle=mode==='login'?tr('Zaloguj się do swojego konta RPM Custom.','Sign in to your RPM Custom account.'):mode==='register'?tr('Zacznij od potwierdzenia swojego adresu e-mail.','Start by verifying your email address.'):mode==='reset'?tr('Wyślemy jednorazowy link do ustawienia nowego hasła.','We will send a one-time password reset link.'):tr('Wybierz długie, unikalne hasło. Zmiana hasła zakończy poprzednie sesje.','Choose a long, unique password. Changing it revokes previous sessions.');
+ const subtitle=mode==='login'?tr('Miło Cię widzieć! Zaloguj się do swojego konta.','Good to see you! Sign in to your account.'):mode==='register'?tr('Podaj e-mail, a my wyślemy Ci link do utworzenia konta.','Enter your email and we’ll send you a link to create your account.'):mode==='reset'?tr('Wyślemy jednorazowy link do ustawienia nowego hasła.','We will send a one-time password reset link.'):tr('Wybierz długie, unikalne hasło. Zmiana hasła zakończy poprzednie sesje.','Choose a long, unique password. Changing it revokes previous sessions.');
  const clearPasswords=()=>{setPassword('');setConfirm('');setVisible(false)};
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!ready||inFlight.current)return;
@@ -37,27 +37,15 @@ export default function CustomerAuthPage({initialMode}:{initialMode:Exclude<Mode
  }
  return <><StandaloneStorefrontHeader/><main className="rpm-auth-page">
   <div className="rpm-auth-shell">
-   <aside className="rpm-auth-intro">
-    <img className="rpm-auth-brand" src="/optimized/logo.webp" alt="RPM Custom" width={1024} height={350}/>
-    <div className="rpm-auth-brandline">PERFORMANCE PARTS / ENGINEERING</div>
-    <div className="rpm-auth-intro-copy"><span>MY RPM</span><h2>{tr('Twój projekt.','Your build.')}<br/>{tr('Twoje konto.','Your account.')}</h2><p>{tr('Jedno miejsce na Twój profil RPM Custom. Zbudowane z myślą o bezpieczeństwie i prostocie.','One place for your RPM Custom profile. Built for security and simplicity.')}</p></div>
-    <div className="rpm-auth-benefits">
-     <div><ShieldCheck aria-hidden="true"/><div><strong>{tr('Własne konto RPM','Native RPM account')}</strong><small>{tr('Bez logowania przez zewnętrzne serwisy.','No third-party sign-in.')}</small></div></div>
-     <div><Mail aria-hidden="true"/><div><strong>{tr('Potwierdzony e-mail','Verified email')}</strong><small>{tr('Aktywacja przez jednorazowy link.','Activation via a one-time link.')}</small></div></div>
-     <div><LockKeyhole aria-hidden="true"/><div><strong>{tr('Kontrola sesji','Session control')}</strong><small>{tr('Możesz zakończyć sesje na wszystkich urządzeniach.','Sign out of all devices.')}</small></div></div>
-    </div>
-    <Link className="rpm-auth-back" href="/"><ArrowLeft size={16} aria-hidden="true"/>{tr('Wróć do sklepu','Back to shop')}</Link>
-   </aside>
    <section className="rpm-auth-content" aria-labelledby="rpm-auth-heading">
-    <div className="rpm-auth-mobile-brand"><img src="/optimized/logo.webp" width={1024} height={350} alt="RPM Custom"/></div>
+    <div className="rpm-auth-mobile-brand"><span className="rpm-auth-monogram"><UserRound size={25} aria-hidden="true"/></span><strong>My RPM</strong></div>
     <nav className="rpm-auth-nav" aria-label={tr('Dostęp do konta','Account access')}>
       <Link href="/login" aria-current={mode==='login'?'page':undefined}>{tr('Zaloguj się','Sign in')}</Link>
       <Link href="/register" aria-current={mode==='register'?'page':undefined}>{tr('Załóż konto','Create account')}</Link>
     </nav>
-    <header className="rpm-auth-heading"><span className="rpm-auth-eyebrow">{tr('TWOJE KONTO','YOUR ACCOUNT')}</span><h1 id="rpm-auth-heading">{title}</h1><p>{subtitle}</p></header>
-    {mode==='register'&&<div className="rpm-auth-steps" aria-label={tr('Etapy rejestracji','Registration steps')}><span><b>1</b>{tr('E-mail','Email')}</span><span><b>2</b>{tr('Potwierdzenie','Verification')}</span><span><b>3</b>{tr('Hasło','Password')}</span></div>}
+    <header className="rpm-auth-heading"><h1 id="rpm-auth-heading">{title}</h1><p>{subtitle}</p></header>
+    
     {!availability?<RpmLoader variant="section" lang={lang} title={tr('Sprawdzamy dostępność kont','Checking account availability')}/>:<>
-     {!ready&&<div className="rpm-auth-alert" role="status"><ShieldCheck size={20} aria-hidden="true"/><div><strong>{availability.enabled?tr('Poczta aktywacyjna niedostępna','Activation email unavailable'):tr('Konta jeszcze nieaktywne','Accounts not yet available')}</strong><p>{tr('Przygotowujemy bezpieczne uruchomienie. Zakupy bez konta są nadal dostępne.','We are preparing a secure launch. Guest shopping remains available.')}</p><button className="rpm-auth-inline" type="button" onClick={()=>setRetry(x=>x+1)}>{tr('Sprawdź ponownie','Check again')}</button></div></div>}
      <form className="rpm-auth-form" onSubmit={submit} aria-busy={busy}>
       <fieldset disabled={!ready||busy}>
        {mode!=='setup'&&<label htmlFor="rpm-auth-email">{tr('Adres e-mail','Email address')}<div className="rpm-auth-input"><Mail size={18} aria-hidden="true"/><input id="rpm-auth-email" name="email" type="email" autoComplete="email" required maxLength={254} placeholder="np. kierowca@example.com" value={email} onChange={e=>setEmail(e.target.value)}/></div></label>}
@@ -68,11 +56,12 @@ export default function CustomerAuthPage({initialMode}:{initialMode:Exclude<Mode
        <button className="rpm-auth-submit" type="submit" disabled={!ready||busy}>{busy?tr('Przetwarzanie…','Processing…'):mode==='login'?tr('Zaloguj się','Sign in'):mode==='setup'?tr('Zapisz hasło','Save password'):tr('Wyślij link e-mail','Send email link')}<ArrowRight size={18} aria-hidden="true"/></button>
       </fieldset>
      </form>
+     {!ready&&<div className="rpm-auth-alert" role="status"><ShieldCheck size={20} aria-hidden="true"/><div><strong>{availability.enabled?tr('Poczta aktywacyjna niedostępna','Activation email unavailable'):tr('Konta jeszcze nieaktywne','Accounts not yet available')}</strong><p>{tr('Funkcja będzie wkrótce dostępna. Możesz nadal przeglądać sklep.','Coming soon. You can still browse the shop.')}</p><button className="rpm-auth-inline" type="button" onClick={()=>setRetry(x=>x+1)}>{tr('Sprawdź ponownie','Check again')}</button></div></div>}
      {error&&<div className="rpm-auth-alert rpm-auth-error" role="alert">{error}</div>}
      {message&&<div className="rpm-auth-alert rpm-auth-success" role="status"><CheckCircle2 size={20} aria-hidden="true"/><p>{message}</p></div>}
     </>}
     {mode!=='login'&&<Link className="rpm-auth-return" href="/login"><ArrowLeft size={16} aria-hidden="true"/>{tr('Wróć do logowania','Back to sign in')}</Link>}
-    <div className="rpm-auth-bottom"><p>{tr('Zakupy bez rejestracji?','Shopping without an account?')} <Link href="/sklep">{tr('Przejdź do sklepu','Browse shop')}</Link></p><Link href="/informacje#dane-osobowe">{tr('Informacje o danych osobowych','Personal data information')}</Link></div>
+    <div className="rpm-auth-bottom"><p><ShieldCheck size={15} aria-hidden="true"/>{tr('Bezpieczne logowanie do My RPM','Secure My RPM sign-in')}</p><Link className="rpm-auth-shop" href="/sklep"><ArrowLeft size={16} aria-hidden="true"/>{tr('Wróć do sklepu','Back to shop')}</Link><Link href="/informacje#dane-osobowe">{tr('Informacje o danych osobowych','Personal data information')}</Link></div>
    </section>
   </div>
  </main><StorefrontFooter lang={lang}/></>

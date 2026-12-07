@@ -32,3 +32,16 @@
 .rpm-auth-inline{padding:8px 0 0;border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;font-size:12px}.rpm-auth-bottom{display:grid;gap:8px;border-top:1px solid #363840;padding-top:16px;color:#adb0ba;font-size:12px;line-height:1.5}.rpm-auth-bottom p{margin:0}.rpm-auth-bottom a{color:#e5e6eb;text-underline-offset:3px}.rpm-auth-page :focus-visible{outline:2px solid #ff8ca1;outline-offset:3px}.rpm-auth-page a:hover{text-decoration:underline}
 @media(max-width:800px){.rpm-auth-shell{grid-template-columns:minmax(0,1fr);max-width:530px}.rpm-auth-intro{display:none}.rpm-auth-mobile-brand{display:block}.rpm-auth-mobile-brand img{display:block;width:120px;height:auto}.rpm-auth-content{gap:20px;padding:clamp(18px,5vw,32px)}.rpm-auth-page{min-height:0}}
 @media(max-width:380px){.rpm-auth-page{padding:16px 10px}.rpm-auth-content{padding:18px 14px;gap:16px}.rpm-auth-steps span{flex-direction:column;align-items:flex-start}.rpm-auth-nav a{font-size:13px}}
+
+/* Compact customer-first auth layout: shared header already carries the brand. */
+.rpm-auth-page{background:var(--rpm-color-background,#101114);min-height:0;padding:clamp(28px,5vw,64px) 16px}
+.rpm-auth-shell{width:min(100%,460px);display:block;border-radius:14px;box-shadow:0 12px 40px #0003}
+.rpm-auth-content{padding:clamp(22px,4vw,36px);gap:20px}
+.rpm-auth-mobile-brand{display:flex;align-items:center;justify-content:center;gap:10px;font-size:19px;letter-spacing:-.03em}
+.rpm-auth-monogram{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#d523461c;color:#ff8298}
+.rpm-auth-heading{text-align:center}.rpm-auth-heading h1{font-size:clamp(24px,3vw,30px);margin:0 0 8px}.rpm-auth-heading p{font-size:14px}
+.rpm-auth-nav a{min-height:44px}.rpm-auth-nav a[aria-current=page]{box-shadow:inset 0 -2px #f12748}
+.rpm-auth-page .rpm-auth-form fieldset{gap:14px}.rpm-auth-page .rpm-auth-input input{min-height:46px}
+.rpm-auth-alert{background:#24252c;border-color:#40424c;color:#d1d3da;font-size:12px}.rpm-auth-alert.rpm-auth-error{background:#321c23;border-color:#6a303b;color:#ffc1ca}.rpm-auth-alert.rpm-auth-success{background:#1a3026;border-color:#38624d;color:#bcf2d0}
+.rpm-auth-bottom{text-align:center;gap:12px}.rpm-auth-bottom p,.rpm-auth-shop{display:flex;align-items:center;justify-content:center;gap:7px}.rpm-auth-bottom p{color:#b6b9c3}.rpm-auth-shop{font-size:14px;font-weight:650;min-height:44px;border:1px solid #42444e;border-radius:8px;text-decoration:none}
+@media(max-width:480px){.rpm-auth-page{padding:24px 12px}.rpm-auth-content{padding:22px 18px;gap:16px}.rpm-auth-shell{border-radius:12px}}
