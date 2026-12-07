@@ -64,11 +64,13 @@ test('enabling the public catalog does not bypass the site or admin session chec
   const makeMiddleware = gate => load('middleware.ts', {
     'next/server': {NextResponse},
     './app/lib/site-lock': siteLock,
+    './app/lib/admin-session-security': {adminConfig:()=>credentials,adminCredentialKey:()=> 'fixture-key',ADMIN_COOKIE:'rpm_admin_session'},
+    './app/lib/admin-session-db': {verifyAdminSession:async(token,key)=>token==='fixture-admin-token'&&key==='fixture-key'},
   }, {...credentials, SITE_LOCK_ENABLED: gate, FMIC_PUBLIC_CATALOG_ENABLED: '1'}).middleware;
-  function request(path, cookie) {
+  function request(path, cookie, adminToken) {
     const url = new URL(path, 'https://example.test');
     return {url: url.href, method: 'GET', headers: new Headers(),
-      nextUrl: url, cookies: new Map(cookie ? [[siteLock.SITE_COOKIE, {value: cookie}]] : [])};
+      nextUrl: url, cookies: new Map([...(cookie?[[siteLock.SITE_COOKIE,{value:cookie}]]:[]),...(adminToken?[['rpm_admin_session',{value:adminToken}]]:[])])};
   }
   const locked = makeMiddleware('1');
   const open = makeMiddleware('0');
@@ -86,4 +88,9 @@ test('enabling the public catalog does not bypass the site or admin session chec
   }
   assert.equal((await locked(request('/api/admin/products', cookie))).status, 401);
   assert.equal((await open(request('/api/admin/products'))).status, 401);
+  for(const path of ['/api/admin/customers','/api/admin/partner-jobs','/api/admin/partner-jobs/result','/api/admin/dyno-review']){
+    assert.equal((await open(request(path,undefined,'revoked-token'))).status,401,path);
+    assert.equal((await open(request(path,undefined,'fixture-admin-token'))).status,200,path);
+    assert.equal((await locked(request(path,cookie))).status,401,path);
+  }
 });
