@@ -5,7 +5,7 @@ import {isShippingMethod,shippingQuote} from '../../lib/shipping';
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../lib/db';
 import {getCatalog} from '../../lib/catalog-db';
-import {automaticWastegate,allowedConfigurationGroups} from '../../lib/product-configuration';
+import {automaticWastegate,allowedConfigurationGroups,egtMountingNoteLabel,normalizeEgtMountingNote} from '../../lib/product-configuration';
 import {isValidIdempotencyKey,orderRequestHash} from '../../lib/order-idempotency';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -80,9 +80,14 @@ export async function POST(request:Request){
     for(const group of groups){
      const chosen=supplied[group.name];
      const opt=group.options.find(o=>o.label===chosen);
-     if((group.required||(group.id==='rpm-thermal-insulation'&&chosen!==undefined))&&!opt)return NextResponse.json({error:'Wybierz wymagane opcje: '+group.name},{status:400});
+     if((group.required||((group.id==='rpm-thermal-insulation'||group.id==='rpm-egt')&&chosen!==undefined))&&!opt)return NextResponse.json({error:'Wybierz wymagane opcje: '+group.name},{status:400});
      if(opt){verified[group.name]=opt.label;extra+=opt.price;}
     }
+    const egtNote=normalizeEgtMountingNote(supplied[egtMountingNoteLabel]);
+    const egtGroup=groups.find(g=>g.id==='rpm-egt');
+    const chosenEgt=egtGroup?.options.find(o=>o.label===supplied[egtGroup.name]);
+    if(egtNote===null||egtNote&&!chosenEgt?.id.startsWith('egt-count-'))return NextResponse.json({error:'Niepoprawna notatka EGT'},{status:400});
+    if(egtNote)verified[egtMountingNoteLabel]=egtNote;
     const flange=groups.find(g=>g.id==='rpm-flange');
     if(flange){
      const chosen=flange.options.find(o=>o.label===supplied[flange.name]);

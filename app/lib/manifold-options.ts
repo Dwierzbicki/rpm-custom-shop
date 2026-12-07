@@ -46,6 +46,16 @@ export function withManifoldOptions<T extends Product>(item:T):T{
   const index=groups.findIndex(g=>g.id==='rpm-wg-diameter');
   if(index<0)groups.splice(groups.findIndex(g=>g.id==='rpm-flange')+1,0,wastegateDiameterGroup());
   else {const existing=groups[index];groups[index]={...existing,required:true,options:existing.options.some(o=>o.id==='internal')?existing.options:[wastegateDiameterGroup().options[0],...existing.options]};}
+  // Derive quantity options from the existing approved unit price, retaining legacy IDs and labels.
+  if(['RPM-00032','RPM-00033'].includes(item.sku)){
+   const egtIndex=groups.findIndex(g=>g.id==='rpm-egt');
+   const egt=groups[egtIndex],unit=egt?.options.find(o=>o.id==='yes')?.price;
+   if(egt&&typeof unit==='number'&&Number.isFinite(unit)&&unit>0){
+    const legacy=egt.options.filter(o=>!o.id.startsWith('egt-count-'));
+    const no=legacy.some(o=>o.id==='no')?[]:[{id:'no',label:'Bez EGT',price:0}];
+    groups[egtIndex]={...egt,options:[...legacy,...no,...Array.from({length:8},(_,i)=>({id:'egt-count-'+(i+1),label:(i+1)+' × Czujnik EGT (tulejka + termopara)',price:Math.round(unit*(i+1)*100)/100}))]};
+   }
+  }
   // Correct the original generated description without replacing operator-written content.
   const description=item.description.replace('Liczba przyłączy wastegate wynika z wyboru flanszy: single scroll — jedno, twin scroll — dwa.','Flansze T4 mają zawsze dwa wyjścia WG. Dla T3, T25 i V-Band można wybrać wewnętrzny WG (bez wyjść w kolektorze) lub zewnętrzny WG o wybranej średnicy. T3 Twin Scroll z zewnętrznym WG ma dwa wyjścia, pozostałe warianty jedno. Przy dwóch wyjściach oba mają ten sam rozmiar. Typ mocowania WG wymaga potwierdzenia.').replace('Liczba przyłączy wastegate jest dobierana automatycznie do flanszy.','Flansze T4 mają zawsze dwa wyjścia WG. Dla T3, T25 i V-Band można wybrać wewnętrzny WG (bez wyjść w kolektorze) lub zewnętrzny WG o wybranej średnicy. T3 Twin Scroll z zewnętrznym WG ma dwa wyjścia, pozostałe warianty jedno. Przy dwóch wyjściach oba mają ten sam rozmiar. Typ mocowania WG wymaga potwierdzenia.');
   return {...item,description,configurable:true,optionGroups:groups};

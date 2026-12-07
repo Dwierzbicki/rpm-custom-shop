@@ -3,7 +3,7 @@ import type {ProductOptionGroup} from '../data';
 import {getCatalog} from '../lib/catalog-db';
 import {isRpmManifold,manifoldFamilies,manifoldParam,manifoldConfiguratorPath,manifoldOptionQuery,manifoldSelection} from '../lib/manifold-configurator';
 import {manifoldPreset} from '../lib/manifold-options';
-import {describeConfiguration,automaticWastegate,supportsInternalWastegate,configuredCartLine} from '../lib/product-configuration';
+import {describeConfiguration,automaticWastegate,supportsInternalWastegate,configuredCartLine,egtQuantityLimit,egtMountingNoteLabel,normalizeEgtMountingNote} from '../lib/product-configuration';
 import {productPath} from '../lib/product-path';
 import {socialOrigin} from '../lib/social-metadata';
 import {styles} from './styles';
@@ -42,67 +42,21 @@ const status=document.getElementById('form-status');
 const detailList=document.getElementById('quote-details');
 const currency=new Intl.NumberFormat('pl-PL',{style:'currency',currency:'PLN'});
 let timer,controller,revision=0,latest=null,busy=false;
-const egtEditor=document.getElementById('egt-editor'),egtPositions=document.getElementById('egt-positions'),egtAdd=document.getElementById('egt-add'),egtCount=document.getElementById('egt-count');
-const egtDialog=document.getElementById('egt-edit-dialog'),egtPlace=document.getElementById('egt-place'),egtQty=document.getElementById('egt-qty'),egtType=document.getElementById('egt-type'),egtWire=document.getElementById('egt-wire'),egtError=document.getElementById('egt-edit-error'),egtRemove=document.getElementById('egt-remove');
-const requestDialog=document.getElementById('egt-request-dialog'),requestText=document.getElementById('egt-request-text'),copyStatus=document.getElementById('egt-copy-status');
-let egtRows=egtEditor?JSON.parse(egtEditor.dataset.rows||'[]'):[],egtEditing=-1;
-const egtCustom=()=>!!form.querySelector('input[name="egt"][value="custom"]:checked');
-const egtUsed=(place,exclude=-1)=>egtRows.reduce((n,row,i)=>n+(i!==exclude&&row.place===place?row.qty:0),0);
-const egtCollectorLimit=()=>['t3-twin','t4-twin'].includes(form.querySelector('input[name="flansza"]:checked')?.value)?2:1;
-const egtFree=(place,exclude=-1)=>(place==='runner'?6:egtCollectorLimit())-egtUsed(place,exclude);
-const egtLabel=row=>row.qty+' × '+(row.place==='runner'?'Runner':'Zbiorczy')+' · '+(row.type==='none'?'Same króćce':row.type==='straight'?'Termopara prosta · 2 m':'Termopara kątowa · 2 m');
-const egtValid=()=>egtRows.length>0&&egtUsed('runner')<=6&&egtUsed('collector')<=egtCollectorLimit();
-const params=()=>{const p=new URLSearchParams(new FormData(form));if(egtCustom()&&egtRows.length)p.set('egt-positions',JSON.stringify(egtRows));return p};
+const egtEditor=document.getElementById('egt-editor'),egtQty=document.getElementById('egt-qty'),egtNote=document.getElementById('egt-note'),egtSensor=document.getElementById('egt-sensor'),egtCount=document.getElementById('egt-count'),egtExtra=document.getElementById('egt-extra');
+const egtLimit=()=>['t3-twin','t4-twin'].includes(form.querySelector('input[name="flansza"]:checked')?.value)?8:7;
 function renderEgt(){
  if(!egtEditor)return;
- const active=egtCustom();egtEditor.hidden=!active;egtPositions.replaceChildren();
- if(!active)return;
- for(const [i,row] of egtRows.entries()){
-  const button=document.createElement('button');button.type='button';button.className='egt-position';
-  const icon=document.createElement('span');icon.className='egt-position-icon';icon.textContent='EGT';
-  const label=document.createElement('span');label.className='egt-position-label';label.textContent=egtLabel(row);
-  const edit=document.createElement('span');edit.textContent='›';edit.setAttribute('aria-hidden','true');
-  button.append(icon,label,edit);button.addEventListener('click',()=>editEgt(i));egtPositions.append(button);
- }
- egtAdd.disabled=egtFree('runner')<=0&&egtFree('collector')<=0;
- const limit=egtCollectorLimit(),collectors=egtUsed('collector');
- egtCount.textContent='Runnery: '+egtUsed('runner')+'/6 · Zbiorcze: '+collectors+'/'+limit+(limit===2?' · Twin Scroll: po jednym na każdy kanał':'')+(collectors>limit?' · Zmniejsz liczbę zbiorczych do 1.':'');
- egtCount.classList.toggle('egt-limit-error',collectors>limit);
+ const active=egtSensor.checked,max=egtLimit(),before=Number(egtQty.value)||1;
+ const qty=Math.max(1,Math.min(before,max));
+ for(const option of egtQty.options)option.disabled=Number(option.value)>max;
+ egtQty.value=String(qty);egtSensor.value='egt-count-'+qty;
+ egtEditor.hidden=!active;egtQty.disabled=!active;egtNote.disabled=!active;
+ egtCount.textContent='Maksymalnie '+max+' szt. dla wybranej flanszy.'+(before>max?' Ilość zmniejszono do '+max+'.':'');
+ egtExtra.textContent='+ '+currency.format(Number(egtSensor.dataset.unitPrice)*qty);
 }
-function syncEgtDialog(preferred=1){
- for(const option of egtPlace.options)option.disabled=egtFree(option.value,egtEditing)<=0;
- if(egtPlace.selectedOptions[0]?.disabled)egtPlace.value=egtFree('runner',egtEditing)>0?'runner':'collector';
- const max=egtFree(egtPlace.value,egtEditing);egtQty.replaceChildren();
- for(let n=1;n<=max;n++){const option=document.createElement('option');option.value=String(n);option.textContent=String(n);egtQty.append(option)}
- egtQty.value=String(Math.max(1,Math.min(preferred,max)));egtWire.hidden=egtType.value==='none';egtError.textContent='';
- document.getElementById('egt-save').disabled=max<1;
-}
-function editEgt(index){
- egtEditing=index;const row=egtRows[index];
- egtPlace.value=row?.place||(egtFree('runner')>0?'runner':'collector');egtType.value=row?.type||'none';
- egtRemove.hidden=index<0;syncEgtDialog(row?.qty||1);egtDialog.showModal();
-}
-egtAdd?.addEventListener('click',()=>editEgt(-1));
-egtPlace.addEventListener('change',()=>syncEgtDialog(Number(egtQty.value)||1));
-egtType.addEventListener('change',()=>{egtWire.hidden=egtType.value==='none'});
-document.getElementById('egt-save').addEventListener('click',()=>{
- const qty=Number(egtQty.value),place=egtPlace.value,type=egtType.value;
- if(!['runner','collector'].includes(place)||!['none','straight','angle'].includes(type)||!Number.isInteger(qty)||qty<1||qty>egtFree(place,egtEditing)){egtError.textContent='Sprawdź dostępną liczbę miejsc.';return}
- const row={place,qty,type};if(egtEditing<0)egtRows.push(row);else egtRows[egtEditing]=row;
- egtDialog.close();renderEgt();update(0);
-});
-egtRemove.addEventListener('click',()=>{if(egtEditing>=0)egtRows.splice(egtEditing,1);egtDialog.close();renderEgt();update(0)});
-for(const dialog of [egtDialog,requestDialog]){
- dialog.querySelector('.egt-close').addEventListener('click',()=>dialog.close());
- dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
-}
-document.getElementById('egt-copy').addEventListener('click',async()=>{
- try{await navigator.clipboard.writeText(requestText.value);copyStatus.textContent='Skopiowano specyfikację.'}catch{requestText.focus();requestText.select();copyStatus.textContent='Zaznaczono tekst. Skopiuj go ręcznie.'}
-});
-function openEgtRequest(q){
- requestText.value=['RPM Custom — prośba o wycenę kolektora',...q.details.map(item=>item.label+': '+item.value),location.origin+location.pathname+'?'+params()].join('\\n');
- copyStatus.textContent='';requestDialog.showModal();
-}
+const params=()=>{const p=new URLSearchParams(new FormData(form));p.delete('egt-qty');if(!egtSensor?.checked)p.delete('egt-note');else if(!egtNote.value.trim())p.delete('egt-note');return p};
+egtQty?.addEventListener('change',()=>renderEgt());
+egtNote?.addEventListener('input',()=>update(250));
 function syncWg(){
  const flange=form.querySelector('input[name="flansza"]:checked');
  if(internal){internal.disabled=flange?.dataset.iwg!=='1';if(internal.disabled)internal.checked=false}
@@ -119,7 +73,7 @@ const steps=[...form.querySelectorAll('.choice-group')];
  const phone=window.matchMedia('(max-width:767px)');
  const phoneBar=document.querySelector('.mobile-quote'),phoneNext=document.getElementById('phone-next'),phoneCart=phoneBar.querySelector('[data-cart-add]'),phoneBack=document.getElementById('phone-back'),phoneReview=document.getElementById('phone-review'),reviewDialog=document.getElementById('phone-review-dialog'),reviewRows=document.getElementById('phone-review-rows'),phoneProgress=document.getElementById('phone-progress'),phoneCounter=document.getElementById('phone-counter'),phoneContent=document.querySelector('.setup');
  let pendingFamily=null;
- const answered=group=>!!group?.querySelector('input:checked:not(:disabled)')&&(!group.querySelector('input[name="egt"][value="custom"]:checked')||egtValid());
+ const answered=group=>!!group?.querySelector('input:checked:not(:disabled)');
  let current=form.hidden?-1:steps.findIndex(group=>!answered(group));
  if(!form.hidden&&current===-1)current=steps.length;
  function syncSteps(){
@@ -130,7 +84,7 @@ const steps=[...form.querySelectorAll('.choice-group')];
   for(const [i,group] of steps.entries()){
    group.hidden=i!==current;
    group.closest('.fieldset').hidden=i!==current;
-   if(i>limit)group.querySelectorAll('input:checked').forEach(input=>{if(input.name==='egt'&&input.value==='custom')return;input.checked=false});
+   if(i>limit)group.querySelectorAll('input:checked').forEach(input=>{input.checked=false});
   }
   finish.hidden=current!==steps.length||form.hidden;
   stage.hidden=current===-1;
@@ -147,7 +101,7 @@ const steps=[...form.querySelectorAll('.choice-group')];
   phoneBar.hidden=false;
   const complete=current===steps.length&&!form.hidden;
   phoneCart.hidden=!complete;
-  phoneCart.disabled=busy||!(latest?.canOrder||latest?.customReady)||steps.some(group=>!answered(group));
+  phoneCart.disabled=busy||!latest?.canOrder||steps.some(group=>!answered(group));
   phoneNext.hidden=complete;
   phoneNext.disabled=complete||current===-1&&!pendingFamily||current>=0&&!complete&&!answered(steps[current]);
   phoneNext.textContent=current===steps.length-1&&current>=0?'Podsumowanie →':'Dalej →';
@@ -175,7 +129,7 @@ const steps=[...form.querySelectorAll('.choice-group')];
   reviewRows.replaceChildren();
   const familyRow=document.createElement('div'),label=document.createElement('dt'),value=document.createElement('dd');
   familyRow.className='line';label.textContent='Platforma';value.textContent=familyPage.querySelector('a[aria-current="true"]')?.textContent||'—';familyRow.append(label,value);reviewRows.append(familyRow);
-  for(const group of steps){const selected=group.querySelector('input:checked:not(:disabled)');if(!selected)continue;const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');row.className='line';dt.textContent=group.querySelector('legend').textContent;dd.textContent=selected.name==='egt'&&selected.value==='custom'?egtRows.map(egtLabel).join('; '):selected.closest('label').querySelector('.choice-tile>span')?.textContent||selected.value;row.append(dt,dd);reviewRows.append(row)}
+  for(const group of steps){const selected=group.querySelector('input:checked:not(:disabled)');if(!selected)continue;const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');row.className='line';dt.textContent=group.querySelector('legend').textContent;dd.textContent=selected===egtSensor?egtQty.value+' × Czujnik EGT'+(egtNote.value.trim()?' · '+egtNote.value.trim():''):selected.closest('label').querySelector('.choice-tile>span')?.textContent||selected.value;row.append(dt,dd);reviewRows.append(row)}
   reviewDialog.showModal();
  });
  reviewDialog.querySelector('button').addEventListener('click',()=>reviewDialog.close());
@@ -211,20 +165,19 @@ function apply(q){
  detailList.replaceChildren();const review=document.getElementById('mobile-review');review.replaceChildren();
  for(const item of q.details){const row=document.createElement('div'),label=document.createElement('dt'),value=document.createElement('dd');row.className='line';label.textContent=item.label;value.textContent=item.value;row.append(label,value);detailList.append(row);review.append(row.cloneNode(true))}
 
- addButtons.forEach(b=>{b.disabled=!(q.canOrder||q.customReady)||steps.some(group=>!answered(group));b.textContent=q.customEgt?'Zapytaj o wycenę':'Dodaj do koszyka'});
+ addButtons.forEach(b=>{b.disabled=!q.canOrder||steps.some(group=>!answered(group));b.textContent='Dodaj do koszyka'});
  document.getElementById('quote-invalid').hidden=!q.invalid;status.textContent='';syncPhone();
 }
 async function requestQuote(signal){const p=params();p.set('format','quote');const response=await fetch(location.pathname+'?'+p,{cache:'no-store',signal});if(!response.ok)throw Error('Nie udało się przeliczyć. Spróbuj ponownie.');return response.json()}
 function update(delay=180){
- syncWg();syncSteps();syncWg();
+ renderEgt();syncWg();syncSteps();syncWg();
  clearTimeout(timer);controller?.abort();const id=++revision;pending();
- timer=setTimeout(async()=>{controller=new AbortController();try{const q=await requestQuote(controller.signal);if(id!==revision)return;apply(q);history.replaceState(null,'',location.pathname+'?'+params())}catch(e){if(id!==revision||e.name==='AbortError')return;prices.forEach(p=>p.textContent='—');notes.forEach(n=>n.textContent='Wycena chwilowo niedostępna');status.textContent='Nie udało się przeliczyć. Zmień opcję lub odśwież stronę.'}},delay)
+ timer=setTimeout(async()=>{controller=new AbortController();try{const q=await requestQuote(controller.signal);if(id!==revision)return;apply(q);const shareParams=params();shareParams.delete('egt-note');history.replaceState(null,'',location.pathname+'?'+shareParams)}catch(e){if(id!==revision||e.name==='AbortError')return;prices.forEach(p=>p.textContent='—');notes.forEach(n=>n.textContent='Wycena chwilowo niedostępna');status.textContent='Nie udało się przeliczyć. Zmień opcję lub odśwież stronę.'}},delay)
 }
-form.addEventListener('change',event=>{const group=event.target.closest('.choice-group');const index=steps.indexOf(group);if(index>=0){syncWg();if(!phone.matches&&answered(group)&&index===current&&!(event.target.name==='egt'&&event.target.value==='custom'))moveStep(index+1)}update()});
+form.addEventListener('change',event=>{const group=event.target.closest('.choice-group');const index=steps.indexOf(group);if(index>=0){syncWg();if(!phone.matches&&answered(group)&&index===current&&!group.querySelector('input[name="egt"]'))moveStep(index+1)}update()});
 form.addEventListener('submit',e=>{e.preventDefault();update(0)});
 async function addCart(){
  if(busy||steps.some(group=>!answered(group)))return;
- if(latest?.customReady){openEgtRequest(latest);return}
  if(!latest?.canOrder)return;busy=true;const original=latest,version=revision;addButtons.forEach(b=>{b.disabled=true;b.textContent='Sprawdzam…'});
  try{
   const fresh=await requestQuote();if(version!==revision)return;
@@ -304,25 +257,6 @@ function cataloguePhoto(images:string[]|undefined){
  });
 }
 
-type EgtPosition={place:'runner'|'collector';qty:number;type:'none'|'straight'|'angle'};
-function parseEgtPositions(raw:string|null,collectorLimit:number):EgtPosition[]|null{
- if(!raw||raw.length>1800)return null;
- try{
-  const rows:unknown=JSON.parse(raw);
-  if(!Array.isArray(rows)||rows.length<1||rows.length>6+collectorLimit)return null;
-  let runners=0,collectors=0;
-  const normalized:EgtPosition[]=[];
-  for(const row of rows){
-   if(!row||!['runner','collector'].includes(row.place)||!['none','straight','angle'].includes(row.type)||!Number.isInteger(row.qty)||row.qty<1||row.qty>6)return null;
-   if(row.place==='runner')runners+=row.qty;else collectors+=row.qty;
-   normalized.push({place:row.place,qty:row.qty,type:row.type});
-  }
-  return runners<=6&&collectors<=collectorLimit?normalized:null;
- }catch{return null}
-}
-function egtPositionLabel(row:EgtPosition){
- return row.qty+' × '+(row.place==='runner'?'runner':'zbiorczy')+' · '+(row.type==='none'?'same króćce':row.type==='straight'?'termopara prosta, 2 m':'termopara kątowa, 2 m');
-}
 export async function GET(request:Request){
  const query=new URL(request.url).searchParams;
  const selectedFamily=manifoldFamilies.find(family=>family.id===query.get('rodzina'));
@@ -338,34 +272,33 @@ export async function GET(request:Request){
  const family=manifoldFamilies.find(item=>item.sku===product?.sku)??requestedFamily;
  const productLabel=familyChosen?(product?.name||family.label):'Wybierz rodzinę silnika';
  const groups=product?.optionGroups?.filter(group=>group.id!=='rpm-wastegate')??manifoldPreset(family.id);
- const customSupported=!!product&&manifoldFamilies.some(item=>item.sku===product.sku)&&groups.some(group=>group.id==='rpm-egt');
- const customRequested=query.getAll('egt').includes('custom')||query.has('egt-positions');
- const customEgt=customSupported&&query.getAll('egt').length===1&&query.get('egt')==='custom';
- const flangeId=query.getAll('flansza').length===1?query.get('flansza'):null;
- const collectorLimit=flangeId==='t3-twin'||flangeId==='t4-twin'?2:1;
- const egtRows=customEgt&&query.getAll('egt-positions').length===1?parseEgtPositions(query.get('egt-positions'),collectorLimit):null;
- // Preserve otherwise valid positions after changing TS to SS, so the customer can correct them.
- const editableEgtRows=egtRows??(customEgt&&query.getAll('egt-positions').length===1?parseEgtPositions(query.get('egt-positions'),2):null);
+ const egtGroup=groups.find(group=>group.id==='rpm-egt');
+ const simpleEgt=!!egtGroup?.options.some(option=>option.id==='egt-count-1');
  const selectionQuery=new URLSearchParams(query);
- if(customEgt)selectionQuery.delete('egt');
+ const oldEgt=query.get('egt');
+ if(simpleEgt&&query.getAll('egt').length===1){
+  if(oldEgt==='yes'&&egtGroup?.options.find(o=>o.id==='yes')?.price===egtGroup?.options.find(o=>o.id==='egt-count-1')?.price)selectionQuery.set('egt','egt-count-1');
+  if(oldEgt==='seven'&&egtGroup?.options.find(o=>o.id==='seven')?.price===egtGroup?.options.find(o=>o.id==='egt-count-7')?.price)selectionQuery.set('egt','egt-count-7');
+  if(oldEgt==='')selectionQuery.set('egt','no');
+ }
  const {options,allowedGroups,invalid:selectionInvalid}=manifoldSelection(groups,selectionQuery);
- const invalid=selectionInvalid||(customRequested&&(!customEgt||!egtRows));
+ const note=normalizeEgtMountingNote(query.get('egt-note'));
+ const hasSensors=options['rpm-egt']?.startsWith('egt-count-')??false;
+ const invalid=selectionInvalid||query.has('egt-positions')||query.getAll('egt-note').length>1||note===null||!!note&&!hasSensors;
  const selected=manifoldOptionQuery(options);
- if(customEgt){selected.set('egt','custom');if(egtRows)selected.set('egt-positions',JSON.stringify(egtRows))}
  const shareQuery=new URLSearchParams({rodzina:family.id,...(explicitProduct?{produkt:explicitProduct.sku}:{}),...Object.fromEntries(selected)});
  const shareUrl=new URL(manifoldConfiguratorPath+'?'+shareQuery,socialOrigin).href;
  const descriptor=product?describeConfiguration(product,{chosenOptions:options,engine:'',flange:'',wg:'',egt:false,qty:1}):null;
- const canOrder=!customRequested&&!!product&&!!descriptor?.canAdd&&!invalid&&['order','available'].includes(product.stockStatus)&&Number.isFinite(descriptor.unitPrice)&&descriptor.unitPrice>0;
+ const canOrder=!!product&&!!descriptor?.canAdd&&!invalid&&['order','available'].includes(product.stockStatus)&&Number.isFinite(descriptor.unitPrice)&&descriptor.unitPrice>0;
  const orderLink=canOrder&&product?productPath(product.name,product.sku)+'?'+selected:'';
  const requiredGroups=familyChosen?allowedGroups.filter(group=>group.required):[];
- const missing=requiredGroups.filter(group=>group.id==='rpm-egt'&&customEgt?!egtRows:!options[group.id]).length;
- const customReady=customEgt&&!!egtRows&&!invalid&&missing===0&&!!product&&['order','available'].includes(product.stockStatus);
+ const missing=requiredGroups.filter(group=>!options[group.id]).length;
  const visibleGroups=familyChosen?allowedGroups:[];
  const details=visibleGroups.flatMap(group=>{
   const option=group.options.find(item=>item.id===options[group.id]);
   return option?[{label:group.name,value:option.label}]:[];
  });
- if(customEgt&&egtRows)for(const row of egtRows)details.push({label:'EGT',value:egtPositionLabel(row)});
+ if(hasSensors&&note)details.push({label:egtMountingNoteLabel,value:note});
  const wastegate=automaticWastegate(options['rpm-flange'],options['rpm-wg-diameter']);
  if(wastegate&&options['rpm-wg-diameter'])details.push({label:'Wyjścia wastegate',value:wastegate});
  const title='Kolektor turbo '+(details.length?details.slice(0,3).map(item=>item.value).join(' · '):product?.engine||family.label)+' | RPM Custom';
@@ -375,7 +308,11 @@ export async function GET(request:Request){
  const choiceGroup=(group:ProductOptionGroup)=>{
   const field=escape(manifoldParam(group.id));
   const isWastegate=group.id==='rpm-wg-diameter';
-  const isCustomEgt=group.id==='rpm-egt'&&customSupported;
+  if(group.id==='rpm-egt'&&simpleEgt){
+   const max=egtQuantityLimit(options['rpm-flange']),unit=egtGroup?.options.find(o=>o.id==='egt-count-1')?.price??0;
+   const qty=hasSensors?Number(options['rpm-egt'].slice(10)):1;
+   return `<fieldset class="choice-group"${group.required?' data-required':''}><legend>EGT</legend><div class="choices choices-egt"><label class="choice"><input type="radio" name="egt" value="no"${options['rpm-egt']==='no'?' checked':''}><span class="choice-tile"><span>Bez EGT</span></span></label><label class="choice"><input id="egt-sensor" type="radio" name="egt" value="egt-count-${qty}" data-unit-price="${unit}"${hasSensors?' checked':''}><span class="choice-tile"><span>Czujnik EGT (Tulejka + Termopara)</span><small>+${escape(money(unit))} / szt.</small></span></label></div><div id="egt-editor"${hasSensors?'':' hidden'}><div class="egt-quantity-row"><label for="egt-qty">Ilość czujników</label><select id="egt-qty" aria-label="Ilość czujników EGT">${Array.from({length:8},(_,i)=>`<option value="${i+1}"${i+1===qty?' selected':''}${i+1>max?' disabled':''}>${i+1} szt.</option>`).join('')}</select><strong id="egt-extra">+ ${escape(money(unit*qty))}</strong></div><p id="egt-count" aria-live="polite">Maksymalnie ${max} szt. dla wybranej flanszy.</p><label for="egt-note" class="egt-note-label">Miejsce montażu EGT <small>(opcjonalnie)</small></label><textarea id="egt-note" name="egt-note" maxlength="500" rows="3" placeholder="Np. runner 1 i 6 + zbiorczy">${escape(hasSensors?note??'':'')}</textarea><p class="egt-editor-note">Jeśli nie podasz miejsca, ustalimy rozmieszczenie przed wykonaniem kolektora.</p></div></fieldset>`;
+  }
   const gridClass=isWastegate?' choices-wastegate':group.id==='rpm-flange'?' choices-flange':'';
   const allOptions=groups.find(item=>item.id===group.id)?.options??group.options;
   const choices=group.required||allOptions.some(option=>option.id==='none'&&option.price===0)?allOptions:[{id:'',label:'Bez dodatku',price:0},...allOptions];
@@ -388,7 +325,7 @@ ${isWastegate?'<p class="wg-count-notice" id="diameter-wg-notice" role="status" 
    const wgCount=group.id==='rpm-flange'?(automaticWastegate(option.id)==='2× WG'?2:1):null;
    return `<label class="choice${isWastegate&&option.id==='internal'?' choice-full':''}"><input type="radio" name="${field}" value="${escape(option.id)}"${(option.id!==''?options[group.id]===option.id:query.has(manifoldParam(group.id))&&query.get(manifoldParam(group.id))==='')?' checked':''}${disabled?' disabled':''}${internal?' data-iwg="1"':''}${wgCount!==null?` data-wg-count="${wgCount}"`:''}>
 <span class="choice-tile"><span>${escape(option.label)}</span>${product&&option.price!==0?`<small>${option.price>0?'+':''}${escape(money(option.price))}</small>`:''}</span></label>`;
-  }).join('')}${isCustomEgt?`<label class="choice egt-custom-choice"><input type="radio" name="egt" value="custom"${customEgt?' checked':''}><span class="choice-tile"><span>Konfiguracja indywidualna EGT</span><small>Dowolne rozmieszczenie · wycena indywidualna</small></span></label>`:''}</div>${isCustomEgt?`<div id="egt-editor" data-rows="${escape(JSON.stringify(editableEgtRows??[]))}" hidden><p class="egt-editor-note">Dodaj króćce i termopary według własnego projektu.</p><div id="egt-positions"></div><button type="button" class="button" id="egt-add">+ Dodaj pozycję EGT</button><p id="egt-count" aria-live="polite"></p><p class="egt-editor-note">Cenę potwierdzimy indywidualnie. Standardowe pakiety nadal można zamówić bezpośrednio.</p></div>`:''}${group.id==='rpm-flange'?'<p class="wg-count-notice" id="flange-wg-notice" role="status" hidden></p>':''}${tips[group.id]?`<p class="option-tip">${escape(tips[group.id])}</p>`:''}${isWastegate?'<p class="wg-live" id="wg-live" aria-live="polite"></p>':''}</fieldset>`;
+  }).join('')}</div>${group.id==='rpm-flange'?'<p class="wg-count-notice" id="flange-wg-notice" role="status" hidden></p>':''}${tips[group.id]?`<p class="option-tip">${escape(tips[group.id])}</p>`:''}${isWastegate?'<p class="wg-live" id="wg-live" aria-live="polite"></p>':''}</fieldset>`;
  };
  const tips:Record<string,string>={'rpm-flange':'Dobierz flanszę do obudowy turbiny. Twin Scroll rozdziela kanały spalin; zgodność z turbosprężarką jest niezbędna.','rpm-wg-diameter':'Typ mocowania i wymagana średnica WG zależą od konkretnego projektu.','rpm-egt':'Króćce EGT umożliwiają pomiar temperatury spalin. Sprawdź zakres wybranego pakietu.','rpm-thermal-insulation':'Izolacja termiczna ogranicza oddawanie ciepła do komory silnika.'};
  const sections=[
@@ -402,11 +339,11 @@ ${isWastegate?'<p class="wg-count-notice" id="diameter-wg-notice" role="status" 
   groups:visibleGroups.filter(group=>section.ids.includes(group.id)),
  })),{label:'Pozostałe opcje',groups:otherOptions}].filter(section=>section.groups.length);
  const extraProducts=published.filter(item=>!manifoldFamilies.some(known=>known.sku===item.sku));
- const price=!customRequested&&product&&descriptor&&['order','available'].includes(product.stockStatus)&&Number.isFinite(descriptor.unitPrice)&&descriptor.unitPrice>0?descriptor.unitPrice:null;
- const status=customEgt?'EGT — wycena indywidualna':!familyChosen||canOrder||price!==null&&missing>0?'':'Potwierdź wariant i cenę z RPM Custom.';
+ const price=product&&descriptor&&['order','available'].includes(product.stockStatus)&&Number.isFinite(descriptor.unitPrice)&&descriptor.unitPrice>0?descriptor.unitPrice:null;
+ const status=!familyChosen||canOrder||price!==null&&missing>0?'':'Potwierdź wariant i cenę z RPM Custom.';
  if(query.get('format')==='quote'){
-  const line=canOrder&&product?configuredCartLine(product,{chosenOptions:options,engine:'',flange:'',wg:'',egt:false,qty:1}):null;
-  return Response.json({price,status,details,invalid,canOrder,orderLink,line,customEgt,customReady},{headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}});
+  const line=canOrder&&product?configuredCartLine(product,{chosenOptions:options,engine:'',flange:'',wg:'',egt:false,qty:1,egtMountingNote:note??undefined}):null;
+  return Response.json({price,status,details,invalid,canOrder,orderLink,line},{headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}});
  }
  const html=`<!doctype html>
 <html lang="pl"><head>
@@ -885,34 +822,23 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
 @media screen and (max-width:767px){
  .wg-count-notice{margin:6px 0 8px;padding:8px 10px;font-size:.79rem;line-height:1.35}
 }
-/* Individual EGT editor: compact positions; editing happens in a separate dialog. */
-.egt-custom-choice{grid-column:1/-1}
-.egt-custom-choice .choice-tile{min-height:54px}
-#egt-editor[hidden],.egt-dialog [hidden]{display:none!important}
-#egt-editor{display:grid;gap:8px;min-width:0;margin-top:8px}
-#egt-positions{display:grid;gap:6px}
-.egt-editor-note,#egt-count{font-size:.77rem;line-height:1.35;color:var(--muted);margin:0}
-.egt-position{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px;border:1px solid var(--edge);border-radius:8px;background:#1f2229;color:var(--text);text-align:left}
-.egt-position-icon{flex:none;padding:6px;background:#39212b;color:#ff728c;border-radius:6px;font-size:.73rem;font-weight:800}
-.egt-position-label{flex:1;min-width:0;font-size:.84rem;overflow-wrap:anywhere}
-#egt-add{width:100%;min-height:44px}
-.egt-dialog{width:min(440px,calc(100% - 24px));max-height:85dvh;padding:0;border:1px solid var(--edge);border-radius:16px;background:#191b20;color:var(--text);overflow:auto}
-.egt-dialog::backdrop{background:#000a}
-.egt-dialog-content{display:grid;gap:12px;padding:16px}
-.egt-dialog-head,.egt-dialog-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.egt-dialog-head h2{font-size:1.15rem;margin:0}
-.egt-dialog-head .egt-close{min-width:44px;min-height:44px;font-size:1.4rem}
-.egt-dialog label{display:grid;gap:5px;font-size:.86rem}
-.egt-dialog select,.egt-dialog textarea{width:100%;min-height:44px;background:#252830;color:var(--text);border:1px solid var(--edge);border-radius:7px;padding:9px;font:inherit}
-.egt-dialog-actions>*{flex:1;min-height:44px}
-.egt-dialog a.primary{display:flex;justify-content:center;align-items:center;min-height:44px;text-decoration:none}
+/* EGT quantity selector and optional production note. */
+.choices.choices-egt{grid-template-columns:repeat(2,minmax(0,1fr))}
+.choices-egt .choice-tile{min-height:76px}
+#egt-editor[hidden]{display:none!important}
+#egt-editor{display:grid;gap:8px;min-width:0;margin-top:12px}
+.egt-quantity-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.egt-quantity-row label{flex:1;font-weight:650}
+.egt-quantity-row strong{color:var(--accent);white-space:nowrap}
+#egt-qty,#egt-note{background:#24262d;color:var(--text);border:1px solid var(--edge);border-radius:8px;padding:10px;font:inherit;min-height:44px}
+#egt-note{width:100%;resize:vertical;min-height:76px}
+.egt-note-label{font-weight:650}
+.egt-note-label small,.egt-editor-note,#egt-count{color:var(--muted);font-size:.77rem;line-height:1.35;margin:0}
 @media screen and (max-width:767px){
- .egt-dialog{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:none;border-radius:16px 16px 0 0}
- .egt-dialog-content{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
- .setup .egt-custom-choice .choice-tile{min-height:44px}
- .egt-position{min-height:44px}
+ .setup .choices-egt .choice-tile{min-height:62px;font-size:.81rem}
+ .egt-quantity-row{gap:8px;font-size:.85rem}
+ #egt-note{font-size:16px}
 }
-#egt-count.egt-limit-error{color:#ff728c;font-weight:650}
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -945,7 +871,7 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
 <section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
 <h2 id="gallery-title">Kolektory z warsztatu</h2>
 <div class="workshop-mosaic" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,alt},index)=>`<a class="mosaic-photo${index===0?' mosaic-main':''}" href="${escape(photo)}" data-gallery-open aria-label="Powiększ zdjęcie: ${escape(alt)}"><img src="${escape(photo)}" alt="${escape(alt)}" width="1200" height="800" loading="lazy"></a>`).join('')}</div><p class="gallery-caption">Zdjęcia poglądowe · kliknij, aby powiększyć</p></section></aside></div>
-</main><div class="mobile-quote" hidden><button type="button" id="phone-gallery-toggle" aria-controls="phone-gallery-sheet" aria-expanded="false" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 5"/></svg><span>Zdjęcia kolektorów</span><small>${workshopGallery.length} zdjęcia</small><svg class="phone-gallery-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button><button type="button" id="phone-back" aria-label="Wstecz">←<span class="phone-back-label"> Wstecz</span></button><div class="mobile-price-content"><span class="mobile-price-label">Cena brutto</span><strong data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" id="phone-next" hidden disabled>Dalej →</button><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<dialog id="egt-edit-dialog" class="egt-dialog" aria-labelledby="egt-edit-title"><div class="egt-dialog-content"><div class="egt-dialog-head"><h2 id="egt-edit-title">Pozycja EGT</h2><button class="button egt-close" type="button" aria-label="Zamknij">×</button></div><label>Miejsce montażu<select id="egt-place"><option value="runner">Runner</option><option value="collector">Zbiorczy</option></select></label><label>Ilość sztuk<select id="egt-qty"></select></label><label>Wyposażenie<select id="egt-type"><option value="none">Same króćce</option><option value="straight">Termopara prosta</option><option value="angle">Termopara kątowa</option></select></label><p id="egt-wire" class="egt-editor-note" hidden>Przewód termopary: 2 m</p><p id="egt-edit-error" role="status" class="egt-editor-note"></p><div class="egt-dialog-actions"><button type="button" class="button" id="egt-remove">Usuń</button><button type="button" class="primary" id="egt-save">Zatwierdź</button></div></div></dialog><dialog id="egt-request-dialog" class="egt-dialog" aria-labelledby="egt-request-title"><div class="egt-dialog-content"><div class="egt-dialog-head"><h2 id="egt-request-title">Zapytanie o wycenę</h2><button type="button" class="button egt-close" aria-label="Zamknij">×</button></div><p>Skopiuj specyfikację i prześlij ją na Messengerze.</p><textarea id="egt-request-text" rows="9" readonly aria-label="Specyfikacja kolektora"></textarea><button type="button" class="button" id="egt-copy">Kopiuj specyfikację</button><a class="primary" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Otwórz Messenger</a><p id="egt-copy-status" role="status"></p></div></dialog><dialog id="phone-review-dialog" aria-label="Twoja konfiguracja"><div class="phone-review-panel"><div class="phone-review-heading"><h2>Twój wybór</h2><button type="button" aria-label="Zamknij podsumowanie">×</button></div><dl id="phone-review-rows"></dl></div></dialog><dialog id="phone-gallery-sheet" aria-labelledby="phone-gallery-title"><div class="phone-gallery-sheet-content"><div class="phone-gallery-grip" aria-hidden="true"></div><div class="phone-gallery-heading"><h2 id="phone-gallery-title">Kolektory z warsztatu</h2><button class="phone-gallery-close" type="button" aria-label="Zamknij galerię">×</button></div><div class="phone-gallery-photos">${workshopGallery.map(({photo,alt},index)=>`<a class="phone-gallery-photo${index===0?' phone-gallery-photo-main':''}" href="${escape(photo)}" data-gallery-open aria-label="Powiększ zdjęcie: ${escape(alt)}"><img src="${escape(photo)}" alt="${escape(alt)}" width="1200" height="800" loading="lazy"></a>`).join('')}</div><p class="phone-gallery-note">Zdjęcia poglądowe · dotknij, aby powiększyć</p></div></dialog><dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Podgląd zdjęcia kolektora"><div class="gallery-lightbox-panel"><button type="button" class="gallery-close" aria-label="Zamknij podgląd" autofocus>×</button><img id="gallery-preview" alt=""></div></dialog><script>${pageScript}</script></body></html>`;
+</main><div class="mobile-quote" hidden><button type="button" id="phone-gallery-toggle" aria-controls="phone-gallery-sheet" aria-expanded="false" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 5"/></svg><span>Zdjęcia kolektorów</span><small>${workshopGallery.length} zdjęcia</small><svg class="phone-gallery-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button><button type="button" id="phone-back" aria-label="Wstecz">←<span class="phone-back-label"> Wstecz</span></button><div class="mobile-price-content"><span class="mobile-price-label">Cena brutto</span><strong data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" id="phone-next" hidden disabled>Dalej →</button><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<dialog id="phone-review-dialog" aria-label="Twoja konfiguracja"><div class="phone-review-panel"><div class="phone-review-heading"><h2>Twój wybór</h2><button type="button" aria-label="Zamknij podsumowanie">×</button></div><dl id="phone-review-rows"></dl></div></dialog><dialog id="phone-gallery-sheet" aria-labelledby="phone-gallery-title"><div class="phone-gallery-sheet-content"><div class="phone-gallery-grip" aria-hidden="true"></div><div class="phone-gallery-heading"><h2 id="phone-gallery-title">Kolektory z warsztatu</h2><button class="phone-gallery-close" type="button" aria-label="Zamknij galerię">×</button></div><div class="phone-gallery-photos">${workshopGallery.map(({photo,alt},index)=>`<a class="phone-gallery-photo${index===0?' phone-gallery-photo-main':''}" href="${escape(photo)}" data-gallery-open aria-label="Powiększ zdjęcie: ${escape(alt)}"><img src="${escape(photo)}" alt="${escape(alt)}" width="1200" height="800" loading="lazy"></a>`).join('')}</div><p class="phone-gallery-note">Zdjęcia poglądowe · dotknij, aby powiększyć</p></div></dialog><dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Podgląd zdjęcia kolektora"><div class="gallery-lightbox-panel"><button type="button" class="gallery-close" aria-label="Zamknij podgląd" autofocus>×</button><img id="gallery-preview" alt=""></div></dialog><script>${pageScript}</script></body></html>`;
  return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
   'Cache-Control':'private, no-store',
