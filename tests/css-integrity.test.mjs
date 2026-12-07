@@ -34,7 +34,8 @@ const styleFiles=[
   "community.css",
   "header-motorsport.css",
   "storefront-wide.css",
-  "purchase-flow.css"
+  "purchase-flow.css",
+  "rpm-loader.css"
 ];
 const imports=styleFiles.map(name=>`@import './styles/${name}';\n`).join('');
 const globals=await readFile(new URL('../app/globals.css',import.meta.url),'utf8');
