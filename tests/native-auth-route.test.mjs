@@ -33,3 +33,24 @@ for(const [label,body,options,status,reason] of [
 ])test('auth endpoint logs '+label,async()=>{const f=fixture(options),r=await f.route.POST(req(body));assert.equal(r.status,status);assert.equal(f.events.at(-1).reason,reason);assert.equal(f.cookies.length,0);if(options.failMail)assert.deepEqual(f.calls,['issue','send','discard'])});
 test('cross-origin auth request rejected before issuing link',async()=>{const f=fixture(),r=await f.route.POST(req({action:'link',email:'qa@example.test'},{origin:'https://evil.example'}));assert.equal(r.status,403);assert.equal(f.events[0].reason,'invalid_origin');assert.deepEqual(f.calls,[])});
 test('registration request and reset request share safe email proof, log separate intentions',async()=>{const f=fixture();for(const purpose of ['register','reset']){const r=await f.route.POST(req({action:'link',purpose,email:'qa@example.test'}));assert.equal(r.status,200);assert.equal(f.events.at(-1).a,purpose);assert.equal(f.events.at(-1).reason,'accepted')}assert.equal(f.cookies.length,0)});
+
+test('trusted public origin survives reverse proxy host rewrite and old APP_URL',()=>{
+ const legacy=load('app/lib/native-auth-security.ts',{'node:crypto':crypto},{...env,APP_URL:'https://old-service.onrender.com'});
+ for(const origin of ['https://rpmcustom.pl','https://www.rpmcustom.pl']){
+  assert.equal(legacy.trustedOrigin(req({}, {origin,host:'internal-service:10000','sec-fetch-site':'same-origin'})),true);
+ }
+ for(const origin of ['https://evil.example','https://rpmcustom.pl.evil.example','http://rpmcustom.pl','https://rpmcustom.pl:444','https://rpmcustom.pl/path','null','']){
+  assert.equal(legacy.trustedOrigin(req({}, {origin,host:'rpmcustom.pl','sec-fetch-site':'same-origin'})),false,origin);
+ }
+ assert.equal(legacy.trustedOrigin(req({}, {origin:'https://rpmcustom.pl','sec-fetch-site':'cross-site'})),false);
+ assert.equal(legacy.trustedOrigin(req({}, {origin:'https://rpmcustom.pl','sec-fetch-site':'same-site'})),false);
+ assert.equal(legacy.trustedOrigin(req({}, {origin:'null','sec-fetch-site':'same-origin',referer:'https://rpmcustom.pl/register'})),true);
+ assert.equal(legacy.trustedOrigin(req({}, {origin:'null',referer:'https://rpmcustom.pl/register'})),false);
+ assert.equal(legacy.trustedOrigin(req({}, {origin:'null','sec-fetch-site':'same-origin',referer:'https://evil.example/'})),false);
+});
+test('registration behind proxy accepts trusted domain but not forged forwarded host',async()=>{
+ const f=fixture(),body={action:'link',email:'qa@example.test'};
+ assert.equal((await f.route.POST(req(body,{host:'internal-service:10000','sec-fetch-site':'same-origin'}))).status,200);
+ assert.equal((await f.route.POST(req(body,{origin:'https://evil.example','x-forwarded-host':'rpmcustom.pl'}))).status,403);
+ assert.deepEqual(f.calls,['issue','send']);
+});

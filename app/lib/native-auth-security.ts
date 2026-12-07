@@ -36,8 +36,25 @@ export async function boundedAuthBody(request:Request,max=8192):Promise<string|n
  if(!request.body)return '';const reader=request.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let n=0,value='';
  try{while(true){const {done,value:chunk}=await reader.read();if(done)break;n+=chunk.byteLength;if(n>max){await reader.cancel();return null}value+=decoder.decode(chunk,{stream:true})}return value+decoder.decode()}catch{return null}finally{reader.releaseLock()}
 }
+const productionOrigins=new Set(['https://rpmcustom.pl','https://www.rpmcustom.pl']);
 export function trustedOrigin(request:Request){
- const origin=request.headers.get('origin'),host=request.headers.get('host');
- try{const u=new URL(origin??'');return !!host&&u.host===host&&(u.protocol==='https:'||process.env.NODE_ENV!=='production'&&u.protocol==='http:')&&(!process.env.APP_URL||u.origin===new URL(process.env.APP_URL).origin)}catch{return false}
+ const origin=request.headers.get('origin'),site=request.headers.get('sec-fetch-site');
+ // Browser fetch metadata is a second check, never a substitute for an allowed origin.
+ if(site&&site!=='same-origin')return false;
+ const allowed=(value:string)=>{
+  try{
+   const url=new URL(value);
+   if(process.env.NODE_ENV==='production')return productionOrigins.has(url.origin);
+   return (url.protocol==='http:'||url.protocol==='https:')&&url.origin===new URL(request.url).origin;
+  }catch{return false}
+ };
+ // Render may rewrite Host; do not use arbitrary forwarded hosts or legacy OAuth APP_URL.
+ if(origin&&origin!=='null'){
+  try{return new URL(origin).origin===origin&&allowed(origin)}catch{return false}
+ }
+ // Safari/privacy contexts can omit Origin. Only a browser-confirmed same-origin
+ // request with an explicitly trusted Referer can use this fallback.
+ const referer=request.headers.get('referer');
+ return site==='same-origin'&&!!referer&&allowed(referer);
 }
 export function sessionCookie(){return {httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax' as const,path:'/',maxAge:SESSION_SECONDS}}
