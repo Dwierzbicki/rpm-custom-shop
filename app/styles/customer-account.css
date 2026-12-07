@@ -69,3 +69,5 @@
 .rpm-auth-form label.rpm-auth-consent{display:flex;align-items:flex-start;gap:10px;font-size:13px;font-weight:400;line-height:1.55}.rpm-auth-consent input[type=checkbox]{width:20px;height:20px;min-width:20px;accent-color:#d52346;margin:2px 0 0}.rpm-auth-consent a,.rpm-auth-hint a{color:#ff9caf;text-decoration:underline}
 
 .rpm-order-summary-price{text-align:right;flex:none}.rpm-order-payment-summary{display:grid;gap:8px;padding:14px 0;border-top:1px solid #383a43;margin-top:12px}.rpm-order-payment-summary>span{display:flex;justify-content:space-between;gap:12px;color:#c8cbd3}.rpm-order-payment-summary strong{color:#fff;text-align:right}.rpm-account-paging button{min-height:44px}
+
+.rpm-account-notifications{display:grid;gap:12px}.rpm-account-notifications>.outline{justify-self:start;min-height:44px}.rpm-account-notifications .rpm-account-line{margin:0}.rpm-notification-unread{border-left:3px solid #e72f59;background:#202229}

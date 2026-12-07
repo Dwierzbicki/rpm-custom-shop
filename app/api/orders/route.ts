@@ -1,4 +1,5 @@
-import {accountFromRequest} from '../../lib/customer-dashboard';
+import {enqueueCustomerNotification} from '../../lib/customer-notifications';
+import {accountFromRequest,ensureDashboard} from '../../lib/customer-dashboard';
 import {allowPublicRequest} from '../../lib/public-rate-limit';
 import {handleOrderEmail} from '../../lib/order-email';
 import {availablePaymentMethods,PaymentMethod,publicPaymentSettings} from '../../lib/payment-settings';
@@ -81,6 +82,7 @@ export async function POST(request:Request){
   const grandTotal=Math.round((total+shipping.cost)*100)/100;
   if(!checkoutMatches(body.expected,items,shipping.cost,grandTotal))return NextResponse.json({error:'Cena produktów lub dostawy uległa zmianie. Sprawdź aktualne podsumowanie przed ponownym wysłaniem.',code:'PRICE_CHANGED'},{status:409,headers:{'Cache-Control':'no-store'}});
   await ensureOrderSchema();
+  if(account)await ensureDashboard();
   const customerData={...(account?{accountId:account.id}:{}),language,type,name:customer.name.trim(),email:customer.email.trim(),phone:customer.phone?.trim()??'',company:type==='company'?customer.company.trim():'',nip:type==='company'?customer.nip.trim():'',city:customer.city.trim(),postalCode:customer.postalCode.trim(),address:customer.address.trim(),notes:customer.notes?.trim()??'',shipping,payment:{method:paymentMethod,status:'pending'}};
   const params=[JSON.stringify(customerData),JSON.stringify(items),grandTotal];
   const makeReceipt=(id:string)=>({
@@ -108,12 +110,15 @@ export async function POST(request:Request){
     const inserted=await client.query<{id:string}>('INSERT INTO rpm_orders(customer,items,total) VALUES($1::jsonb,$2::jsonb,$3) RETURNING id',params);
     orderId=inserted.rows[0].id;
     receipt=makeReceipt(orderId);
+    if(account)await enqueueCustomerNotification(client,account.id,orderId,0,'new');
     await client.query('UPDATE rpm_order_requests SET order_id=$2,response=$3::jsonb WHERE request_key=$1',[requestKey,orderId,JSON.stringify(receipt)]);
     await client.query('COMMIT');
    }catch(error){
     await client.query('ROLLBACK').catch(()=>{});
     throw error;
    }finally{client.release()}
+  }else if(account){
+   const client=await getDbPool().connect();try{await client.query('BEGIN');const inserted=await client.query<{id:string}>('INSERT INTO rpm_orders(customer,items,total) VALUES($1::jsonb,$2::jsonb,$3) RETURNING id',params);orderId=inserted.rows[0].id;receipt=makeReceipt(orderId);await enqueueCustomerNotification(client,account.id,orderId,0,'new');await client.query('COMMIT')}catch(e){await client.query('ROLLBACK').catch(()=>{});throw e}finally{client.release()}
   }else{
    // Backwards compatibility for older clients that do not send a key.
    const inserted=await getDbPool().query<{id:string}>('INSERT INTO rpm_orders(customer,items,total) VALUES($1::jsonb,$2::jsonb,$3) RETURNING id',params);

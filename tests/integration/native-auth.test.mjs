@@ -22,12 +22,15 @@ test('real PostgreSQL activation, single use, concurrent reset, session isolatio
   const otherUser=await db.credential(other),otherSession=await db.createSession(otherUser.id,otherUser.password_hash);
   const dash=load('app/lib/customer-dashboard.ts',{'node:crypto':crypto,'./db':{getDbPool:()=>pool},'./native-customer-db':db,'./native-auth-security':security});
   await dash.ensureDashboard();
+  const notifications=load('app/lib/customer-notifications.ts',{'./db':{getDbPool:()=>pool},'./customer-dashboard':dash});
   const item={sku:'TEST',name:'Fixture',productId:1,qty:2,unitPrice:10,options:{}};
   assert.equal(await dash.saveGarage(user.id,item),true);
   assert.equal((await dash.loadDashboard(user.id)).garage.length,1);assert.equal((await dash.loadDashboard(otherUser.id)).garage.length,0);
   try{
    await pool.query("INSERT INTO rpm_orders(customer,items,total,status) VALUES($1::jsonb,$2::jsonb,25,'completed'),($3::jsonb,$2::jsonb,25,'new'),($4::jsonb,$2::jsonb,25,'cancelled')",[JSON.stringify({accountId:user.id,payment:{status:'paid'}}),JSON.stringify([item]),JSON.stringify({accountId:user.id,payment:{status:'pending'}}),JSON.stringify({accountId:user.id,payment:{status:'paid'}})]);
    const d=await dash.loadDashboard(user.id),otherData=await dash.loadDashboard(otherUser.id);assert.equal(d.stats.orders,3);assert.equal(d.stats.purchased,2);assert.equal(d.stats.spent,25);assert.equal(otherData.stats.orders,0);
+   const orderId=d.orders[0].id,client=await pool.connect();try{await client.query('BEGIN');await notifications.enqueueCustomerNotification(client,user.id,orderId,1,'cancelled');await notifications.enqueueCustomerNotification(client,user.id,orderId,1,'cancelled');await client.query('COMMIT')}finally{client.release()}
+   const list=await notifications.listCustomerNotifications(user.id);assert.equal(list.notifications.length,1);assert.equal(await notifications.notificationCount(user.id),1);assert.equal(await notifications.notificationCount(otherUser.id),0);assert.equal(await notifications.markCustomerNotifications(otherUser.id,list.notifications[0].id),0);assert.equal(await notifications.markCustomerNotifications(user.id,list.notifications[0].id),1);assert.equal(await notifications.notificationCount(user.id),0);
    const customer=await dash.loadCustomerView(user.id,'orders');assert.equal(customer.orders.length,3);assert.equal(customer.hasMore,false);assert.ok(!('stats' in customer));assert.equal(customer.orders.find(o=>o.status==='completed').paid_total,25);assert.equal(customer.orders.find(o=>o.status==='new').paid_total,0);assert.equal((await dash.loadCustomerView(otherUser.id,'orders')).orders.length,0);assert.deepEqual(await dash.loadCustomerView(user.id,'security'),{});
   }finally{await pool.query("DELETE FROM rpm_orders WHERE customer->>'accountId'=$1",[user.id])}
   const privacy=await dash.submitPrivacyRequest(user.id,'closure');assert.equal((await dash.submitPrivacyRequest(user.id,'closure')).id,privacy.id);

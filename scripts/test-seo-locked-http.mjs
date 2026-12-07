@@ -4,7 +4,7 @@ const request=(path,init)=>fetch(new URL(path,origin),{redirect:'manual',...init
 const health=await request('/api/health');assert.equal(health.status,200);assert.deepEqual(await health.json(),{status:'ok'});
 const robots=await request('/robots.txt');assert.equal(robots.status,200);const txt=await robots.text();assert.match(txt,/Disallow: \//);assert.doesNotMatch(txt,/Sitemap:/i);
 const sitemap=await request('/sitemap.xml');assert.equal(sitemap.status,200);assert.doesNotMatch(await sitemap.text(),/<loc>/i);
-for(const p of ['/api/catalog','/api/catalog/fmic','/api/admin/system-health','/api/admin/orders','/api/admin/order-notifications','/api/admin/customer-security','/api/admin/customers','/api/settings'])assert.equal((await request(p)).status,401,p);
+for(const p of ['/api/catalog','/api/catalog/fmic','/api/admin/system-health','/api/admin/orders','/api/admin/order-notifications','/api/admin/customer-security','/api/admin/customers','/api/admin/customer-notifications','/api/settings'])assert.equal((await request(p)).status,401,p);
 for(const p of ['/sklep','/koszyk','/garage','/admin/overview','/produkt/fixture/RPM-00032']){
  const response=await request(p);assert.ok([302,303,307,308].includes(response.status),p+' '+response.status);assert.match(response.headers.get('location')??'',/\/site-access/);assert.match(response.headers.get('x-robots-tag')??'',/noindex/i);
 }

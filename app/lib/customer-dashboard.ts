@@ -15,7 +15,10 @@ export async function ensureDashboard(){
  CREATE TABLE IF NOT EXISTS rpm_customer_garage (customer_id bigint NOT NULL REFERENCES rpm_native_customers(id) ON DELETE CASCADE, item_key text NOT NULL, item jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT NOW(), PRIMARY KEY(customer_id,item_key));
  CREATE TABLE IF NOT EXISTS rpm_customer_profile (customer_id bigint PRIMARY KEY REFERENCES rpm_native_customers(id) ON DELETE CASCADE, details jsonb NOT NULL DEFAULT '{}');
  CREATE TABLE IF NOT EXISTS rpm_customer_privacy_requests (id bigserial PRIMARY KEY,customer_id bigint NOT NULL,kind text NOT NULL CHECK(kind IN ('access','closure')),created_at timestamptz NOT NULL DEFAULT NOW(),resolved_at timestamptz, resolution text);
- CREATE UNIQUE INDEX IF NOT EXISTS rpm_customer_privacy_open ON rpm_customer_privacy_requests(customer_id,kind) WHERE resolved_at IS NULL`);
+ CREATE UNIQUE INDEX IF NOT EXISTS rpm_customer_privacy_open ON rpm_customer_privacy_requests(customer_id,kind) WHERE resolved_at IS NULL;
+ CREATE TABLE IF NOT EXISTS rpm_customer_notifications (id bigserial PRIMARY KEY,customer_id bigint NOT NULL REFERENCES rpm_native_customers(id) ON DELETE CASCADE,order_id bigint NOT NULL REFERENCES rpm_orders(id) ON DELETE CASCADE,revision integer NOT NULL CHECK(revision>=0),kind text NOT NULL CHECK(kind IN ('new','confirmed','paid','processing','shipped','completed','cancelled','refunded')),created_at timestamptz NOT NULL DEFAULT NOW(),read_at timestamptz,UNIQUE(order_id,revision));
+ CREATE INDEX IF NOT EXISTS rpm_customer_notifications_list ON rpm_customer_notifications(customer_id,id DESC);
+ CREATE INDEX IF NOT EXISTS rpm_customer_notifications_unread ON rpm_customer_notifications(customer_id,id DESC) WHERE read_at IS NULL`);
  try{await setup}catch(e){setup=undefined;throw e}
 }
 export type GarageItem={productId:number;sku:string;name:string;qty:number;unitPrice:number;options:Record<string,string>;supplier?:boolean};
@@ -52,15 +55,16 @@ export function normalizeProfile(input:unknown){
 
 export async function exportAccount(id:string){
  await ensureDashboard();const db=getDbPool();
- const [account,profile,garage,orders,requests]=await Promise.all([
+ const [account,profile,garage,orders,requests,notifications]=await Promise.all([
  db.query('SELECT id::text,email,display_name,verified_at,password_changed_at,last_login_at,terms_version,terms_accepted_at FROM rpm_native_customers WHERE id=$1 AND blocked_at IS NULL',[id]),
  db.query('SELECT details FROM rpm_customer_profile WHERE customer_id=$1',[id]),
  db.query('SELECT item,created_at FROM rpm_customer_garage WHERE customer_id=$1 ORDER BY created_at',[id]),
  db.query(`SELECT id::text,status,total::float8 AS total,created_at,items,customer-'lifecycle'-'accountId' AS customer,customer->'lifecycle'->>'carrier' AS carrier,customer->'lifecycle'->>'tracking' AS tracking FROM rpm_orders WHERE customer->>'accountId'=$1 ORDER BY id`,[id]),
- db.query('SELECT id::text,kind,created_at,resolved_at FROM rpm_customer_privacy_requests WHERE customer_id=$1 ORDER BY id',[id])
+ db.query('SELECT id::text,kind,created_at,resolved_at FROM rpm_customer_privacy_requests WHERE customer_id=$1 ORDER BY id',[id]),
+ db.query("SELECT n.order_id::text,n.kind,n.created_at,n.read_at FROM rpm_customer_notifications n JOIN rpm_orders o ON o.id=n.order_id AND o.customer->>'accountId'=n.customer_id::text WHERE n.customer_id=$1 ORDER BY n.id",[id])
  ]);
  if(!account.rowCount)return null;
- return {format:'my-rpm-export-v1',exportedAt:new Date().toISOString(),account:account.rows[0],profile:profile.rows[0]?.details??{},garage:garage.rows,orders:orders.rows,privacyRequests:requests.rows};
+ return {format:'my-rpm-export-v1',exportedAt:new Date().toISOString(),account:account.rows[0],profile:profile.rows[0]?.details??{},garage:garage.rows,orders:orders.rows,privacyRequests:requests.rows,notifications:notifications.rows};
 }
 export async function submitPrivacyRequest(id:string,kind:'access'|'closure'){
  await ensureDashboard();const db=getDbPool();
@@ -69,7 +73,7 @@ export async function submitPrivacyRequest(id:string,kind:'access'|'closure'){
 }
 
 // Customer-facing read models intentionally exclude admin analytics and internal workflow history.
-export const customerAccountViews=['orders','garage','profile','security','settings','checkout'] as const;
+export const customerAccountViews=['orders','garage','profile','security','settings','checkout','notifications'] as const;
 export type CustomerAccountView=typeof customerAccountViews[number];
 export async function loadCustomerView(id:string,view:CustomerAccountView,page=1){
  await ensureDashboard();const db=getDbPool();
@@ -90,7 +94,7 @@ export async function loadCustomerView(id:string,view:CustomerAccountView,page=1
  case 'profile':case 'checkout':{
   const r=await db.query('SELECT details FROM rpm_customer_profile WHERE customer_id=$1',[id]);return {profile:normalizeProfile(r.rows[0]?.details??{})??{}};
  }
- case 'security':return {};
+ case 'security':case 'notifications':return {};
  case 'settings':{
   const r=await db.query('SELECT id::text,kind,created_at,resolved_at FROM rpm_customer_privacy_requests WHERE customer_id=$1 ORDER BY id DESC LIMIT 20',[id]);return {privacy:r.rows};
  }
