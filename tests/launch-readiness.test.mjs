@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import * as crypto from 'node:crypto';
 import ts from 'typescript';
 const source=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 function load(path,extra={}){
@@ -58,8 +59,9 @@ test('verified production sender targets the buyer and optional operator exactly
 test('public FMIC requests do not depend on the pilot password when explicitly enabled',async()=>{
  for(const [env,status] of [[{},503],[{FMIC_PUBLIC_CATALOG_ENABLED:'1'},503],[{FMIC_PUBLIC_CATALOG_ENABLED:'1',FMIC_PUBLIC_QUOTE_ENABLED:'1'},201],[{SITE_LOCK_ENABLED:'1'},201]]){
   const access=load('app/lib/fmic-catalog-access.ts',{process:{env}});
+  const security=load('app/lib/native-auth-security.ts',{process:{env},URL,TextDecoder,require:name=>{assert.equal(name,'node:crypto');return crypto}});
   const db={query:async(sql)=>sql.startsWith('SELECT id')?{rows:[]}:sql.startsWith('SELECT sku')?{rows:[{sku:'QA',name:'Fixture',available:true,proposed_gross:100,updated_at:'2026-01-01'}]}:{rowCount:1,rows:[{id:'12'}]}};
-  const deps={'next/server':{NextResponse:{json:Response.json}},'../../../lib/db':{getDbPool:()=>db},'../../../lib/fmic-quote-requests':{ensureFmicRequests:async()=>{}},'../../../lib/fmic-category-membership':{visibleCatalog:'true'},'../../../lib/order-idempotency':{isValidIdempotencyKey:()=>true,orderRequestHash:()=> 'hash'},'../../../lib/fmic-catalog-access':access,'../../../lib/public-rate-limit':{allowPublicRequest:async()=>true}};
+  const deps={'../../../lib/native-auth-security':security,'next/server':{NextResponse:{json:Response.json}},'../../../lib/db':{getDbPool:()=>db},'../../../lib/fmic-quote-requests':{ensureFmicRequests:async()=>{}},'../../../lib/fmic-category-membership':{visibleCatalog:'true'},'../../../lib/order-idempotency':{isValidIdempotencyKey:()=>true,orderRequestHash:()=> 'hash'},'../../../lib/fmic-catalog-access':access,'../../../lib/public-rate-limit':{allowPublicRequest:async()=>true}};
   const route=load('app/api/catalog/quote-request/route.ts',{process:{env},URL,require:name=>{assert.ok(Object.hasOwn(deps,name),name);return deps[name]}});
   const response=await route.POST(new Request('https://example.test/api/catalog/quote-request',{method:'POST',headers:{origin:'https://example.test',host:'example.test','content-type':'application/json','idempotency-key':'fixture'},body:JSON.stringify({name:'Fixture',email:'qa@example.invalid',postalCode:'',notes:'',consent:true,lines:[{sku:'QA',qty:2,price:100}]})}));
   assert.equal(response.status,status,JSON.stringify(env));

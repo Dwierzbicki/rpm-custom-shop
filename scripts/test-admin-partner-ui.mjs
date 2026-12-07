@@ -26,6 +26,9 @@ try{
  const auth=await call('/api/admin/login',login);assert.equal(auth.status,200,await auth.clone().text());
  const raw=auth.headers.get('set-cookie')??'';assert.match(raw,/HttpOnly/i);assert.match(raw,/Secure/i);assert.match(raw,/SameSite=Strict/i);
  cookie=raw.split(';')[0];assert.match(cookie,/^rpm_admin_session=[A-Za-z0-9_-]{43}$/);
+ // Central admin origin check must precede all legacy write handlers even with a valid session.
+ assert.equal((await call('/api/admin/products',{}, {origin:'https://evil.example'})).status,403);
+ assert.equal((await call('/api/admin/products',{}, {origin:'null'})).status,403);
  const technical=Array.from({length:48},(_,i)=>'TEST '+(i+1)+' · GTX3076 / EMU Black / fixture technical parameters').join('\n')+'\nKONIEC-OPISU-FIXTURE';
  const input={partner:'Turbo Familia fixture',service:'package',vehicle:'BMW E46 '+engine,engine:'M54B30',setupVersion:'V1',technical,scope:'Strojenie i pomiar kontrolny',targetPower:550,appointment:null,internalNotes:secret};
  const {job}=await api(jobsPath,{action:'create',job:input,reviewed:true});

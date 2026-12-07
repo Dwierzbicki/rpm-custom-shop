@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {verifySiteSession,SITE_COOKIE,isRoadAssistance,isAdminPath,isPublicSocialArtwork,isPublicManifoldPage} from './app/lib/site-lock';
 import {adminConfig,adminCredentialKey,ADMIN_COOKIE} from './app/lib/admin-session-security';
 import {verifyAdminSession} from './app/lib/admin-session-db';
+import {trustedOrigin} from './app/lib/native-auth-security';
 export async function middleware(request:NextRequest){
  const path=request.nextUrl.pathname;
  if(path==='/api/health'&&(request.method==='GET'||request.method==='HEAD'))return NextResponse.next();
@@ -24,6 +25,8 @@ export async function middleware(request:NextRequest){
  const config=adminConfig();
  const privateHeaders={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
  if(!config)return new NextResponse('Admin unavailable',{status:503,headers:privateHeaders});
+ // Central write boundary for all admin APIs, including legacy handlers.
+ if((path==='/api/admin'||path.startsWith('/api/admin/'))&&!['GET','HEAD','OPTIONS'].includes(request.method)&&!trustedOrigin(request))return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403,headers:privateHeaders});
  let authenticated=false;
  try{authenticated=await verifyAdminSession(request.cookies.get(ADMIN_COOKIE)?.value,adminCredentialKey(config))}
  catch{return new NextResponse('Admin unavailable',{status:503,headers:privateHeaders})}

@@ -249,3 +249,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-07 | Full audit baseline c9062ed Validate 47934177660 / Office 47934177838 PASS; PG 22/22, queue failed .068ms/all .023ms/privacy history .013ms/open .106ms fixture SQL. A02 new request-hardening tests cover cross-origin/null origin, wrong media, header and chunked byte overflow, malformed JSON before writes; Office mock uses real shared security. New CI pending.
 
 - 2026-12-07 | A02 image tests use actual sharp and request stream (forged magic, SVG, >24MP, alpha, metadata, size, origin, no provider calls). A03 npm audit in Validate fails on high/critical production findings or audit failure. New CI pending; no external upload or dependency vulnerability result claimed.
+
+- 2026-12-07 | a041ab69 Office checks 47937631028 FAIL: legacy launch-readiness FMIC test loader missing native-auth-security import (mock wiring). Updated to real shared helper, no security bypass; added central write-origin regression for POST/PATCH/PUT/DELETE, missing/cross-site origin and authenticated loopback. Latest CI pending.
