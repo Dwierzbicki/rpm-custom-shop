@@ -89,9 +89,10 @@ const steps=[...form.querySelectorAll('.choice-group')];
   phoneNext.textContent=current===steps.length-1&&current>=0?'Podsumowanie →':'Dalej →';
   phoneBack.disabled=current===-1;
   phoneReview.disabled=form.hidden;
-  phoneCounter.textContent=current===-1?'Krok 1 · Platforma':'Krok '+(current+2)+' / '+(steps.length+2);
-  phoneProgress.max=steps.length+2;phoneProgress.value=current+2;
-  if(form.hidden){phoneProgress.max=8;phoneProgress.value=1}
+  phoneCounter.textContent=complete?'Konfiguracja gotowa · 100%':current===-1?'Krok 1 · Platforma':'Krok '+(current+2)+' / '+(steps.length+2);
+  phoneProgress.max=form.hidden?8:steps.length+2;
+  phoneProgress.value=complete?phoneProgress.max:current+2;
+  document.body.classList.toggle('phone-review-step',complete);
  }
  phone.addEventListener('change',()=>syncPhone());
  phoneNext.addEventListener('click',()=>{
@@ -611,6 +612,27 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
 }
 @media screen and (max-width:767px) and (max-height:710px){.workspace>.results{display:none}.workspace{grid-template-rows:minmax(0,1fr)}}
 @media screen and (max-width:360px){.rpm-config-header .nav-icon{width:36px}.rpm-config-header .nav-link{padding-inline:4px}.mobile-quote{gap:5px;grid-template-columns:44px minmax(0,1fr) minmax(94px,1fr)}}
+/* Mobile: the central grid must stretch, not be vertically centered by main's legacy auto margins. */
+@media screen and (max-width:767px){
+ body{grid-template-rows:auto minmax(0,1fr) auto;align-items:stretch}
+ body>main{margin:0 auto;align-self:stretch;height:100%;min-height:0;max-height:100%;align-content:stretch;grid-template-rows:max-content max-content minmax(0,1fr);gap:8px;padding-top:14px;padding-bottom:10px}
+ .intro h1{font-size:clamp(1.05rem,4.7vw,1.35rem);line-height:1.2}
+ .phone-step-header{gap:2px}
+ .workspace{height:100%;min-height:0;align-content:stretch;grid-template-rows:minmax(0,1fr) auto;gap:12px}
+ .workspace>.setup{align-self:stretch;min-height:0;padding:4px 2px 6px}
+ .workspace>.results{align-self:end}
+ .results>.workshop-gallery{overflow:visible}
+ .workshop-mosaic{padding:2px;gap:6px}
+ .mosaic-photo{outline-offset:-2px}
+ .mosaic-photo:hover{outline:none}
+ .mosaic-photo:focus-visible{outline:2px solid #ff91a2;outline-offset:-2px}
+ .phone-review-step #wizard-finish>.step-label,.phone-review-step #wizard-finish>.hint{display:none}
+ .phone-review-step #wizard-finish{gap:8px}
+ .phone-review-step .mobile-review .line{border-top:0;border-bottom:1px solid var(--edge);padding:6px 0}
+ .phone-review-step #wizard-finish>.button{min-height:44px;font-size:.86rem}
+ .phone-review-step #wizard-finish>.mobile-contact{min-height:44px;font-size:.8rem}
+}
+@media screen and (max-width:767px) and (max-height:710px){.workspace{grid-template-rows:minmax(0,1fr)}}
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
