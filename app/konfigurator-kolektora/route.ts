@@ -1,3 +1,4 @@
+import {seoEnabled} from '../lib/seo-policy';
 import {createHash} from 'node:crypto';
 import type {ProductOptionGroup} from '../data';
 import {getCatalog} from '../lib/catalog-db';
@@ -887,7 +888,7 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
  return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
   'Cache-Control':'private, no-store',
-  'X-Robots-Tag':'noindex, follow',
+  'X-Robots-Tag':seoEnabled()&&!new URL(request.url).search?'index, follow':'noindex, nofollow',
   'Content-Security-Policy':`default-src 'none'; script-src 'sha256-${scriptHash}'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' https://res.cloudinary.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
  }});
 }

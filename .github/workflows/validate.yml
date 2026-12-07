@@ -37,6 +37,7 @@ jobs:
           trap 'kill "$PID" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3000/koszyk >/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:3000/api/health | grep -q '"status":"ok"'
+          RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-seo-http.mjs
           RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-shopping-flow-ui.mjs || { cat /tmp/rpm-shop.log; exit 1; }
 
   postgres_integration:

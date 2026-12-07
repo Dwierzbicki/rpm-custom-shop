@@ -3,6 +3,8 @@ import {notFound,redirect} from 'next/navigation';
 import {readProduct} from '../../../lib/read-product';
 import {productPath,productRouteSku,isCanonicalProductRoute} from '../../../lib/product-path';
 import {productSocialMetadata} from '../../../lib/social-metadata';
+import {ownProductEligible,productJsonLd,safeJsonLd} from '../../../lib/seo-content';
+import {seoEnabled,seoRobots,productParamsIndexable} from '../../../lib/seo-policy';
 import {isRpmManifold,manifoldParam,manifoldSelection} from '../../../lib/manifold-configurator';
 import ProductPageClient from '../../ProductPageClient';
 export const dynamic='force-dynamic';
@@ -13,7 +15,7 @@ export async function generateMetadata({params,searchParams}:Props):Promise<Meta
  const data=sku?await readProduct(sku):null;
  if(!data)return {title:'Nie znaleziono produktu',robots:{index:false,follow:false}};
  const p=data.product;
- return productSocialMetadata(p,productPath(p.name,p.sku));
+ return {...productSocialMetadata(p,productPath(p.name,p.sku)),robots:seoRobots(ownProductEligible(p)&&productParamsIndexable(query,!parts?.length))};
 }
 export default async function Page({params,searchParams}:Props){
  const [{slug,sku:parts},query]=await Promise.all([params,searchParams]);
@@ -32,5 +34,6 @@ export default async function Page({params,searchParams}:Props){
   }
  }
  const initialOptions=manifoldSelection(p.optionGroups??[],handoff).options;
- return <ProductPageClient data={data} initialOptions={initialOptions}/>;
+ const schema=seoEnabled()&&productParamsIndexable(query,!parts?.length)?productJsonLd(p):null;
+ return <>{schema&&<script type="application/ld+json" dangerouslySetInnerHTML={{__html:safeJsonLd(schema)}}/>}<ProductPageClient data={data} initialOptions={initialOptions}/></>;
 }
