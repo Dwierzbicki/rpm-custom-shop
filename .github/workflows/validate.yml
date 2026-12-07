@@ -29,7 +29,7 @@ jobs:
         run: npm run build
 
       - name: Install storefront browser
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: Storefront cart and checkout regression (mock APIs)
         run: |
           npm run start -- --hostname 127.0.0.1 > /tmp/rpm-shop.log 2>&1 &
@@ -38,7 +38,12 @@ jobs:
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3000/koszyk >/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:3000/api/health | grep -q '"status":"ok"'
           RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-seo-http.mjs
-          RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-shopping-flow-ui.mjs || { cat /tmp/rpm-shop.log; exit 1; }
+          result=0
+          for engine in chromium firefox webkit; do
+            echo "=== Storefront: $engine ==="
+            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-shopping-flow-ui.mjs || result=1
+          done
+          if [ "$result" != 0 ]; then cat /tmp/rpm-shop.log; exit 1; fi
 
   postgres_integration:
     name: Procurement PostgreSQL integration

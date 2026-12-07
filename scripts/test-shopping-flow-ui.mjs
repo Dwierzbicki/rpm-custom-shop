@@ -2,7 +2,7 @@
 // Order requests are fulfilled in Playwright. No orders reach the server.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
 
 const base = process.env.RPM_BASE_URL ?? 'http://localhost:3000';
 const screenshots = process.env.RPM_UI_SCREENSHOTS;
@@ -10,13 +10,16 @@ const shipping = {courierPrice:29,freeShippingFrom:10_000,pickupEnabled:true,cou
 const payments = {bankTransferEnabled:true,payOnPickupEnabled:true,bankAccount:'',transferRecipient:'',transferInstructions:''};
 const profiles = [[360,800],[390,844],[768,1024],[1024,768],[1280,800],[1920,1080]];
 const snapshot = {animations:'disabled',style:'nextjs-portal {display:none}'};
-const browser = await chromium.launch();
+const engine=process.env.RPM_UI_BROWSER??'chromium';
+const engines={chromium,firefox,webkit};
+assert.ok(Object.hasOwn(engines,engine),'Unknown browser engine');
+const browser = await engines[engine].launch();
 const fits = page => page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
 
 try {
  if(screenshots)await mkdir(screenshots,{recursive:true});
  for(const [width,height] of profiles){
-  const page=await browser.newPage({viewport:{width,height},hasTouch:width<=1024,isMobile:width<=390});
+  const page=await browser.newPage({viewport:{width,height},hasTouch:width<=1024,...(engine==='firefox'?{}:{isMobile:width<=390})});
   page.setDefaultNavigationTimeout(60_000);
   const errors=[];
   const orders=[];
@@ -95,14 +98,14 @@ try {
    assert.ok(await fits(page),'English cart fits viewport');
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS',width,height);
+  console.log('PASS',engine,width,height);
   await page.close();
  }
  const empty=await browser.newPage({viewport:{width:390,height:844}});
  await empty.goto(base+'/koszyk',{waitUntil:'domcontentloaded'});
  await empty.getByRole('heading',{name:'Koszyk jest pusty'}).waitFor();
  assert.ok(await empty.getByRole('button',{name:'Przeglądaj produkty'}).isVisible());
- console.log('PASS empty cart');
+ console.log('PASS empty cart',engine);
 }finally{
  await browser.close();
 }
