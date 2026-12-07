@@ -18,7 +18,7 @@ import {ShoppingCart,X,Warehouse,Check} from 'lucide-react';
 import {money,type Product,type CartLine} from './data';
 import type {ShopSubcategory} from './shop-departments';
 import {categoryPath} from './category-routing';
-import {storefrontPath,storefrontLocation,pushStorefrontPath} from './lib/storefront-navigation';
+import {storefrontPath,storefrontLocation,pushStorefrontPath,storefrontTitle} from './lib/storefront-navigation';
 import {useStorefrontMenu} from './components/storefront/hooks/useStorefrontMenu';
 import {usePowerGuides} from './components/storefront/hooks/usePowerGuides';
 import {useCatalogFiltering} from './components/storefront/hooks/useCatalogFiltering';
@@ -44,6 +44,7 @@ export default function Shop(){
 
  const [view,setView]=useState<View>('home'),[query,setQuery]=useState(''),[category,setCategory]=useState('Wszystkie'),[engineFilter,setEngineFilter]=useState('Wszystkie'),[sort,setSort]=useState('featured'),[toast,setToast]=useState('');
  useEffect(()=>{const ctrl=new AbortController();setCatalogState('loading');fetch('/api/catalog',{cache:'no-store',signal:ctrl.signal}).then(async response=>{if(!response.ok)throw Error('catalog');const data=await response.json();if(!Array.isArray(data.products))throw Error('catalog');if(!ctrl.signal.aborted){setProducts(data.products);setCatalogState('ready')}}).catch(()=>{if(!ctrl.signal.aborted)setCatalogState('error')});return()=>ctrl.abort()},[catalogRetry,view==='cart'||view==='checkout']);
+ useEffect(()=>{const title=storefrontTitle(view,fmicPath,lang,t);if(title)document.title=title},[view,fmicPath,lang,t]);
  const {mobileMenu,setMobileMenu,activeFmicRoot,setActiveFmicRoot,activeFmicSub,setActiveFmicSub,compactCategories,setFmicMenuOpen}=useStorefrontMenu(view);
  const {technicalFilters,setTechnicalFilters,catalogCategories,catalogEngines,technicalFilterOptions,filtered}=useCatalogFiltering({enabled:view==='catalog'&&!fmicPreview,products,category,shopSubcategory,engineFilter,setEngineFilter,query,sort});
  const {checkoutType,setCheckoutType,shippingMethod,setShippingMethod,shippingSettings,shippingSettingsReady,paymentSettings,paymentMethod,setPaymentMethod,phonePrefix,setPhonePrefix,phoneMenuOpen,setPhoneMenuOpen,companyName,setCompanyName,companyNip,setCompanyNip,companyAddress,setCompanyAddress,deliveryAddress,setDeliveryAddress,deliveryPostalCode,setDeliveryPostalCode,deliveryCity,setDeliveryCity,deliveryNotice,companyLookupBusy,companyLookupMessage,setCompanyLookupMessage,companyLookupState,setCompanyLookupState,copyCompanyAddress,lookupCompany}=useCheckoutDetails(t,view==='checkout');

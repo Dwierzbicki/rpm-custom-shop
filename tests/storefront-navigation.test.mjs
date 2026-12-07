@@ -10,7 +10,7 @@ async function load(path,replacements=[]){
 }
 const tree=await load('app/fmic-categories.ts');
 const routing=await load('app/category-routing.ts',[["'./fmic-categories'",JSON.stringify(tree)]]);
-const {storefrontPath,storefrontLocation}=await import(await load('app/lib/storefront-navigation.ts',[["'../category-routing'",JSON.stringify(routing)]]));
+const {storefrontPath,storefrontLocation,storefrontTitle}=await import(await load('app/lib/storefront-navigation.ts',[["'../category-routing'",JSON.stringify(routing)]]));
 test('storefront view paths preserve established URLs',()=>{
  assert.equal(storefrontPath('home'),'/');
  assert.equal(storefrontPath('cart'),'/koszyk');
@@ -37,4 +37,15 @@ test('Power Builder resets on leaving and only applies an explicit engine link',
  assert.doesNotMatch(s,/localStorage\.(getItem|setItem|clear)\(/);
  const page=readFileSync(new URL('../app/Storefront.tsx',import.meta.url),'utf8');
  assert.ok(page.includes("enabled:view==='guides'"));
+});
+
+test('tab title follows navigation between categories, direct links and checkout',()=>{
+ for(const [path,expected] of [
+ ['/sklep/uklad-chlodzenia/zbiorniczki-plynu','Zbiorniczki płynu'],
+ ['/sklep/uklad-paliwowy/przewody-paliwowe/przewody-teflonowe-ptfe','Przewody teflonowe PTFE'],
+ ['/sklep/uklad-paliwowy/koncowki-paliwowe/ptfe','PTFE']
+ ])assert.equal(storefrontTitle('catalog',path,'pl'),expected+' | RPM Custom');
+ assert.equal(storefrontTitle('cart','/koszyk','pl'),'Koszyk | RPM Custom');
+ assert.equal(storefrontTitle('checkout','/koszyk','en'),'Request | RPM Custom');
+ assert.equal(storefrontTitle('product','/produkt/fixture','pl'),null);
 });

@@ -89,11 +89,13 @@ def normalize(item, discount=Decimal('5')):
     images = list(dict.fromkeys(filter(None, [https_url(get(G+"image_link"))] +
         [https_url((x.text or "").strip()) for x in item.findall(G+"additional_image_link")])))
     source_price = money(get(G+"price"))
+    # Preserve all supplied category tags for reconciliation; never infer or split a path by commas.
+    category_paths = list(dict.fromkeys((x.text or "").strip() for x in item.findall(G+"product_type") if (x.text or "").strip()))
     return {"supplier":"fmic", "sku":sku, "name":name,
         "source_price":source_price, "currency":"PLN",
         "proposed_gross":proposed_gross(source_price, discount),
         "price_kind":"unknown", "availability":availability,
-        "category_path":get(G+"product_type"), "url":https_url(get("link")),
+        "category_path":get(G+"product_type"), "category_paths":category_paths, "url":https_url(get("link")),
         "images":images, "mpn":get(G+"mpn"), "ean":get(G+"ean"),
         "brand":get(G+"brand"), "shipping_weight_raw":get(G+"shipping_weight")}
 
@@ -123,6 +125,8 @@ def inspect(path, discount=Decimal('5'), on_row=None):
                     counts[row["availability"]] += 1
                     if not row["images"]:
                         counts["missing_images"] += 1
+                    if len(row["category_paths"]) > 1:
+                        counts["multiple_category_paths"] += 1
                     if row["category_path"]:
                         categories.add(row["category_path"])
                     else:

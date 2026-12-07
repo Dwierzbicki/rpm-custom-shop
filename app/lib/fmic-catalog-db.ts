@@ -1,7 +1,7 @@
 import {getDbPool} from './db';
 import {mapFmicProductCategory} from './fmic-category-mapping';
 
-export type FmicRow={sku:string;name:string;source_price:string;proposed_gross:string;availability:'in stock'|'out of stock';category_path:string;currency:'PLN';price_kind:'unknown';images:string[]};
+export type FmicRow={sku:string;name:string;source_price:string;proposed_gross:string;availability:'in stock'|'out of stock';category_path:string;category_paths?:string[];currency:'PLN';price_kind:'unknown';images:string[]};
 
 export async function setupFmicCatalog(){
  await getDbPool().query(`CREATE TABLE IF NOT EXISTS rpm_fmic_catalog (
