@@ -328,7 +328,7 @@ main{max-width:1320px;padding-top:clamp(24px,4vw,48px)}
 <a class="nav-icon" href="/koszyk" aria-label="Koszyk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h3l2.5 12h11l3-9h-16"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg></a>
 </nav></div></header>
 <main><section class="intro" aria-labelledby="page-title"><p class="eyebrow">RPM Custom / Performance Builder</p>
-<h1 id="page-title">Konfigurator kolektora turbo</h1><p class="intro-copy">Wybierz platformę, dopasuj parametry i zamów kolektor wykonany specjalnie dla Ciebie.</p></section>
+<h1 id="page-title">Konfigurator kolektora wydechowego Turbo</h1><p class="intro-copy">Wybierz platformę, dopasuj parametry i zamów kolektor wykonany specjalnie dla Ciebie.</p></section>
 <div class="workspace"><section class="panel setup" aria-labelledby="setup-title"><div class="panel-heading"><div class="setup-heading"><h2 id="setup-title">Skonfiguruj kolektor</h2>
 ${requiredGroups.length?`<p class="choice-progress" id="choice-progress" aria-live="polite">${requiredGroups.length-missing} z ${requiredGroups.length} wymaganych</p>`:''}</div>
 ${requiredGroups.length?`<progress id="configuration-progress" class="configuration-progress" max="${requiredGroups.length}" value="${requiredGroups.length-missing}" aria-label="Postęp wymaganych opcji"></progress>`:''}
