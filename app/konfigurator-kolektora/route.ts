@@ -37,6 +37,8 @@ const internal=form.querySelector('input[name="wg"][value="internal"]');
 const requiredGroups=[...form.querySelectorAll('[data-required]')];
 const progress=document.getElementById('choice-progress'),progressBar=document.getElementById('configuration-progress');
 const addButtons=[...document.querySelectorAll('[data-cart-add]')];
+const garageButtons=[...document.querySelectorAll('[data-garage-save]')];
+function syncGarage(){garageButtons.forEach(b=>b.disabled=busy||!latest?.canOrder||steps.some(group=>!answered(group)))}
 const prices=[...document.querySelectorAll('[data-quote-price]')];
 const notes=[...document.querySelectorAll('[data-quote-note]')];
 const status=document.getElementById('form-status');
@@ -160,14 +162,14 @@ const steps=[...form.querySelectorAll('.choice-group')];
   const saved=sessionStorage.getItem('rpm-manifold-scroll');
   if(saved!==null){sessionStorage.removeItem('rpm-manifold-scroll');const top=Number(saved);if(Number.isFinite(top))window.addEventListener('load',()=>window.scrollTo({top,behavior:'instant'}),{once:true})}
  }catch{}
- function pending(){latest=null;addButtons.forEach(b=>b.disabled=true);notes.forEach(n=>n.textContent='Aktualizuję wycenę…');syncPhone()}
+ function pending(){latest=null;addButtons.forEach(b=>b.disabled=true);syncGarage();notes.forEach(n=>n.textContent='Aktualizuję wycenę…');syncPhone()}
 function apply(q){
  latest=q;prices.forEach(p=>p.textContent=q.price===null?'Wycena indywidualna':currency.format(q.price));notes.forEach(n=>n.textContent=q.status);
  detailList.replaceChildren();const review=document.getElementById('mobile-review');review.replaceChildren();
  for(const item of q.details){const row=document.createElement('div'),label=document.createElement('dt'),value=document.createElement('dd');row.className='line';label.textContent=item.label;value.textContent=item.value;row.append(label,value);detailList.append(row);review.append(row.cloneNode(true))}
 
  addButtons.forEach(b=>{b.disabled=!q.canOrder||steps.some(group=>!answered(group));b.textContent='Dodaj do koszyka'});
- document.getElementById('quote-invalid').hidden=!q.invalid;status.textContent='';syncPhone();
+ document.getElementById('quote-invalid').hidden=!q.invalid;status.textContent='';syncGarage();syncPhone();
 }
 async function requestQuote(signal){const p=params();p.set('format','quote');const response=await fetch(location.pathname+'?'+p,{cache:'no-store',signal});if(!response.ok)throw Error('Nie udało się przeliczyć. Spróbuj ponownie.');return response.json()}
 function update(delay=180){
@@ -177,6 +179,18 @@ function update(delay=180){
 }
 form.addEventListener('change',event=>{const group=event.target.closest('.choice-group');const index=steps.indexOf(group);if(index>=0){syncWg();if(!phone.matches&&answered(group)&&index===current&&!group.querySelector('input[name="egt"]'))moveStep(index+1)}update()});
 form.addEventListener('submit',e=>{e.preventDefault();update(0)});
+async function saveGarage(){
+ if(busy||!latest?.canOrder||steps.some(group=>!answered(group)))return;
+ busy=true;const original=latest,version=revision;syncGarage();syncPhone();
+ try{
+  const fresh=await requestQuote();if(version!==revision)return;
+  if(!fresh.canOrder||!fresh.line||fresh.line.key!==original.line?.key||fresh.price!==original.price){apply(fresh);status.textContent='Konfiguracja lub cena zmieniła się. Sprawdź ją ponownie.';return}
+  const r=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'save',line:fresh.line})});
+  if(r.status===401){const raw=JSON.parse(localStorage.getItem('rpm-garage')??'[]');if(!Array.isArray(raw))throw Error('Nie udało się odczytać garażu.');const next=raw.filter(l=>l&&l.key!==fresh.line.key);if(next.length>=100)throw Error('Limit garażu: 100 pozycji.');localStorage.setItem('rpm-garage',JSON.stringify([...next,fresh.line]));location.assign('/garage');return}
+  if(!r.ok)throw Error((await r.json()).error||'Nie udało się zapisać konfiguracji.');location.assign('/account?tab=garage');
+ }catch(e){status.textContent=e.message||'Nie udało się zapisać konfiguracji.';document.getElementById('cart-status').textContent=status.textContent}
+ finally{busy=false;syncGarage();syncPhone()}
+}
 async function addCart(){
  if(busy||steps.some(group=>!answered(group)))return;
  if(!latest?.canOrder)return;busy=true;const original=latest,version=revision;addButtons.forEach(b=>{b.disabled=true;b.textContent='Sprawdzam…'});
@@ -194,6 +208,7 @@ async function addCart(){
  finally{busy=false;if(version===revision&&latest?.canOrder)addButtons.forEach(b=>{b.disabled=steps.some(group=>!answered(group));b.textContent='Dodaj do koszyka'});syncPhone()}
 }
 addButtons.forEach(b=>{b.hidden=false;b.addEventListener('click',addCart)});
+garageButtons.forEach(b=>{b.hidden=false;b.addEventListener('click',saveGarage)});syncGarage();
 document.querySelector('.mobile-quote').hidden=form.hidden;syncPhone();
 const gallerySheet=document.getElementById('phone-gallery-sheet'),galleryToggle=document.getElementById('phone-gallery-toggle');
  galleryToggle.addEventListener('click',()=>{if(!gallerySheet.open){gallerySheet.showModal();galleryToggle.setAttribute('aria-expanded','true')}});
@@ -870,7 +885,7 @@ ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(ite
 <summary>Inne kolektory</summary><nav class="tabs" aria-label="Inne kolektory">${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</nav></details>`:''}</div></div>
 <form class="setup-form"${familyChosen?'':' hidden'} method="get" action="${manifoldConfiguratorPath}#wycena">
 <input type="hidden" name="rodzina" value="${familyChosen?family.id:''}">${explicitProduct?`<input type="hidden" name="produkt" value="${escape(explicitProduct.sku)}">`:''}
-<div class="fieldsets" id="wizard-stage">${fieldsets.flatMap(section=>section.groups).map(group=>`<div class="fieldset"><div class="fields">${choiceGroup(group)}</div></div>`).join('')}<div id="wizard-finish" hidden><p class="step-label">Podsumowanie</p><h3>Konfiguracja gotowa</h3><p class="hint">Sprawdź wybrane opcje i cenę. Możesz wrócić i zmienić dowolny parametr.</p><dl id="mobile-review" class="mobile-review"></dl><button class="button" type="button">Edytuj konfigurację</button><a class="mobile-contact" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a></div></div>
+<div class="fieldsets" id="wizard-stage">${fieldsets.flatMap(section=>section.groups).map(group=>`<div class="fieldset"><div class="fields">${choiceGroup(group)}</div></div>`).join('')}<div id="wizard-finish" hidden><p class="step-label">Podsumowanie</p><h3>Konfiguracja gotowa</h3><p class="hint">Sprawdź wybrane opcje i cenę. Możesz wrócić i zmienić dowolny parametr.</p><dl id="mobile-review" class="mobile-review"></dl><button class="button" type="button">Edytuj konfigurację</button><button class="button" type="button" data-garage-save hidden disabled>Zapisz w garażu</button><a class="mobile-contact" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a></div></div>
 <p class="hint form-status" id="form-status" role="status"></p><noscript><button class="primary" type="submit">Pokaż wycenę</button></noscript></form><div class="wizard-controls"><button type="button" class="button" id="wizard-back" hidden>← Wstecz</button><span id="wizard-counter" aria-live="polite"></span><button type="button" class="primary" id="wizard-next" hidden>Dalej →</button></div>
 <p class="hint">Przed wykonaniem potwierdzamy położenie turbosprężarki, miejsce w nadwoziu i mocowanie wastegate.</p></section>
 <aside class="results" aria-label="Wycena kolektora">
@@ -878,7 +893,7 @@ ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(ite
 <dl id="quote-details">${details.map(({label,value})=>`<div class="line"><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>
 <p id="quote-invalid" class="message" role="status"${invalid?'':' hidden'}>Część opcji zmieniła się lub nie pasuje do wybranej flanszy. Sprawdź formularz.</p>
 ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilowo niedostępny w konfiguratorze.</p>':''}
-<div class="build-info"><div class="build-item"><span class="build-label">Produkcja</span><strong>Ręczna · TIG</strong></div>${product?.leadTime?`<div class="build-item"><span class="build-label">Termin</span><strong>${escape(product.leadTime)}</strong></div>`:''}${product?.attributes?.['Materiał']?`<div class="build-item"><span class="build-label">Materiał</span><strong>${escape(product.attributes['Materiał'])}</strong></div>`:''}</div><div class="price-block"><p class="price-label">Cena brutto</p><p class="price" data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</p><p class="note" data-quote-note aria-live="polite">${status}</p></div><div class="actions"><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button>
+<div class="build-info"><div class="build-item"><span class="build-label">Produkcja</span><strong>Ręczna · TIG</strong></div>${product?.leadTime?`<div class="build-item"><span class="build-label">Termin</span><strong>${escape(product.leadTime)}</strong></div>`:''}${product?.attributes?.['Materiał']?`<div class="build-item"><span class="build-label">Materiał</span><strong>${escape(product.attributes['Materiał'])}</strong></div>`:''}</div><div class="price-block"><p class="price-label">Cena brutto</p><p class="price" data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</p><p class="note" data-quote-note aria-live="polite">${status}</p></div><div class="actions"><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button><button type="button" class="button" data-garage-save hidden disabled>Zapisz w garażu</button>
 <a class="button" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a><p id="cart-status" class="hint" role="status"></p></div>
 </section>
 <section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">

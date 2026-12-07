@@ -13,6 +13,7 @@ try{
    return route.fulfill({status:body.action==='login'?401:200,json:body.action==='login'?{error:'Nieprawidłowy e-mail lub hasło.'}:{ok:true}});
   });
   await page.route('**/api/auth/me',route=>route.fulfill({json:{user:null}}));
+  await page.route('**/api/account?*',route=>route.fulfill({status:401,json:{error:'Zaloguj się.'}}));
   await page.goto(base+'/account');await page.waitForURL('**/login');
   await page.getByRole('heading',{name:'Witaj ponownie'}).waitFor();
   const email=page.getByLabel('Adres e-mail',{exact:true}),pass=page.getByLabel('Hasło',{exact:true});

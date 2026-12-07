@@ -4,6 +4,7 @@ import {boundedAuthBody,trustedOrigin} from '../../lib/native-auth-security';
 import {getDbPool} from '../../lib/db';
 import {getCatalog} from '../../lib/catalog-db';
 import {verifyManualLine} from '../../lib/manual-cart-review';
+import {isFmicCatalogEnabled} from '../../lib/fmic-catalog-access';
 import {visibleCatalog} from '../../lib/fmic-category-membership';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -37,6 +38,7 @@ export async function POST(request:Request){
  if(b.action==='save'){
  const l=b.line;if(!l||!Number.isSafeInteger(l.qty)||l.qty<1||l.qty>50)return reply({error:'Niepoprawna ilość.'},400);
  if(typeof l.fmicSku==='string'&&l.fmicSku.length>0&&l.fmicSku.length<=120){
+ if(!isFmicCatalogEnabled())return reply({error:'Katalog niedostępny.'},503);
  const r=await db.query('SELECT sku,name,proposed_gross FROM rpm_fmic_catalog WHERE sku=$1 AND '+visibleCatalog,[l.fmicSku]);const item=r.rows[0];if(!item)return reply({error:'Produkt niedostępny.'},409);
  if(!await saveGarage(user.id,{productId:0,sku:item.sku,name:item.name,qty:l.qty,unitPrice:Number(item.proposed_gross)||0,options:{},supplier:true}))return reply({error:'Nie można zapisać pozycji. Limit 100.'},409);
  }else{
