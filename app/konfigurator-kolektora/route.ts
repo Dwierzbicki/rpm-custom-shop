@@ -48,10 +48,11 @@ const requestDialog=document.getElementById('egt-request-dialog'),requestText=do
 let egtRows=egtEditor?JSON.parse(egtEditor.dataset.rows||'[]'):[],egtEditing=-1;
 const egtCustom=()=>!!form.querySelector('input[name="egt"][value="custom"]:checked');
 const egtUsed=(place,exclude=-1)=>egtRows.reduce((n,row,i)=>n+(i!==exclude&&row.place===place?row.qty:0),0);
-const egtFree=(place,exclude=-1)=>(place==='runner'?6:1)-egtUsed(place,exclude);
+const egtCollectorLimit=()=>['t3-twin','t4-twin'].includes(form.querySelector('input[name="flansza"]:checked')?.value)?2:1;
+const egtFree=(place,exclude=-1)=>(place==='runner'?6:egtCollectorLimit())-egtUsed(place,exclude);
 const egtLabel=row=>row.qty+' × '+(row.place==='runner'?'Runner':'Zbiorczy')+' · '+(row.type==='none'?'Same króćce':row.type==='straight'?'Termopara prosta · 2 m':'Termopara kątowa · 2 m');
-const egtValid=()=>egtRows.length>0&&egtUsed('runner')<=6&&egtUsed('collector')<=1;
-const params=()=>{const p=new URLSearchParams(new FormData(form));if(egtCustom()&&egtValid())p.set('egt-positions',JSON.stringify(egtRows));return p};
+const egtValid=()=>egtRows.length>0&&egtUsed('runner')<=6&&egtUsed('collector')<=egtCollectorLimit();
+const params=()=>{const p=new URLSearchParams(new FormData(form));if(egtCustom()&&egtRows.length)p.set('egt-positions',JSON.stringify(egtRows));return p};
 function renderEgt(){
  if(!egtEditor)return;
  const active=egtCustom();egtEditor.hidden=!active;egtPositions.replaceChildren();
@@ -64,7 +65,9 @@ function renderEgt(){
   button.append(icon,label,edit);button.addEventListener('click',()=>editEgt(i));egtPositions.append(button);
  }
  egtAdd.disabled=egtFree('runner')<=0&&egtFree('collector')<=0;
- egtCount.textContent='Runnery: '+egtUsed('runner')+'/6 · Zbiorcze: '+egtUsed('collector')+'/1';
+ const limit=egtCollectorLimit(),collectors=egtUsed('collector');
+ egtCount.textContent='Runnery: '+egtUsed('runner')+'/6 · Zbiorcze: '+collectors+'/'+limit+(limit===2?' · Twin Scroll: po jednym na każdy kanał':'')+(collectors>limit?' · Zmniejsz liczbę zbiorczych do 1.':'');
+ egtCount.classList.toggle('egt-limit-error',collectors>limit);
 }
 function syncEgtDialog(preferred=1){
  for(const option of egtPlace.options)option.disabled=egtFree(option.value,egtEditing)<=0;
@@ -127,7 +130,7 @@ const steps=[...form.querySelectorAll('.choice-group')];
   for(const [i,group] of steps.entries()){
    group.hidden=i!==current;
    group.closest('.fieldset').hidden=i!==current;
-   if(i>limit)group.querySelectorAll('input:checked').forEach(input=>{input.checked=false});
+   if(i>limit)group.querySelectorAll('input:checked').forEach(input=>{if(input.name==='egt'&&input.value==='custom')return;input.checked=false});
   }
   finish.hidden=current!==steps.length||form.hidden;
   stage.hidden=current===-1;
@@ -302,11 +305,11 @@ function cataloguePhoto(images:string[]|undefined){
 }
 
 type EgtPosition={place:'runner'|'collector';qty:number;type:'none'|'straight'|'angle'};
-function parseEgtPositions(raw:string|null):EgtPosition[]|null{
+function parseEgtPositions(raw:string|null,collectorLimit:number):EgtPosition[]|null{
  if(!raw||raw.length>1800)return null;
  try{
   const rows:unknown=JSON.parse(raw);
-  if(!Array.isArray(rows)||rows.length<1||rows.length>7)return null;
+  if(!Array.isArray(rows)||rows.length<1||rows.length>6+collectorLimit)return null;
   let runners=0,collectors=0;
   const normalized:EgtPosition[]=[];
   for(const row of rows){
@@ -314,7 +317,7 @@ function parseEgtPositions(raw:string|null):EgtPosition[]|null{
    if(row.place==='runner')runners+=row.qty;else collectors+=row.qty;
    normalized.push({place:row.place,qty:row.qty,type:row.type});
   }
-  return runners<=6&&collectors<=1?normalized:null;
+  return runners<=6&&collectors<=collectorLimit?normalized:null;
  }catch{return null}
 }
 function egtPositionLabel(row:EgtPosition){
@@ -338,7 +341,11 @@ export async function GET(request:Request){
  const customSupported=!!product&&manifoldFamilies.some(item=>item.sku===product.sku)&&groups.some(group=>group.id==='rpm-egt');
  const customRequested=query.getAll('egt').includes('custom')||query.has('egt-positions');
  const customEgt=customSupported&&query.getAll('egt').length===1&&query.get('egt')==='custom';
- const egtRows=customEgt&&query.getAll('egt-positions').length===1?parseEgtPositions(query.get('egt-positions')):null;
+ const flangeId=query.getAll('flansza').length===1?query.get('flansza'):null;
+ const collectorLimit=flangeId==='t3-twin'||flangeId==='t4-twin'?2:1;
+ const egtRows=customEgt&&query.getAll('egt-positions').length===1?parseEgtPositions(query.get('egt-positions'),collectorLimit):null;
+ // Preserve otherwise valid positions after changing TS to SS, so the customer can correct them.
+ const editableEgtRows=egtRows??(customEgt&&query.getAll('egt-positions').length===1?parseEgtPositions(query.get('egt-positions'),2):null);
  const selectionQuery=new URLSearchParams(query);
  if(customEgt)selectionQuery.delete('egt');
  const {options,allowedGroups,invalid:selectionInvalid}=manifoldSelection(groups,selectionQuery);
@@ -381,7 +388,7 @@ ${isWastegate?'<p class="wg-count-notice" id="diameter-wg-notice" role="status" 
    const wgCount=group.id==='rpm-flange'?(automaticWastegate(option.id)==='2× WG'?2:1):null;
    return `<label class="choice${isWastegate&&option.id==='internal'?' choice-full':''}"><input type="radio" name="${field}" value="${escape(option.id)}"${(option.id!==''?options[group.id]===option.id:query.has(manifoldParam(group.id))&&query.get(manifoldParam(group.id))==='')?' checked':''}${disabled?' disabled':''}${internal?' data-iwg="1"':''}${wgCount!==null?` data-wg-count="${wgCount}"`:''}>
 <span class="choice-tile"><span>${escape(option.label)}</span>${product&&option.price!==0?`<small>${option.price>0?'+':''}${escape(money(option.price))}</small>`:''}</span></label>`;
-  }).join('')}${isCustomEgt?`<label class="choice egt-custom-choice"><input type="radio" name="egt" value="custom"${customEgt?' checked':''}><span class="choice-tile"><span>Konfiguracja indywidualna EGT</span><small>Dowolne rozmieszczenie · wycena indywidualna</small></span></label>`:''}</div>${isCustomEgt?`<div id="egt-editor" data-rows="${escape(JSON.stringify(egtRows??[]))}" hidden><p class="egt-editor-note">Dodaj króćce i termopary według własnego projektu.</p><div id="egt-positions"></div><button type="button" class="button" id="egt-add">+ Dodaj pozycję EGT</button><p id="egt-count" aria-live="polite"></p><p class="egt-editor-note">Cenę potwierdzimy indywidualnie. Standardowe pakiety nadal można zamówić bezpośrednio.</p></div>`:''}${group.id==='rpm-flange'?'<p class="wg-count-notice" id="flange-wg-notice" role="status" hidden></p>':''}${tips[group.id]?`<p class="option-tip">${escape(tips[group.id])}</p>`:''}${isWastegate?'<p class="wg-live" id="wg-live" aria-live="polite"></p>':''}</fieldset>`;
+  }).join('')}${isCustomEgt?`<label class="choice egt-custom-choice"><input type="radio" name="egt" value="custom"${customEgt?' checked':''}><span class="choice-tile"><span>Konfiguracja indywidualna EGT</span><small>Dowolne rozmieszczenie · wycena indywidualna</small></span></label>`:''}</div>${isCustomEgt?`<div id="egt-editor" data-rows="${escape(JSON.stringify(editableEgtRows??[]))}" hidden><p class="egt-editor-note">Dodaj króćce i termopary według własnego projektu.</p><div id="egt-positions"></div><button type="button" class="button" id="egt-add">+ Dodaj pozycję EGT</button><p id="egt-count" aria-live="polite"></p><p class="egt-editor-note">Cenę potwierdzimy indywidualnie. Standardowe pakiety nadal można zamówić bezpośrednio.</p></div>`:''}${group.id==='rpm-flange'?'<p class="wg-count-notice" id="flange-wg-notice" role="status" hidden></p>':''}${tips[group.id]?`<p class="option-tip">${escape(tips[group.id])}</p>`:''}${isWastegate?'<p class="wg-live" id="wg-live" aria-live="polite"></p>':''}</fieldset>`;
  };
  const tips:Record<string,string>={'rpm-flange':'Dobierz flanszę do obudowy turbiny. Twin Scroll rozdziela kanały spalin; zgodność z turbosprężarką jest niezbędna.','rpm-wg-diameter':'Typ mocowania i wymagana średnica WG zależą od konkretnego projektu.','rpm-egt':'Króćce EGT umożliwiają pomiar temperatury spalin. Sprawdź zakres wybranego pakietu.','rpm-thermal-insulation':'Izolacja termiczna ogranicza oddawanie ciepła do komory silnika.'};
  const sections=[
@@ -905,6 +912,7 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
  .setup .egt-custom-choice .choice-tile{min-height:44px}
  .egt-position{min-height:44px}
 }
+#egt-count.egt-limit-error{color:#ff728c;font-weight:650}
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
