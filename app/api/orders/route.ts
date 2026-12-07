@@ -1,5 +1,6 @@
 import {enqueueCustomerNotification} from '../../lib/customer-notifications';
-import {accountFromRequest,ensureDashboard} from '../../lib/customer-dashboard';
+import {accountFromRequest,customerSessionToken,ensureDashboard,lockCustomerMutation} from '../../lib/customer-dashboard';
+import {boundedAuthBody,trustedOrigin,normalizeEmail} from '../../lib/native-auth-security';
 import {allowPublicRequest} from '../../lib/public-rate-limit';
 import {handleOrderEmail} from '../../lib/order-email';
 import {availablePaymentMethods,PaymentMethod,publicPaymentSettings} from '../../lib/payment-settings';
@@ -35,12 +36,12 @@ function replayOrder(row:StoredOrderRequest,hash:string){
  if(!row.response)return NextResponse.json({error:'Zamówienie jest chwilowo przetwarzane'},{status:409});
  return NextResponse.json(row.response,{status:200,headers:{'Cache-Control':'no-store'}});
 }
+const sessionChanged=()=>NextResponse.json({error:'Sesja My RPM wygasła lub zmieniło się konto. Zaloguj się ponownie lub odśwież formularz przed wysłaniem jako gość. Koszyk pozostaje zapisany.',code:'SESSION_CHANGED'},{status:401,headers:{'Cache-Control':'private, no-store'}});
 export async function POST(request:Request){
  try{
-  const origin=request.headers.get('origin'),host=request.headers.get('host');
-  if(!origin||!host||new URL(origin).host!==host)return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403});
-  if(!(request.headers.get('content-type')??'').includes('application/json'))return NextResponse.json({error:'Wymagany JSON'},{status:415});
-  const raw=await request.text();if(raw.length>64000)return NextResponse.json({error:'Zbyt duże żądanie'},{status:413});
+  if(!trustedOrigin(request))return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403});
+  if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return NextResponse.json({error:'Wymagany JSON'},{status:415});
+  const raw=await boundedAuthBody(request,64000);if(raw===null)return NextResponse.json({error:'Zbyt duże żądanie'},{status:413});
   let body;try{body=JSON.parse(raw)}catch{return NextResponse.json({error:'Niepoprawny JSON'},{status:400})}
   const keyHeader=request.headers.get('Idempotency-Key');
   if(!isValidIdempotencyKey(keyHeader))return NextResponse.json({error:'Niepoprawny identyfikator żądania'},{status:400});
@@ -58,9 +59,12 @@ export async function POST(request:Request){
   const paymentMethod=body?.paymentMethod as PaymentMethod;
   const lines=body?.lines as IncomingLine[];
   if(!Array.isArray(lines)||lines.length<1||lines.length>30)return NextResponse.json({error:'Niepoprawny koszyk'},{status:400});
-  const account=await accountFromRequest(request);
-  const requestHash=requestKey?orderRequestHash({customer,language,shippingMethod,paymentMethod,lines,expected:body.expected,...(account?{accountId:account.id}:{})}):null;
-  if(requestKey&&requestHash){
+  const token=customerSessionToken(request),account=await accountFromRequest(request);
+  const expectedEmail=body.expectedAccountEmail;
+  if(expectedEmail!==undefined&&!normalizeEmail(expectedEmail))return NextResponse.json({error:'Niepoprawna identyfikacja sesji.'},{status:400});
+  if((token!==undefined&&!account)||(expectedEmail!==undefined&&(!account||normalizeEmail(account.email)!==normalizeEmail(expectedEmail))))return sessionChanged();
+  const requestHash=orderRequestHash({customer,language,shippingMethod,paymentMethod,lines,expected:body.expected,...(account?{accountId:account.id}:{})});
+  {
    await ensureOrderSchema();
    const existing=await getDbPool().query<StoredOrderRequest>('SELECT request_hash,response FROM rpm_order_requests WHERE request_key=$1',[requestKey]);
    if(existing.rows[0])return replayOrder(existing.rows[0],requestHash);
@@ -80,6 +84,7 @@ export async function POST(request:Request){
   if(shippingMethod==='pickup'&&!shippingSettings.pickupEnabled||shippingMethod==='courier'&&!shippingSettings.courierEnabled)return NextResponse.json({error:'Wybrany sposób dostawy jest niedostępny'},{status:400});
   const shipping=shippingQuote(shippingMethod,total,shippingSettings);
   const grandTotal=Math.round((total+shipping.cost)*100)/100;
+  if(!Number.isFinite(grandTotal)||grandTotal<=0||grandTotal>9999999999.99)return NextResponse.json({error:'Wartość zgłoszenia poza dopuszczalnym zakresem.'},{status:400});
   if(!checkoutMatches(body.expected,items,shipping.cost,grandTotal))return NextResponse.json({error:'Cena produktów lub dostawy uległa zmianie. Sprawdź aktualne podsumowanie przed ponownym wysłaniem.',code:'PRICE_CHANGED'},{status:409,headers:{'Cache-Control':'no-store'}});
   await ensureOrderSchema();
   if(account)await ensureDashboard();
@@ -95,15 +100,16 @@ export async function POST(request:Request){
   });
   let orderId:string;
   let receipt:ReturnType<typeof makeReceipt>;
-  if(requestKey&&requestHash){
+  {
    const client=await getDbPool().connect();
    try{
     await client.query('BEGIN');
+    if(account&&!await lockCustomerMutation(client,account.id,token)){await client.query('ROLLBACK');return sessionChanged()}
     // Unique index serializes concurrent requests with the same key.
     const claim=await client.query('INSERT INTO rpm_order_requests(request_key,request_hash) VALUES($1,$2) ON CONFLICT(request_key) DO NOTHING RETURNING request_key',[requestKey,requestHash]);
     if(!claim.rowCount){
      await client.query('ROLLBACK');
-     const existing=await getDbPool().query<StoredOrderRequest>('SELECT request_hash,response FROM rpm_order_requests WHERE request_key=$1',[requestKey]);
+     const existing=await client.query<StoredOrderRequest>('SELECT request_hash,response FROM rpm_order_requests WHERE request_key=$1',[requestKey]);
      if(!existing.rows[0])throw new Error('Idempotency claim missing');
      return replayOrder(existing.rows[0],requestHash);
     }
@@ -117,13 +123,6 @@ export async function POST(request:Request){
     await client.query('ROLLBACK').catch(()=>{});
     throw error;
    }finally{client.release()}
-  }else if(account){
-   const client=await getDbPool().connect();try{await client.query('BEGIN');const inserted=await client.query<{id:string}>('INSERT INTO rpm_orders(customer,items,total) VALUES($1::jsonb,$2::jsonb,$3) RETURNING id',params);orderId=inserted.rows[0].id;receipt=makeReceipt(orderId);await enqueueCustomerNotification(client,account.id,orderId,0,'new');await client.query('COMMIT')}catch(e){await client.query('ROLLBACK').catch(()=>{});throw e}finally{client.release()}
-  }else{
-   // Backwards compatibility for older clients that do not send a key.
-   const inserted=await getDbPool().query<{id:string}>('INSERT INTO rpm_orders(customer,items,total) VALUES($1::jsonb,$2::jsonb,$3) RETURNING id',params);
-   orderId=inserted.rows[0].id;
-   receipt=makeReceipt(orderId);
   }
   const paymentInstructions=receipt.paymentInstructions;
   try{
