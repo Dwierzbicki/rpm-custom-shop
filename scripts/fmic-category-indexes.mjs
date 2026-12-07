@@ -8,7 +8,16 @@ const welded="(mapping_status='parent_review' AND target_category=ARRAY['Układ 
 export const visibleCatalog="(mapping_status IN ('exact','normalized','manual') OR "+welded+")";
 export const primaryCategory="(CASE WHEN "+welded+" THEN ARRAY['Układ dolotowy','Kolanka i rury nierdzewne','Spawane kolanka nierdzewne']::text[] ELSE target_category END)";
 const shared="(("+primaryCategory+")[1] IN "+roots+" AND ("+primaryCategory+")[2]="+steel+" AND ("+primaryCategory+")[3] IN "+leaves+" AND cardinality("+primaryCategory+")=3)";
-export const alternateCategory="(CASE WHEN "+shared+" THEN ARRAY[CASE WHEN ("+primaryCategory+")[1]='Układ dolotowy' THEN 'Układ wydechowy' ELSE 'Układ dolotowy' END,("+primaryCategory+")[2],("+primaryCategory+")[3]]::text[] END)";
+// Reviewed dual-use PTFE products: oil-side feed paths also belong in the fuel catalogue.
+ // Do not move records or assume every oil adapter is suitable for fuel.
+export const reviewedSharedPaths=[
+ {source:['Układ chłodzenia','Przewody olejowe','Przewody PTFE'],target:['Układ paliwowy','Przewody paliwowe','Przewody teflonowe PTFE']},
+ {source:['Układ chłodzenia','Przewody olejowe','Przewody PTFE Flex'],target:['Układ paliwowy','Przewody paliwowe','Przewody PTFE Flex']},
+ {source:['Układ chłodzenia','Końcówki olejowe','PTFE'],target:['Układ paliwowy','Końcówki paliwowe','PTFE']}
+];
+const sqlPath=(path)=>'ARRAY['+path.map(v=>"'"+v.replace(/'/g,"''")+"'").join(',')+']::text[]';
+const dualUse=reviewedSharedPaths.map(pair=>' WHEN target_category='+sqlPath(pair.source)+" AND mapping_status IN ('exact','normalized') THEN "+sqlPath(pair.target)).join('');
+export const alternateCategory="(CASE WHEN "+shared+" THEN ARRAY[CASE WHEN ("+primaryCategory+")[1]='Układ dolotowy' THEN 'Układ wydechowy' ELSE 'Układ dolotowy' END,("+primaryCategory+")[2],("+primaryCategory+")[3]]::text[]"+dualUse+" END)";
 
 export const listingRoot="(target_category[1])";
 export const indexes=[
@@ -16,7 +25,7 @@ export const indexes=[
  ['rpm_fmic_root_price_asc_v1','USING btree ('+listingRoot+', proposed_gross ASC, sku ASC)'],
  ['rpm_fmic_root_price_desc_v1','USING btree ('+listingRoot+', proposed_gross DESC, sku ASC)'],
  ['rpm_fmic_primary_category_gin_v1','USING gin (('+primaryCategory+'))'],
- ['rpm_fmic_alternate_category_gin_v1','USING gin (('+alternateCategory+'))'],
+ ['rpm_fmic_alternate_category_gin_v2','USING gin (('+alternateCategory+'))'],
  ['rpm_fmic_visible_price_asc_v1','USING btree (proposed_gross ASC, sku ASC)']
 ];
 async function run(){
