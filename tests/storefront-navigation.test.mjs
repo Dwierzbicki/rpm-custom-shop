@@ -35,6 +35,6 @@ test('Power Builder resets on leaving and only applies an explicit engine link',
  assert.ok(s.includes("startsWith('rpm-power-guide-selection-v2:')"));
  assert.ok(s.includes('selectionByConfiguration.current={}'));
  assert.doesNotMatch(s,/localStorage\.(getItem|setItem|clear)\(/);
- const page=readFileSync(new URL('../app/page.tsx',import.meta.url),'utf8');
+ const page=readFileSync(new URL('../app/Storefront.tsx',import.meta.url),'utf8');
  assert.ok(page.includes("enabled:view==='guides'"));
 });
