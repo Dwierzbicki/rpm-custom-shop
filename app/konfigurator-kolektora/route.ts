@@ -75,7 +75,7 @@ const steps=[...form.querySelectorAll('.choice-group')];
   next.disabled=current<0||current>=steps.length||!answered(steps[current]);
   counter.textContent=current===-1&&form.hidden?'Krok 1 · Rodzina silnika':'Krok '+(current+2)+' z '+(steps.length+2);
   if(progress)progress.textContent=counter.textContent;
-  if(progressBar){progressBar.max=steps.length+1;progressBar.value=current+1}
+  if(progressBar){progressBar.max=steps.length+2;progressBar.value=current+2}
   syncPhone();
  }
  function syncPhone(){
@@ -89,7 +89,8 @@ const steps=[...form.querySelectorAll('.choice-group')];
   phoneNext.textContent=current===steps.length-1&&current>=0?'Podsumowanie →':'Dalej →';
   phoneBack.disabled=current===-1;
   phoneReview.disabled=form.hidden;
-  phoneCounter.textContent=complete?'Konfiguracja gotowa · 100%':current===-1?'Krok 1 · Platforma':'Krok '+(current+2)+' / '+(steps.length+2);
+  const total=steps.length+2;
+  phoneCounter.textContent=complete?'Krok '+total+' / '+total+' · 100%':current===-1?'Krok 1 · Platforma':'Krok '+(current+2)+' / '+total;
   phoneProgress.max=form.hidden?8:steps.length+2;
   phoneProgress.value=complete?phoneProgress.max:current+2;
   document.body.classList.toggle('phone-review-step',complete);
@@ -665,6 +666,31 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
  .summary .build-info{gap:3px}
  .summary .actions>button,.summary .actions>.button{min-height:34px}
  .summary .price{font-size:1.85rem}
+}
+/* Mobile: use spare space for actual workshop photographs, not a blank spacer.
+   The gallery grows/shrinks with the active step and the footer stays in place. */
+@media screen and (max-width:767px){
+ .workspace{display:flex;flex-direction:column;justify-content:flex-start;gap:12px}
+ .workspace>.setup{flex:0 1 auto;min-height:0;max-height:100%;overflow-y:auto;align-self:stretch}
+ .workspace>.results{flex:1 0 92px;min-height:92px;align-self:stretch;container-type:size;container-name:phone-photos}
+ .results>.workshop-gallery{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);gap:5px}
+ .results>.workshop-gallery h2{font-size:.77rem;line-height:1.25}
+ .results .workshop-mosaic{height:100%;min-height:0;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:6px;padding:0}
+ .results .mosaic-photo,.results .mosaic-main,.results .mosaic-photo:not(.mosaic-main){height:100%;min-height:0;aspect-ratio:auto;grid-column:auto}
+ .results .mosaic-photo img{width:100%;height:100%;object-fit:contain}
+ .phone-review-step .workspace>.results{flex:0 0 92px;margin-top:auto}
+ .phone-review-step .workspace>.setup{flex:0 1 auto}
+ .phone-review-step #wizard-finish>.hint,.phone-review-step #wizard-finish>.step-label{display:none!important}
+ .phone-review-step .mobile-review .line{border-top:0;border-bottom:1px solid var(--edge);padding:5px 0}
+ .phone-review-step #wizard-finish h3{margin:0}
+}
+@container phone-photos (min-height:220px){
+ .results .workshop-mosaic{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1.5fr) minmax(0,1fr)}
+ .results .mosaic-main{grid-column:1/-1}
+}
+@media screen and (max-width:767px) and (max-height:710px){
+ .workspace>.results{display:none}
+ .workspace>.setup{flex:1 1 auto}
 }
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
