@@ -96,6 +96,12 @@ const steps=[...form.querySelectorAll('.choice-group')];
   phoneProgress.setAttribute('aria-valuetext',complete?'Podsumowanie — 100%':'Krok '+displayedStep+' z '+total);
   document.body.classList.toggle('phone-review-step',complete);
   document.body.classList.toggle('phone-family-step',current===-1);
+  const chassisIndex=steps.findIndex(group=>group.querySelector('input[name="nadwozie"]'));
+  const engineIndex=steps.findIndex(group=>group.querySelector('input[name="silnik"]'));
+  const priceGate=chassisIndex>=0?chassisIndex:engineIndex;
+  const showPrice=current>=0&&(priceGate<0||current>=priceGate&&answered(steps[priceGate]));
+  document.body.classList.toggle('phone-hide-price',!showPrice);
+
  }
  phone.addEventListener('change',()=>syncPhone());
  phoneNext.addEventListener('click',()=>{
@@ -758,6 +764,19 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
  body.phone-family-step #phone-gallery-toggle{display:none!important}
  body.phone-family-step #phone-next{grid-column:1/-1;width:100%;min-height:50px}
 }
+/* Mobile: price starts after the chassis choice, not during initial navigation. */
+@media screen and (max-width:767px){
+ body.phone-hide-price:not(.phone-family-step) .mobile-quote{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ body.phone-hide-price .mobile-quote .mobile-price-content,
+ body.phone-hide-price #phone-gallery-toggle{display:none!important}
+ body.phone-hide-price:not(.phone-family-step) #phone-back,
+ body.phone-hide-price:not(.phone-family-step) #phone-next{width:100%;min-height:50px}
+}
+ .phone-back-label{display:none}
+@media screen and (max-width:767px){
+ body.phone-hide-price:not(.phone-family-step) #phone-back{font-size:.84rem;gap:6px}
+ body.phone-hide-price:not(.phone-family-step) .phone-back-label{display:inline}
+}
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
 <a class="brand" href="/" aria-label="Strona główna RPM Custom"><img src="/optimized/logo.webp" width="1024" height="350" alt="RPM Custom"></a>
@@ -790,7 +809,7 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
 <section class="workshop-gallery" id="galeria" aria-labelledby="gallery-title" tabindex="-1">
 <h2 id="gallery-title">Kolektory z warsztatu</h2>
 <div class="workshop-mosaic" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,alt},index)=>`<a class="mosaic-photo${index===0?' mosaic-main':''}" href="${escape(photo)}" data-gallery-open aria-label="Powiększ zdjęcie: ${escape(alt)}"><img src="${escape(photo)}" alt="${escape(alt)}" width="1200" height="800" loading="lazy"></a>`).join('')}</div><p class="gallery-caption">Zdjęcia poglądowe · kliknij, aby powiększyć</p></section></aside></div>
-</main><div class="mobile-quote" hidden><button type="button" id="phone-gallery-toggle" aria-controls="phone-gallery-sheet" aria-expanded="false" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 5"/></svg><span>Zdjęcia kolektorów</span><small>${workshopGallery.length} zdjęcia</small><svg class="phone-gallery-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button><button type="button" id="phone-back" aria-label="Wstecz">←</button><div class="mobile-price-content"><span class="mobile-price-label">Cena brutto</span><strong data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" id="phone-next" hidden disabled>Dalej →</button><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<dialog id="phone-review-dialog" aria-label="Twoja konfiguracja"><div class="phone-review-panel"><div class="phone-review-heading"><h2>Twój wybór</h2><button type="button" aria-label="Zamknij podsumowanie">×</button></div><dl id="phone-review-rows"></dl></div></dialog><dialog id="phone-gallery-sheet" aria-labelledby="phone-gallery-title"><div class="phone-gallery-sheet-content"><div class="phone-gallery-grip" aria-hidden="true"></div><div class="phone-gallery-heading"><h2 id="phone-gallery-title">Kolektory z warsztatu</h2><button class="phone-gallery-close" type="button" aria-label="Zamknij galerię">×</button></div><div class="phone-gallery-photos">${workshopGallery.map(({photo,alt},index)=>`<a class="phone-gallery-photo${index===0?' phone-gallery-photo-main':''}" href="${escape(photo)}" data-gallery-open aria-label="Powiększ zdjęcie: ${escape(alt)}"><img src="${escape(photo)}" alt="${escape(alt)}" width="1200" height="800" loading="lazy"></a>`).join('')}</div><p class="phone-gallery-note">Zdjęcia poglądowe · dotknij, aby powiększyć</p></div></dialog><dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Podgląd zdjęcia kolektora"><div class="gallery-lightbox-panel"><button type="button" class="gallery-close" aria-label="Zamknij podgląd" autofocus>×</button><img id="gallery-preview" alt=""></div></dialog><script>${pageScript}</script></body></html>`;
+</main><div class="mobile-quote" hidden><button type="button" id="phone-gallery-toggle" aria-controls="phone-gallery-sheet" aria-expanded="false" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 5"/></svg><span>Zdjęcia kolektorów</span><small>${workshopGallery.length} zdjęcia</small><svg class="phone-gallery-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button><button type="button" id="phone-back" aria-label="Wstecz">←<span class="phone-back-label"> Wstecz</span></button><div class="mobile-price-content"><span class="mobile-price-label">Cena brutto</span><strong data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" id="phone-next" hidden disabled>Dalej →</button><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<dialog id="phone-review-dialog" aria-label="Twoja konfiguracja"><div class="phone-review-panel"><div class="phone-review-heading"><h2>Twój wybór</h2><button type="button" aria-label="Zamknij podsumowanie">×</button></div><dl id="phone-review-rows"></dl></div></dialog><dialog id="phone-gallery-sheet" aria-labelledby="phone-gallery-title"><div class="phone-gallery-sheet-content"><div class="phone-gallery-grip" aria-hidden="true"></div><div class="phone-gallery-heading"><h2 id="phone-gallery-title">Kolektory z warsztatu</h2><button class="phone-gallery-close" type="button" aria-label="Zamknij galerię">×</button></div><div class="phone-gallery-photos">${workshopGallery.map(({photo,alt},index)=>`<a class="phone-gallery-photo${index===0?' phone-gallery-photo-main':''}" href="${escape(photo)}" data-gallery-open aria-label="Powiększ zdjęcie: ${escape(alt)}"><img src="${escape(photo)}" alt="${escape(alt)}" width="1200" height="800" loading="lazy"></a>`).join('')}</div><p class="phone-gallery-note">Zdjęcia poglądowe · dotknij, aby powiększyć</p></div></dialog><dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Podgląd zdjęcia kolektora"><div class="gallery-lightbox-panel"><button type="button" class="gallery-close" aria-label="Zamknij podgląd" autofocus>×</button><img id="gallery-preview" alt=""></div></dialog><script>${pageScript}</script></body></html>`;
  return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
   'Cache-Control':'private, no-store',
