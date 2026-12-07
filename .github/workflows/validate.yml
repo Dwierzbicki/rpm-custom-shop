@@ -10,6 +10,20 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      admin_fixture_db:
+        image: postgres:16
+        env:
+          POSTGRES_DB: rpm_admin_ui_test
+          POSTGRES_USER: rpm_test
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rpm_test -d rpm_admin_ui_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,6 +39,7 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run typecheck
       - name: Production build
+        id: build
         if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.typecheck.outcome == 'success' }}
         run: npm run build
 
@@ -46,6 +61,37 @@ jobs:
             RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-customer-auth-ui.mjs || result=1
           done
           if [ "$result" != 0 ]; then cat /tmp/rpm-shop.log; exit 1; fi
+
+      - name: Authenticated admin partner and PDF regression (isolated PostgreSQL)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          DATABASE_URL: postgres://rpm_test:test_password@127.0.0.1:5432/rpm_admin_ui_test
+          DATABASE_SSL: disable
+          ADMIN_USERNAME: fixture-admin
+          ADMIN_PASSWORD: fixture-password
+          ADMIN_SESSION_SECRET: fixture-only-ci-secret-not-for-production-123456789
+          RPM_ADMIN_UI_FIXTURE: '1'
+          RPM_BASE_URL: http://127.0.0.1:3003
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+          npm run start -- --hostname 127.0.0.1 --port 3003 > /tmp/rpm-admin-ui.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3003/api/health >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3003/api/health | grep -q '"status":"ok"'
+          result=0
+          for engine in chromium firefox webkit; do
+            RPM_UI_BROWSER="$engine" node scripts/test-admin-partner-ui.mjs || result=1
+          done
+          if [ "$result" != 0 ]; then cat /tmp/rpm-admin-ui.log; exit 1; fi
+      - name: Admin visual and PDF test evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-partner-regression-evidence
+          path: test-artifacts/admin-partner/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Protected store SEO and access HTTP regression
         if: ${{ !cancelled() && steps.typecheck.outcome == 'success' }}
