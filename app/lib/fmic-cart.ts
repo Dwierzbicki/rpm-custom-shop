@@ -76,6 +76,11 @@ export async function addManualToCart(sku:string,id:number,qty:number,displayedP
  const line=configuredCartLine(p,{chosenOptions,qty,engine:'',flange:'',wg:'',egt:false});
  if(!line)throw Error('Wybierz wymagane opcje produktu.');
  if(line.unitPrice!==displayedPrice)throw Error('Cena produktu uległa zmianie. Odśwież kartę produktu.');
+ if(target==='garage'){
+  const response=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'save',line})});
+  if(response.ok)return line;
+  if(response.status!==401)throw Error((await response.json().catch(()=>({}))).error??'Nie udało się zapisać garażu.');
+ }
  const storageKey=target==='garage'?'rpm-garage':'rpm-cart';
  const raw:unknown=JSON.parse(localStorage.getItem(storageKey)??'[]');
  if(!Array.isArray(raw))throw Error('Nie udało się odczytać koszyka.');

@@ -1,3 +1,4 @@
+import {accountFromRequest} from '../../lib/customer-dashboard';
 import {allowPublicRequest} from '../../lib/public-rate-limit';
 import {handleOrderEmail} from '../../lib/order-email';
 import {availablePaymentMethods,PaymentMethod,publicPaymentSettings} from '../../lib/payment-settings';
@@ -56,7 +57,8 @@ export async function POST(request:Request){
   const paymentMethod=body?.paymentMethod as PaymentMethod;
   const lines=body?.lines as IncomingLine[];
   if(!Array.isArray(lines)||lines.length<1||lines.length>30)return NextResponse.json({error:'Niepoprawny koszyk'},{status:400});
-  const requestHash=requestKey?orderRequestHash({customer,language,shippingMethod,paymentMethod,lines,expected:body.expected}):null;
+  const account=await accountFromRequest(request);
+  const requestHash=requestKey?orderRequestHash({customer,language,shippingMethod,paymentMethod,lines,expected:body.expected,...(account?{accountId:account.id}:{})}):null;
   if(requestKey&&requestHash){
    await ensureOrderSchema();
    const existing=await getDbPool().query<StoredOrderRequest>('SELECT request_hash,response FROM rpm_order_requests WHERE request_key=$1',[requestKey]);
@@ -79,7 +81,7 @@ export async function POST(request:Request){
   const grandTotal=Math.round((total+shipping.cost)*100)/100;
   if(!checkoutMatches(body.expected,items,shipping.cost,grandTotal))return NextResponse.json({error:'Cena produktów lub dostawy uległa zmianie. Sprawdź aktualne podsumowanie przed ponownym wysłaniem.',code:'PRICE_CHANGED'},{status:409,headers:{'Cache-Control':'no-store'}});
   await ensureOrderSchema();
-  const customerData={language,type,name:customer.name.trim(),email:customer.email.trim(),phone:customer.phone?.trim()??'',company:type==='company'?customer.company.trim():'',nip:type==='company'?customer.nip.trim():'',city:customer.city.trim(),postalCode:customer.postalCode.trim(),address:customer.address.trim(),notes:customer.notes?.trim()??'',shipping,payment:{method:paymentMethod,status:'pending'}};
+  const customerData={...(account?{accountId:account.id}:{}),language,type,name:customer.name.trim(),email:customer.email.trim(),phone:customer.phone?.trim()??'',company:type==='company'?customer.company.trim():'',nip:type==='company'?customer.nip.trim():'',city:customer.city.trim(),postalCode:customer.postalCode.trim(),address:customer.address.trim(),notes:customer.notes?.trim()??'',shipping,payment:{method:paymentMethod,status:'pending'}};
   const params=[JSON.stringify(customerData),JSON.stringify(items),grandTotal];
   const makeReceipt=(id:string)=>({
    orderId:id,total:grandTotal,subtotal:total,shipping,items,

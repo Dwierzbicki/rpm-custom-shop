@@ -19,6 +19,15 @@ test('real PostgreSQL activation, single use, concurrent reset, session isolatio
   assert.equal((await db.nativeCustomer(session)).email,email);
   const otherToken=await db.issueLink(other);await db.completeLink(otherToken,other,'other-hash','Other');
   const otherUser=await db.credential(other),otherSession=await db.createSession(otherUser.id,otherUser.password_hash);
+  const dash=load('app/lib/customer-dashboard.ts',{'node:crypto':crypto,'./db':{getDbPool:()=>pool},'./native-customer-db':db,'./native-auth-security':security});
+  await dash.ensureDashboard();
+  const item={sku:'TEST',name:'Fixture',productId:1,qty:2,unitPrice:10,options:{}};
+  assert.equal(await dash.saveGarage(user.id,item),true);
+  assert.equal((await dash.loadDashboard(user.id)).garage.length,1);assert.equal((await dash.loadDashboard(otherUser.id)).garage.length,0);
+  try{
+   await pool.query("INSERT INTO rpm_orders(customer,items,total,status) VALUES($1::jsonb,$2::jsonb,25,'completed'),($3::jsonb,$2::jsonb,25,'new'),($4::jsonb,$2::jsonb,25,'cancelled')",[JSON.stringify({accountId:user.id,payment:{status:'paid'}}),JSON.stringify([item]),JSON.stringify({accountId:user.id,payment:{status:'pending'}}),JSON.stringify({accountId:user.id,payment:{status:'paid'}})]);
+   const d=await dash.loadDashboard(user.id),otherData=await dash.loadDashboard(otherUser.id);assert.equal(d.stats.orders,3);assert.equal(d.stats.purchased,2);assert.equal(d.stats.spent,25);assert.equal(otherData.stats.orders,0);
+  }finally{await pool.query("DELETE FROM rpm_orders WHERE customer->>'accountId'=$1",[user.id])}
   const reset=await db.issueLink(email),second=await db.issueLink(email);
   const outcomes=await Promise.all([db.completeLink(reset,email,'new-hash-one',''),db.completeLink(second,email,'new-hash-two','')]);assert.equal(outcomes.filter(Boolean).length,1);
   assert.equal(await db.nativeCustomer(session),null);assert.equal(await db.createSession(user.id,user.password_hash),null);

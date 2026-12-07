@@ -70,7 +70,7 @@ export default function Shop(){
  fmicPreview={fmicPreview} ownSuggestions={ownSuggestions} onOwnSuggestion={id=>{const p=products.find(p=>String(p.id)===id);if(p)openProduct(p)}}
  onQuery={setQuery} onClearSearch={()=>{resetSearch();if(view==='catalog'){const url=new URL(window.location.href);url.searchParams.delete('q');url.searchParams.delete('sku');window.history.pushState({},'',url.pathname+url.search)}}} onHome={()=>navigate('home')}
  onSearchSubmit={()=>{setCategory('Wszystkie');setShopSubcategory(null);setEngineFilter('Wszystkie');setTechnicalFilters({});const term=query.trim();if(fmicPreview){setGlobalFmicQuery(term);setFmicPath('/sklep');setView('catalog');setMobileMenu(false);setFmicMenuOpen(false);window.history.pushState({},'','/sklep?'+new URLSearchParams({q:term}));window.scrollTo({top:0});}else{navigate('catalog')}}}
- onLanguageChange={changeLang} onGarage={()=>navigate('garage')} onCart={()=>navigate('cart')}
+ onLanguageChange={changeLang} onGarage={()=>window.location.assign('/garage')} onCart={()=>navigate('cart')}
  mobileMenu={mobileMenu} setMobileMenu={setMobileMenu}
  activeFmicRoot={activeFmicRoot} setActiveFmicRoot={setActiveFmicRoot}
  activeFmicSub={activeFmicSub} setActiveFmicSub={setActiveFmicSub}
