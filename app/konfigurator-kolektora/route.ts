@@ -3,7 +3,7 @@ import type {ProductOptionGroup} from '../data';
 import {getCatalog} from '../lib/catalog-db';
 import {isRpmManifold,manifoldFamilies,manifoldParam,manifoldConfiguratorPath,manifoldOptionQuery,manifoldSelection} from '../lib/manifold-configurator';
 import {manifoldPreset} from '../lib/manifold-options';
-import {describeConfiguration,automaticWastegate,supportsInternalWastegate,configuredCartLine,egtQuantityLimit,egtMountingNoteLabel,normalizeEgtMountingNote} from '../lib/product-configuration';
+import {describeConfiguration,automaticWastegate,supportsInternalWastegate,configuredCartLine,flangeType,catalogFlangeType,egtQuantityLimit,egtMountingNoteLabel,normalizeEgtMountingNote} from '../lib/product-configuration';
 import {productPath} from '../lib/product-path';
 import {socialOrigin} from '../lib/social-metadata';
 import {styles} from './styles';
@@ -43,7 +43,7 @@ const detailList=document.getElementById('quote-details');
 const currency=new Intl.NumberFormat('pl-PL',{style:'currency',currency:'PLN'});
 let timer,controller,revision=0,latest=null,busy=false;
 const egtEditor=document.getElementById('egt-editor'),egtQty=document.getElementById('egt-qty'),egtNote=document.getElementById('egt-note'),egtSensor=document.getElementById('egt-sensor'),egtCount=document.getElementById('egt-count'),egtExtra=document.getElementById('egt-extra');
-const egtLimit=()=>['t3-twin','t4-twin'].includes(form.querySelector('input[name="flansza"]:checked')?.value)?8:7;
+const egtLimit=()=>Number(form.querySelector('input[name="flansza"]:checked')?.dataset.egtLimit)===8?8:7;
 function renderEgt(){
  if(!egtEditor)return;
  const active=egtSensor.checked,max=egtLimit(),before=Number(egtQty.value)||1;
@@ -299,7 +299,7 @@ export async function GET(request:Request){
   return option?[{label:group.name,value:option.label}]:[];
  });
  if(hasSensors&&note)details.push({label:egtMountingNoteLabel,value:note});
- const wastegate=automaticWastegate(options['rpm-flange'],options['rpm-wg-diameter']);
+ const wastegate=automaticWastegate(catalogFlangeType(groups,options['rpm-flange']),options['rpm-wg-diameter']);
  if(wastegate&&options['rpm-wg-diameter'])details.push({label:'Wyjścia wastegate',value:wastegate});
  const title='Kolektor turbo '+(details.length?details.slice(0,3).map(item=>item.value).join(' · '):product?.engine||family.label)+' | RPM Custom';
  const description='Skonfiguruj ręcznie wykonany kolektor turbo RPM Custom. Dopasuj flanszę, wastegate i opcje do swojego projektu.';
@@ -309,21 +309,27 @@ export async function GET(request:Request){
   const field=escape(manifoldParam(group.id));
   const isWastegate=group.id==='rpm-wg-diameter';
   if(group.id==='rpm-egt'&&simpleEgt){
-   const max=egtQuantityLimit(options['rpm-flange']),unit=egtGroup?.options.find(o=>o.id==='egt-count-1')?.price??0;
+   const max=egtQuantityLimit(catalogFlangeType(groups,options['rpm-flange'])),unit=egtGroup?.options.find(o=>o.id==='egt-count-1')?.price??0;
    const qty=hasSensors?Number(options['rpm-egt'].slice(10)):1;
    return `<fieldset class="choice-group"${group.required?' data-required':''}><legend>EGT</legend><div class="choices choices-egt"><label class="choice"><input type="radio" name="egt" value="no"${options['rpm-egt']==='no'?' checked':''}><span class="choice-tile"><span>Bez EGT</span></span></label><label class="choice"><input id="egt-sensor" type="radio" name="egt" value="egt-count-${qty}" data-unit-price="${unit}"${hasSensors?' checked':''}><span class="choice-tile"><span>Czujnik EGT (Tulejka + Termopara)</span><small>+${escape(money(unit))} / szt.</small></span></label></div><div id="egt-editor"${hasSensors?'':' hidden'}><div class="egt-quantity-row"><label for="egt-qty">Ilość czujników</label><select id="egt-qty" aria-label="Ilość czujników EGT">${Array.from({length:8},(_,i)=>`<option value="${i+1}"${i+1===qty?' selected':''}${i+1>max?' disabled':''}>${i+1} szt.</option>`).join('')}</select><strong id="egt-extra">+ ${escape(money(unit*qty))}</strong></div><p id="egt-count" aria-live="polite">Maksymalnie ${max} szt. dla wybranej flanszy.</p><label for="egt-note" class="egt-note-label">Miejsce montażu EGT <small>(opcjonalnie)</small></label><textarea id="egt-note" name="egt-note" maxlength="500" rows="3" placeholder="Np. runner 1 i 6 + zbiorczy">${escape(hasSensors?note??'':'')}</textarea><p class="egt-editor-note">Jeśli nie podasz miejsca, ustalimy rozmieszczenie przed wykonaniem kolektora.</p></div></fieldset>`;
   }
   const gridClass=isWastegate?' choices-wastegate':group.id==='rpm-flange'?' choices-flange':'';
   const allOptions=groups.find(item=>item.id===group.id)?.options??group.options;
   const choices=group.required||allOptions.some(option=>option.id==='none'&&option.price===0)?allOptions:[{id:'',label:'Bez dodatku',price:0},...allOptions];
+  const flangeRows=[0,0];
   return `<fieldset class="choice-group"${group.required?' data-required':''}>
 <legend>${escape(group.name)}${group.required?'':' <span>Opcjonalnie</span>'}</legend>
 ${isWastegate?'<p class="wg-count-notice" id="diameter-wg-notice" role="status" hidden></p>':''}
 <div class="choices${gridClass}">${choices.map(option=>{
    const disabled=option.id!==''&&!group.options.some(item=>item.id===option.id);
-   const internal=group.id==='rpm-flange'&&supportsInternalWastegate(option.id);
-   const wgCount=group.id==='rpm-flange'?(automaticWastegate(option.id)==='2× WG'?2:1):null;
-   return `<label class="choice${isWastegate&&option.id==='internal'?' choice-full':''}"><input type="radio" name="${field}" value="${escape(option.id)}"${(option.id!==''?options[group.id]===option.id:query.has(manifoldParam(group.id))&&query.get(manifoldParam(group.id))==='')?' checked':''}${disabled?' disabled':''}${internal?' data-iwg="1"':''}${wgCount!==null?` data-wg-count="${wgCount}"`:''}>
+   const physicalFlange=group.id==='rpm-flange'?flangeType(option.id,option.label):undefined;
+   const internal=group.id==='rpm-flange'&&supportsInternalWastegate(physicalFlange);
+   const wgCount=group.id==='rpm-flange'?(automaticWastegate(physicalFlange)==='2× WG'?2:1):null;
+   const egtMax=group.id==='rpm-flange'?egtQuantityLimit(physicalFlange):null;
+   const flangeColumn=egtMax===8?2:1;
+   const flangePosition=egtMax!==null?' style="--flange-col:'+flangeColumn+';--flange-row:'+(++flangeRows[flangeColumn-1])+'"':'';
+
+   return `<label class="choice${isWastegate&&option.id==='internal'?' choice-full':''}"${flangePosition}><input type="radio" name="${field}" value="${escape(option.id)}"${(option.id!==''?options[group.id]===option.id:query.has(manifoldParam(group.id))&&query.get(manifoldParam(group.id))==='')?' checked':''}${disabled?' disabled':''}${internal?' data-iwg="1"':''}${wgCount!==null?` data-wg-count="${wgCount}" data-egt-limit="${egtMax}"`:''}>
 <span class="choice-tile"><span>${escape(option.label)}</span>${product&&option.price!==0?`<small>${option.price>0?'+':''}${escape(money(option.price))}</small>`:''}</span></label>`;
   }).join('')}</div>${group.id==='rpm-flange'?'<p class="wg-count-notice" id="flange-wg-notice" role="status" hidden></p>':''}${tips[group.id]?`<p class="option-tip">${escape(tips[group.id])}</p>`:''}${isWastegate?'<p class="wg-live" id="wg-live" aria-live="polite"></p>':''}</fieldset>`;
  };
@@ -838,6 +844,12 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
  .setup .choices-egt .choice-tile{min-height:62px;font-size:.81rem}
  .egt-quantity-row{gap:8px;font-size:.85rem}
  #egt-note{font-size:16px}
+}
+/* Mobile: physical flange types in separate columns, independent of stored IDs. */
+@media screen and (max-width:767px){
+ .setup .choices.choices-flange{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;gap:8px;align-items:stretch}
+ .setup .choices-flange>.choice{grid-column:var(--flange-col);grid-row:var(--flange-row);min-width:0}
+ .setup .choices-flange>.choice .choice-tile{height:100%;min-height:54px;overflow-wrap:anywhere}
 }
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">

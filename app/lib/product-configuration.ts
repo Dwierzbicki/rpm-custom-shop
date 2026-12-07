@@ -6,21 +6,34 @@ export function automaticWastegate(flangeId:string|undefined,wgChoice?:string):s
  if(wgChoice==='internal'&&supportsInternalWastegate(flangeId))return '0× WG';
  return /^t4(?:-|$)/i.test(flangeId)||flangeId.endsWith('-twin')?'2× WG':'1× WG';
 }
+/** Catalog IDs are stable keys, not physical flange types: operators may rename or add options. */
+export function flangeType(id:string|undefined,label?:string):string|undefined{
+ if(!label?.trim())return id;
+ const normalized=label.trim().toLowerCase();
+ const twin=/\btwin[\s_-]*scroll\b|\bts\b/.test(normalized)&&!/(?:bez|non)[\s_-]+ts\b/.test(normalized);
+ const family=normalized.match(/\bt\s*(25|3|4)\b/)?.[1];
+ const base=family?'t'+family:/\bv[\s_-]*band\b/.test(normalized)?'vband':'custom';
+ return base+(twin?'-twin':'-single');
+}
+export function catalogFlangeType(groups:ProductOptionGroup[],id:string|undefined){
+ return flangeType(id,groups.find(g=>g.id==='rpm-flange')?.options.find(o=>o.id===id)?.label);
+}
 export const egtMountingNoteLabel='Miejsce montażu EGT';
-export function egtQuantityLimit(flangeId:string|undefined){return flangeId==='t3-twin'||flangeId==='t4-twin'?8:7}
+export function egtQuantityLimit(flangeId:string|undefined){return /(?:^|[-_])(?:twin|ts)$/i.test(flangeId??'')?8:7}
 export function normalizeEgtMountingNote(value:unknown):string|null{
  if(value===undefined||value===null||value==='')return '';
  if(typeof value!=='string'||value.length>500||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value))return null;
  return value.trim();
 }
 export function allowedConfigurationGroups(groups:ProductOptionGroup[],flangeId:string|undefined):ProductOptionGroup[]{
- return groups.map(g=>g.id==='rpm-wg-diameter'?{...g,options:g.options.filter(o=>o.id!=='internal'||supportsInternalWastegate(flangeId))}:g.id==='rpm-egt'?{...g,options:g.options.filter(o=>!o.id.startsWith('egt-count-')||Number(o.id.slice(10))<=egtQuantityLimit(flangeId))}:g);
+ const physicalFlange=catalogFlangeType(groups,flangeId);
+ return groups.map(g=>g.id==='rpm-wg-diameter'?{...g,options:g.options.filter(o=>o.id!=='internal'||supportsInternalWastegate(physicalFlange))}:g.id==='rpm-egt'?{...g,options:g.options.filter(o=>!o.id.startsWith('egt-count-')||Number(o.id.slice(10))<=egtQuantityLimit(physicalFlange))}:g);
 }
 export type Configuration={chosenOptions:Record<string,string>;engine:string;flange:string;wg:string;egt:boolean;qty:number;egtMountingNote?:string};
 export function describeConfiguration(selected:Product,{chosenOptions,engine,flange,wg,qty}:Configuration){
  const rpmFlange=chosenOptions['rpm-flange'];
  const customGroups=allowedConfigurationGroups((selected.optionGroups??[]).filter(g=>!(selected.optionGroups??[]).some(f=>f.id==='rpm-flange')||g.id!=='rpm-wastegate'),rpmFlange);
- const automaticWg=automaticWastegate(rpmFlange,chosenOptions['rpm-wg-diameter']);
+ const automaticWg=automaticWastegate(catalogFlangeType(selected.optionGroups??[],rpmFlange),chosenOptions['rpm-wg-diameter']);
  const usesCustom=customGroups.length>0;
  const customReady=customGroups.every(g=>chosenOptions[g.id]?g.options.some(o=>o.id===chosenOptions[g.id]):!g.required);
  const customExtra=customGroups.reduce((sum,g)=>sum+(g.options.find(o=>o.id===chosenOptions[g.id])?.price??0),0);
