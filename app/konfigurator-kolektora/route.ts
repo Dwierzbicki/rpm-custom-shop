@@ -47,7 +47,12 @@ function syncWg(){
  const flange=form.querySelector('input[name="flansza"]:checked');
  if(internal){internal.disabled=flange?.dataset.iwg!=='1';if(internal.disabled)internal.checked=false}
  const output=document.getElementById('wg-live'),wg=form.querySelector('input[name="wg"]:checked:not(:disabled)');
- if(output){const id=flange?.value||'';output.textContent=!id?'Najpierw wybierz flanszę.':!wg?'Wybierz średnicę WG.':wg.value==='internal'?'0 wyjść WG · wewnętrzny wastegate':(/^t4(?:-|$)/i.test(id)||id.endsWith('-twin')?'2 × ':'1 × ')+wg.closest('label').querySelector('.choice-tile>span').textContent+' · zewnętrzny WG'}
+ const flangeNotice=document.getElementById('flange-wg-notice'),diameterNotice=document.getElementById('diameter-wg-notice');
+ const two=flange?.dataset.wgCount==='2',allowsInternal=flange?.dataset.iwg==='1';
+ const message=allowsInternal?'Przy zewnętrznym WG kolektor ma 2 wyjścia. Wybierasz jedną średnicę dla obu. Wewnętrzny WG oznacza brak wyjść.':'Kolektor ma 2 wyjścia na wastegate (WG). Wybierasz jedną średnicę dla obu wyjść.';
+ if(flangeNotice){flangeNotice.hidden=!two;flangeNotice.textContent=two?message:''}
+ if(diameterNotice){diameterNotice.hidden=!two;diameterNotice.textContent=two?message:''}
+ if(output){output.textContent=!flange?'Najpierw wybierz flanszę.':!wg?(two?'':'Wybierz średnicę WG.'):wg.value==='internal'?'0 wyjść WG · wewnętrzny wastegate':(two?'2 × ':'1 × ')+wg.closest('label').querySelector('.choice-tile>span').textContent+' · zewnętrzny WG'}
 }
 const steps=[...form.querySelectorAll('.choice-group')];
  const stage=document.getElementById('wizard-stage'),back=document.getElementById('wizard-back'),next=document.getElementById('wizard-next'),counter=document.getElementById('wizard-counter'),familyPage=document.getElementById('wizard-family'),finish=document.getElementById('wizard-finish');
@@ -280,12 +285,14 @@ export async function GET(request:Request){
   const choices=group.required||allOptions.some(option=>option.id==='none'&&option.price===0)?allOptions:[{id:'',label:'Bez dodatku',price:0},...allOptions];
   return `<fieldset class="choice-group"${group.required?' data-required':''}>
 <legend>${escape(group.name)}${group.required?'':' <span>Opcjonalnie</span>'}</legend>
+${isWastegate?'<p class="wg-count-notice" id="diameter-wg-notice" role="status" hidden></p>':''}
 <div class="choices${gridClass}">${choices.map(option=>{
    const disabled=option.id!==''&&!group.options.some(item=>item.id===option.id);
    const internal=group.id==='rpm-flange'&&supportsInternalWastegate(option.id);
-   return `<label class="choice${isWastegate&&option.id==='internal'?' choice-full':''}"><input type="radio" name="${field}" value="${escape(option.id)}"${(option.id!==''?options[group.id]===option.id:query.has(manifoldParam(group.id))&&query.get(manifoldParam(group.id))==='')?' checked':''}${disabled?' disabled':''}${internal?' data-iwg="1"':''}>
+   const wgCount=group.id==='rpm-flange'?(automaticWastegate(option.id)==='2× WG'?2:1):null;
+   return `<label class="choice${isWastegate&&option.id==='internal'?' choice-full':''}"><input type="radio" name="${field}" value="${escape(option.id)}"${(option.id!==''?options[group.id]===option.id:query.has(manifoldParam(group.id))&&query.get(manifoldParam(group.id))==='')?' checked':''}${disabled?' disabled':''}${internal?' data-iwg="1"':''}${wgCount!==null?` data-wg-count="${wgCount}"`:''}>
 <span class="choice-tile"><span>${escape(option.label)}</span>${product&&option.price!==0?`<small>${option.price>0?'+':''}${escape(money(option.price))}</small>`:''}</span></label>`;
-  }).join('')}</div>${tips[group.id]?`<p class="option-tip">${escape(tips[group.id])}</p>`:''}${isWastegate?'<p class="wg-live" id="wg-live" aria-live="polite"></p>':''}</fieldset>`;
+  }).join('')}</div>${group.id==='rpm-flange'?'<p class="wg-count-notice" id="flange-wg-notice" role="status" hidden></p>':''}${tips[group.id]?`<p class="option-tip">${escape(tips[group.id])}</p>`:''}${isWastegate?'<p class="wg-live" id="wg-live" aria-live="polite"></p>':''}</fieldset>`;
  };
  const tips:Record<string,string>={'rpm-flange':'Dobierz flanszę do obudowy turbiny. Twin Scroll rozdziela kanały spalin; zgodność z turbosprężarką jest niezbędna.','rpm-wg-diameter':'Typ mocowania i wymagana średnica WG zależą od konkretnego projektu.','rpm-egt':'Króćce EGT umożliwiają pomiar temperatury spalin. Sprawdź zakres wybranego pakietu.','rpm-thermal-insulation':'Izolacja termiczna ogranicza oddawanie ciepła do komory silnika.'};
  const sections=[
@@ -773,6 +780,14 @@ html:has(.gallery-lightbox[open]){overflow:hidden}
 @media screen and (max-width:767px){
  body.phone-hide-price:not(.phone-family-step) #phone-back{font-size:.84rem;gap:6px}
  body.phone-hide-price:not(.phone-family-step) .phone-back-label{display:inline}
+}
+/* Clear contextual guidance for two external wastegate outlets. */
+@media screen{
+ .wg-count-notice{margin:8px 0;padding:10px 12px;border:1px solid #6b3b48;border-left:3px solid var(--accent);border-radius:8px;background:#291c23;color:#f5dce3;font-size:.86rem;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+ .wg-live:empty{display:none}
+}
+@media screen and (max-width:767px){
+ .wg-count-notice{margin:6px 0 8px;padding:8px 10px;font-size:.79rem;line-height:1.35}
 }
 </style></head>
 <body><header class="rpm-config-header"><div class="store-header">
