@@ -97,6 +97,7 @@ try{
    console.log('PASS admin partner UI',engine,width,height);
   }catch(e){await page.screenshot({path:out+'/'+engine+'-'+width+'-failure.png'}).catch(()=>{});throw e}finally{await context.close()}
  }
+ const logoutContext=await browser.newContext({viewport:{width:1280,height:800}});try{await logoutContext.addCookies([{name:'rpm_admin_session',value:cookie.split('=')[1],url:base,httpOnly:true,secure:false,sameSite:'Strict'}]);const logoutPage=await logoutContext.newPage();await logoutPage.goto(base+'/admin/partner-jobs');await logoutPage.route('**/api/admin/logout',route=>route.fulfill({status:503,json:{error:'fixture failure'}}));await logoutPage.getByRole('button',{name:'Wyloguj',exact:true}).click();await logoutPage.getByRole('alert').filter({hasText:'Nie udało się zakończyć sesji. Spróbuj ponownie.'}).waitFor();assert.match(logoutPage.url(),/\/admin\/partner-jobs/);assert.equal(await logoutPage.getByRole('button',{name:'Wyloguj',exact:true}).isEnabled(),true)}finally{await logoutContext.close()}
  const loggedOut=await call('/api/admin/logout',{});assert.equal(loggedOut.status,200);
  assert.equal((await call(jobsPath)).status,401,'revoked cookie must fail');
 }finally{await browser.close()}

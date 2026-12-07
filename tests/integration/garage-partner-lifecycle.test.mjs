@@ -12,6 +12,7 @@ const vs=load('garage-vehicle'),ss=load('garage-setup'),dyno=load('motolab-dyno'
 const core={...conn,'./customer-dashboard':dash,'./garage-vehicle':vs,'./garage-setup':ss,'./garage-dyno':ds};
 const vehicles=load('customer-vehicles',core),setups=load('customer-setups',core),runs=load('customer-dyno-runs',core);
 const ps=load('partner-jobs'),jobs=load('partner-jobs-db',{...core,'./partner-jobs':ps}),results=load('partner-results-db',{...core,'./partner-jobs-db':jobs}),rs=load('dyno-review'),review=load('dyno-review-db',{...core,'./partner-jobs-db':jobs,'./dyno-review':rs});
+const inventory=load('customer-privacy-inventory',core);
 const emails=['garage-'+crypto.randomUUID()+'@example.invalid','other-'+crypto.randomUUID()+'@example.invalid'];
 async function customer(email){const link=await auth.issueLink(email);assert.equal(await auth.completeLinkResult(link,email,'fixture-hash','Fixture','2026-12-07-v1'),'created');const user=await auth.credential(email);return {id:user.id,token:await auth.createSession(user.id,user.password_hash)}}
 test('real PostgreSQL garage ownership, concurrent setup versions, partner transitions, revision, privacy and cascade',async()=>{
@@ -34,7 +35,7 @@ test('real PostgreSQL garage ownership, concurrent setup versions, partner trans
  assert.ok(await jobs.setPartnerJobStatus(job.id,'ready','draft',''));assert.ok(await jobs.setPartnerJobStatus(job.id,'sent','ready',''));
  assert.equal(await jobs.setPartnerJobStatus(job.id,'scheduled','sent',''),null);assert.equal(await jobs.setPartnerJobStatus(job.id,'draft','sent',''),null);assert.equal(await jobs.deletePartnerJob(job.id),false);
  assert.ok(await jobs.setPartnerAppointment(job.id,'2026-12-20','sent'));assert.ok(await jobs.setPartnerJobStatus(job.id,'scheduled','sent',''));
- const saved=await Promise.all([results.savePartnerResult(job.id,run,true,null),results.savePartnerResult(job.id,run,true,null)]);assert.deepEqual(saved.sort(),['exists','ok']);
+ const saved=await Promise.all([results.savePartnerResult(job.id,run,true,Buffer.from('PRIVATE_CHART_FIXTURE')),results.savePartnerResult(job.id,run,true,Buffer.from('PRIVATE_CHART_FIXTURE'))]);assert.deepEqual(saved.sort(),['exists','ok']);
  let result=await results.getPartnerResult(job.id);assert.equal(result.revision,1);assert.equal((await jobs.getPartnerJob(job.id)).status,'completed');assert.equal((await dash.listCustomerDynoRuns(a.id,setup.id)).length,1);assert.equal((await dash.listCustomerDynoRuns(b.id,setup.id)).length,0);
  const technical=rs.normalizeReviewTechnical({engine:'M54B30',turbo:'GTX3076',fuel:'E50',ar:.82}),permission=rs.normalizeReviewPermission({basis:'consent',ref:'TEST-REF-01'});
  assert.ok(await review.submitDynoReview(job.id,technical,permission));assert.equal(await review.decideDynoReview(job.id,'approved','fixture checked'),'ok');
@@ -61,10 +62,12 @@ test('real PostgreSQL garage ownership, concurrent setup versions, partner trans
  assert.equal((await dash.loadCustomerView(b.id,'settings')).dynoUsagePaused,false);
  assert.equal(await vehicles.mutateVehicle(a.id,'delete',vehicle.id,null,a.token),'ok');
  assert.equal((await jobs.getPartnerJob(job.id)).setupId,null);assert.ok((await jobs.listPartnerJobs(1,'',a.id)).jobs.some(j=>j.id===job.id));assert.equal((await jobs.listPartnerJobs(1,'',b.id)).jobs.length,0);
- const exported=await dash.exportAccount(a.id);assert.equal(exported.partnerJobs.length,2);assert.ok(!JSON.stringify(exported).includes('INTERNAL_FIXTURE_MARGIN'));assert.equal((await dash.exportAccount(b.id)).partnerJobs.length,0);
+ const exported=await dash.exportAccount(a.id);assert.equal(exported.partnerJobs.length,2);assert.equal(exported.partnerResultHistory.length,2);assert.equal(exported.partnerResultHistory.find(r=>r.jobId===job.id).result.powerPs,256.28);assert.equal(exported.partnerResultHistory.find(r=>r.jobId===job.id).hasChart,true);assert.ok(!JSON.stringify(exported).includes('PRIVATE_CHART_FIXTURE'));assert.equal((await dash.exportAccount(b.id)).partnerResultHistory.length,0);
+ const reqA=await dash.submitPrivacyRequest(a.id,'access',a.token),reqB=await dash.submitPrivacyRequest(b.id,'access',b.token);const inv=await inventory.customerPrivacyInventory(reqA.id,1),otherInv=await inventory.customerPrivacyInventory(reqB.id,1);assert.equal(inv.request.customerId,a.id);assert.equal(inv.counts.partnerJobs,2);assert.equal(inv.counts.archivedCharts,1);assert.equal(inv.counts.vehicles,0);assert.equal(inv.documents.find(j=>j.id===job.id).history[0].hasChart,true);assert.equal(otherInv.counts.partnerJobs,0);assert.equal(otherInv.documents.length,0);assert.equal(await inventory.customerPrivacyInventory('999999999999999999',1),null);assert.ok(!JSON.stringify(exported).includes('INTERNAL_FIXTURE_MARGIN'));assert.equal((await dash.exportAccount(b.id)).partnerJobs.length,0);
  assert.equal((await dash.listCustomerDynoRuns(a.id)).length,0);
  await auth.revokeSession(a.token,true);assert.equal(await vehicles.mutateVehicle(a.id,'create',null,v,a.token),'inactive');assert.equal(await dash.pauseCustomerDynoUsage(a.id,a.token),false);
  }finally{
+ await pool.query('DELETE FROM rpm_customer_privacy_requests WHERE customer_id IN (SELECT id FROM rpm_native_customers WHERE email=ANY($1))',[emails]);
  await pool.query('DELETE FROM rpm_partner_jobs WHERE customer_id IN (SELECT id FROM rpm_native_customers WHERE email=ANY($1))',[emails]);
  await pool.query('DELETE FROM rpm_native_auth_links WHERE email=ANY($1)',[emails]);
  await pool.query('DELETE FROM rpm_native_customers WHERE email=ANY($1)',[emails]);await pool.end();
