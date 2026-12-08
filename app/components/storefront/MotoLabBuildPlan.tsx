@@ -286,7 +286,7 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
    if(!key)return s;
    return {...s,candidate:key,autoQuote:reviewOnly||!recommended,alternatives:options.filter(k=>k!==key&&!s.rpmOptions?.includes(k)),rpmOptions:s.rpmOptions?.filter(k=>k!==key),defaultNone:false,qty:s.qty??1};
   });
-  const extra=turboAssemblySlots(filtered,selection);
+  const extra=turboAssemblySlots(filtered,selection,candidates);
   return filtered.flatMap(s=>s.id==='turbo'?[s,...extra]:[s]);
  },[baseSlots,selection,discoveries,eligible,demand?.injectorCc,demand?.pumpLph,turboSearch,turboTarget,profile.priority,profile.internals,profile.rods,version,usage,tier,fuel,turboInlet,quotes,discoveredQuotes,extraQuotes,engineSearch.quotes,pistonSearch.quotes,refreshedQuotes]);
  const turboSlot=slots.find(s=>s.id==='turbo');

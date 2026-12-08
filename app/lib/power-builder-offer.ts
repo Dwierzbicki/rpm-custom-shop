@@ -5,7 +5,9 @@ export type OfferSnapshot={language:'pl'|'en';engine:string;power:number|null;us
 const escape=(value:unknown)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const cents=(value:number|null)=>typeof value==='number'&&Number.isFinite(value)&&value>0?Math.round(value*100):0;
 export function offerLineTotal(row:OfferRow){
- return row.priced&&Number.isSafeInteger(row.qty)&&row.qty!>0?cents(row.unitPrice)*row.qty!:0;
+ if(row.kind&&row.kind!=='purchase')return 0;
+ const total=row.priced&&Number.isSafeInteger(row.qty)&&row.qty!>0?cents(row.unitPrice)*row.qty!:0;
+ return Number.isSafeInteger(total)&&total>0?total:0;
 }
 export function offerTotal(snapshot:OfferSnapshot){return snapshot.groups.reduce((sum,g)=>sum+g.rows.reduce((n,r)=>n+offerLineTotal(r),0),0)}
 export function offerKind(row:OfferRow):OfferKind{

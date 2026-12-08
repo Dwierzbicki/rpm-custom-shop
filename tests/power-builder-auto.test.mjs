@@ -74,3 +74,5 @@ test('ethanol excludes a preselected injector when compatibility evidence is abs
  assert.equal(pick('injectors',[injector],{fuel:'ethanol'},'current'),undefined);
  assert.equal(pick('injectors',[injector],{},'current'),'current');
 });
+
+test('known intake SKU cannot override engine restriction via conflicting exact metadata',()=>{const ge=option('ge','FP-INTK-2JZGE','GE intake',100,true,{enginePart:{application:'exact',kind:'intake-manifold'}});const m54=option('m54','FMICPRO-INTAKE-32','M54 intake',100,true,{enginePart:{application:'exact',kind:'intake-manifold'}});assert.equal(pick('intake-manifold',[ge,m54],{version:'2jz-gte'}),undefined);assert.equal(pick('intake-manifold',[ge,m54],{version:'2jz-ge'}),'ge');});

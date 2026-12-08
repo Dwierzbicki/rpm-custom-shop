@@ -267,3 +267,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-08 | A06 CR regression covers gasket undersize, zero/negative squish, invalid slider-crank geometry, target piston and DCR propagation. Tube template invalid mode/format and impossible range regression added. Latest CI and browser evidence pending; no manufactured parts or physical verification.
 
 - 2026-12-08 | 516b097 Validate 48000876954 + Office 48000876950 PASS. Added export regression for malformed/open/inverted and precision-collapsed meshes, actual serialized bounds tolerance 0.00003 mm for default guide and zero-rotation translation. Latest CI pending; full slicer interoperability and physical print still unverified.
+
+- 2026-12-08 | a3b8974 Validate 48002638698 and Office 48002638701 PASS. A07 regression adds dynamic T3/T4 open/T4 twin/unknown flange cases, incomplete dynamic turbo, known intake engine override, invalid fuel and inconsistent priced PDF row. Latest CI pending; no production deploy. Separate ITB 48005190172 failed WebGL at 1024x768 selecting third diameter point; remains open in ITB PR1.

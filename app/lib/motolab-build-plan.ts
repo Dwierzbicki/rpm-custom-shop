@@ -2,7 +2,7 @@ import {POWER_ENGINES,powerRangesFor} from './storefront-config';
 import type {TurboCatalogueData,PistonCatalogueData,EnginePartData} from './power-builder-discovery';
 export type Fuel='unknown'|'petrol'|'ethanol';
 export type BuildTask={id:string;title:[string,string];detail:[string,string];level:'required'|'inspect'|'conditional';candidates?:string[]};
-export type BuildCandidate={turbo?:TurboCatalogueData;piston?:PistonCatalogueData;enginePart?:EnginePartData;injectorPackSize?:1|6;injectorFlowCc?:number;pumpFlowLph?:number;anSize?:number;variant?:{family:string;diameterMm:number;lengthMm?:number;angleDeg?:number;color?:'black'|'red'|'blue'};materialUnitMm?:number;quantityRequired?:boolean;sku:string;assembly?:{kind:'complete'|'supercore'|'chra';hotIncluded:boolean;coldIncluded:boolean};expectedName:string;note:[string,string];source?:string;verification?:{checkedOn:string;scope:[string,string];url:string}};
+export type BuildCandidate={manifoldFlange?:NonNullable<TurboCatalogueData['flange']>;turbo?:TurboCatalogueData;piston?:PistonCatalogueData;enginePart?:EnginePartData;injectorPackSize?:1|6;injectorFlowCc?:number;pumpFlowLph?:number;anSize?:number;variant?:{family:string;diameterMm:number;lengthMm?:number;angleDeg?:number;color?:'black'|'red'|'blue'};materialUnitMm?:number;quantityRequired?:boolean;sku:string;assembly?:{kind:'complete'|'supercore'|'chra';hotIncluded:boolean;coldIncluded:boolean};expectedName:string;note:[string,string];source?:string;verification?:{checkedOn:string;scope:[string,string];url:string}};
 export const candidates:Record<string,BuildCandidate>={
  injectors:{sku:'DW-16MX-30-1200-6',expectedName:'Zestaw wtryskiwaczy DeatschWerks 1200cc BMW E46 3.2L M54/S54 2001-06 Porsche 911 996 H6 3.6L turbo 2001-05 BMW 328ci 2000 330i/330xi 2001-05 330ci 200',note:['Producent: komplet 6 Bosch EV14, 1200 cm³/min; potwierdź montaż i dane strojenia.','Manufacturer: matched set of six Bosch EV14, 1200 cc/min; confirm fitment and calibration data.'],source:'https://deatschwerks.com/products/16mx-30-1200-6',verification:{"checkedOn":"2026-11-25","scope":["Komplet 6, 1200 cm³/min, Bosch EV14","Set of six, 1200 cc/min, Bosch EV14"],"url":"https://deatschwerks.com/products/16mx-30-1200-6"}},
  pistons:{sku:'USA-WIS-KE325M84',expectedName:'Kute tłoki silnika Wiseco KE325M84 BMW E46 M54B30 Double Vanos 3.0L (84.00mm) STD, 9.0:1 CR',note:['Katalog FMIC: 84 mm, nominalne CR 9:1. Dane producenta niepotwierdzone. Wybierz dopiero po pomiarze cylindrów i obliczeniu rzeczywistego CR.','FMIC lists 84 mm and nominal 9:1 CR. Manufacturer data not verified. Select only after measuring cylinders and calculating actual CR.']},
@@ -41,7 +41,7 @@ export function buildPlan(version:string,range:number,usage:string,tier:string,f
  */
 export function estimateFuel(version:string,range:number,fuel:Fuel,targetPower?:number|null,ethanolPercent?:number){
  const band=powerRangesFor(version)[range];
- if(!band||fuel==='unknown')return null;
+ if(!band||!Number.isSafeInteger(range)||!['petrol','ethanol'].includes(fuel))return null;
  const powerPs=targetPower??band.max;
  if(!Number.isFinite(powerPs)||powerPs<band.min||powerPs>band.max)return null;
  const hp=powerPs*0.98632007;
@@ -113,8 +113,8 @@ export const alternatives:Record<string,BuildCandidate>={
  wastegateTial:{sku:'USA-TIAL-002949',expectedName:'Zawór Wastegate Tial MVR 44mm Czarny, Wszystkie sprężynki',note:['Katalog: MVR 44 mm. Mocowania, liczba zaworów, sprężyny i przepływ do potwierdzenia. Nie jest automatycznym zamiennikiem WG45.','Catalogue: MVR 44 mm. Confirm flanges, valve count, springs and flow. Not an automatic WG45 replacement.'],source:'https://tialsport.com/product/mvr-wastegate/'},
  turboVband:{sku:'102130140',assembly:{kind:'complete',hotIncluded:true,coldIncluded:true},expectedName:'Turbosprężarka Pulsar PSR 3076 Gen2 750HP 1.01 2,5" V-Band Wlot 3" V-Band Wylot Łożyska kulkowe',note:['Katalog: A/R 1.01, wlot V-Band 2,5 cala. Nie jest zamiennikiem montażowym wersji T4; reakcja i mapa do potwierdzenia.','Catalogue: A/R 1.01, 2.5-inch V-band inlet. Not a direct replacement for T4; response and map require confirmation.']},
  geInjectors:{sku:'USA-DW-22S-03-1000-6',expectedName:'DeatschWerks zestaw 6 wtryskiwaczy paliwa 1000cc/min, Lexus IS300 2JZ-GE 01-05',note:['Zastosowanie katalogowe: Lexus IS300 2001–2005 2JZ-GE, komplet sześciu. Nie oznacza zgodności z każdą wersją GE; sprawdź listwę i dane kalibracyjne.','Catalogue application: 2001–2005 Lexus IS300 2JZ-GE, set of six. Confirm exact GE variant, fuel rail and calibration.']},
- geManifold:{sku:'FMICPRO-MAN-2',expectedName:'Kolektor wydechowy FMIC.Pro Toyota 2JZ GE T4 Twin scroll stal nierdzewna 321',note:['Katalog: 2JZ-GE, T4 Twin Scroll, stal 321. Układ wastegate i miejsce montażu do potwierdzenia.','Catalogue: 2JZ-GE, T4 twin-scroll, 321 stainless. Confirm wastegate arrangement and packaging.']},
- gteManifold:{sku:'FMICPRO-MAN-4',expectedName:'Kolektor wydechowy FMIC.Pro Toyota 2JZ GTE T4 Twin scroll stal nierdzewna 321',note:['Katalog: 2JZ-GTE, T4 Twin Scroll, stal 321. Układ wastegate i miejsce montażu do potwierdzenia.','Catalogue: 2JZ-GTE, T4 twin-scroll, 321 stainless. Confirm wastegate arrangement and packaging.']},
+ geManifold:{sku:'FMICPRO-MAN-2',manifoldFlange:'t4-twin',expectedName:'Kolektor wydechowy FMIC.Pro Toyota 2JZ GE T4 Twin scroll stal nierdzewna 321',note:['Katalog: 2JZ-GE, T4 Twin Scroll, stal 321. Układ wastegate i miejsce montażu do potwierdzenia.','Catalogue: 2JZ-GE, T4 twin-scroll, 321 stainless. Confirm wastegate arrangement and packaging.']},
+ gteManifold:{sku:'FMICPRO-MAN-4',manifoldFlange:'t4-twin',expectedName:'Kolektor wydechowy FMIC.Pro Toyota 2JZ GTE T4 Twin scroll stal nierdzewna 321',note:['Katalog: 2JZ-GTE, T4 Twin Scroll, stal 321. Układ wastegate i miejsce montażu do potwierdzenia.','Catalogue: 2JZ-GTE, T4 twin-scroll, 321 stainless. Confirm wastegate arrangement and packaging.']},
  gteRods:{sku:'ZRP-R-TOY-006-H',expectedName:'Kute korbowody ZRP Toyota Supra 2JZ HD Series H-Beam R-TOY-006-H',note:['Katalog: seria HD 2JZ. Długość, sworzeń, stopa, komplet i nośność do potwierdzenia.','Catalogue: 2JZ HD series. Confirm length, pin, big end, set quantity and load rating.']},
  gteRodsFmic:{sku:'FP-TOY-2JZ-I+A',expectedName:'Kute korbowody FMIC.Pro Toyota 2JZ-GTE I-BEAM Korbowody + śruby ARP',note:['Katalog: 2JZ-GTE, I-beam, śruby ARP. Wymiary i nośność do potwierdzenia.','Catalogue: 2JZ-GTE, I-beam, ARP bolts. Confirm dimensions and load rating.']},
  gtePistons:{sku:'MAN-609000C-6',expectedName:'Kute tłoki Manley, Toyota Supra Turbo 93-98 - 2JZGTE 3.0L / STD, 86.0mm bore, CR 8.5, Dish -10cc',note:['Katalog: 2JZ-GTE, 86 mm, nominalne CR 8,5. Dobór zależy od rzeczywistej geometrii i pomiaru bloku.','Catalogue: 2JZ-GTE, 86 mm, nominal 8.5 CR. Fitment depends on actual geometry and bore measurement.']},
@@ -178,9 +178,14 @@ export function assessBuild(slots:PartsSlot[],selection:Record<string,string>,ve
  const get=(id:string)=>{const s=slots.find(x=>x.id===id);return s?selectedPart(s,selection):undefined};
  const issues:BuildIssue[]=[];
  const turbo=get('turbo'),manifold=get('manifold');
- if(turbo==='turboVband'&&(manifold==='geManifold'||manifold==='gteManifold'))issues.push({id:'flange',slots:['turbo','manifold'],level:'conflict',message:['Turbo V-Band nie pasuje bezpośrednio do kolektora T4 Twin Scroll. Zmień turbo lub dobierz inny kolektor.','V-band turbo does not directly fit a T4 twin-scroll manifold. Change the turbo or select a different manifold.']});
- else if((turbo==='turbo'||turbo==='turboVband')&&manifold)issues.push({id:'flange-review',slots:['turbo','manifold'],level:'review',message:['Katalogowo oba elementy mają T4 Twin Scroll; rzeczywiste mocowanie i układ wastegate wymagają potwierdzenia.','Both are catalogued as T4 twin-scroll; actual mount and wastegate layout still require confirmation.']});
- const missing=turboAssemblySlots(slots,selection);
+ if(turbo&&manifold){
+  const t=candidateMap[turbo],m=candidateMap[manifold];
+  const turboFlange=t?.turbo?.flange??(turbo==='turbo'?'t4-twin':tuTurboSpec(turbo,candidateMap)?.flange??null);
+  const manifoldFlange=m?.manifoldFlange??null;
+  if(turboFlange&&manifoldFlange&&turboFlange!==manifoldFlange)issues.push({id:'flange',slots:['turbo','manifold'],level:'conflict',message:[`Niezgodne flansze katalogowe: turbo ${turboFlange}, kolektor ${manifoldFlange}. Zmień element lub ustal indywidualne rozwiązanie.`,`Catalogue flange mismatch: turbo ${turboFlange}, manifold ${manifoldFlange}. Change the part or confirm a custom solution.`]});
+  else if(!t?.assembly||t.assembly.hotIncluded&&t.assembly.coldIncluded)issues.push({id:'flange-review',slots:['turbo','manifold'],level:'review',message:turboFlange&&manifoldFlange?['Typ flanszy katalogowo zgodny; rzeczywiste wymiary, mocowania i układ wastegate wymagają potwierdzenia.','Catalogue flange type matches; confirm actual dimensions, mounting and wastegate layout.']:['Brak pełnych danych o flanszach. Potwierdź oba elementy przed montażem.','Incomplete flange data. Confirm both components before installation.']});
+ }
+ const missing=turboAssemblySlots(slots,selection,candidateMap);
  if(missing.length)issues.push({id:'turbo-incomplete',slots:['turbo',...missing.map(s=>s.id)],level:'conflict',message:['Wybrana turbosprężarka jest niekompletna. Brakuje potwierdzonego zestawu obudów. Zakup z MotoLab zablokowany do czasu doboru.','Selected turbo is incomplete. A confirmed housing kit is missing. MotoLab purchase blocked until the assembly is matched.']});
  const demand=estimateFuel(version,range,fuel,targetPower,ethanolPercent),injector=get('injectors');
  const flow=injector?injectorNominalFlow(injector,candidateMap[injector]):null;
@@ -204,9 +209,9 @@ const candidateBrands:Record<string,string>={...{"oilcool_FMICPRO_RAD_016":"FMIC
 export function candidateBrand(key:string):string|undefined{return Object.prototype.hasOwnProperty.call(candidateBrands,key)?candidateBrands[key]:undefined}
 export function brandsForOptions(keys:string[]):string[]{return [...new Set(keys.flatMap(k=>{const b=candidateBrand(k);return b?[b]:[]}))].sort((a,b)=>a.localeCompare(b))}
 
-export function turboAssemblySlots(slots:PartsSlot[],selection:Record<string,string>):PartsSlot[]{
+export function turboAssemblySlots(slots:PartsSlot[],selection:Record<string,string>,candidateMap:Record<string,BuildCandidate>=allCandidates):PartsSlot[]{
  const s=slots.find(x=>x.id==='turbo'),key=s?selectedPart(s,selection):undefined;
- const a=key?allCandidates[key]?.assembly:undefined;
+ const a=key?candidateMap[key]?.assembly:undefined;
  if(!a)return [];
  const out:PartsSlot[]=[];
  if(!a.hotIncluded)out.push({id:'turbo-hot',label:['Obudowa turbiny (strona gorąca)','Turbine housing (hot side)'],qty:1,conditional:false});

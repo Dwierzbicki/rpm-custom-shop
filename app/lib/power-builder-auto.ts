@@ -28,7 +28,8 @@ export function autoRecommendKey(slot:PartsSlot,options:Option[],ctx:Context):st
  const bySku=(...skus:string[])=>sorted(live.filter(o=>skus.includes(o.candidate.sku)),o=>skus.indexOf(o.candidate.sku));
  switch(slot.id){
   case 'intake-manifold':{
-   const eligible=live.filter(o=>intakeApplication(o.candidate.sku,ctx.version)||isExact(o)&&o.candidate.enginePart?.kind==='intake-manifold'&&o.candidate.sku!=='FP-INTK-M50');
+   const knownIntakes=['FP-INTK-M50','FP-INTK-2JZGE','FP-INTK-2JZGTE','FMICPRO-INTAKE-45','FMICPRO-INTAKE-32'];
+   const eligible=live.filter(o=>knownIntakes.includes(o.candidate.sku)?intakeApplication(o.candidate.sku,ctx.version):isExact(o)&&o.candidate.enginePart?.kind==='intake-manifold');
    return sorted(eligible,o=>ctx.tier==='premium'&&o.candidate.sku==='FMICPRO-INTAKE-45'?-1:0);
   }
   case 'rail':
