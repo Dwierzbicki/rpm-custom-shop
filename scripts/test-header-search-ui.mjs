@@ -13,6 +13,24 @@ try{
   await page.route('**/api/catalog/fmic/suggest?*',route=>route.fulfill({json:{items:Array.from({length:12},(_,i)=>({sku:'FIX-'+i,name:'Fixture turbo '+i,proposed_gross:'123.45',available:true,image:null})),categories:[{name:'Układ dolotowy',count:12},{name:'Silnik i turbo',count:4}],total:16}}));
   await page.goto(base+'/koszyk',{waitUntil:'domcontentloaded'});
   const header=page.locator('.rpm-header-v2'),input=header.getByRole('combobox',{name:'Szukaj produktów'});
+  if(width===360||width===390){
+   const toggle=header.locator('.rpm-clean-categories-button');
+   await toggle.click();
+   const drawer=page.getByRole('dialog',{name:'Kategorie produktów'});
+   const close=drawer.getByRole('button',{name:'Zamknij kategorie'});
+   await drawer.waitFor({state:'visible'});
+   await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Zamknij kategorie');
+   assert.equal(await drawer.getAttribute('aria-modal'),'true');
+   await close.press('Shift+Tab');
+   assert.equal(await drawer.evaluate(el=>document.activeElement===Array.from(el.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),[tabindex="0"]')).filter(node=>node.getClientRects().length>0).at(-1)),true);
+   await page.keyboard.press('Tab');
+   assert.equal(await close.evaluate(el=>el===document.activeElement),true);
+   await page.keyboard.press('Escape');
+   await drawer.waitFor({state:'hidden'});
+   assert.equal(await toggle.evaluate(el=>el===document.activeElement),true);
+   assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+   assert.equal(await page.locator('#rpm-category-drawer').getAttribute('inert'),'');
+  }
   await input.fill('fixture');const list=header.getByRole('listbox',{name:'Podpowiedzi wyszukiwania'});await list.getByRole('option').nth(13).waitFor();
   assert.equal(await list.getByRole('option').count(),14);assert.equal(await input.getAttribute('aria-expanded'),'true');
   await input.press('ArrowDown');assert.equal(await input.getAttribute('aria-activedescendant'),'rpm-search-option-0');assert.match(await list.getByRole('option').first().innerText(),/Układ dolotowy/);
