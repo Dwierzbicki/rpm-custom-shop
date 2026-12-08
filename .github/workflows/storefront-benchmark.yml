@@ -1,0 +1,58 @@
+name: Public storefront benchmark
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/storefront-benchmark.yml'
+      - 'scripts/storefront-public-probe.mjs'
+      - 'scripts/storefront-benchmark.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: public-storefront-benchmark
+  cancel-in-progress: false
+jobs:
+  public-probe:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Public read-only HTTP timing
+        id: probe
+        env:
+          RPM_BASE_URL: https://rpmcustom.pl
+          RPM_HTTP_PROBE_OUTPUT: http-probe.json
+        run: |
+          node --test tests/storefront-benchmark.test.mjs tests/storefront-public-probe.test.mjs
+          node scripts/storefront-public-probe.mjs
+          node -e "console.log('eligible='+require('./http-probe.json').browserEligible)" >> "$GITHUB_OUTPUT"
+      - name: Install browser only for accessible storefront
+        if: steps.probe.outputs.eligible == 'true'
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Public storefront browser sample
+        if: steps.probe.outputs.eligible == 'true'
+        env:
+          RPM_BASE_URL: https://rpmcustom.pl
+          RPM_BENCH_REPEATS: '1'
+          RPM_BENCH_OUTPUT: browser-benchmark.json
+        run: node scripts/storefront-benchmark.mjs
+      - name: Explain public-only limitation
+        if: steps.probe.outputs.eligible == 'false'
+        run: echo 'One or more public probes failed or were gated; no storefront browser timing claimed.'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-storefront-benchmark
+          path: |
+            http-probe.json
+            browser-benchmark.json
+          if-no-files-found: ignore
+          retention-days: 7
