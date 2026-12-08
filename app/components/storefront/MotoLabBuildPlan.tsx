@@ -5,7 +5,7 @@ import MessengerLink from './MessengerLink';
 import {oemReferences,localizedOemVariant} from '../../lib/power-builder-oem';
 import {productPath} from '../../lib/product-path';
 import {manifoldConfiguration} from '../../lib/motolab-manifold-config';
-import {autoRecommendKey,automaticSlots,autoQuoteReference,intakeIncludesRailAndThrottle} from '../../lib/power-builder-auto';
+import {autoRecommendKey,automaticSlots,autoQuoteReference,intakeIncludesRailAndThrottle,measurementReviewSlots,requiresMeasurementReview} from '../../lib/power-builder-auto';
 import {fuelModel,budgetRemaining,type BuildProfile} from '../../lib/power-build-profile';
 import {useEffect,useLayoutEffect,useMemo,useState,useRef,type ReactNode} from 'react';
 import {ArrowRight,CheckCircle2,Package,ExternalLink,AlertTriangle,Wrench,ShoppingCart,ChevronDown,Gauge,Wind,Droplets,Cpu,Settings2,Flame,FileDown,Settings,LockKeyhole} from 'lucide-react';
@@ -280,13 +280,14 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
    if(s.id==='pump'&&explicit&&explicit!=='default'&&explicit!=='own'){
     const c=candidates[explicit];if(c&&(pumpNominalFlow(c)===null||fuel==='ethanol'&&!/\bE85\b/i.test(c.expectedName)))return {...s,autoQuote:true,planNote:['Brak jednoznacznego przepływu lub potwierdzenia paliwa w katalogu. Dobór do indywidualnej wyceny.','Ambiguous flow or fuel compatibility. Individual quotation required.']};
    }
+   if(requiresMeasurementReview(s,selection,partOptions(s)))return {...s,autoQuote:true,planNote:['Wybrany wariant wymaga potwierdzenia wymiarów i kompletności przed zakupem. Trafia do indywidualnej wyceny.','Selected variant requires dimensional and package verification before purchase. Individual quotation required.']};
    if(explicit&&explicit!=='default')return s;
    if(!automaticSlots.has(s.id))return s;
    const options=partOptions(s),live=liveOptionsFor(s);
    const recommended=autoRecommendKey(s,live,contextWithIntake);
-   const reviewOnly=['pistons','rods','bearings-rod','bearings-main','thrust-bearings','fasteners','gasket','rings','main-fasteners','camshafts','valve-train','intake-valves','exhaust-valves','clutch','flywheel'].includes(s.id);
+   const reviewOnly=measurementReviewSlots.has(s.id);
    const key=recommended??autoQuoteReference(s,live,contextWithIntake);
-   if(!key){if(s.id==='pump')return {...s,candidate:undefined,alternatives:options,defaultNone:true,planNote:['Brak automatycznie dobranej pojedynczej pompy. Potwierdź przepływ przy ciśnieniu roboczym i zgodność z paliwem.','No automatic single-pump match. Confirm operating-pressure flow and fuel compatibility.']};return s;}
+   if(!key){if(reviewOnly)return {...s,candidate:undefined,alternatives:options,defaultNone:true};if(s.id==='pump')return {...s,candidate:undefined,alternatives:options,defaultNone:true,planNote:['Brak automatycznie dobranej pojedynczej pompy. Potwierdź przepływ przy ciśnieniu roboczym i zgodność z paliwem.','No automatic single-pump match. Confirm operating-pressure flow and fuel compatibility.']};return s;}
    return {...s,candidate:key,autoQuote:reviewOnly||!recommended,alternatives:options.filter(k=>k!==key&&!s.rpmOptions?.includes(k)),rpmOptions:s.rpmOptions?.filter(k=>k!==key),defaultNone:false,qty:s.qty??1};
   });
   const extra=turboAssemblySlots(filtered,selection,candidates);
@@ -334,10 +335,12 @@ export default function MotoLabBuildPlan({version,range,usage,tier,profile,targe
  const injectorSlot=slots.find(s=>s.id==='injectors'),injectorKey=injectorSlot?selectedPart(injectorSlot,selection):undefined;
  if(injectorKey&&injectorQuantityIssue(candidates[injectorKey],qtyFor('injectors',injectorKey)))issues.push({id:'injector-quantity',slots:['injectors'],level:'conflict',message:['Układ sześciocylindrowy wymaga co najmniej 6 pojedynczych wtryskiwaczy. Zwiększ ilość lub pomiń zakup, jeśli masz już komplet.','A six-cylinder system requires at least 6 individual injectors. Increase quantity or exclude the purchase if you already have a complete set.']});
  const selectedKey=(id:string)=>{const slot=slots.find(s=>s.id===id);return slot?selectedPart(slot,selection):undefined};
- const pk=selectedKey('pistons'),rk=selectedKey('rods'),gk=selectedKey('gasket');
- const geometry=engineGeometryConflicts(pk?(candidates[pk]?.piston??pistonCatalogueData(candidates[pk]?.expectedName??'',version)):null,rk?engineDataFor(rk,'rods'):null,gk?engineDataFor(gk,'gasket'):null);
+ const pk=selectedKey('pistons'),rk=selectedKey('rods'),gk=selectedKey('gasket'),ringKey=selectedKey('rings');
+ const geometry=engineGeometryConflicts(pk?(candidates[pk]?.piston??pistonCatalogueData(candidates[pk]?.expectedName??'',version)):null,rk?engineDataFor(rk,'rods'):null,gk?engineDataFor(gk,'gasket'):null,ringKey?engineDataFor(ringKey,'rings'):null);
  if(geometry.pin)issues.push({id:'rod-piston-pin',slots:['pistons','rods'],level:'conflict',message:['Niezgodne nominalne średnice sworznia tłoka i korbowodu.','Nominal piston pin and connecting rod pin bore diameters conflict.']});
  if(geometry.gasket)issues.push({id:'piston-gasket-bore',slots:['pistons','gasket'],level:'conflict',message:['Nominalny otwór uszczelki głowicy jest mniejszy niż średnica wybranego tłoka.','Nominal head gasket bore is smaller than the selected piston bore.']});
+ if(geometry.rings)issues.push({id:'piston-ring-bore',slots:['pistons','rings'],level:'conflict',message:['Niezgodne nominalne średnice tłoka i pierścieni. Potwierdź także grubość pierścieni, rowki i luz na zamku.','Nominal piston and ring bore mismatch. Confirm ring thickness, grooves and end gap as well.']});
+ if(pk&&ringKey&&!geometry.rings)issues.push({id:'piston-ring-review',slots:['pistons','rings'],level:'review',message:['Potwierdź średnicę cylindra, profil i grubość pierścieni oraz luz w rowku i na zamku.','Confirm cylinder bore, ring profile, thickness, groove clearance and end gap.']});
  if(pk&&rk&&!geometry.pin)issues.push({id:'rod-piston-geometry-review',slots:['pistons','rods'],level:'review',message:['Potwierdź skok wału, długość korbowodu, CH, średnicę sworznia i wysokość tłoka względem bloku.','Confirm crank stroke, rod length, compression height, pin and piston deck clearance.']});
  const conflicts=issues.filter(i=>i.level==='conflict');
  const keys=Array.from(new Set(slots.flatMap(partOptions)));

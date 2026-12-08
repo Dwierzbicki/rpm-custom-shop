@@ -271,3 +271,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-08 | a3b8974 Validate 48002638698 and Office 48002638701 PASS. A07 regression adds dynamic T3/T4 open/T4 twin/unknown flange cases, incomplete dynamic turbo, known intake engine override, invalid fuel and inconsistent priced PDF row. Latest CI pending; no production deploy. Separate ITB 48005190172 failed WebGL at 1024x768 selecting third diameter point; remains open in ITB PR1.
 
 - 2026-12-08 | A07 fuel regressions: insufficient named pump, ambiguous ratings, invalid structured value and demand, injector quantity below six, complete-set quantity. Latest CI pending; actual pump curves/pressure/fuel compatibility and live browser regression remain necessary.
+
+- 2026-12-08 | 3100aa2 Validate 48007239549 and Office 48007239556 PASS. Added A07 mechanical tests for manual review invariance, explicit ring bore conflict/unknown, contradictory bearing STD size and wrong kind, review-only piston. Latest CI pending; no deployment. Technical assessment is preliminary, not evidence of mechanical clearance.
