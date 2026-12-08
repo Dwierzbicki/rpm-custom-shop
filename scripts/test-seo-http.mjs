@@ -18,3 +18,12 @@ for(const p of ['/','/sklep','/robots.txt','/sitemap.xml']){
 }
 const invalid=await fetchPath('/sklep/nieistniejaca-kategoria-qa');assert.equal(invalid.r.status,404);
 console.log('PASS SEO HTTP: default noindex, empty sitemap, category metadata and invalid category');
+
+
+const info=await fetchPath('/informacje');assert.equal(info.r.status,200);
+for(const id of ['zamowienia','dostawa','zwroty','wzor-odstapienia','regulamin-konta','dane-osobowe','cookies','kontakt'])assert.match(info.body,new RegExp('id="'+id+'"'),id);
+for(const id of ['regulamin-konta','dane-osobowe','cookies'])assert.ok(info.body.includes('href="/informacje#'+id+'"'),id);
+assert.match(info.body,/Sam wybór faktury na firmę nie wyłącza/);
+assert.match(info.body,/nie znosi prawa do reklamacji/);
+assert.match(info.body,/niewiążącego zgłoszenia/);
+console.log('PASS customer information and legal footer links');
