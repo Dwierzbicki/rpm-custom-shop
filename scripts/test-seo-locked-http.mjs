@@ -10,3 +10,10 @@ for(const p of ['/sklep','/koszyk','/garage','/admin/overview','/produkt/fixture
 }
 const home=await request('/');assert.match(home.headers.get('x-robots-tag')??'',/noindex/i);assert.equal(home.status,200);
 console.log('PASS locked store: HTTP access/SEO checks including private partner evidence with indexing flag deliberately enabled');
+
+const quote=await request('/konfigurator-kolektora?format=quote');
+assert.ok([200,503].includes(quote.status),'quote HTTP status '+quote.status);
+assert.match(quote.headers.get('content-type')??'',/application\/json/i);
+assert.match(quote.headers.get('x-robots-tag')??'',/noindex/i);
+assert.match(quote.headers.get('cache-control')??'',/no-store/i);
+console.log('PASS public configurator quote is nonindexable even when catalog unavailable');
