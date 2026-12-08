@@ -60,3 +60,23 @@ test('structured data and sitemap share conservative image eligibility',()=>{
  assert.equal(content.productJsonLd(rejected),null);
  assert.ok(!content.initialSitemap([rejected]).some(entry=>entry.url.includes('RPM-00032')));
 });
+
+
+test('sitemap excludes SKU outside the product router contract',()=>{
+ for(const sku of ['', '   ', 'X'.repeat(121)]){
+  const invalid={...product,sku};
+  assert.equal(content.ownProductEligible(invalid),false);
+  assert.equal(content.productJsonLd(invalid),null);
+  assert.equal(content.initialSitemap([invalid]).length,2);
+ }
+ const limit={...product,sku:'X'.repeat(120)};
+ assert.equal(content.ownProductEligible(limit),true);
+ assert.equal(content.initialSitemap([limit]).length,3);
+});
+test('conflicting visible names for one SKU do not produce ambiguous sitemap URLs',()=>{
+ const conflict={...product,name:'Inny kolektor BMW'};
+ assert.equal(content.initialSitemap([product,conflict]).length,2);
+ assert.equal(content.initialSitemap([product,{...conflict,description:'Krótki opis'}]).length,2);
+ assert.equal(content.initialSitemap([product,{...conflict,visible:false}]).length,3);
+ assert.equal(content.initialSitemap([product,{...product}]).length,3);
+});

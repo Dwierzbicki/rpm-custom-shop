@@ -8,3 +8,12 @@ The store remains protected. Never enable SEO_INDEXING_ENABLED until sales terms
 - Tests: policy matrix, query parameters, product eligibility, XML route, canonical reserved SKU, JSON-LD script escaping, HTTP smoke in CI. Actual Search Console ownership and live index validation are pending.
 
 - Cross-browser checkout regression: Chromium, Firefox (touch viewport without unsupported mobile emulation), WebKit, six viewport sizes per engine plus empty cart. WebKit is not a real iPhone Safari device; manual acceptance is still required.
+
+## A14.4 — pre-release verification
+
+- Check anonymous GET and HEAD for robots.txt and sitemap.xml, then a representative canonical own-product URL, its wrong-slug alias, reserved SKU query route (if present), tracking parameter URL, unavailable item, and private routes. The approved canonical URL must resolve without login or redirect and match the sitemap; any failure blocks submission. The initial sitemap excludes unsupported SKUs and conflicting visible SKU/name routes. Resolve conflicts in the catalog before release.
+- Public JSON API responses receive X-Robots-Tag: noindex, nofollow without changing their existing caching policy. Authentication and no-store for private data remain separate requirements. Robots exclusions alone do not guarantee removal from Google.
+- Search Console: verify domain property rpmcustom.pl with a DNS TXT record supplied by Google (do not fabricate token or change DNS without access/approval). Review Page indexing and Manual actions. After release gates pass, submit the sitemap, inspect home/configurator and several eligible products, compare declared and Google-selected canonical, then monitor indexing and Core Web Vitals. Do not submit protected pages or request indexing during the locked phase.
+- Product JSON-LD is descriptive, not an offer. Google product snippets require an offer, review, or aggregate rating; do not invent these fields. Validate actual page content in Rich Results Test and Schema Markup Validator. Do not promise rich results.
+- Official references: https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls ; https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap ; https://developers.google.com/search/docs/appearance/structured-data/product-snippet .
+- 2026-12-08: anonymous production robots and sitemap could not be retrieved from the audit environment. Live crawl, Search Console ownership, DNS verification, and index coverage remain unverified. No release flags or DNS changed.
