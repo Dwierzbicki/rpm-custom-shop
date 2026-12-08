@@ -1,5 +1,4 @@
 'use client';
-import CartLineList from './components/storefront/CartLineList';
 import HomeSections from './components/storefront/HomeSections';
 import StorefrontHeader from './components/storefront/StorefrontHeader';
 import StorefrontFooter from './components/storefront/StorefrontFooter';
@@ -26,6 +25,7 @@ import {useCatalogFiltering} from './components/storefront/hooks/useCatalogFilte
 // Load secondary storefront views only when the customer navigates to them.
 import RpmLoader from './components/shared/RpmLoader';
 const ViewLoading=()=> <main className="page"><RpmLoader skeleton/></main>;
+const CartLineList=dynamic(()=>import('./components/storefront/CartLineList'),{loading:()=> <RpmLoader skeleton/>});
 const CatalogView=dynamic(()=>import('./components/storefront/CatalogView'),{loading:ViewLoading});
 const FmicPreview=dynamic(()=>import('./components/storefront/FmicPreview'),{loading:ViewLoading});
 const CartView=dynamic(()=>import('./components/storefront/CartView'),{loading:ViewLoading});
@@ -56,7 +56,7 @@ export default function Shop(){
  const [checkoutNotice,setCheckoutNotice]=useState(false);
  const ownSuggestions=useMemo(()=>products.map(p=>({id:String(p.id),name:p.name,sku:p.sku,price:p.price,image:p.images?.[0],keywords:[p.brand,p.engine,p.description].join(' ')})),[products]);
  const notify=(t:string)=>{setToast(t);window.setTimeout(()=>setToast(''),3200)};
- const {guideEngine,setGuideEngine,guideVersion,setGuideVersion,guideRange,setGuideRange,guideUsage,setGuideUsage,guideTier,setGuideTier,guideParts,guideOpenCategories,setGuideOpenCategories,guideCartSelection,guideConfigOpen,setGuideConfigOpen,guideConfigValues,setGuideConfigValues,guideConfigError,setGuideConfigError,guideDiscount,guideDataError,matchedGuideParts,updateGuideSelection,selectedGuideProducts,guideCartTotal,guideEligibleProducts,guideConfigItems,guideConfigGroups,guideConfigKey,confirmGuideCart,addGuideProductsToCart,exportGuidePdf,resetGuide}=usePowerGuides({enabled:view==='guides',products,storageReady,setCart,onCart:()=>navigate('cart'),notify});
+ const {guideEngine,setGuideEngine,guideVersion,setGuideVersion,guideRange,setGuideRange,guideUsage,setGuideUsage,guideTier,setGuideTier,guideParts,guideOpenCategories,setGuideOpenCategories,guideCartSelection,guideConfigOpen,setGuideConfigOpen,guideConfigValues,setGuideConfigValues,guideConfigError,setGuideConfigError,guideDiscount,guideDataError,matchedGuideParts,updateGuideSelection,selectedGuideProducts,guideCartTotal,guideEligibleProducts,guideConfigItems,guideConfigGroups,guideConfigKey,confirmGuideCart,addGuideProductsToCart,resetGuide}=usePowerGuides({enabled:view==='guides',products,storageReady,setCart,onCart:()=>navigate('cart'),notify});
  const resetSearch=()=>{setQuery('');setGlobalFmicQuery('')};
   const navigate=(v:View)=>{if(v!=='product')resetSearch();if(view==='guides'&&v!=='guides')resetGuide();setView(v);setMobileMenu(false);setFmicMenuOpen(false);if(typeof window!=='undefined'){const path=storefrontPath(v);if(path){setFmicPath(path);pushStorefrontPath(path)}}window.scrollTo({top:0,behavior:'smooth'})};
  const openCatalogPath=(names:string[])=>{setGlobalFmicQuery('');setShopSubcategory(null);setEngineFilter('Wszystkie');setSort('featured');setCategory('Wszystkie');setQuery(fmicPreview?'':(names.at(-1)??''));setView('catalog');setMobileMenu(false);setActiveFmicRoot(null);setActiveFmicSub(null);setFmicMenuOpen(false);const path=categoryPath(names);setFmicPath(path);pushStorefrontPath(path);window.scrollTo({top:0,behavior:'smooth'})};
@@ -103,7 +103,7 @@ export default function Shop(){
  guideConfigKey={guideConfigKey} guideConfigValues={guideConfigValues}
  setGuideConfigValues={setGuideConfigValues} guideConfigError={guideConfigError}
  setGuideConfigError={setGuideConfigError} confirmGuideCart={confirmGuideCart}
- guideDataError={guideDataError} exportGuidePdf={exportGuidePdf}
+ guideDataError={guideDataError}
  onBackHome={()=>navigate('home')}
 />}
  {view==='catalog'&&fmicPreview&&<main className="page rpm-shop-page"><FmicPreview key={globalFmicQuery} pathname={fmicPath} lang={lang} sort={sort} globalQuery={globalFmicQuery} onCategorySelect={(path,term)=>{setFmicPath(path);setQuery(term);setGlobalFmicQuery(term);window.history.pushState({},'',path+'?'+new URLSearchParams({fmicPreview:'1',q:term}));}}/></main>}

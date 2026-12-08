@@ -15,6 +15,7 @@ import type {Product,ProductOptionGroup} from '../../data';
 import {money} from '../../data';
 import type {GuidePart} from '../../lib/power-guides';
 import {guidePrice} from '../../lib/power-guides';
+import {openPowerGuidePdf} from '../../lib/power-guide-pdf';
 import {POWER_ENGINES,powerRangesFor} from '../../lib/storefront-config';
 
 type SelectedGuideProduct={part:GuidePart;product:Product};
@@ -53,13 +54,12 @@ type Props={
  setGuideConfigError:Dispatch<SetStateAction<string>>;
  confirmGuideCart:()=>void;
  guideDataError:boolean;
- exportGuidePdf:()=>void;
  onBackHome:()=>void;
 };
 
 /** Controlled MotoLab / Power Guides view.
- * The Shop controller owns session-local guide selection, PDF generation
- * and cart validation; only rendering lives here.
+ * The Shop controller owns session-local guide selection and cart validation.
+ * PDF export stays inside this lazy-loaded view.
  */
 export default function PowerGuidesView({
  products,guideEngine,setGuideEngine,guideVersion,setGuideVersion,
@@ -69,8 +69,10 @@ export default function PowerGuidesView({
  selectedGuideProducts,guideCartTotal,guideEligibleProducts,addGuideProductsToCart,
  guideConfigOpen,storageReady,setGuideConfigOpen,guideConfigItems,guideConfigGroups,
  guideConfigKey,guideConfigValues,setGuideConfigValues,guideConfigError,setGuideConfigError,
- confirmGuideCart,guideDataError,exportGuidePdf,onBackHome
+ confirmGuideCart,guideDataError,onBackHome
 }:Props){
+ // Keep popup creation synchronous within the click gesture; this view is already lazy-loaded.
+ const exportGuidePdf=()=>openPowerGuidePdf({guideParts,guideVersion,guideRange,guideUsage,guideTier,guideEngine,guideDiscount,products});
  const {lang}=useStorefrontLanguage();const tr=(pl:string,en:string)=>lang==='en'?en:pl;
  const [targetPower,setTargetPower]=useState<number|null>(null);
  const [editing,setEditing]=useState(false);
