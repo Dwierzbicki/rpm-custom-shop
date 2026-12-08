@@ -2,7 +2,7 @@
 import {useState,useMemo} from 'react';
 import {ChevronLeft,ChevronRight,Plus,CalendarDays} from 'lucide-react';
 import styles from './office.module.css';
-type Item={id:number;kind?:'client'|'job'|'note'|'price'|'contact';client_id?:number;data:Record<string,string>;updated_at:string};
+type Item={id:number;kind?:'client'|'job'|'note'|'price'|'contact';client_id?:number;data:Record<string,string>;updated_at:string;edit_version:string};
 type Task={item:Item;date:string;label:string;client:string};
 const iso=(d:Date)=>d.toISOString().slice(0,10);
 const monthFormat=new Intl.DateTimeFormat('pl-PL',{month:'long',year:'numeric',timeZone:'UTC'});

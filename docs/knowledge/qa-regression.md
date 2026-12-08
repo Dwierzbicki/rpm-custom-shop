@@ -275,3 +275,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-08 | 3100aa2 Validate 48007239549 and Office 48007239556 PASS. Added A07 mechanical tests for manual review invariance, explicit ring bore conflict/unknown, contradictory bearing STD size and wrong kind, review-only piston. Latest CI pending; no deployment. Technical assessment is preliminary, not evidence of mechanical clearance.
 
 - 2026-12-08 | 0784b98 Validate 48011330757 and Office 48011330836 PASS. Added A08 stale full update/delete mock assertions, exact microsecond token, shared API boundary tests. Need real PostgreSQL concurrent edit/delete fixture and browser conflict recovery; latest CI pending. No production changes.
+
+- 2026-12-08 | 7979d18 Validate 48014968452 and Office 48014968465 FAIL on missing edit_version in OfficeCalendar Item type; aligned. Added quick-create replay/conflict mock regression and actual isolated PostgreSQL concurrent duplicate, payment vs stale save/delete, simultaneous edits and post-delete replay tests. Latest CI pending; no live iCloud sync or production deployment.

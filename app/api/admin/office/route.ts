@@ -3,6 +3,7 @@ import {getDbPool} from '../../../lib/db';
 import {trustedOrigin,boundedAuthBody} from '../../../lib/native-auth-security';
 import {syncOfficeCalendar} from '../../../lib/office-icloud';
 import {cleanProduction} from '../../../lib/office-production';
+import {isValidIdempotencyKey,orderRequestHash} from '../../../lib/order-idempotency';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export const maxDuration=60;
@@ -32,7 +33,11 @@ function init(){
     END IF;
    END $migration$;
    CREATE INDEX IF NOT EXISTS rpm_office_entries_client_idx ON rpm_office_entries(client_id);
-   CREATE INDEX IF NOT EXISTS rpm_office_entries_kind_idx ON rpm_office_entries(kind);`);
+   CREATE INDEX IF NOT EXISTS rpm_office_entries_kind_idx ON rpm_office_entries(kind);
+   CREATE TABLE IF NOT EXISTS rpm_office_quick_receipts (
+    request_key uuid PRIMARY KEY, request_hash text NOT NULL CHECK(length(request_hash)=64),
+    job_id integer NOT NULL, client_id integer NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+   );`);
    await c.query('COMMIT');
   }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
  })().catch(e=>{ready=undefined;throw e});
@@ -108,20 +113,28 @@ export async function POST(request:Request){
   }catch{return response({error:'Nie udało się zmienić statusu'},503)}
  }
  if(body?.action==='quick'){
-  let job:ReturnType<typeof clean>,client:ReturnType<typeof clean>|undefined,clientId:number|null=null;
+  let job:ReturnType<typeof clean>,client:ReturnType<typeof clean>|undefined,clientId:number|null=null,requestKey:string;
   try{
    if(!body.data||typeof body.data!=='object'||Array.isArray(body.data))throw Error('Uzupełnij zlecenie');
+   if(!isValidIdempotencyKey(body.requestKey))throw Error('Brak identyfikatora zapisu. Odśwież formularz.');requestKey=body.requestKey.toLowerCase();
    job=clean('job',body.data);
    if(body.clientId!=null)clientId=ident(body.clientId);
    else {if(!body.client||typeof body.client!=='object'||Array.isArray(body.client))throw Error('Uzupełnij klienta');client=clean('client',body.client)}
   }catch(e){return response({error:e instanceof Error?e.message:'Nieprawidłowe dane'},400)}
   try{
+   const hash=orderRequestHash({clientId,client:client??null,job});
    await init();const c=await getDbPool().connect();let savedId:number;
    try{
     await c.query('BEGIN');
+    // Serialize the same UUID across processes; receipts commit atomically with both inserts.
+    await c.query("SELECT pg_advisory_xact_lock(hashtextextended('rpm-office-quick:' || $1::text,0))",[requestKey]);
+    const prior=(await c.query('SELECT request_hash,job_id,client_id FROM rpm_office_quick_receipts WHERE request_key=$1',[requestKey])).rows[0];
+    if(prior){await c.query('COMMIT');if(prior.request_hash!==hash)return response({error:'Ten zapis został już wykonany z innymi danymi. Sprawdź listę zleceń przed rozpoczęciem nowego.'},409);return response({id:prior.job_id,clientId:prior.client_id,replayed:true})}
     if(clientId===null){const result=await c.query('INSERT INTO rpm_office_clients(data) VALUES($1) RETURNING id',[client]);clientId=result.rows[0].id}
     const result=await c.query("INSERT INTO rpm_office_entries(kind,client_id,data) VALUES('job',$1,$2) RETURNING id",[clientId,job]);
-    await c.query('COMMIT');savedId=result.rows[0].id;
+    savedId=result.rows[0].id;
+    await c.query('INSERT INTO rpm_office_quick_receipts(request_key,request_hash,job_id,client_id) VALUES($1,$2,$3,$4)',[requestKey,hash,savedId,clientId]);
+    await c.query('COMMIT');
    }catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
    const calendarSync=await syncAfterWrite('job');
    return response({id:savedId,clientId,calendarSync});
