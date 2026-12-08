@@ -1,5 +1,5 @@
 'use client';
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import {ChevronRight,FileText,ShoppingCart,PackageCheck} from 'lucide-react';
 import MotoLabNavigation from '../components/storefront/MotoLabNavigation';
 import {useStorefrontLanguage} from '../components/storefront/hooks/useStorefrontLanguage';
@@ -28,10 +28,11 @@ export default function HardwareCatalog({catalogParts,catalogDiagrams,profiles,r
  const fullHref=hardwareReportHref(engine,revision?effectiveProfile?.id??'':'',language);
  const selectedHref=hardwareReportHref(engine,'',language,selected);
  const [adding,setAdding]=useState(false),[cartError,setCartError]=useState('');
+ const addLock=useRef(false);
  const selectedOffers=kitOffers.filter(o=>selected.includes(o.categoryId));
  const canAdd=selected.length>0&&selectedOffers.length===selected.length&&!adding;
  const total=selectedOffers.reduce((sum,o)=>sum+o.price,0);
- async function addKit(){if(!canAdd)return;setAdding(true);setCartError('');try{await addHardwareKitToCart(selected,selectedOffers);window.location.assign('/koszyk')}catch{setCartError(tr('Nie udało się dodać całego zestawu. Sprawdź dostępność i ceny, odśwież stronę.','Could not add the entire kit. Check prices and availability, refresh the page.'));setAdding(false)}}
+ async function addKit(){if(!canAdd||addLock.current)return;addLock.current=true;setAdding(true);setCartError('');try{await addHardwareKitToCart(selected,selectedOffers);window.location.assign('/koszyk')}catch{setCartError(tr('Nie udało się dodać całego zestawu. Sprawdź dostępność i ceny, odśwież stronę.','Could not add the entire kit. Check prices and availability, refresh the page.'));addLock.current=false;setAdding(false)}}
  function toggle(id:string){setSelected(old=>kitCategoryIds.filter(x=>x===id?!old.includes(x):old.includes(x)))}
  function changeEngine(next:string){setEngine(next);setProfileId(profiles.find(p=>p.engine===next)?.id??'');setSelected([...kitCategoryIds]);setActiveGroup(kitCategoryIds[0])}
  return <main className="rpm-lab eh">
