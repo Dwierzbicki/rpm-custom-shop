@@ -31,6 +31,9 @@ export default function StorefrontFooter({lang}:{lang?:Lang}){
      <li><a href="/informacje#zamowienia">{tr('Jak zamawiać','How to order')}</a></li>
      <li><a href="/informacje#dostawa">{tr('Dostawa i płatności','Shipping and payment')}</a></li>
      <li><a href="/informacje#zwroty">{tr('Zwroty i reklamacje','Returns and complaints')}</a></li>
+     <li><a href="/informacje#regulamin-konta">{tr('Regulamin konta','Account terms')}</a></li>
+     <li><a href="/informacje#dane-osobowe">{tr('Prywatność','Privacy')}</a></li>
+     <li><a href="/informacje#cookies">{tr('Cookies','Cookies')}</a></li>
      <li><a href="/account">{tr('Moje konto','My account')}</a></li>
      <li><a href="/koszyk">{tr('Koszyk','Cart')}</a></li>
     </ul></nav>
