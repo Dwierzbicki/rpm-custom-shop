@@ -226,6 +226,24 @@ try{
    assert.deepEqual(posts[0],posts[1]);assert.equal(posts.length,2);
    assert.equal(await page.evaluate(()=>sessionStorage.getItem('rpm-office-quick-draft-v1')),null);
    assert.ok(await office.getByRole('button',{name:'QA Office repair',exact:true}).isVisible());
+   if(width===390){
+    // Exercise the standalone-only button without relying on OS PWA installation.
+    await page.addStyleTag({content:'main button[aria-label="Wyloguj"]{display:inline-flex!important}'});
+    const logout=office.getByRole('button',{name:'Wyloguj',exact:true});
+    await page.evaluate(()=>sessionStorage.setItem('rpm-office-quick-draft-v1','{"job":{"title":"fixture"}}'));
+    await page.route('**/api/admin/logout',r=>r.fulfill({status:503,json:{error:'fixture failure'}}));
+    await logout.click();
+    await office.getByRole('alert').filter({hasText:'Nie udało się zakończyć sesji'}).waitFor();
+    assert.equal(await logout.isEnabled(),true);
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('rpm-office-quick-draft-v1')),'{"job":{"title":"fixture"}}');
+    assert.equal(new URL(page.url()).pathname,'/admin/office');
+    await page.unroute('**/api/admin/logout');
+    await page.route('**/api/admin/logout',r=>r.fulfill({json:{ok:true}}));
+    await page.route('**/admin/login?next=**',r=>r.fulfill({contentType:'text/html',body:'<h1>Fixture login</h1>'}));
+    await logout.click();
+    await page.getByRole('heading',{name:'Fixture login',exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('rpm-office-quick-draft-v1')),null);
+   }
    assert.deepEqual(errors,[]);
    console.log('PASS Office recovery and persisted draft replay',engine,width);
   }finally{await officeContext.close()}
