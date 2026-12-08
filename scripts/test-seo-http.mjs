@@ -7,5 +7,14 @@ const sitemap=await fetchPath('/sitemap.xml');assert.equal(sitemap.r.status,200)
 for(const p of ['/koszyk','/garage','/sklep','/sklep/uklad-wydechowy']){
  const result=await fetchPath(p);assert.equal(result.r.status,200,p);assert.match(result.body,/name="robots"[^>]*content="noindex, nofollow"/i,p);
 }
+for(const p of ['/koszyk','/garage','/account','/login','/register','/forgot-password','/site-access','/admin/login','/admin/overview','/api/account','/api/admin/orders']){
+ const result=await fetchPath(p);
+ assert.match(result.r.headers.get('x-robots-tag')??'',/noindex/i,p);
+ assert.match(result.r.headers.get('cache-control')??'',/no-store/i,p);
+}
+for(const p of ['/','/sklep','/robots.txt','/sitemap.xml']){
+ const result=await fetchPath(p);
+ assert.equal(result.r.headers.get('x-robots-tag'),null,p);
+}
 const invalid=await fetchPath('/sklep/nieistniejaca-kategoria-qa');assert.equal(invalid.r.status,404);
 console.log('PASS SEO HTTP: default noindex, empty sitemap, category metadata and invalid category');
