@@ -73,6 +73,8 @@ export async function POST(request:Request){
     return replayOrder(existing.rows[0],requestHash);
    }
   }
+  // Existing matching receipts remain replayable; only creation requires explicit confirmation.
+  if(body.requestConfirmed!==true)return NextResponse.json({error:'Potwierdź dane i prośbę o kontakt przed wysłaniem zgłoszenia.'},{status:400,headers:{'Cache-Control':'private, no-store'}});
   if(!await allowPublicRequest(request,'order',12,600))return NextResponse.json({error:'Za dużo zgłoszeń. Spróbuj ponownie później.'},{status:429,headers:{'Retry-After':'600'}});
   const payments=publicPaymentSettings(await getPaymentSettings());
   if(!availablePaymentMethods(payments,shippingMethod).includes(paymentMethod))return NextResponse.json({error:'Wybierz dostępną metodę płatności'},{status:400});
@@ -93,7 +95,7 @@ export async function POST(request:Request){
   await ensureOrderSchema();
   if(account)await ensureDashboard();
   await ensureOrderNotifications();
-  const customerData={...(account?{accountId:account.id}:{}),language,type,name:customer.name.trim(),email:customer.email.trim(),phone:customer.phone?.trim()??'',company:type==='company'?customer.company.trim():'',nip:type==='company'?customer.nip.trim():'',city:customer.city.trim(),postalCode:customer.postalCode.trim(),address:customer.address.trim(),notes:customer.notes?.trim()??'',shipping,payment:{method:paymentMethod,status:'pending'}};
+  const customerData={...(account?{accountId:account.id}:{}),requestConfirmedAt:new Date().toISOString(),language,type,name:customer.name.trim(),email:customer.email.trim(),phone:customer.phone?.trim()??'',company:type==='company'?customer.company.trim():'',nip:type==='company'?customer.nip.trim():'',city:customer.city.trim(),postalCode:customer.postalCode.trim(),address:customer.address.trim(),notes:customer.notes?.trim()??'',shipping,payment:{method:paymentMethod,status:'pending'}};
   const params=[JSON.stringify(customerData),JSON.stringify(items),grandTotal];
   const makeReceipt=(id:string)=>({
    orderId:id,total:grandTotal,subtotal:total,shipping,items,
