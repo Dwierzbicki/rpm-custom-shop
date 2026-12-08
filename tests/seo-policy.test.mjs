@@ -5,7 +5,7 @@ import ts from 'typescript';
 const load=(p,deps={})=>{const exports={};new Function('exports','require',ts.transpileModule(readFileSync(new URL('../'+p,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exports,name=>{assert.ok(Object.hasOwn(deps,name),name);return deps[name]});return exports};
 const policy=load('app/lib/seo-policy.ts');
 const tree=load('app/fmic-categories.ts'),routing=load('app/category-routing.ts',{'./fmic-categories':tree}),path=load('app/lib/product-path.ts',{'../category-routing':routing});
-const content=load('app/lib/seo-content.ts',{'./product-path':path,'../category-routing':routing});
+const content=load('app/lib/seo-content.ts',{'./product-path':path,'../category-routing':routing,'./social-metadata':load('app/lib/social-metadata.ts')});
 const approved={SITE_LOCK_ENABLED:'0',SEO_INDEXING_ENABLED:'1'};
 const product={id:32,sku:'RPM-00032',name:'Kolektor BMW',brand:'RPM Custom',description:'Ręcznie spawany kolektor do silnika BMW, wykonany według konfiguracji klienta.',images:['https://example.test/actual.jpg'],price:3500,visible:true,stockStatus:'order',target_category:['Układ wydechowy','Kolektory wydechowe']};
 for(const site of [undefined,'0','1','invalid'])for(const indexing of [undefined,'0','1','invalid'])test('release gate '+site+'/'+indexing,()=>{
@@ -48,4 +48,15 @@ test('direct product URL cannot bypass public supplier catalogue flag',async()=>
  assert.equal(locked.reads(),0);
  const own=await locked.read('RPM-00032');assert.deepEqual(own.related.map(x=>x.sku),['RPM-00033']);assert.equal(own.variantFamily,null);
  const live=loadReader(true,[]);await live.read('SUPPLIER');assert.equal(live.reads(),1);
+});
+
+test('structured data and sitemap share conservative image eligibility',()=>{
+ const images=['missing.jpg','/placeholder.png','https://example.test/no_image.jpg','https://example.test/%70laceholder.png','//example.test/photo.jpg','https://user:pass@example.test/photo.jpg','/products/part.jpg','https://rpmcustom.pl/products/part.jpg','https://example.test/actual.jpg'];
+ const eligible={...product,images};
+ assert.deepEqual(content.realImages(images),['https://rpmcustom.pl/products/part.jpg','https://example.test/actual.jpg']);
+ assert.deepEqual(content.productJsonLd(eligible)['@graph'][0].image,content.realImages(images));
+ const rejected={...product,images:images.slice(0,6)};
+ assert.equal(content.ownProductEligible(rejected),false);
+ assert.equal(content.productJsonLd(rejected),null);
+ assert.ok(!content.initialSitemap([rejected]).some(entry=>entry.url.includes('RPM-00032')));
 });
