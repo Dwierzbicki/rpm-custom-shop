@@ -18,3 +18,5 @@ test('identical checkout inputs produce stable payload for idempotency',()=>{
  assert.equal(checkoutPayload(f,opts),checkoutPayload(f,opts));
  assert.notEqual(checkoutPayload(f,opts),checkoutPayload(f,{...opts,cart:[{...opts.cart[0],qty:3}]}));
 });
+
+test('account expectation is separate from editable delivery email; guest payload remains compatible',()=>{const f=new FormData();f.set('email','delivery@example.invalid');assert.equal(JSON.parse(checkoutPayload(f,opts)).expectedAccountEmail,undefined);f.set('expectedAccountEmail','account@example.invalid');const p=JSON.parse(checkoutPayload(f,opts));assert.equal(p.expectedAccountEmail,'account@example.invalid');assert.equal(p.customer.email,'delivery@example.invalid');assert.equal(p.customer.accountId,undefined)});

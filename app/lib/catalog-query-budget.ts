@@ -1,7 +1,7 @@
 import type {QueryResult,QueryResultRow} from 'pg';
 import {getDbPool} from './db';
 import {observeOperation} from './operational-metrics';
-export class CatalogBusy extends Error{constructor(){super('Katalog jest chwilowo obciążony.');this.name='CatalogBusy'}}
+export class CatalogBusy extends Error{readonly code='RPM_CATALOG_BUSY';constructor(){super('Katalog jest chwilowo obciążony.');this.name='CatalogBusy'}}
 type Waiter={resolve:()=>void;reject:(e:Error)=>void;timer:ReturnType<typeof setTimeout>};
 /** Bound actual cache misses (not cache hits). Leave pool capacity for orders and administration. */
 export function createQueryBudget(maxActive=4,maxWaiting=12,waitMs=3000){
@@ -40,5 +40,5 @@ export async function catalogQuery<T extends QueryResultRow=any>(sql:string,args
 }
 export function catalogTemporaryFailure(error:unknown){
  const code=(error as {code?:string}|null)?.code;
- return error instanceof CatalogBusy||code==='57014'||code==='55P03'||code==='53300'||code==='57P03'||code==='ECONNRESET'||code==='ETIMEDOUT'||error instanceof Error&&/timeout|connection terminated/i.test(error.message);
+ return error instanceof CatalogBusy||code==='RPM_CATALOG_BUSY'||code==='57014'||code==='55P03'||code==='53300'||code==='57P03'||code==='ECONNRESET'||code==='ETIMEDOUT'||error instanceof Error&&/timeout|connection terminated/i.test(error.message);
 }

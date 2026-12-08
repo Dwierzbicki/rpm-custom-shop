@@ -415,9 +415,10 @@ export function enginePartData(name:string,version:string,slot:string):EnginePar
  const sixRods=/\b(?:6\s*(?:szt(?:uk[ai]?)?|pcs?)|set of 6|komplet 6)\b/.test(n);
  const pack=kind==='rod'&&oneRod!==sixRods?(oneRod?1:6):null;
  const bearing=kind.endsWith('-bearing');
- const sizeLabel=bearing?(/\bstd\b/.test(n)?(/\bhx\b/.test(n)?'STD / HX':'STD'):n.match(/(?:^|\s)([+-]?(?:0?\.\d{2,3}))(?=\s|$)/)?.[1]??null):null;
+ const bearingSizes=[...new Set([...n.matchAll(/(?:^|\s|\()([+-]?(?:0?\.\d{2,3}))(?=\s|$|\)|mm\b)/g)].map(m=>m[1]))];
+ const sizeLabel=bearing?(/\bstd\b/.test(n)?(/\bhx\b/.test(n)?'STD / HX':bearingSizes.length||/undersize|oversize|nadwymiar|podwymiar|szlif/i.test(n)?'STD / review':'STD'):bearingSizes.length===1?bearingSizes[0]:null):null;
  const gasket=kind==='head-gasket';
- const boreMm=gasket?singleNumber([...n.matchAll(/\b(7[5-9]|8\d|9[0-5])(?:\.\d+)?\s*mm\b/g)].map(m=>Number(m[0].replace(/\s*mm$/,'')))):null;
+ const boreMm=kind==='piston-rings'?singleNumber([...n.matchAll(/\b(?:bore|średnica cylindra|średnica tłoka)\s*[:=–-]?\s*(\d{2,3}(?:\.\d+)?)\s*mm\b/g),...n.matchAll(/\b(\d{2,3}(?:\.\d+)?)\s*mm\s*(?:bore|średnica cylindra|średnica tłoka)\b/g)].map(m=>Number(m[1])).filter(v=>v>=75&&v<=95)):gasket?singleNumber([...n.matchAll(/\b(7[5-9]|8\d|9[0-5])(?:\.\d+)?\s*mm\b/g)].map(m=>Number(m[0].replace(/\s*mm$/,'')))):null;
  const thicknessMm=gasket?singleNumber([...n.matchAll(/\b(\d(?:\.\d+)?)\s*mm\b/g)].map(m=>Number(m[1])).filter(v=>v>=.3&&v<=5).concat([...n.matchAll(/(?:^|\s)(0?\.\d{2,3})\s*(?:inch|["″])/g)].map(m=>Math.round(Number(m[1])*2540)/100))):null;
  const thread=/fastener$/.test(kind)?n.match(/\bm\d{1,2}\s*x\s*\d(?:\.\d+)?\b/)?.[0]?.toUpperCase()??null:null;
  const camTiming=kind==='camshaft'?(/non[- ]?vvti|non[- ]?vvt-i/.test(n)?'non-VVT-i':/\bvvt[- ]?i\b/.test(n)?'VVT-i':null):null;
@@ -452,6 +453,7 @@ export function discoverEnginePart(row:DiscoveryRow,version:string,slot:string,c
  const note=notes[p.kind]??(p.kind.endsWith('-bearing')?['Rozmiar i luz olejowy dobierz po pomiarze czopów, gniazd i danych producenta. Nie interpretuj samego sufiksu jako szlifu.','Select size and oil clearance after measuring journals and housings and consulting manufacturer data. Do not interpret suffix alone as undersize.']:p.kind.endsWith('-fastener')?['Potwierdź gwint, materiał bloku, wymagania obróbki, procedurę i moment/naciąg producenta.','Confirm thread, block material, machining, installation and manufacturer torque/stretch.']:['Potwierdź wariant silnika, wymiary, zawartość zestawu i procedurę montażu.','Confirm engine variant, dimensions, kit contents and installation procedure.']);
  return {sku:row.sku,name:row.name,brand,slot,enginePart:p,reason:[p.applicationNote[0]+' '+note[0],p.applicationNote[1]+' '+note[1]]};
 }
-export function engineGeometryConflicts(piston:PistonCatalogueData|null,rod:EnginePartData|null,gasket:EnginePartData|null):{pin:boolean;gasket:boolean}{
- return {pin:!!(piston?.pinMm!=null&&rod?.pinMm!=null&&Math.abs(piston.pinMm-rod.pinMm)>.05),gasket:!!(piston?.boreMm!=null&&gasket?.boreMm!=null&&gasket.boreMm<piston.boreMm)};
+export function engineGeometryConflicts(piston:PistonCatalogueData|null,rod:EnginePartData|null,gasket:EnginePartData|null,rings:EnginePartData|null=null):{pin:boolean;gasket:boolean;rings:boolean}{
+ const positive=(n:number|null|undefined):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>0;
+ return {pin:positive(piston?.pinMm)&&positive(rod?.pinMm)&&Math.abs(piston.pinMm-rod.pinMm)>.05,gasket:positive(piston?.boreMm)&&positive(gasket?.boreMm)&&gasket.boreMm<piston.boreMm,rings:positive(piston?.boreMm)&&positive(rings?.boreMm)&&Math.abs(piston.boreMm-rings.boreMm)>.05};
 }

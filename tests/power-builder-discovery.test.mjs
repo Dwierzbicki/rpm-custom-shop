@@ -234,3 +234,6 @@ test('complete engine sales units default to one set, not ambiguous packages',()
  assert.equal(complete('OTHER','Connecting rods BMW M54',{kind:'rod',packSize:6}),true);
  assert.equal(complete('OTHER','Connecting rods BMW M54',{kind:'rod',packSize:null}),false);
 });
+
+test('ring bore is read only from explicit diameter labels; mismatch is not a fitment guess',()=>{const ring=exports.enginePartData('Piston rings BMW M54B30 bore 84.50 mm','m54b30','rings');assert.equal(ring.boreMm,84.5);assert.equal(exports.enginePartData('Piston rings BMW M54B30 84.50 mm','m54b30','rings').boreMm,null);assert.equal(exports.engineGeometryConflicts({boreMm:84,pinMm:22},null,null,ring).rings,true);assert.equal(exports.engineGeometryConflicts({boreMm:84},null,null,{boreMm:84}).rings,false);assert.equal(exports.engineGeometryConflicts({boreMm:NaN},null,null,ring).rings,false);});
+test('conflicting bearing sizes are not plain STD',()=>{const name='Main bearings BMW M54B30 STD';assert.equal(exports.enginePartData(name,'m54b30','bearings-main').sizeLabel,'STD');assert.notEqual(exports.enginePartData(name+' / 0.25 mm','m54b30','bearings-main').sizeLabel,'STD');assert.notEqual(exports.enginePartData(name+' podwymiar','m54b30','bearings-main').sizeLabel,'STD');});

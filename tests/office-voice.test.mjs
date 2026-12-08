@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
 import vm from 'node:vm';
+import * as crypto from 'node:crypto';
 import {readFileSync} from 'node:fs';
 const compile=path=>ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const security={};vm.runInNewContext(compile('../app/lib/native-auth-security.ts'),{exports:security,URL,TextDecoder,Buffer,process:{env:{}},globalThis:{},require:n=>{assert.equal(n,'node:crypto');return crypto}});
 const lib={};vm.runInNewContext(compile('../app/lib/office-voice.ts'),{exports:lib,Date,Intl});
 test('native dictation fallback preserves the original and does not infer a job or date',()=>{
  const raw='M54 T4. Zamówić 6 EGT.';
@@ -26,7 +28,7 @@ test('relative dates are anchored in Warsaw, including UTC day boundaries',()=>{
 });
 function setup({key='test-key',ok=true}={}){
  const calls=[],exports={};
- vm.runInNewContext(compile('../app/api/admin/office/voice/route.ts'),{exports,URL,AbortSignal,Date,process:{env:{RPM_OFFICE_AI_KEY:key}},require(name){if(name==='next/server')return {NextResponse:{json:(data,{status,headers})=>({data,status,headers})}};if(name==='../../../../lib/office-voice')return lib;throw Error(name)},fetch:async(url,options)=>{calls.push({url,options});return {ok,json:async()=>({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({kind:'job',title:'Kolektor M54',price:'3500',followup:'2026-12-02',followupTime:'17:00'})}]}]})}}});
+ vm.runInNewContext(compile('../app/api/admin/office/voice/route.ts'),{exports,URL,AbortSignal,Date,process:{env:{RPM_OFFICE_AI_KEY:key}},require(name){if(name==='next/server')return {NextResponse:{json:(data,{status,headers})=>({data,status,headers})}};if(name==='../../../../lib/office-voice')return lib;if(name==='../../../../lib/native-auth-security')return security;throw Error(name)},fetch:async(url,options)=>{calls.push({url,options});return {ok,json:async()=>({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({kind:'job',title:'Kolektor M54',price:'3500',followup:'2026-12-02',followupTime:'17:00'})}]}]})}}});
  return {post:exports.POST,get:exports.GET,calls};
 }
 const req=(text,origin='https://rpmcustom.pl')=>new Request('https://rpmcustom.pl/api/admin/office/voice',{method:'POST',headers:{origin,host:'rpmcustom.pl','content-type':'application/json'},body:JSON.stringify({text})});

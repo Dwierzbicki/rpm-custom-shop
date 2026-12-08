@@ -41,13 +41,13 @@ export default function CategoryNavigation({
   let cancelled=false;
   const frame=requestAnimationFrame(async()=>{
    await Promise.allSettled(drawer.current?.getAnimations().map(animation=>animation.finished)??[]);
-   if(!cancelled&&document.activeElement===drawerToggle.current)drawerClose.current?.focus({preventScroll:true});
+   if(!cancelled&&!drawer.current?.contains(document.activeElement))drawerClose.current?.focus({preventScroll:true});
   });
   return()=>{cancelled=true;cancelAnimationFrame(frame)};
  },[mobileMenu]);
  function closeDrawer(){
   setMobileMenu(false);
-  drawerToggle.current?.focus();
+  drawerToggle.current?.focus({preventScroll:true});
  }
  function positionPanel(i:number){
   const root=navRef.current?.querySelectorAll<HTMLElement>('.rpm-desktop-root')[i];
@@ -138,7 +138,15 @@ export default function CategoryNavigation({
  {!productsOnly&&<button type="button" className="rpm-clean-motolab" onClick={onMotoLab}>MOTOLAB <ArrowRight size={16}/></button>}
  </nav>
  {mobileMenu&&<div className="rpm-drawer-backdrop" onClick={closeDrawer} aria-hidden="true"/>}
- <aside ref={drawer} id="rpm-category-drawer" className={'rpm-category-drawer'+(mobileMenu?' is-open':'')} aria-label={t("Kategorie produktów")} aria-hidden={!mobileMenu} inert={!mobileMenu} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();closeDrawer()}}}>
+ <aside ref={drawer} id="rpm-category-drawer" className={'rpm-category-drawer'+(mobileMenu?' is-open':'')} role="dialog" aria-modal={mobileMenu?true:undefined} aria-label={t("Kategorie produktów")} aria-hidden={!mobileMenu} inert={!mobileMenu} onKeyDown={e=>{
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeDrawer();return}
+  if(e.key!=='Tab')return;
+  const items=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),[tabindex="0"]')).filter(el=>el.getClientRects().length>0);
+  const first=items[0],last=items[items.length-1];
+  if(!first||!last){e.preventDefault();return}
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+ }}>
  <div className="rpm-drawer-head"><div className="rpm-drawer-heading"><span className="rpm-drawer-eyebrow">{t("RPM CUSTOM / SKLEP")}</span><strong>{t("Kategorie produktów")}</strong></div><button ref={drawerClose} type="button" onClick={closeDrawer} aria-label={t("Zamknij kategorie")}><X size={22}/></button></div><div className="rpm-drawer-hint">{t("Wybierz dział lub rozwiń strzałką podkategorie")}</div>
  {!productsOnly&&<a className={styles.drawerRoad} href="/autopomoc"><Truck size={18}/> POMOC DROGOWA — WEZWIJ LAWETĘ <ArrowRight size={15}/></a>}
  <div className="rpm-drawer-scroll">

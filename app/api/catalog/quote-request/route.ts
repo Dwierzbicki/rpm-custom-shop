@@ -1,3 +1,4 @@
+import {boundedAuthBody,trustedOrigin} from '../../../lib/native-auth-security';
 import {allowPublicRequest} from '../../../lib/public-rate-limit';
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../../lib/db';
@@ -5,6 +6,8 @@ import {ensureFmicRequests} from '../../../lib/fmic-quote-requests';
 import {visibleCatalog} from '../../../lib/fmic-category-membership';
 import {isValidIdempotencyKey,orderRequestHash} from '../../../lib/order-idempotency';
 import {isFmicCatalogEnabled} from '../../../lib/fmic-catalog-access';
+import {setupFeedHistory} from '../../../lib/fmic-feed-history';
+import {feedAge} from '../../../lib/fmic-sync-policy';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store'};
@@ -14,11 +17,10 @@ export async function POST(request:Request){
  try{
   // Public requests are independent from the protected pilot; the catalog must be enabled.
   if(!isFmicCatalogEnabled()||(process.env.SITE_LOCK_ENABLED!=='1'&&process.env.FMIC_PUBLIC_QUOTE_ENABLED!=='1'))return fail('NOT_ENABLED',503);
-  const origin=request.headers.get('origin');
-  if(!origin||new URL(origin).host!==request.headers.get('host'))return fail('ORIGIN',403);
-  if(!(request.headers.get('content-type')??'').includes('application/json'))return fail('INVALID',415);
-  const raw=await request.text();if(raw.length>16000)return fail('INVALID',413);
-  const b=JSON.parse(raw);const key=request.headers.get('Idempotency-Key');
+  if(!trustedOrigin(request))return fail('ORIGIN',403);
+  if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return fail('INVALID',415);
+  const raw=await boundedAuthBody(request,16000);if(raw===null)return fail('INVALID',413);
+  let b;try{b=JSON.parse(raw)}catch{return fail('INVALID',400)}const key=request.headers.get('Idempotency-Key');
   if(!isValidIdempotencyKey(key))return fail('INVALID',400);
   const name=clean(b?.name,120),email=clean(b?.email,200),postalCode=clean(b?.postalCode,20),notes=clean(b?.notes,1000);
   if(!name||!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||postalCode===null||notes===null||b?.consent!==true)return fail('INVALID',400);
@@ -30,10 +32,17 @@ export async function POST(request:Request){
   const replay=async()=>{const old=await db.query('SELECT id::text,request_hash,estimated_subtotal::float8 AS subtotal FROM rpm_fmic_quote_requests WHERE request_key=$1',[key]);if(!old.rows[0])return null;return old.rows[0].request_hash===hash?NextResponse.json({id:old.rows[0].id,subtotal:old.rows[0].subtotal},{headers}):fail('CONFLICT',409)};
   const existing=await replay();if(existing)return existing;
   if(!await allowPublicRequest(request,'fmic-request',12,600))return fail('RATE_LIMIT',429);
-  const found=await db.query('SELECT sku,name,available,proposed_gross,updated_at FROM rpm_fmic_catalog WHERE sku=ANY($1::text[]) AND '+visibleCatalog,[lines.map(l=>l.sku)]);
+  // Public requests require a verified complete snapshot; the password-protected pilot can still test older data.
+  if(process.env.SITE_LOCK_ENABLED!=='1'){
+   await setupFeedHistory();
+   const last=(await db.query('SELECT imported_at FROM rpm_fmic_feed_history WHERE id=1')).rows[0];
+   if(feedAge(last?.imported_at?new Date(last.imported_at).toISOString():null)!=='fresh')return fail('FEED_STALE',503);
+  }
+  const found=await db.query('SELECT sku,name,available,proposed_gross,updated_at FROM rpm_fmic_catalog WHERE sku=ANY($1::text[]) AND COALESCE(data->>\'feed_missing\',\'false\')<>\'true\' AND '+visibleCatalog,[lines.map(l=>l.sku)]);
   const map=new Map(found.rows.map(r=>[r.sku,r]));const items=[];
-  for(const l of lines){const p=map.get(l.sku);if(!p||!p.available||Number(p.proposed_gross)!==l.price)return fail('CATALOG_CHANGED',409);items.push({sku:l.sku,name:p.name,qty:l.qty,unitPrice:Number(p.proposed_gross),catalogUpdatedAt:p.updated_at})}
+  for(const l of lines){const p=map.get(l.sku);if(!p||p.available!==true||!Number.isFinite(Number(p.proposed_gross))||Number(p.proposed_gross)<=0||Number(p.proposed_gross)!==l.price)return fail('CATALOG_CHANGED',409);items.push({sku:l.sku,name:p.name,qty:l.qty,unitPrice:Number(p.proposed_gross),catalogUpdatedAt:p.updated_at})}
   const subtotal=Math.round(items.reduce((sum,l)=>sum+l.qty*l.unitPrice,0)*100)/100;
+  if(!Number.isFinite(subtotal)||subtotal<=0||subtotal>999999999999.99)return fail('INVALID',400);
   const inserted=await db.query('INSERT INTO rpm_fmic_quote_requests(request_key,request_hash,customer,items,estimated_subtotal) VALUES($1,$2,$3::jsonb,$4::jsonb,$5) ON CONFLICT(request_key) DO NOTHING RETURNING id::text',[key,hash,JSON.stringify(customer),JSON.stringify(items),subtotal]);
   if(!inserted.rowCount)return (await replay())??fail('CONFLICT',409);
   return NextResponse.json({id:inserted.rows[0].id,subtotal},{status:201,headers});

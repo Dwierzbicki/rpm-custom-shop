@@ -157,12 +157,38 @@ export function cutRunner(p:GuideParams,wall=p.mergeWall??2){
  }
  return {vertices,triangles,cutDepth:jig.depth,length:end-start,wall};
 }
+/** Validate the actual serialized coordinate precision, not just the source mesh.
+ * This is an edge/volume check; it does not prove absence of self-intersections.
+ */
+export function validateExportMesh(m:Pick<GuideMesh,"vertices"|"triangles">,format:"stl"|"3mf"){
+ const n=m.vertices.length;
+ if(n<4||m.triangles.length<4||!Number.isSafeInteger(n*n))throw Error("MESH");
+ const round=format==="stl"?Math.fround:(x:number)=>Number(x.toFixed(5));
+ const vertices=m.vertices.map(p=>{
+  if(p.length!==3||!p.every(Number.isFinite))throw Error("MESH");
+  const v=p.map(round) as V;if(!v.every(Number.isFinite))throw Error("MESH");return v;
+ });
+ const edges=new Map<number,number>();const origin=vertices[0];let volume=0;
+ const edge=(a:number,b:number)=>{const k=Math.min(a,b)*n+Math.max(a,b);edges.set(k,(edges.get(k)??0)+(a<b?5:3));};
+ for(const t of m.triangles){
+  if(t.length!==3||!t.every(i=>Number.isSafeInteger(i)&&i>=0&&i<n)||new Set(t).size!==3)throw Error("MESH");
+  const [a,b,c]=t,A=vertices[a],B=vertices[b],C=vertices[c];
+  const u=B.map((x,i)=>x-A[i]),v=C.map((x,i)=>x-A[i]);
+  const cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+  if(!Number.isFinite(Math.hypot(...cross))||Math.hypot(...cross)<=1e-10)throw Error("MESH");
+  volume+=cross.reduce((sum,x,i)=>sum+x*(A[i]-origin[i]),0)/6;
+  edge(a,b);edge(b,c);edge(c,a);
+ }
+ if(!Number.isFinite(volume)||volume<=0||[...edges.values()].some(v=>v!==8))throw Error("MESH");
+ return vertices;
+}
 export function guideStl(m:Pick<GuideMesh,"vertices"|"triangles">):ArrayBuffer{
+ const vertices=validateExportMesh(m,"stl");
  const buf=new ArrayBuffer(84+m.triangles.length*50),dv=new DataView(buf);
  const title=new TextEncoder().encode("RPM CUSTOM - marking jig - millimetres");new Uint8Array(buf).set(title);
  dv.setUint32(80,m.triangles.length,true);
  m.triangles.forEach(([a,b,c],i)=>{
-  const A=m.vertices[a],B=m.vertices[b],C=m.vertices[c],u=B.map((v,j)=>v-A[j]),v=C.map((v,j)=>v-A[j]);
+  const A=vertices[a],B=vertices[b],C=vertices[c],u=B.map((v,j)=>v-A[j]),v=C.map((v,j)=>v-A[j]);
   const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n);
   const off=84+i*50;[...n.map(x=>x/l),...A,...B,...C].forEach((x,j)=>dv.setFloat32(off+j*4,x,true));
  });
@@ -170,10 +196,11 @@ export function guideStl(m:Pick<GuideMesh,"vertices"|"triangles">):ArrayBuffer{
 }
 function crc32(data:Uint8Array){let c=0xffffffff;for(const b of data){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
 export function guide3mf(m:Pick<GuideMesh,"vertices"|"triangles">):ArrayBuffer{
+ const vertices=validateExportMesh(m,"3mf");
  const enc=new TextEncoder(),files=[
   ["[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'],
   ["_rels/.rels",'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel" Target="/3D/3dmodel.model"/></Relationships>'],
-  ["3D/3dmodel.model",'<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><object id="1" type="model" name="RPM Custom marking jig"><mesh><vertices>'+m.vertices.map(([x,y,z])=>'<vertex x="'+x.toFixed(5)+'" y="'+y.toFixed(5)+'" z="'+z.toFixed(5)+'"/>').join("")+'</vertices><triangles>'+m.triangles.map(([a,b,c])=>'<triangle v1="'+a+'" v2="'+b+'" v3="'+c+'"/>').join("")+'</triangles></mesh></object></resources><build><item objectid="1"/></build></model>']
+  ["3D/3dmodel.model",'<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><object id="1" type="model" name="RPM Custom marking jig"><mesh><vertices>'+vertices.map(([x,y,z])=>'<vertex x="'+x.toFixed(5)+'" y="'+y.toFixed(5)+'" z="'+z.toFixed(5)+'"/>').join("")+'</vertices><triangles>'+m.triangles.map(([a,b,c])=>'<triangle v1="'+a+'" v2="'+b+'" v3="'+c+'"/>').join("")+'</triangles></mesh></object></resources><build><item objectid="1"/></build></model>']
  ];
  const chunks:Uint8Array[]=[],central:Uint8Array[]=[];let offset=0;
  for(const [name,xml] of files){const n=enc.encode(name),data=enc.encode(xml),crc=crc32(data);

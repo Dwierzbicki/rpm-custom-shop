@@ -1,21 +1,20 @@
 import {allowPublicRequest} from '../../../lib/public-rate-limit';
-import {NextResponse} from 'next/server';
-import {timingSafeEqual} from 'node:crypto';
+import {NextRequest,NextResponse} from 'next/server';
+import {boundedAuthBody,trustedOrigin} from '../../../lib/native-auth-security';
+import {adminConfig,adminCredentialKey,adminCookie,ADMIN_COOKIE,safeAdminEqual,matchingTotpStep} from '../../../lib/admin-session-security';
+import {createAdminSession} from '../../../lib/admin-session-db';
 export const runtime='nodejs';
-function safeEqual(a:string,b:string){const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)}
-export async function POST(request:Request){
- const username=process.env.ADMIN_USERNAME,password=process.env.ADMIN_PASSWORD,secret=process.env.ADMIN_SESSION_SECRET;
- if(!username||!password||!secret||secret.length<32)return NextResponse.json({error:'Brak konfiguracji administratora'},{status:503});
- const origin=request.headers.get('origin'),host=request.headers.get('host');
- if(!origin||!host||new URL(origin).host!==host)return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403});
- try{if(!await allowPublicRequest(request,'admin-login',10,900))return NextResponse.json({error:'Za dużo prób. Spróbuj ponownie później.'},{status:429,headers:{'Retry-After':'900'}})}catch{return NextResponse.json({error:'Logowanie chwilowo niedostępne'},{status:503})}
- let input;
- try{input=await request.json()}catch{return NextResponse.json({error:'Niepoprawny JSON'},{status:400})}
- if(typeof input?.username!=='string'||typeof input?.password!=='string'||input.username.length>200||input.password.length>200||!safeEqual(input.username,username)||!safeEqual(input.password,password))return NextResponse.json({error:'Nieprawidłowy login lub hasło'},{status:401});
- const expires=String(Date.now()+86400000);
- const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
- const signature=Buffer.from(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(expires+':'+username+':'+password))).toString('hex');
- const response=NextResponse.json({ok:true});
- response.cookies.set('rpm_admin_session',expires+'.'+signature,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/',maxAge:86400});
- return response;
+const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}});
+export async function POST(request:NextRequest){
+ const config=adminConfig();if(!config)return reply({error:'Logowanie administratora niedostępne.'},503);
+ if(!trustedOrigin(request))return reply({error:'Niedozwolone pochodzenie'},403);
+ if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return reply({error:'Wymagany JSON.'},415);
+ try{if(!await allowPublicRequest(request,'admin-login',10,900))return reply({error:'Za dużo prób. Spróbuj ponownie później.'},429);
+ const raw=await boundedAuthBody(request,4096);if(raw===null)return reply({error:'Zbyt duże żądanie.'},413);
+ let input;try{input=JSON.parse(raw)}catch{return reply({error:'Niepoprawny JSON'},400)}
+ if(typeof input?.username!=='string'||typeof input?.password!=='string'||input.username.length>200||input.password.length>200||!safeAdminEqual(input.username,config.username)||!safeAdminEqual(input.password,config.password))return reply({error:'Nieprawidłowe dane logowania.'},401);
+ const step=config.totp?matchingTotpStep(config.totp,input.otp):null;if(config.totp&&step===null)return reply({error:'Nieprawidłowe dane logowania lub kod uwierzytelniający.'},401);
+ const token=await createAdminSession(adminCredentialKey(config),step,request.cookies.get(ADMIN_COOKIE)?.value);if(!token)return reply({error:'Kod już wykorzystany. Użyj kolejnego kodu.'},401);
+ const response=reply({ok:true});response.cookies.set(ADMIN_COOKIE,token,adminCookie());return response
+ }catch{return reply({error:'Logowanie chwilowo niedostępne.'},503)}
 }

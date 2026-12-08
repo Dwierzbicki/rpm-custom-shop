@@ -1,5 +1,5 @@
 import {NextResponse} from 'next/server';
-import {accountFromRequest,ensureDashboard,loadCustomerView,customerAccountViews,type CustomerAccountView,normalizeProfile,saveGarage,exportAccount,submitPrivacyRequest} from '../../lib/customer-dashboard';
+import {accountFromRequest,ensureDashboard,loadCustomerView,customerAccountViews,type CustomerAccountView,normalizeProfile,saveGarage,exportAccount,submitPrivacyRequest,lockCustomerMutation} from '../../lib/customer-dashboard';
 import {credential,nativeCustomer} from '../../lib/native-customer-db';
 import {allowPublicRequest} from '../../lib/public-rate-limit';
 import {customerSessionToken} from '../../lib/customer-dashboard';
@@ -42,28 +42,28 @@ export async function POST(request:Request){
    const data=await exportAccount(user.id);if(!data)return reply({error:'Sesja nieaktywna.'},401);
    return NextResponse.json(data,{headers:{...headers,'Content-Disposition':'attachment; filename="my-rpm-dane.json"'}});
   }
-  const submitted=await submitPrivacyRequest(user.id,b.kind);if(!submitted)return reply({error:'Nie udało się zapisać wniosku.'},503);
+  const submitted=await submitPrivacyRequest(user.id,b.kind,customerSessionToken(request));if(!submitted)return reply({error:'Sesja nieaktywna.'},401);
   return reply({ok:true,request:submitted});
  }
  if(b.action==='profile'){
  const profile=normalizeProfile(b.profile);if(!profile)return reply({error:'Sprawdź dane profilu.'},400);
- const client=await db.connect();try{await client.query('BEGIN');const r=await client.query('UPDATE rpm_native_customers SET display_name=$2 WHERE id=$1 AND blocked_at IS NULL RETURNING id',[user.id,profile.name]);if(!r.rowCount){await client.query('ROLLBACK');return reply({error:'Sesja nieaktywna.'},401)}
+ const client=await db.connect();try{await client.query('BEGIN');if(!await lockCustomerMutation(client,user.id,customerSessionToken(request))){await client.query('ROLLBACK');return reply({error:'Sesja nieaktywna.'},401)}const r=await client.query('UPDATE rpm_native_customers SET display_name=$2 WHERE id=$1 AND blocked_at IS NULL RETURNING id',[user.id,profile.name]);if(!r.rowCount){await client.query('ROLLBACK');return reply({error:'Sesja nieaktywna.'},401)}
  await client.query('INSERT INTO rpm_customer_profile(customer_id,details) VALUES($1,$2::jsonb) ON CONFLICT(customer_id) DO UPDATE SET details=EXCLUDED.details',[user.id,JSON.stringify(profile)]);await client.query('COMMIT')}catch(e){await client.query('ROLLBACK').catch(()=>{});throw e}finally{client.release()}
  return reply({ok:true});
  }
  if(b.action==='remove'){
  if(typeof b.key!=='string'||!/^[a-f0-9]{64}$/.test(b.key))return reply({error:'Niepoprawna pozycja.'},400);
- await db.query('DELETE FROM rpm_customer_garage WHERE customer_id=$1 AND item_key=$2',[user.id,b.key]);return reply({ok:true});
+ const client=await db.connect();try{await client.query('BEGIN');if(!await lockCustomerMutation(client,user.id,customerSessionToken(request))){await client.query('ROLLBACK');return reply({error:'Sesja nieaktywna.'},401)}await client.query('DELETE FROM rpm_customer_garage WHERE customer_id=$1 AND item_key=$2',[user.id,b.key]);await client.query('COMMIT');return reply({ok:true})}catch(e){await client.query('ROLLBACK').catch(()=>{});throw e}finally{client.release()}
  }
  if(b.action==='save'){
  const l=b.line;if(!l||!Number.isSafeInteger(l.qty)||l.qty<1||l.qty>50)return reply({error:'Niepoprawna ilość.'},400);
  if(typeof l.fmicSku==='string'&&l.fmicSku.length>0&&l.fmicSku.length<=120){
  if(!isFmicCatalogEnabled())return reply({error:'Katalog niedostępny.'},503);
  const r=await db.query('SELECT sku,name,proposed_gross FROM rpm_fmic_catalog WHERE sku=$1 AND '+visibleCatalog,[l.fmicSku]);const item=r.rows[0];if(!item)return reply({error:'Produkt niedostępny.'},409);
- if(!await saveGarage(user.id,{productId:0,sku:item.sku,name:item.name,qty:l.qty,unitPrice:Number(item.proposed_gross)||0,options:{},supplier:true}))return reply({error:'Nie można zapisać pozycji. Limit 100.'},409);
+ if(!await saveGarage(user.id,{productId:0,sku:item.sku,name:item.name,qty:l.qty,unitPrice:Number(item.proposed_gross)||0,options:{},supplier:true},customerSessionToken(request)))return reply({error:'Nie można zapisać pozycji. Limit 100.'},409);
  }else{
  const result=verifyManualLine(l,await getCatalog());if(!result.ok)return reply({error:result.error},409);
- if(!await saveGarage(user.id,result.item))return reply({error:'Nie można zapisać pozycji. Limit 100.'},409);
+ if(!await saveGarage(user.id,result.item,customerSessionToken(request)))return reply({error:'Nie można zapisać pozycji. Limit 100.'},409);
  }
  return reply({ok:true});
  }

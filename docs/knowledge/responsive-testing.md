@@ -18,3 +18,7 @@ Dla zmian layoutu sprawdzaj także granice faktycznych breakpointów (−1/0/+1 
 
 ## Dowody
 Dla każdego profilu zapisuj test/ID, viewport, orientację, przeglądarkę, SHA, środowisko, emulacja/urządzenie, PASS/FAIL/NOT RUN/BLOCKED, zrzut lub trace przy błędzie. Brak testu którejkolwiek klasy blokuje pełny odbiór UI. Obecnie scenariusze RWD-01–04 mają NOT RUN; samo dodanie dokumentu nie wykonuje testów.
+
+2026-12-08 | A09-01 admin drawer: mobile 750 px breakpoint synchronized with inert/focus state. Browser regression includes closed drawer hidden, modal background inert, Tab wrap, Escape restoration, resize 751→750 and desktop persistent nav. CI screenshots for opened drawer on mobile; visual inspection and real devices NOT RUN. No palette or desktop hierarchy change.
+
+2026-12-08 | A09-02 header search: categories and product suggestions share one ARIA listbox and arrow/Enter selection; active option remains in local scroll viewport, Escape closes and clear restores input focus. New mocked browser suite on all six profiles and Chromium/Firefox/WebKit. Pending CI and visual review; real touch devices not tested.

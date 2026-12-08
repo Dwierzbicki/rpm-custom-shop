@@ -1,3 +1,4 @@
+import {boundedAuthBody,trustedOrigin} from '../../../../lib/native-auth-security';
 import {NextResponse} from 'next/server';
 import {previewSupplierCsv} from '../../../../../src/lib/supplier-csv-preview';
 import {planSupplierFeed,validSupplierFeedOptions} from '../../../../lib/supplier-feed';
@@ -6,17 +7,14 @@ import {getOffersForSupplierSkus,commitSupplierFeed,FeedImportConflict,FeedImpor
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 
-function originAllowed(request:Request):boolean{
- const origin=request.headers.get('origin'),host=request.headers.get('host');
- try{return !!origin&&!!host&&new URL(origin).host===host}catch{return false}
-}
+const originAllowed=trustedOrigin;
 async function readInput(request:Request){
  if(!originAllowed(request))return {error:'Niedozwolone pochodzenie',status:403} as const;
- if(!(request.headers.get('content-type')??'').includes('application/json'))return {error:'Wymagany JSON',status:415} as const;
- const length=Number(request.headers.get('content-length'));
- if(Number.isFinite(length)&&length>5_500_000)return {error:'Plik lub żądanie jest za duże',status:413} as const;
+ if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return {error:'Wymagany JSON',status:415} as const;
+ const raw=await boundedAuthBody(request,5_500_000);
+ if(raw===null)return {error:'Plik lub żądanie jest za duże',status:413} as const;
  let body:unknown;
- try{body=await request.json()}catch{return {error:'Niepoprawny JSON',status:400} as const}
+ try{body=JSON.parse(raw)}catch{return {error:'Niepoprawny JSON',status:400} as const}
  if(!body||typeof body!=='object'||Array.isArray(body))return {error:'Brak danych',status:400} as const;
  const input=body as Record<string,unknown>;
  if(!validSupplierFeedOptions(input.options))return {error:'Niepoprawne ustawienia dostawcy',status:400} as const;

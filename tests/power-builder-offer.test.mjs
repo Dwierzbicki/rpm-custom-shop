@@ -57,3 +57,5 @@ test('partial offers show escaped conflicts in both languages without changing t
   assert.equal(offerTotal(conflict),offerTotal(snapshot));
  }
 });
+
+test('offer never charges explicitly conflicting, pending or excluded rows even when priced flag is inconsistent',()=>{for(const kind of ['conflict','pending','excluded','optional','advice'])assert.equal(exports.offerLineTotal({...row,kind,priced:true}),0);assert.equal(exports.offerLineTotal({...row,kind:'purchase',priced:true}),36150);assert.equal(exports.offerLineTotal({...row,qty:Number.MAX_SAFE_INTEGER}),0);});

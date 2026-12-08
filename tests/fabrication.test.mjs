@@ -114,3 +114,5 @@ test('mixed Y collector has matching nominal merge seams, oval and circular rims
   assert.ok(parts.pattern.maxError<1e-5&&parts.branch.volume>0);
  }
 });
+
+test('already fitting translated mesh is placed at origin without rescaling even at zero rotation',()=>{const m={vertices:[[-20,10,-7],[30,10,-7],[-20,50,5]],triangles:[]},fit=printFit.flatPrintFit(m),q=printFit.orientForPrint(m,fit);assert.equal(fit.angle,0);assert.equal(fit.fits,true);assert.deepEqual(q.vertices,[[0,0,0],[50,0,0],[0,40,12]]);assert.equal(q.triangles,m.triangles);});

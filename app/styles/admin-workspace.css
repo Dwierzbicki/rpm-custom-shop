@@ -473,3 +473,12 @@ html:has(.rpm-admin-shell),body:has(.rpm-admin-shell){overflow:hidden}
 .rpm-admin-shell .rpm-customer-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}.rpm-admin-shell .rpm-customer-actions button,.rpm-admin-shell .rpm-customer-actions a{min-height:40px}.rpm-admin-shell .rpm-security-filters>button{align-self:flex-end}
 
 .rpm-admin-shell .rpm-customer-detail{margin-top:16px}.rpm-admin-shell .rpm-customer-data{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.rpm-admin-shell .rpm-customer-data>div,.rpm-admin-shell .rpm-customer-garage-item{padding:12px;border:1px solid var(--bo-border);border-radius:8px;overflow-wrap:anywhere;min-width:0}.rpm-admin-shell .rpm-customer-data dt{font-size:12px;color:var(--bo-muted)}.rpm-admin-shell .rpm-customer-data dd{margin:6px 0 0}.rpm-admin-shell .rpm-customer-garage-item{display:grid;gap:6px;margin-bottom:8px}@media(max-width:600px){.rpm-admin-shell .rpm-customer-data{grid-template-columns:1fr}}
+
+/* A09: hidden off-canvas navigation is not a keyboard destination. Keep the
+   breakpoint aligned with admin-operations.css and the layout matchMedia. */
+@media(max-width:750px){
+ .rpm-admin-shell .rpm-admin-nav:not(.is-open){visibility:hidden;pointer-events:none}
+ .rpm-admin-shell .rpm-admin-nav.is-open{visibility:visible;pointer-events:auto;max-width:calc(100vw - 32px);overflow-y:auto;overscroll-behavior:contain;padding-top:max(24px,env(safe-area-inset-top));padding-bottom:max(24px,env(safe-area-inset-bottom))}
+ .rpm-admin-shell :is(.rpm-admin-close,.rpm-admin-mobile-bar button){min-width:44px;min-height:44px;display:grid;place-items:center}
+}
+@media(max-width:750px) and (prefers-reduced-motion:reduce){.rpm-admin-shell .rpm-admin-nav{transition:none}}

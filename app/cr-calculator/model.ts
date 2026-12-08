@@ -72,7 +72,8 @@ export function calculateCompression(p: EngineParams) {
   const gasket = Math.PI * p.gasketBore * p.gasketBore / 4 * p.gasketThickness / 1000;
   const deck = cylinderArea * p.deckClearance / 1000;
   const clearance = p.chamber + gasket + deck + p.pistonCc;
-  const valid = validEngineParams(p) && Number.isFinite(clearance) && clearance > 0;
+  const geometryValid = validEngineParams(p) && p.gasketBore >= p.bore && nominalSquish(p) > 0;
+  const valid = geometryValid && Number.isFinite(clearance) && clearance > 0;
   return {
     swept,
     gasket,
@@ -81,10 +82,12 @@ export function calculateCompression(p: EngineParams) {
     displacement: swept * p.cylinders,
     ratio: valid ? (swept + clearance) / clearance : NaN,
     valid,
+    geometryValid,
   };
 }
 
 export function pistonTravel(p: EngineParams, angleDeg: number) {
+  if (!Number.isFinite(p.stroke) || p.stroke <= 0 || !Number.isFinite(p.rodLength) || p.rodLength <= p.stroke / 2 || !Number.isFinite(angleDeg)) return NaN;
   const r = p.stroke / 2;
   const angle = angleDeg * Math.PI / 180;
   const projected = r * Math.sin(angle);
@@ -93,12 +96,15 @@ export function pistonTravel(p: EngineParams, angleDeg: number) {
 }
 
 export function volumeAtAngle(p: EngineParams, angleDeg: number) {
-  return calculateCompression(p).clearance + (Math.PI * p.bore * p.bore / 4) * pistonTravel(p, angleDeg) / 1000;
+  const c = calculateCompression(p);
+  if (!c.valid) return NaN;
+  return c.clearance + (Math.PI * p.bore * p.bore / 4) * pistonTravel(p, angleDeg) / 1000;
 }
 
 export function requiredPistonCc(p: EngineParams, targetRatio: number) {
   if (!Number.isFinite(targetRatio) || targetRatio <= 1) return NaN;
   const c = calculateCompression(p);
+  if (!c.geometryValid) return NaN;
   return c.swept / (targetRatio - 1) - p.chamber - c.gasket - c.deck;
 }
 

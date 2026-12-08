@@ -1,3 +1,4 @@
+import {boundedAuthBody,trustedOrigin} from '../../../../../lib/native-auth-security';
 import {feedAge,FMIC_SYNC_INTERVAL_HOURS} from '../../../../../lib/fmic-sync-policy';
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../../../../lib/db';
@@ -15,7 +16,7 @@ export async function GET(request:Request){
  }catch{return NextResponse.json({error:'Błąd odczytu historii XML'},{status:500,headers})}
 }
 export async function POST(request:Request){
- try{const origin=request.headers.get('origin'),host=request.headers.get('host');if(!origin||!host||new URL(origin).host!==host)return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403,headers});
+ try{if(!trustedOrigin(request))return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403,headers});
  await setupFeedHistory();const row=(await getDbPool().query('SELECT etag,last_modified FROM rpm_fmic_feed_history WHERE id=1')).rows[0];
  const response=await fetch(configuredFeedUrl(),{method:'HEAD',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});
  if(!response.ok)return NextResponse.json({error:'Źródło XML: HTTP '+response.status+'. Nie ponawiamy automatycznie.'},{status:422,headers});
@@ -25,11 +26,10 @@ export async function POST(request:Request){
 
 export async function PATCH(request:Request){
  try{
-  const origin=request.headers.get('origin'),host=request.headers.get('host');
-  if(!origin||!host||new URL(origin).host!==host)return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403,headers});
-  if(!(request.headers.get('content-type')??'').includes('application/json'))return NextResponse.json({error:'Wymagany JSON'},{status:415,headers});
-  const body=await request.text();if(body.length>200)return NextResponse.json({error:'Zbyt duże żądanie'},{status:413,headers});
-  const enabled=JSON.parse(body)?.enabled;if(typeof enabled!=='boolean')return NextResponse.json({error:'Niepoprawna konfiguracja'},{status:400,headers});
+  if(!trustedOrigin(request))return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403,headers});
+  if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return NextResponse.json({error:'Wymagany JSON'},{status:415,headers});
+  const body=await boundedAuthBody(request,200);if(body===null)return NextResponse.json({error:'Zbyt duże żądanie'},{status:413,headers});
+  let enabled;try{enabled=JSON.parse(body)?.enabled}catch{return NextResponse.json({error:'Niepoprawny JSON'},{status:400,headers})}if(typeof enabled!=='boolean')return NextResponse.json({error:'Niepoprawna konfiguracja'},{status:400,headers});
   if(enabled){if(process.env.FMIC_AUTO_SYNC_ENABLED==='0')return NextResponse.json({error:'Synchronizacja zablokowana konfiguracją serwera'},{status:409,headers});configuredFeedUrl()}
   await setupFeedHistory();
   const result=await getDbPool().query(`UPDATE rpm_fmic_sync_config SET enabled=$1,updated_at=NOW() WHERE id=1

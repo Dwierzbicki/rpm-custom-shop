@@ -14,7 +14,7 @@ import ICloudSync from './icloud-sync';
 type Kind='client'|'job'|'note'|'price'|'contact';
 type Tab='dashboard'|'client'|'job'|'calendar'|'note'|'price'|'contact';
 type Data=Record<string,string>;
-type Item={id:number;kind?:Kind;client_id?:number;data:Data;updated_at:string};
+type Item={id:number;kind?:Kind;client_id?:number;data:Data;updated_at:string;edit_version:string};
 type Store={clients:Item[];entries:Item[]};
 type Field={key:string;label:string;type?:string;options?:string[];required?:boolean};
 const status=['Nowe zapytanie','Do wyceny','Oczekuje na decyzję','Oczekuje na zaliczkę','Zaplanowane','W trakcie','Oczekuje na części','Gotowe do odbioru','Zakończone','Anulowane'];
@@ -47,7 +47,7 @@ function ContactProfile({value}:{value:string}){
 }
 const money=(n:number)=>n.toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-type Edit={kind:Kind;id?:number;clientId:number|null;data:Data};
+type Edit={kind:Kind;id?:number;expectedVersion?:string;clientId:number|null;data:Data};
 export default function Office(){
  const [store,setStore]=useState<Store>({clients:[],entries:[]}),[revision,setRevision]=useState(0),[calendarSync,setCalendarSync]=useState<{status:string;count:number}|null>(null),[tab,setTab]=useState<Tab>('dashboard'),[jobView,setJobView]=useState<'list'|'board'>('list'),[query,setQuery]=useState(''),[filter,setFilter]=useState(''),[noteFilter,setNoteFilter]=useState('all'),[priceCategory,setPriceCategory]=useState(''),[clientFilter,setClientFilter]=useState<number|null>(null),[edit,setEdit]=useState<Edit|null>(null),[quick,setQuick]=useState(false),[quickSeed,setQuickSeed]=useState<QuickJobSeed|undefined>(),[voice,setVoice]=useState(false),[jobCard,setJobCard]=useState<number|null>(null),[jobNoteSeed,setJobNoteSeed]=useState(''),[addMenu,setAddMenu]=useState(false),[resourcePick,setResourcePick]=useState<ResourceView|null>(null),[initialResource,setInitialResource]=useState<ResourceView|null>(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const moving=useRef(false);
@@ -75,9 +75,9 @@ export default function Office(){
    setEdit({kind:draft.kind,clientId:draft.kind==='contact'?clientId??null:null,data:{...data,...(draft.kind==='contact'?{date:today()}:{})}});
   }
  };
- const open=(kind:Kind,item?:Item,clientId?:number,presetDate?:string,full=false)=>{setError('');setNotice('');if(kind==='job'&&item&&!full){setInitialResource(null);setJobNoteSeed('');setJobCard(item.id);return}setEdit({kind,id:item?.id,clientId:item?.client_id??clientId??null,data:item?{...item.data}:kind==='job'?{status:status[0]}:kind==='contact'?{date:today(),due:presetDate||''}:kind==='note'?{due:presetDate||''}:{}})};
- async function save(e:FormEvent){e.preventDefault();if(!edit||busy)return;setBusy(true);setError('');try{const r=await fetch('/api/admin/office',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...edit,action:'save'})});const v=await r.json();if(!r.ok)throw Error(v.error||'Błąd zapisu');setEdit(null);setNotice('Zapisano.');if(v.calendarSync)setCalendarSync(v.calendarSync);await load(v.calendarSync?.status==='busy')}catch(e){setError(e instanceof Error?e.message:'Błąd zapisu')}finally{setBusy(false)}}
- async function remove(){if(!edit?.id||busy||!window.confirm('Trwale usunąć ten wpis?'))return;setBusy(true);setError('');try{const r=await fetch('/api/admin/office',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...edit,action:'delete'})});const v=await r.json();if(!r.ok)throw Error(v.error||'Błąd usuwania');setEdit(null);setNotice('Usunięto wpis.');if(v.calendarSync)setCalendarSync(v.calendarSync);await load(v.calendarSync?.status==='busy')}catch(e){setError(e instanceof Error?e.message:'Błąd usuwania')}finally{setBusy(false)}}
+ const open=(kind:Kind,item?:Item,clientId?:number,presetDate?:string,full=false)=>{setError('');setNotice('');if(kind==='job'&&item&&!full){setInitialResource(null);setJobNoteSeed('');setJobCard(item.id);return}setEdit({kind,id:item?.id,expectedVersion:item?.edit_version,clientId:item?.client_id??clientId??null,data:item?{...item.data}:kind==='job'?{status:status[0]}:kind==='contact'?{date:today(),due:presetDate||''}:kind==='note'?{due:presetDate||''}:{}})};
+ async function save(e:FormEvent){e.preventDefault();if(!edit||busy)return;setBusy(true);setError('');try{const r=await fetch('/api/admin/office',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...edit,action:'save'})});const v=await r.json();if(!r.ok){if(r.status===409)await load(false).catch(()=>{});throw Error(v.error||'Błąd zapisu')}setEdit(null);setNotice('Zapisano.');if(v.calendarSync)setCalendarSync(v.calendarSync);await load(v.calendarSync?.status==='busy')}catch(e){setError(e instanceof Error?e.message:'Błąd zapisu')}finally{setBusy(false)}}
+ async function remove(){if(!edit?.id||busy||!window.confirm('Trwale usunąć ten wpis?'))return;setBusy(true);setError('');try{const r=await fetch('/api/admin/office',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...edit,action:'delete'})});const v=await r.json();if(!r.ok){if(r.status===409)await load(false).catch(()=>{});throw Error(v.error||'Błąd usuwania')}setEdit(null);setNotice('Usunięto wpis.');if(v.calendarSync)setCalendarSync(v.calendarSync);await load(v.calendarSync?.status==='busy')}catch(e){setError(e instanceof Error?e.message:'Błąd usuwania')}finally{setBusy(false)}}
  async function moveJob(id:number,next:string){
   const job=jobs.find(j=>j.id===id);if(!job||job.data.status===next||busy||moving.current)return false;
   moving.current=true;setBusy(true);setError('');setNotice('');

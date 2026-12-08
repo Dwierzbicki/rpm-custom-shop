@@ -199,3 +199,87 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 ### Konfigurator kolektora · 2026-12-06
 
 `scripts/test-manifold-configurator.mjs` sprawdza sześć profili Chromium na lokalnej bazie testowej. Scenariusze obejmują zmianę T3/IWG na T4/2×WG, odtworzenie i skopiowanie linku, podgląd Open Graph, przekazanie opcji na kartę produktu, lokalny koszyk oraz utworzenie i publikację kolektora z ceną bazową i dopłatą w zakładce Katalog → Kolektory. Testy blokady sprawdzają dokładną publiczną ścieżkę oraz chronione API.
+
+- 2026-12-07 | GARAGE-01: create/edit/delete vehicle, optional data, limits, reject foreign ID and injected customerId, unauthorized/invalid origin; unit tests `tests/garage-vehicles.test.mjs`. Customer browser mock flow added to `scripts/test-customer-auth-ui.mjs` at six required viewports; admin visual and real PostgreSQL isolation still require dedicated verification. NOT RUN in this chat; production release not verified.
+
+- 2026-12-07 | GARAGE-02 version snapshots: validation, session identity, foreign vehicle, unavailable parts, immutable insert, retained version number and historical parts; `tests/garage-setups.test.mjs`. Customer browser mock setup flow added to auth UI script; actual PostgreSQL and admin RWD not verified. NOT RUN in this chat.
+
+- 2026-12-07 | GARAGE-03 private dyno: CSV peak derivation, declared data, invalid units/basis/ranges, ownership and no publication fields, `tests/garage-dyno.test.mjs`; customer browser mock flow in `scripts/test-customer-auth-ui.mjs`. Actual PostgreSQL, admin RWD and full CI not verified in this chat. NOT RUN.
+
+- 2026-12-07 | PARTNER-01: input normalization, reviewed snapshot, CSRF, explicit print projection (no internal notes/account ID), navigation and edit guard tests `tests/partner-jobs.test.mjs` and `tests/admin-navigation.test.mjs`. Actual admin access, RWD on six profiles, print A4 pagination (long technical description), mobile PDF save, PostgreSQL and retention flow require verification. NOT RUN in this chat.
+
+- 2026-12-07 | PARTNER-02: explicit review/share confirmation, no injected provenance, transactional result, exact setup owner locking, no duplicate, `tests/partner-results.test.mjs`. Actual image sanitation/download, admin RWD and PostgreSQL integration not verified in this chat. NOT RUN; no production migration.
+
+- 2026-12-07 | DYNO-REVIEW-01: input allowlist, filter ranges, authorization/review gates, no approval without evidence or on discrepancy, pending-only transaction, `tests/dyno-review.test.mjs`. Actual PostgreSQL queries, admin RWD and end-to-end permissions/withdrawal not verified. NOT RUN in this chat; no production migration.
+
+- 2026-12-07 | Audit A01–A03: native-auth PostgreSQL export injection regression and partner transition unit checks added; CI not yet verified. Verify customer association after garage deletion, separate appointment, audit events, wrong expected status, no deletion of sent job, export without internal fields, six RWD profiles and privacy case handling.
+
+- 2026-12-07 | A04: correction validation added; PostgreSQL concurrency, archive and chart handling, customer-copy replacement and catalogue re-review require E2E proof. NOT RUN in this chat.
+
+- 2026-12-07 | A05 permission reference validation, owner lock and pause flow added; verify real PostgreSQL pause/approval race, owner isolation, status and no resubmission, settings mobile and admin RWD. NOT RUN in this chat.
+
+- 2026-12-07 | A06 admin sessions: RFC TOTP vector, invalid config, credential rotation, real PG replay/revocation test. Verify full admin middleware HTTP, production build and RWD login, enrolment and Render proxy. NOT RUN in this chat.
+
+- 2026-12-07 | A07: mocks pass request session token and real native-auth test checks rejected writes after logout-all. Concurrent mutation versus block/reset/logout and actual browser admin/customer flows need targeted tests. NOT RUN in this chat.
+
+- 2026-12-07 | Regression pack: `tests/integration/garage-partner-lifecycle.test.mjs` (real isolated PostgreSQL: owner mismatch, concurrent versions and duplicate results, state machine, appointment, correction, approval invalidation, pause, deletion association, minimized export, revoked writes). Existing `scripts/test-customer-auth-ui.mjs` extended with failed save retry, CSV chart keyboard interaction, delete, privacy confirmation/cancel and overflow; six viewport profiles × three browsers. `tests/fmic-catalog-access.test.mjs` updated for DB-backed auth mock; locked HTTP includes partner routes and evidence. NOT RUN on this commit yet; admin authenticated browser/PDF coverage still required.
+
+- 2026-12-07 | Regression addendum: withdrawn catalogue permission cannot be resurrected by correction, parts snapshot unaffected by subsequent garage quantity, actual sharp image decoder rejects forged image types and excessive dimensions, re-encoding strips metadata. `tests/integration/garage-partner-lifecycle.test.mjs`, `tests/partner-chart-security.test.mjs`. CI pending, no production fixtures.
+
+- 2026-12-07 | CI e9e596d: unit, TypeScript, build, PostgreSQL and backup restore PASS, protected-store HTTP and Office PASS; customer browser failed on exact select label `Podstawa pomiaru` in all three engines. Added explicit accessible names to affected selectors, print overflow fix, and `scripts/test-admin-partner-ui.mjs`: real server login/logout and API fixture, authenticated read/form UI for six profiles × three engines, print CSS visibility, Chromium A4 multipage PDF with text/privacy verification and artifact screenshots. Uses dedicated ephemeral PostgreSQL service, fixture credentials, loopback-only origin/cookie adaptation; browser writes are tested separately via real HTTP and PostgreSQL. Workflow change requires manual review; CI pending.
+
+- 2026-12-07 | Baseline 7f82aff: Validate 47918220540 and RPM Office 47918220548 SUCCESS, including PostgreSQL, backup restore, authenticated admin UI/PDF, protected HTTP and customer browser suites. Follow-up adds privacy-inventory unit and real PG ownership/history/isolation regression, export archived values/absence of chart bytes, and browser error/retry check on admin logout (simulated 503 followed by independent actual HTTP revocation). New commit CI pending; no production data or deletion.
+
+- 2026-12-07 | Baseline ace8ae6 Validate 47921042815 and Office 47921042832 SUCCESS. New checkout tests: trusted-origin, bounded request, stale/revoked session and changed account, server owner/payment/price, alternate delivery address, guest isolation, price-change rejection, account expectation payload. New commit CI pending; full real PostgreSQL checkout route concurrent replay/notifications and checkout UI session recovery remain to verify.
+
+- 2026-12-07 | `tests/integration/checkout-account-order.test.mjs`: real order POST handler, isolated PostgreSQL pool max 2, actual native sessions/notifications/cart verification, parallel same-key replay, changed account and cross-owner conflict, original receipt despite price changes, revoked session between validation and transaction, guest retry/ownership, two persisted claims and no duplicate mocked mail. No actual provider, payment or production traffic. CI pending.
+
+- 2026-12-07 | Baseline 73af2e5 Validate 47926657722 and Office 47926659368 SUCCESS. Payment tests extend exact full refund, post-dispatch/completion, no duplicate, legacy paid-new cancellation guard; PostgreSQL outbox tests extend later reversal and unavailable provider. No real payment/email. New CI pending.
+
+- 2026-12-07 | `tests/integration/order-payment-workflow.test.mjs`: real admin PATCH handler with isolated PostgreSQL, exact payment/refund, concurrent duplicate revisions, stale/invalid operations, completed-order refund preserving tracking/status, atomic revision history/outbox/in-app notifications, customer monetary projection and cross-account isolation. Middleware auth covered separately by existing authenticated HTTP tests; provider callbacks captured, never executed. New CI pending.
+
+- 2026-12-07 | Initial order mail regression: transactional enqueue in actual checkout test, one customer receipt per concurrent same-key request, guest receipt, no provider calls during transaction, immutable non-binding message and separate internal alert, actual PostgreSQL retry after simulated transport failure and concurrent claim, recipient change requires review. Tests updated for new after callback. No real emails, no production deployment; latest CI pending, UI label changes require RWD verification.
+
+- 2026-12-07 | Final audit regression: stale session on existing receipt, privacy email inventory SQL scope + PostgreSQL customer/other-account and internal-alert exclusion, existing workflow tests. New index additions need representative EXPLAIN and migration lock review. CI pending; privacy UI new KPI requires responsive evidence.
+
+- 2026-12-07 | aaff8d7 payment workflow baseline Validate 47929911129 and Office 47929911114 SUCCESS. Added authenticated admin browser fixture for refund form (required full amount), mail queue receipt row and privacy mail KPI across six viewports/three engines, screenshots, no real sending or financial operation; reuses loopback-only test DB. Added release gate/rollback checklist to docs/customer-auth-release.md. Latest CI/RWD/visual review and production preflight NOT YET CONFIRMED.
+
+- 2026-12-07 | `tests/order-notification-queue.test.mjs` verifies filter predicates, pagination, private projection and rejected filters. `tests/integration/account-index-plans.test.mjs` checks seven indexes are ready/valid, uses 20k synthetic notice rows + 10k privacy requests in rollback-only transaction on exact CI loopback DB, records EXPLAIN ANALYZE BUFFERS diagnostics and expected planner indexes. FK index eligibility tested with seqscan disabled only for empty tables, not latency. Non-CI DB skipped; no production benchmark or latency threshold. Baseline 663be50 unit/typecheck/build/PostgreSQL/restore/Office PASS, browser pending. New CI pending.
+
+- 2026-12-07 | Full audit baseline c9062ed Validate 47934177660 / Office 47934177838 PASS; PG 22/22, queue failed .068ms/all .023ms/privacy history .013ms/open .106ms fixture SQL. A02 new request-hardening tests cover cross-origin/null origin, wrong media, header and chunked byte overflow, malformed JSON before writes; Office mock uses real shared security. New CI pending.
+
+- 2026-12-07 | A02 image tests use actual sharp and request stream (forged magic, SVG, >24MP, alpha, metadata, size, origin, no provider calls). A03 npm audit in Validate fails on high/critical production findings or audit failure. New CI pending; no external upload or dependency vulnerability result claimed.
+
+- 2026-12-07 | a041ab69 Office checks 47937631028 FAIL: legacy launch-readiness FMIC test loader missing native-auth-security import (mock wiring). Updated to real shared helper, no security bypass; added central write-origin regression for POST/PATCH/PUT/DELETE, missing/cross-site origin and authenticated loopback. Latest CI pending.
+
+- 2026-12-07 | A04 summary API unit tests for invalid filters, literal search, projection/page+1, real PG search by email and status; static lazy email boundary test. Browser regression for actual pagination/manual tab and full visual review remain outstanding. Latest CI pending; A03 advisory scan failure observed, details pending log availability. No external sending or production migration.
+
+- 2026-12-07 | c926e143 Office PASS; Validate FAIL due to npm audit (2 high + 1 moderate), and admin browser launch because earlier audit failure skipped Playwright install; unit/typecheck/build, PG/restore, B2B, protected HTTP passed. Candidate dependency upgrades and CI condition correction committed; no vulnerability closure claimed before green audit. d9c154e summary/lazy preview CI pending. No production deploy.
+
+- 2026-12-08 | 3dcd3d1 Validate 47938899077 and Office 47938899188 FAIL: A04 generated replacement string accidentally expanded JavaScript $' replacement token, duplicating handlers and corrupting SQL construction. Reconstructed GET explicitly from known-good c926e143, preserved PATCH verbatim, kept summary projection and parameterized filters. New CI pending.
+
+- 2026-12-08 | npm audit in 3dcd3d1 run 47938899077 returned `found 0 vulnerabilities` for production deps; TypeScript/PG failure unrelated (corrupted summary handler repaired by 84c0308). Added authenticated isolated browser fixture with 52 synthetic orders (50+2 pages), minimal response, search/status/detail/back navigation and lazy email queue/manual selection verification across six viewport sizes/three engines, screenshots, cleanup. Disabled navigation back while order write in flight; direct-link preview error visible. No real mail or production changes. Latest CI pending.
+
+- 2026-12-08 | A05: test fresh/stale/unknown public FMIC quote gating and protected pilot, no insert on stale, remote feed byte/length validation. Existing quote security fixture updated for shared dependencies. Production aggregate read only, no supplier request or data change. A04 PostgreSQL integration + RPM Office PASS for e63f6f2, browser CI still running at time of review. New CI pending.
+
+- 2026-12-08 | e63f6f2 Validate 47998614878 failed admin browser on exact email order select label (all 3 engines); order pagination/status checks reached mail picker, PG and Office passed. Added explicit accessible select name and actual search response assertion, scoped receipt text. A05 suggestion budget/brand aliases unit coverage, PostgreSQL fixture confirms both PDP SQL paths reject overlap affecting another member. Latest CI pending; no latency claim or production deploy.
+
+- 2026-12-08 | A06 CR regression covers gasket undersize, zero/negative squish, invalid slider-crank geometry, target piston and DCR propagation. Tube template invalid mode/format and impossible range regression added. Latest CI and browser evidence pending; no manufactured parts or physical verification.
+
+- 2026-12-08 | 516b097 Validate 48000876954 + Office 48000876950 PASS. Added export regression for malformed/open/inverted and precision-collapsed meshes, actual serialized bounds tolerance 0.00003 mm for default guide and zero-rotation translation. Latest CI pending; full slicer interoperability and physical print still unverified.
+
+- 2026-12-08 | a3b8974 Validate 48002638698 and Office 48002638701 PASS. A07 regression adds dynamic T3/T4 open/T4 twin/unknown flange cases, incomplete dynamic turbo, known intake engine override, invalid fuel and inconsistent priced PDF row. Latest CI pending; no production deploy. Separate ITB 48005190172 failed WebGL at 1024x768 selecting third diameter point; remains open in ITB PR1.
+
+- 2026-12-08 | A07 fuel regressions: insufficient named pump, ambiguous ratings, invalid structured value and demand, injector quantity below six, complete-set quantity. Latest CI pending; actual pump curves/pressure/fuel compatibility and live browser regression remain necessary.
+
+- 2026-12-08 | 3100aa2 Validate 48007239549 and Office 48007239556 PASS. Added A07 mechanical tests for manual review invariance, explicit ring bore conflict/unknown, contradictory bearing STD size and wrong kind, review-only piston. Latest CI pending; no deployment. Technical assessment is preliminary, not evidence of mechanical clearance.
+
+- 2026-12-08 | 0784b98 Validate 48011330757 and Office 48011330836 PASS. Added A08 stale full update/delete mock assertions, exact microsecond token, shared API boundary tests. Need real PostgreSQL concurrent edit/delete fixture and browser conflict recovery; latest CI pending. No production changes.
+
+- 2026-12-08 | 7979d18 Validate 48014968452 and Office 48014968465 FAIL on missing edit_version in OfficeCalendar Item type; aligned. Added quick-create replay/conflict mock regression and actual isolated PostgreSQL concurrent duplicate, payment vs stale save/delete, simultaneous edits and post-delete replay tests. Latest CI pending; no live iCloud sync or production deployment.
+
+- 2026-12-08 | 3b3371b Validate 48015663068 and Office 48015663091 PASS. A08 DST tests 2026/2027 gaps/overlaps and invalid dates, quick/full/deadline write rejection, mocked CalDAV preflight and personal event protection, manual sync contract. New CI pending; live iCloud still unverified.
+
+- 2026-12-08 | ad29b4b Validate 48017866726 and Office 48017866926 PASS. A09-01 modal admin drawer accessibility, background inert, keyboard focus restoration and breakpoint regression integrated into authenticated three-engine/six-profile browser suite. New CI pending. Road Assistance 48021063796 failed receipt replay; explicit RETURNING fix cb4b835 in separate PR. ITB browser issue remains open. No deploy.
+
+- 2026-12-08 | 0a4dec0 Validate 48024481435 and Office 48024481275 PASS (admin drawer). A09-02 adds header keyboard selection for category and product, local scroll visibility and Escape regression, screenshots across six profiles/three engines. New CI pending, no prod deployment.

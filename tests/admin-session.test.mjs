@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import * as crypto from 'node:crypto';
+import ts from 'typescript';
+const load=(p,deps={})=>{const exports={};new Function('exports','require',ts.transpileModule(readFileSync(new URL('../'+p,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exports,name=>{assert.ok(Object.hasOwn(deps,name),name);return deps[name]});return exports};
+const s=load('app/lib/admin-session-security.ts',{'node:crypto':crypto});
+test('admin config fails closed for invalid required TOTP, credential rotation changes session key',()=>{const env={ADMIN_USERNAME:'fixture',ADMIN_PASSWORD:'password',ADMIN_SESSION_SECRET:'s'.repeat(40)};assert.ok(s.adminConfig(env));assert.equal(s.adminConfig({...env,ADMIN_TOTP_REQUIRED:'1'}),null);assert.equal(s.adminConfig({...env,ADMIN_TOTP_SECRET:'invalid'}),null);assert.notEqual(s.adminCredentialKey(s.adminConfig(env)),s.adminCredentialKey(s.adminConfig({...env,ADMIN_PASSWORD:'new'})))});
+test('TOTP accepts RFC 6238 SHA1 test vector (last 6 digits), rejects unrelated codes',()=>{const key='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';assert.equal(s.matchingTotpStep(key,'287082',59000),1);assert.equal(s.matchingTotpStep(key,'000000',59000),null);assert.equal(s.matchingTotpStep(key,'287082',300000),null)});
+test('admin routes delegate authentication to revocable database middleware',()=>{const source=readFileSync(new URL('../middleware.ts',import.meta.url),'utf8');assert.ok(source.includes('verifyAdminSession'));assert.ok(source.includes("runtime:'nodejs'"));assert.ok(!source.includes('parts[0]+'));});

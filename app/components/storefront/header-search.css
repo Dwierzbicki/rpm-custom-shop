@@ -24,3 +24,9 @@
 .rpm-live-search .rpm-search-category{display:flex;align-items:center;gap:8px;padding:7px 12px;border-top:1px solid #303744;color:#edf1f6;text-decoration:none;font-size:12px}.rpm-live-search .rpm-search-category>span:first-child{flex:1}.rpm-live-search .rpm-search-category small{color:#a8b2bf}.rpm-live-search .rpm-search-category:hover,.rpm-live-search .rpm-search-category:focus-visible{background:#2b3440}
 
 .rpm-header-actions .rpm-header-notifications{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:44px;color:inherit;text-decoration:none;flex:none}.rpm-header-notifications i{position:absolute;top:2px;right:0;background:#c82049;color:#fff;border-radius:12px;min-width:18px;padding:2px 4px;font-size:10px;font-style:normal;text-align:center;line-height:14px}.rpm-header-notifications:focus-visible{outline:2px solid #ff8298;outline-offset:2px}
+
+/* A09: one keyboard-selectable list, including categories. */
+.rpm-live-search .rpm-search-category{min-height:44px;box-sizing:border-box;cursor:pointer}
+.rpm-live-search .rpm-search-category.active{background:#2b3440;box-shadow:inset 3px 0 var(--rpm-color-accent)}
+.rpm-live-search .rpm-search-info small{overflow-wrap:anywhere}
+.rpm-live-search .rpm-search-all{min-height:44px}

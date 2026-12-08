@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
 import vm from 'node:vm';
+import * as crypto from 'node:crypto';
 import sharp from 'sharp';
 import {readFileSync} from 'node:fs';
 const compile=path=>ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
@@ -15,10 +16,11 @@ test('material and cost validation preserves decimal quantities and integer gros
  assert.throws(()=>lib.costCents('-1'));assert.throws(()=>lib.costCents('1.001'));
  assert.throws(()=>lib.resourceId('1 OR 1=1'));
 });
+const auth={};new Function('exports','require',ts.transpileModule(readFileSync(new URL('../app/lib/native-auth-security.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(auth,()=>crypto);
 function setup({photoCount=0,bytes=0,jobExists=true,conflict=false}={}){
  const calls=[],exports={};
  const query=async(sql,params)=>{calls.push({sql,params});if(sql.startsWith('SELECT id FROM rpm_office_entries'))return {rowCount:jobExists?1:0,rows:[]};if(sql.includes('count(*) FILTER'))return {rows:[{count:photoCount,bytes}]};if(sql.startsWith('SELECT count(*)'))return {rows:[{count:0}]};if(sql.startsWith('INSERT INTO rpm_office_job_resources'))return {rowCount:1,rows:[{id:20}]};if(sql.startsWith('UPDATE rpm_office_job_resources')||sql.startsWith('DELETE FROM rpm_office_job_resources'))return {rowCount:conflict?0:1,rows:conflict?[]:[{id:20}]};return {rowCount:0,rows:[]}};
- vm.runInNewContext(compile('../app/api/admin/office/job-resources/route.ts'),{exports,URL,Buffer,Uint8Array,Response,require(name){if(name==='next/server')return {NextResponse:{json:(data,{status,headers})=>({data,status,headers})}};if(name==='sharp')return sharp;if(name==='../../../../lib/db')return {getDbPool:()=>({connect:async()=>({query,release(){}}),query})};if(name==='../../../../lib/office-job-resources')return lib;throw Error(name)}});
+ vm.runInNewContext(compile('../app/api/admin/office/job-resources/route.ts'),{exports,URL,Buffer,Uint8Array,Response,require(name){if(name==='../../../../lib/native-auth-security')return auth;if(name==='next/server')return {NextResponse:{json:(data,{status,headers})=>({data,status,headers})}};if(name==='sharp')return sharp;if(name==='../../../../lib/db')return {getDbPool:()=>({connect:async()=>({query,release(){}}),query})};if(name==='../../../../lib/office-job-resources')return lib;throw Error(name)}});
  return {post:exports.POST,get:exports.GET,calls};
 }
 const req=(data,origin='https://rpmcustom.pl',type='application/json')=>new Request('https://rpmcustom.pl/api/admin/office/job-resources?job=35',{method:'POST',headers:{origin,host:'rpmcustom.pl','content-type':type},body:type==='application/json'?JSON.stringify(data):data});

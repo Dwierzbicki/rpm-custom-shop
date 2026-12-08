@@ -76,3 +76,5 @@ for(const [id,bore,stroke,rod,block,ch,expected] of [
   assert.equal(components.strokerGeometry({...base,gasketBore:bore-1},setup).valid,false);
  });
 }
+
+test('CR rejects physically invalid gasket and nonpositive nominal clearance even with positive chamber volume',()=>{const p=m.PRESETS.m54.params;for(const invalid of [{...p,gasketBore:p.bore-.1},{...p,deckClearance:-1.7},{...p,deckClearance:-2}]){const c=m.calculateCompression(invalid);assert.ok(c.clearance>0);assert.equal(c.geometryValid,false);assert.equal(c.valid,false);assert.ok(Number.isNaN(c.ratio));assert.ok(Number.isNaN(m.requiredPistonCc(invalid,9)));assert.ok(Number.isNaN(m.dynamicCompression(invalid,60)));assert.ok(Number.isNaN(m.volumeAtAngle(invalid,180)))}assert.ok(m.calculateCompression({...p,gasketBore:p.bore,deckClearance:-.2}).valid);assert.ok(Number.isNaN(m.pistonTravel({...p,rodLength:10},90)));assert.ok(Number.isNaN(m.pistonTravel(p,Infinity)));assert.ok(Number.isNaN(m.requiredPistonCc({...p,bore:NaN},9)));});

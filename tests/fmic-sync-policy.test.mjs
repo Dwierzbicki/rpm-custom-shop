@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 const load=async path=>import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(readFileSync(new URL('../'+path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString('base64'));
-const {feedImportIssue,feedAge}=await load('app/lib/fmic-sync-policy.ts');
+const {feedImportIssue,feedAge,feedSizeIssue,FMIC_MAX_FEED_BYTES}=await load('app/lib/fmic-sync-policy.ts');
 const {assessFmicMargin}=await load('app/lib/fmic-commercial.ts');
 test('valid full feed and normal catalogue churn allowed; partial feed or stock collapse rejected',()=>{
  const before={total:133742,available:133469};
@@ -24,3 +24,5 @@ test('actual net margin, VAT, break-even and target price remain independent of 
  assert.equal(assessFmicMargin(100,23,100,0,15).contributionNet<0,true);
  assert.equal(assessFmicMargin(100,23,0,0,15),null);assert.equal(assessFmicMargin(100,23,50,0,100),null);
 });
+
+test('remote XML streaming bounds and complete-length checks reject truncation before commit',()=>{assert.equal(feedSizeIssue(100,100,true),null);assert.equal(feedSizeIssue(100,null,true),null);assert.ok(feedSizeIssue(100,200,true));assert.ok(feedSizeIssue(101,100));assert.ok(feedSizeIssue(0,FMIC_MAX_FEED_BYTES+1));assert.ok(feedSizeIssue(FMIC_MAX_FEED_BYTES+1,null));assert.ok(feedSizeIssue(0,null,true));assert.ok(feedSizeIssue(0,NaN));assert.ok(feedSizeIssue(0,0));});

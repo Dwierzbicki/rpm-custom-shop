@@ -1,4 +1,4 @@
-import {feedImportIssue} from './fmic-sync-policy';
+import {feedImportIssue,feedSizeIssue} from './fmic-sync-policy';
 import {invalidateFmicSearchCache} from './fmic-search-performance';
 import {createHash} from 'node:crypto';
 import {configuredFeedUrl,setupFeedHistory,feedHeaders} from './fmic-feed-history';
@@ -34,15 +34,17 @@ export async function importFmicRemote(report:(p:ImportProgress)=>void=()=>{}){
   proc.stdin!.on('error',()=>proc.kill());
   const response=await fetch(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10*60*1000)});
   if(!response.ok||!response.body)throw new Error('FMIC feed HTTP '+response.status);
+  const declared=response.headers.get('content-length');
+  const encoded=response.headers.get('content-encoding');
+  const total=declared!==null&&(!encoded||encoded==='identity')?Number(declared):null;
+  const sizeIssue=feedSizeIssue(0,total);if(sizeIssue){await response.body.cancel();throw new Error(sizeIssue)}
   const reader=response.body.getReader();
-  const total=Number(response.headers.get('content-length'));
-  const known=total>0&&(!response.headers.get('content-encoding')||response.headers.get('content-encoding')==='identity');
   const digest=createHash('sha256');
   let bytes=0,count=0,last=0;
-  const progress=(phase:ImportProgress['phase'],force=false)=>{if(force||Date.now()-last>=500){last=Date.now();report({phase,count,bytes,percent:known?Math.min(99,Math.floor(bytes/total*100)):null})}};
+  const progress=(phase:ImportProgress['phase'],force=false)=>{if(force||Date.now()-last>=500){last=Date.now();report({phase,count,bytes,percent:total!==null?Math.min(99,Math.floor(bytes/total*100)):null})}};
   progress('download',true);
   async function* chunks(){
-   try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;digest.update(value);progress('processing');yield Buffer.from(value)}}
+   try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;const issue=feedSizeIssue(bytes,total);if(issue)throw new Error(issue);digest.update(value);progress('processing');yield Buffer.from(value)}}
    finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
   }
   const input=pipeline(chunks(),proc.stdin!);
@@ -54,6 +56,7 @@ export async function importFmicRemote(report:(p:ImportProgress)=>void=()=>{}){
   }
   if(batch.length)count+=await stageFmicBatch(batch,client);
   await input;
+  const sizeCheck=feedSizeIssue(bytes,total,true);if(sizeCheck)throw new Error(sizeCheck);
   const code=await done;
   if(code!==0||!count){console.error('FMIC parser report',diagnostics);throw new Error('Feed validation failed; import rolled back')}
   const summary=JSON.parse(diagnostics);
