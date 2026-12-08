@@ -1,5 +1,6 @@
 import {NextResponse} from 'next/server';
 import sharp from 'sharp';
+import {trustedOrigin,boundedAuthBody} from '../../../../lib/native-auth-security';
 import {getDbPool} from '../../../../lib/db';
 import {cleanResource,resourceId,photoLimit,photoBytes,photoBudget,materialStatuses} from '../../../../lib/office-job-resources';
 export const runtime='nodejs';
@@ -26,7 +27,6 @@ function init(){
  })().catch(e=>{ready=undefined;throw e});
  return ready;
 }
-function sameOrigin(request:Request){try{const origin=request.headers.get('origin'),host=request.headers.get('host');return !!origin&&!!host&&new URL(origin).host===host}catch{return false}}
 export async function GET(request:Request){
  let job:number,photo:number|undefined;
  try{const p=new URL(request.url).searchParams;job=resourceId(p.get('job'));if(p.has('photo'))photo=resourceId(p.get('photo'))}catch{return reply({error:'Nieprawidłowe zlecenie'},400)}
@@ -42,9 +42,9 @@ export async function GET(request:Request){
  }catch{return reply({error:'Nie udało się odczytać dokumentacji'},503)}
 }
 export async function POST(request:Request){
- if(!sameOrigin(request))return reply({error:'Niedozwolone pochodzenie'},403);
+ if(!trustedOrigin(request))return reply({error:'Niedozwolone pochodzenie'},403);
  let job:number;try{job=resourceId(new URL(request.url).searchParams.get('job'))}catch{return reply({error:'Nieprawidłowe zlecenie'},400)}
- const type=request.headers.get('content-type')||'';
+ const type=(request.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
  let photo:Buffer|undefined,body:Record<string,unknown>={},clean:Record<string,string|number>|undefined,id:number|undefined;
  try{
   if(type==='image/jpeg'){
@@ -57,14 +57,15 @@ export async function POST(request:Request){
    photo=await img.clone().jpeg({quality:76,mozjpeg:true}).toBuffer();
    if(photo.length>photoBytes)photo=await img.jpeg({quality:55,mozjpeg:true}).toBuffer();
    if(photo.length>photoBytes)return reply({error:'Nie udało się zmniejszyć zdjęcia'},413);
-  }else if(type.includes('application/json')){
-   const raw=await request.text();if(raw.length>4000)return reply({error:'Za długi wpis'},413);body=JSON.parse(raw);
+  }else if(type==='application/json'){
+   const raw=await boundedAuthBody(request,4000);if(raw===null)return reply({error:'Za długi wpis'},413);body=JSON.parse(raw);
+   if(!body||typeof body!=='object'||Array.isArray(body))throw Error('Nieprawidłowe dane');
    if(body.action==='add')clean=cleanResource(body.kind,body.data);
    else if(body.action==='delete')id=resourceId(body.id);
    else if(body.action==='material-status'){id=resourceId(body.id);if(!materialStatuses.some(s=>s===body.status)||!materialStatuses.some(s=>s===body.previous))throw Error('Nieprawidłowy status')}
    else throw Error('Nieprawidłowa operacja');
   }else return reply({error:'Nieobsługiwany format'},415);
- }catch(e){return reply({error:e instanceof Error&&type.includes('application/json')?e.message:'Nieprawidłowe zdjęcie lub dane'},400)}
+ }catch(e){return reply({error:e instanceof Error&&type==='application/json'?e.message:'Nieprawidłowe zdjęcie lub dane'},400)}
  try{
   await init();const c=await getDbPool().connect();
   try{

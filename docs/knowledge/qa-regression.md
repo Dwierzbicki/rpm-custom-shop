@@ -273,3 +273,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-08 | A07 fuel regressions: insufficient named pump, ambiguous ratings, invalid structured value and demand, injector quantity below six, complete-set quantity. Latest CI pending; actual pump curves/pressure/fuel compatibility and live browser regression remain necessary.
 
 - 2026-12-08 | 3100aa2 Validate 48007239549 and Office 48007239556 PASS. Added A07 mechanical tests for manual review invariance, explicit ring bore conflict/unknown, contradictory bearing STD size and wrong kind, review-only piston. Latest CI pending; no deployment. Technical assessment is preliminary, not evidence of mechanical clearance.
+
+- 2026-12-08 | 0784b98 Validate 48011330757 and Office 48011330836 PASS. Added A08 stale full update/delete mock assertions, exact microsecond token, shared API boundary tests. Need real PostgreSQL concurrent edit/delete fixture and browser conflict recovery; latest CI pending. No production changes.

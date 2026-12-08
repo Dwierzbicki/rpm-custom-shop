@@ -1,5 +1,6 @@
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../../lib/db';
+import {trustedOrigin,boundedAuthBody} from '../../../lib/native-auth-security';
 import {syncOfficeCalendar} from '../../../lib/office-icloud';
 import {cleanProduction} from '../../../lib/office-production';
 export const runtime='nodejs';
@@ -58,12 +59,15 @@ async function syncAfterWrite(kind:string){
  if(kind!=='job'&&kind!=='note'&&kind!=='contact')return undefined;
  try{return await syncOfficeCalendar({waitForLock:true})}catch{return {status:'error',count:0}}
 }
-export async function GET(){try{await init();const db=getDbPool();const [clients,entries]=await Promise.all([db.query('SELECT * FROM rpm_office_clients ORDER BY updated_at DESC,id DESC'),db.query('SELECT * FROM rpm_office_entries ORDER BY updated_at DESC,id DESC')]);return response({clients:clients.rows,entries:entries.rows})}catch{return response({error:'Nie udało się odczytać RPM OFFICE'},503)}}
+// PostgreSQL retains microseconds; JavaScript Date serialization truncates them.
+const editVersion="to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS edit_version";
+function version(v:unknown){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,23)!==v.slice(0,23))throw Error('Brak aktualnej wersji wpisu. Odśwież formularz.');return v}
+export async function GET(){try{await init();const db=getDbPool();const [clients,entries]=await Promise.all([db.query('SELECT id,data,updated_at,'+editVersion+' FROM rpm_office_clients ORDER BY updated_at DESC,id DESC'),db.query('SELECT id,kind,client_id,data,updated_at,'+editVersion+' FROM rpm_office_entries ORDER BY updated_at DESC,id DESC')]);return response({clients:clients.rows,entries:entries.rows})}catch{return response({error:'Nie udało się odczytać RPM OFFICE'},503)}}
 export async function POST(request:Request){
- const origin=request.headers.get('origin'),host=request.headers.get('host');
- try{if(!origin||!host||new URL(origin).host!==host)return response({error:'Niedozwolone pochodzenie'},403)}catch{return response({error:'Niedozwolone pochodzenie'},403)}
- if(!(request.headers.get('content-type')??'').includes('application/json'))return response({error:'Wymagany JSON'},415);
- let body;try{const raw=await request.text();if(raw.length>40000)return response({error:'Za długi wpis'},413);body=JSON.parse(raw)}catch{return response({error:'Nieprawidłowe dane'},400)}
+ if(!trustedOrigin(request))return response({error:'Niedozwolone pochodzenie'},403);
+ if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return response({error:'Wymagany JSON'},415);
+ const raw=await boundedAuthBody(request,40000);if(raw===null)return response({error:'Za długi wpis'},413);
+ let body;try{body=JSON.parse(raw)}catch{return response({error:'Nieprawidłowe dane'},400)}
  if(body?.action==='job-action'){
   let id:number,patch:Record<string,string>,expected:Record<string,string>,sync=false;
   try{
@@ -123,7 +127,7 @@ export async function POST(request:Request){
    return response({id:savedId,clientId,calendarSync});
   }catch(e){return response({error:(e as {code?:string})?.code==='23503'?'Klient nie istnieje':'Nie udało się zapisać szybkiego zlecenia'},503)}
  }
- let kind:string,id:number|null,clientId:number|null,data:ReturnType<typeof clean>|undefined,action:string;
+ let kind:string,id:number|null,clientId:number|null,data:ReturnType<typeof clean>|undefined,action:string,expectedVersion:string|null=null;
  try{
   if(!body||typeof body!=='object')throw Error('Nieprawidłowe dane');
   kind=body.kind;action=body.action;
@@ -131,20 +135,21 @@ export async function POST(request:Request){
   if(action!=='save'&&action!=='delete')throw Error('Nieprawidłowa operacja');
   id=body.id==null?null:ident(body.id);clientId=action==='save'&&(kind==='job'||kind==='contact')?ident(body.clientId):null;
   if(action==='delete'&&id===null)throw Error('Brak identyfikatora');
+  if(id!==null)expectedVersion=version(body.expectedVersion);
   if(action==='save'){if(!body.data||typeof body.data!=='object'||Array.isArray(body.data))throw Error('Nieprawidłowe dane');data=clean(kind,body.data)}
  }catch(e){return response({error:e instanceof Error?e.message:'Nieprawidłowe dane'},400)}
  try{
   await init();const db=getDbPool();let result;
   if(kind==='client'){
-   if(action==='delete')result=await db.query('DELETE FROM rpm_office_clients WHERE id=$1 RETURNING id',[id]);
+   if(action==='delete')result=await db.query('DELETE FROM rpm_office_clients WHERE id=$1 AND updated_at=$2::timestamptz RETURNING id',[id,expectedVersion]);
    else if(id===null)result=await db.query('INSERT INTO rpm_office_clients(data) VALUES($1) RETURNING id',[data]);
-   else result=await db.query('UPDATE rpm_office_clients SET data=$1,updated_at=now() WHERE id=$2 RETURNING id',[data,id]);
+   else result=await db.query('UPDATE rpm_office_clients SET data=$1,updated_at=clock_timestamp() WHERE id=$2 AND updated_at=$3::timestamptz RETURNING id',[data,id,expectedVersion]);
   }else{
-   if(action==='delete')result=await db.query('DELETE FROM rpm_office_entries WHERE id=$1 AND kind=$2 RETURNING id',[id,kind]);
+   if(action==='delete')result=await db.query('DELETE FROM rpm_office_entries WHERE id=$1 AND kind=$2 AND updated_at=$3::timestamptz RETURNING id',[id,kind,expectedVersion]);
    else if(id===null)result=await db.query('INSERT INTO rpm_office_entries(kind,client_id,data) VALUES($1,$2,$3) RETURNING id',[kind,clientId,data]);
-   else result=await db.query('UPDATE rpm_office_entries SET client_id=$1,data=$2,updated_at=now() WHERE id=$3 AND kind=$4 RETURNING id',[clientId,data,id,kind]);
+   else result=await db.query('UPDATE rpm_office_entries SET client_id=$1,data=$2,updated_at=clock_timestamp() WHERE id=$3 AND kind=$4 AND updated_at=$5::timestamptz RETURNING id',[clientId,data,id,kind,expectedVersion]);
   }
-  if(!result.rowCount)return response({error:'Nie znaleziono wpisu'},404);
+  if(!result.rowCount)return response({error:id!==null?'Wpis zmienił się lub został usunięty. Skopiuj niezapisane zmiany i otwórz aktualny formularz.':'Nie znaleziono wpisu'},id!==null?409:404);
   const calendarSync=await syncAfterWrite(kind);
   return response({id:result.rows[0].id,calendarSync});
  }catch(e){if((e as {code?:string})?.code==='23503')return response({error:'Klient nie istnieje lub ma powiązane zlecenia albo kontakty. Najpierw usuń powiązania.'},409);return response({error:'Nie udało się zapisać zmiany'},503)}
