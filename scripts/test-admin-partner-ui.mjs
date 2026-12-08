@@ -241,9 +241,12 @@ try{
   const blockedSubmit=page.locator('.rpm-order-action-form button[type=submit]');
   assert.equal(await blockedSubmit.isEnabled(),false);
   assert.equal(patches.length,1);assert.equal(patches[0].revision,0);
+  const refreshed=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/admin/orders'&&new URL(r.url()).searchParams.get('id')==='900001'&&r.status()===200);
   await page.getByRole('button',{name:'Wczytaj aktualną wersję zamówienia',exact:true}).click();
+  await refreshed;
   await page.getByRole('heading',{name:'Zamówienie #900001',exact:true}).waitFor();
   await page.getByRole('button',{name:'Potwierdź wpłatę',exact:true}).waitFor();
+  await page.locator('.rpm-order-action-form').waitFor({state:'detached'});
   assert.equal(await page.getByLabel('Otrzymana kwota PLN',{exact:true}).count(),0,'refresh clears stale confirmation');
   assert.equal(patches.length,1,'no automatic replay of payment operation');
   await fillPayment();
