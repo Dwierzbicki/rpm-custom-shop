@@ -146,7 +146,7 @@ export default function CategoryNavigation({
   if(!first||!last){e.preventDefault();return}
   if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
- }}>>
+ }}>
  <div className="rpm-drawer-head"><div className="rpm-drawer-heading"><span className="rpm-drawer-eyebrow">{t("RPM CUSTOM / SKLEP")}</span><strong>{t("Kategorie produktów")}</strong></div><button ref={drawerClose} type="button" onClick={closeDrawer} aria-label={t("Zamknij kategorie")}><X size={22}/></button></div><div className="rpm-drawer-hint">{t("Wybierz dział lub rozwiń strzałką podkategorie")}</div>
  {!productsOnly&&<a className={styles.drawerRoad} href="/autopomoc"><Truck size={18}/> POMOC DROGOWA — WEZWIJ LAWETĘ <ArrowRight size={15}/></a>}
  <div className="rpm-drawer-scroll">
