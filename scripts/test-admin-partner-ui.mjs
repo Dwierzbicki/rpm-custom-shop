@@ -11,7 +11,7 @@ assert.equal(process.env.DATABASE_URL,'postgres://rpm_test:test_password@127.0.0
 assert.equal(process.env.ADMIN_USERNAME,'fixture-admin');assert.equal(process.env.ADMIN_PASSWORD,'fixture-password');
 const out='test-artifacts/admin-partner';await mkdir(out,{recursive:true});
 const browser=await ({chromium,firefox,webkit})[engine].launch();
-let cookie='';const db=new Pool({connectionString:process.env.DATABASE_URL});let fixtureOrder,fixtureCustomer,fixtureRequest;
+let cookie='';const db=new Pool({connectionString:process.env.DATABASE_URL});let fixtureOrder,fixtureCustomer,fixtureRequest;const paginationIds=[];
 const origin='https://rpmcustom.pl',secret='PRIVATE_MARGIN_FIXTURE_'+engine;
 const call=(path,body,options={})=>fetch(base+path,{redirect:'manual',method:body===undefined?'GET':'POST',headers:{...(cookie?{cookie}:{}),...(body===undefined?{}:{'content-type':'application/json',origin,'sec-fetch-site':'same-origin'}),...options},...(body===undefined?{}:{body:JSON.stringify(body)})});
 const api=async(path,body)=>{const r=await call(path,body);assert.equal(r.status,200,path+' '+await r.clone().text());return r.json()};
@@ -44,6 +44,8 @@ try{
  fixtureCustomer=(await db.query("INSERT INTO rpm_native_customers(email,password_hash,display_name) VALUES($1,'fixture-no-login','Fixture') RETURNING id::text",[email])).rows[0].id;
  fixtureOrder=(await db.query("INSERT INTO rpm_orders(customer,items,total,status) VALUES($1::jsonb,$2::jsonb,3500,'completed') RETURNING id::text",[JSON.stringify({name:'Fixture',email,city:'Fixture',address:'Fixture',postalCode:'00-001',accountId:fixtureCustomer,payment:{method:'bank_transfer',status:'paid'},shipping:{method:'courier',cost:0},language:'pl'}),JSON.stringify([{sku:'FIX',name:'Fixture',qty:1,unitPrice:3500,options:{}}])])).rows[0].id;
  await db.query("INSERT INTO rpm_order_notifications(order_id,revision,payload,state,delivery_mode,error_code) VALUES($1,0,$2::jsonb,'failed','mock','transport_error')",[fixtureOrder,JSON.stringify({kind:'new',orderId:fixtureOrder,email,message:{subject:'Fixture',html:'Fixture',text:'Fixture'}})]);
+ const paginationTag='PAGE-FIXTURE-'+randomUUID();
+ const pagination=await db.query("INSERT INTO rpm_orders(customer,items,total,status,created_at) SELECT jsonb_build_object('name',$1::text,'email','pagination@example.invalid','language','pl','payment',jsonb_build_object('status','pending')),jsonb_build_array(jsonb_build_object('sku','FIX-PAGE','name','Pagination product','qty',1,'unitPrice',10)),10,'new',NOW()-g*interval '1 second' FROM generate_series(1,52) g RETURNING id::text",[paginationTag]);paginationIds.push(...pagination.rows.map(r=>r.id));
  fixtureRequest=(await db.query("INSERT INTO rpm_customer_privacy_requests(customer_id,kind) VALUES($1,'access') RETURNING id::text",[fixtureCustomer])).rows[0].id;
  for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1280,800],[1920,1080]]){
   const context=await browser.newContext({viewport:{width,height}});
@@ -52,17 +54,49 @@ try{
   await context.addCookies([{name:'rpm_admin_session',value:cookie.split('=')[1],url:base,httpOnly:true,secure:false,sameSite:'Strict'}]);
   const page=await context.newPage();page.setDefaultTimeout(15000);
   try{
+   await page.goto(base+'/admin/orders');
+   await page.getByRole('heading',{name:'Zamówienia',exact:true}).waitFor();
+   const search=page.getByRole('textbox',{name:'Szukaj zamówienia',exact:true});
+   const firstPage=page.waitForResponse(r=>r.url().includes('/api/admin/orders?')&&new URL(r.url()).searchParams.get('q')===paginationTag);
+   await search.fill(paginationTag);
+   const first=await (await firstPage).json();assert.equal(first.orders.length,50);assert.equal(first.hasMore,true);assert.ok(first.orders.every(o=>!('customer' in o)&&!('items' in o)));
+   await page.getByRole('status').filter({hasText:'50 zamówień na stronie 1'}).waitFor();
+   await page.getByRole('button',{name:'Dalej',exact:true}).click();
+   await page.getByRole('status').filter({hasText:'2 zamówień na stronie 2'}).waitFor();
+   assert.equal(await page.getByRole('button',{name:'Dalej',exact:true}).isDisabled(),true);
+   await checkBounds(page,'.rpm-admin-workspace');await page.screenshot({path:out+'/'+engine+'-'+width+'-orders-page2.png'});
+   const olderId=(await page.locator('.rpm-admin-table tbody tr').first().locator('td strong').innerText()).slice(1);
+   await page.locator('.rpm-admin-table tbody tr').first().getByRole('button',{name:'Otwórz'}).click();
+   await page.getByRole('heading',{name:'Zamówienie #'+olderId,exact:true}).waitFor();
+   await page.getByRole('button',{name:'Produkty',exact:true}).click();await page.getByText('Pagination product',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Wróć do listy',exact:false}).click();
+   await page.getByRole('status').filter({hasText:'2 zamówień na stronie 2'}).waitFor();
+   await page.getByLabel('Status',{exact:true}).selectOption('completed');
+   await page.getByText('Brak zamówień spełniających filtry.',{exact:true}).waitFor();
    await page.goto(base+'/admin/orders?orderId='+fixtureOrder);
    await page.getByRole('heading',{name:'Zamówienie #'+fixtureOrder,exact:true}).waitFor();
    await page.getByRole('button',{name:'Odnotuj pełny zwrot',exact:true}).click();
    const refundAmount=page.getByLabel('Zwrócona kwota PLN',{exact:true});await refundAmount.waitFor();assert.equal(await refundAmount.evaluate(e=>e.validity.valueMissing),true);await refundAmount.fill('3500');assert.equal(await refundAmount.evaluate(e=>e.validity.valid),true);
    await page.getByRole('checkbox',{name:'Potwierdzam wykonanie pełnego zwrotu.'}).waitFor();await checkBounds(page,'.rpm-admin-workspace');
    await page.screenshot({path:out+'/'+engine+'-'+width+'-refund.png'});
+   const mailRequests=[];const track=r=>{if(/\/api\/admin\/(orders|emails)(\?|$)/.test(r.url()))mailRequests.push(r.url())};page.on('request',track);
    await page.goto(base+'/admin/emails');
    await page.getByRole('heading',{name:'Kolejka wiadomości zamówień'}).waitFor();
    const receiptRow=page.getByRole('row').filter({has:page.getByRole('link',{name:'#'+fixtureOrder,exact:true})});
    await receiptRow.getByText('Przyjęcie zgłoszenia – klient',{exact:true}).waitFor();await receiptRow.getByRole('button',{name:'Ponów',exact:true}).waitFor();
    await checkBounds(page,'.rpm-admin-workspace');await page.screenshot({path:out+'/'+engine+'-'+width+'-mail-queue.png'});
+   assert.equal(mailRequests.length,0,'queue must not fetch order summaries or previews');
+   await page.getByRole('button',{name:'Podgląd zamówienia',exact:true}).click();
+   await page.getByRole('heading',{name:'Podgląd wiadomości',exact:true}).waitFor();
+   const picker=page.getByLabel('Zamówienie',{exact:true});
+   const searchMail=page.getByRole('textbox',{name:'Szukaj zamówienia',exact:true});
+   await searchMail.fill(email);
+   await picker.locator('option[value="'+fixtureOrder+'"]').waitFor({state:'attached'});
+   assert.ok(mailRequests.every(u=>!u.includes('/api/admin/emails?')),'preview only after selection');
+   await picker.selectOption(fixtureOrder);
+   await page.getByText(email,{exact:false}).filter({hasText:'Do:'}).first().waitFor();
+   await checkBounds(page,'.rpm-admin-workspace');await page.screenshot({path:out+'/'+engine+'-'+width+'-mail-preview.png'});
+   page.off('request',track);
    await page.goto(base+'/admin/customers/privacy-inventory?requestId='+fixtureRequest);
    await page.getByRole('heading',{name:'Inwentarz danych wniosku'}).waitFor();
    const mailKpi=page.getByText('Wiadomości e-mail zamówień',{exact:true});await mailKpi.waitFor();assert.equal(await mailKpi.locator('..').locator('strong').innerText(),'1');
@@ -127,4 +161,4 @@ try{
  const logoutContext=await browser.newContext({viewport:{width:1280,height:800}});try{await logoutContext.addCookies([{name:'rpm_admin_session',value:cookie.split('=')[1],url:base,httpOnly:true,secure:false,sameSite:'Strict'}]);const logoutPage=await logoutContext.newPage();await logoutPage.goto(base+'/admin/partner-jobs');await logoutPage.route('**/api/admin/logout',route=>route.fulfill({status:503,json:{error:'fixture failure'}}));await logoutPage.getByRole('button',{name:'Wyloguj',exact:true}).click();await logoutPage.getByRole('alert').filter({hasText:'Nie udało się zakończyć sesji. Spróbuj ponownie.'}).waitFor();assert.match(logoutPage.url(),/\/admin\/partner-jobs/);assert.equal(await logoutPage.getByRole('button',{name:'Wyloguj',exact:true}).isEnabled(),true)}finally{await logoutContext.close()}
  const loggedOut=await call('/api/admin/logout',{});assert.equal(loggedOut.status,200);
  assert.equal((await call(jobsPath)).status,401,'revoked cookie must fail');
-}finally{try{if(fixtureOrder){await db.query('DELETE FROM rpm_order_notifications WHERE order_id=$1',[fixtureOrder]);await db.query('DELETE FROM rpm_orders WHERE id=$1',[fixtureOrder])}if(fixtureRequest)await db.query('DELETE FROM rpm_customer_privacy_requests WHERE id=$1',[fixtureRequest]);if(fixtureCustomer)await db.query('DELETE FROM rpm_native_customers WHERE id=$1',[fixtureCustomer])}finally{await db.end();await browser.close()}}
+}finally{try{if(paginationIds.length)await db.query('DELETE FROM rpm_orders WHERE id=ANY($1::bigint[])',[paginationIds]);if(fixtureOrder){await db.query('DELETE FROM rpm_order_notifications WHERE order_id=$1',[fixtureOrder]);await db.query('DELETE FROM rpm_orders WHERE id=$1',[fixtureOrder])}if(fixtureRequest)await db.query('DELETE FROM rpm_customer_privacy_requests WHERE id=$1',[fixtureRequest]);if(fixtureCustomer)await db.query('DELETE FROM rpm_native_customers WHERE id=$1',[fixtureCustomer])}finally{await db.end();await browser.close()}}
