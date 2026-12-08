@@ -125,3 +125,49 @@ test('enabling the public catalog does not bypass the site or admin session chec
     assert.equal((await locked(request(path,cookie))).status,401,path);
   }
 });
+
+test('manual product reads skip supplier SQL when FMIC is disabled and preserve enabled/admin behavior',async()=>{
+ const routePath='app/api/admin/fmic-preview/product/route.ts';
+ const manual={id:32,sku:'RPM-00032',name:'Kolektor',price:3500,stockStatus:'order',visible:true,category:'Kolektory'};
+ const related={...manual,id:33,sku:'RPM-00033'};
+ const hidden={...manual,id:34,sku:'RPM-00034',visible:false};
+ for(const enabled of [false,true]){
+  const queries=[];
+  let poolReads=0;
+  const GET=load(routePath,{
+   'next/server':{NextResponse},
+   '../../../../lib/fmic-image-ranking':{imageOrderSql:'sku',imagePrioritySql:'0'},
+   '../../../../lib/fmic-catalog-access':{isFmicCatalogEnabled:()=>enabled},
+   '../../../../lib/catalog-db':{getCatalog:async()=>[manual,related,hidden]},
+   '../../../../category-routing':{manualCategoryPath:()=>['Kolektory']},
+   '../../../../lib/fmic-technical':{},
+   '../../../../lib/reviewed-product-specs':{},
+   '../../../../lib/web-product-research':{},
+   '../../../../lib/fmic-facets':{fmicProducerExpression:"''"},
+   '../../../../lib/fmic-enrichment':{},
+   '../../../../lib/db':{getDbPool:()=>{poolReads++;return {query:async(sql,args)=>{
+    queries.push({sql,args});return {rows:args.length===2?[{sku:'SUPPLIER'}]:[]};
+   }}}},
+   '../../../../lib/storefront-variant-db':{},
+   '../../../../lib/fmic-category-membership':{visibleCatalog:'true',primaryCategory:"ARRAY[]::text[]",categoryMembership:()=> 'true'}
+  }).GET;
+  const read=(sku,admin=false)=>GET(new Request('https://example.test/api/'+(admin?'admin/fmic-preview':'catalog/fmic')+'/product?'+new URLSearchParams({sku})));
+  const response=await read(manual.sku);
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json()).related.map(p=>p.sku),enabled?['RPM-00033','SUPPLIER']:['RPM-00033']);
+  assert.equal(poolReads,enabled?1:0);
+  assert.equal(queries.length,enabled?1:0);
+  if(enabled)assert.deepEqual(queries[0].args[1],3);
+  queries.length=0;poolReads=0;
+  for(const sku of ['UNKNOWN',hidden.sku]){
+   const missing=await read(sku);
+   assert.equal(missing.status,404);
+   assert.match(missing.headers.get('Cache-Control'),/no-store/);
+  }
+  assert.equal(queries.length,enabled?2:0);
+  assert.equal(poolReads,enabled?2:0);
+  queries.length=0;poolReads=0;
+  assert.equal((await read('UNKNOWN',true)).status,404);
+  assert.equal(queries.length,1,'admin supplier access remains independent');
+ }
+});
