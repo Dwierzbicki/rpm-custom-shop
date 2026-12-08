@@ -279,3 +279,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-08 | 7979d18 Validate 48014968452 and Office 48014968465 FAIL on missing edit_version in OfficeCalendar Item type; aligned. Added quick-create replay/conflict mock regression and actual isolated PostgreSQL concurrent duplicate, payment vs stale save/delete, simultaneous edits and post-delete replay tests. Latest CI pending; no live iCloud sync or production deployment.
 
 - 2026-12-08 | 3b3371b Validate 48015663068 and Office 48015663091 PASS. A08 DST tests 2026/2027 gaps/overlaps and invalid dates, quick/full/deadline write rejection, mocked CalDAV preflight and personal event protection, manual sync contract. New CI pending; live iCloud still unverified.
+
+- 2026-12-08 | ad29b4b Validate 48017866726 and Office 48017866926 PASS. A09-01 modal admin drawer accessibility, background inert, keyboard focus restoration and breakpoint regression integrated into authenticated three-engine/six-profile browser suite. New CI pending. Road Assistance 48021063796 failed receipt replay; explicit RETURNING fix cb4b835 in separate PR. ITB browser issue remains open. No deploy.

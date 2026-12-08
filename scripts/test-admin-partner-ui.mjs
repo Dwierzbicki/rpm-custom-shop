@@ -56,6 +56,17 @@ try{
   try{
    await page.goto(base+'/admin/orders');
    await page.getByRole('heading',{name:'Zamówienia',exact:true}).waitFor();
+   const menu=page.getByRole('button',{name:'Otwórz menu',exact:true}),nav=page.locator('#rpm-admin-navigation'),main=page.locator('.rpm-admin-main');
+   if(width<=750){
+    await menu.waitFor();assert.equal(await nav.isVisible(),false);
+    await menu.click();const dialog=page.getByRole('dialog',{name:'Nawigacja administratora'});await dialog.waitFor();
+    const close=dialog.getByRole('button',{name:'Zamknij menu',exact:true});await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Zamknij menu');
+    assert.equal(await main.evaluate(e=>e.inert),true);await page.keyboard.press('Shift+Tab');assert.equal(await dialog.evaluate(e=>e.contains(document.activeElement)),true);await page.keyboard.press('Tab');assert.equal(await close.evaluate(e=>e===document.activeElement),true);
+    await page.screenshot({path:out+'/'+engine+'-'+width+'-admin-menu.png'});
+    await page.keyboard.press('Escape');await menu.waitFor();await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Otwórz menu');assert.equal(await main.evaluate(e=>e.inert),false);assert.equal(await nav.isVisible(),false);
+    await menu.click();await dialog.waitFor();await page.setViewportSize({width:751,height});await page.waitForFunction(()=>!document.querySelector('.rpm-admin-main').inert&&!document.querySelector('#rpm-admin-navigation').inert);assert.equal(await dialog.count(),0);assert.equal(await nav.isVisible(),true);
+    await page.setViewportSize({width:750,height});await page.waitForFunction(()=>document.querySelector('#rpm-admin-navigation').inert);assert.equal(await nav.isVisible(),false);await page.setViewportSize({width,height});
+   }else{assert.equal(await nav.isVisible(),true);assert.equal(await main.evaluate(e=>e.inert),false);assert.equal(await nav.evaluate(e=>e.inert),false);assert.equal(await menu.isVisible(),false)}
    const search=page.getByRole('textbox',{name:'Szukaj zamówienia',exact:true});
    const firstPage=page.waitForResponse(r=>r.url().includes('/api/admin/orders?')&&new URL(r.url()).searchParams.get('q')===paginationTag);
    await search.fill(paginationTag);
