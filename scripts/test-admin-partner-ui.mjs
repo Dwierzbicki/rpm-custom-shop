@@ -88,13 +88,15 @@ try{
    assert.equal(mailRequests.length,0,'queue must not fetch order summaries or previews');
    await page.getByRole('button',{name:'Podgląd zamówienia',exact:true}).click();
    await page.getByRole('heading',{name:'Podgląd wiadomości',exact:true}).waitFor();
-   const picker=page.getByLabel('Zamówienie',{exact:true});
+   const picker=page.getByRole('combobox',{name:'Zamówienie',exact:true});
    const searchMail=page.getByRole('textbox',{name:'Szukaj zamówienia',exact:true});
+   const lookup=page.waitForResponse(r=>r.url().includes('/api/admin/orders?')&&new URL(r.url()).searchParams.get('q')===email);
    await searchMail.fill(email);
+   const lookupResponse=await lookup;assert.equal(lookupResponse.status(),200);assert.ok((await lookupResponse.json()).orders.some(o=>o.id===fixtureOrder));
    await picker.locator('option[value="'+fixtureOrder+'"]').waitFor({state:'attached'});
    assert.ok(mailRequests.every(u=>!u.includes('/api/admin/emails?')),'preview only after selection');
    await picker.selectOption(fixtureOrder);
-   await page.getByText(email,{exact:false}).filter({hasText:'Do:'}).first().waitFor();
+   await page.locator('p').filter({hasText:'Do: '+email}).waitFor();
    await checkBounds(page,'.rpm-admin-workspace');await page.screenshot({path:out+'/'+engine+'-'+width+'-mail-preview.png'});
    page.off('request',track);
    await page.goto(base+'/admin/customers/privacy-inventory?requestId='+fixtureRequest);

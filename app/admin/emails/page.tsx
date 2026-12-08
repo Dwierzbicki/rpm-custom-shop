@@ -29,7 +29,7 @@ function ManualPreview({requested}:{requested:string}){
  return <section className="rpm-settings-card"><h2>Podgląd wiadomości</h2>
    <div className="rpm-settings-grid">
     <label className="rpm-settings-field">Szukaj zamówienia<input value={search} maxLength={120} onChange={e=>{setSearch(e.target.value);setPage(1)}} placeholder="Numer, klient, produkt"/></label>
-    <label className="rpm-settings-field">Zamówienie<select value={id} onChange={e=>{const order=choices.find(o=>o.id===e.target.value);setSelected(order??null);setLanguage(order?.language??'pl')}}><option value="">Wybierz zamówienie</option>{choices.map(o=><option key={o.id} value={o.id}>#{o.id} — {o.name}</option>)}</select></label>
+    <label className="rpm-settings-field">Zamówienie<select aria-label="Zamówienie" value={id} onChange={e=>{const order=choices.find(o=>o.id===e.target.value);setSelected(order??null);setLanguage(order?.language??'pl')}}><option value="">Wybierz zamówienie</option>{choices.map(o=><option key={o.id} value={o.id}>#{o.id} — {o.name}</option>)}</select></label>
     <div className="rpm-customer-actions"><button className="outline" disabled={listBusy||page===1} onClick={()=>setPage(p=>p-1)}>Wstecz</button><span>Strona {page}</span><button className="outline" disabled={listBusy||!hasMore} onClick={()=>setPage(p=>p+1)}>Dalej</button></div>
     <label className="rpm-settings-field">Język<select value={language} onChange={e=>setLanguage(e.target.value as 'pl'|'en')}><option value="pl">Polski</option><option value="en">Angielski</option></select></label>
    </div>
