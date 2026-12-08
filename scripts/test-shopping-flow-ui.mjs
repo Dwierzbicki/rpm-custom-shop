@@ -23,13 +23,14 @@ try {
   page.setDefaultNavigationTimeout(60_000);
   const errors=[];
   const orders=[];
+  let catalogRequests=0;
   let currentPrice=width===390?2599:2499;
   let conflictOnce=width===390;
   page.on('pageerror',error=>errors.push(error.message));
   await page.addInitScript(()=>{
    localStorage.setItem('rpm-cart',JSON.stringify([{key:'shopping-style-fixture',productId:32,qty:1,unitPrice:2499}]));
   });
-  await page.route('**/api/catalog',route=>route.fulfill({json:{products:[{id:32,sku:'RPM-00032',name:'Kolektor testowy',price:currentPrice,visible:true,stockStatus:'order',brand:'RPM Custom',category:'Kolektory',engine:'BMW',description:'Fixture'}]}}));
+  await page.route('**/api/catalog',route=>{catalogRequests++;return route.fulfill({json:{products:[{id:32,sku:'RPM-00032',name:'Kolektor testowy',price:currentPrice,visible:true,stockStatus:'order',brand:'RPM Custom',category:'Kolektory',engine:'BMW',description:'Fixture'}]}})});
   await page.route('**/api/settings',route=>route.fulfill({json:{shipping,payments}}));
   await page.route('**/api/orders',async route=>{
    assert.equal(route.request().method(),'POST');
@@ -53,6 +54,7 @@ try {
   const summary=checkout.locator('.rpm-checkout-aside');
   const submit=summary.getByRole('button',{name:'Wyślij zgłoszenie zamówienia',exact:true});
   await checkout.getByRole('heading',{name:'Dane kupującego'}).waitFor();
+  assert.equal(catalogRequests,1,'direct cart load and checkout must share one catalog read');
   await summary.getByText('29,00 zł',{exact:true}).waitFor();
   assert.ok(await fits(page),'checkout fits viewport');
   if(width<=800)assert.equal(await checkout.locator('input[name=name]').evaluate(el=>getComputedStyle(el).fontSize),'16px');
@@ -72,6 +74,7 @@ try {
    await submit.click();
    if(width===390){
     await cart.getByRole('button',{name:'Akceptuję aktualne ceny',exact:true}).waitFor();assert.equal(await start.isEnabled(),false);
+    assert.equal(catalogRequests,2,'price conflict must trigger a new catalog read');
     assert.equal(orders.length,1);await cart.getByRole('button',{name:'Akceptuję aktualne ceny',exact:true}).click();await start.click();
     await checkout.getByRole('heading',{name:'Dane kupującego'}).waitFor();await checkout.getByRole('radio',{name:'Odbiór osobisty — 0 zł'}).check();await checkout.getByRole('radio',{name:'Płatność przy odbiorze osobistym',exact:true}).check();
     for(const [name,value] of Object.entries(fields))await checkout.locator('input[name='+name+']').fill(value);
