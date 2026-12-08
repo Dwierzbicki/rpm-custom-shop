@@ -14,3 +14,16 @@ test('inventory reads only the stored request owner, and never selects raw chart
  const mod=load('app/lib/customer-privacy-inventory.ts',{'./db':{getDbPool:()=>db},'./customer-dashboard':{ensureDashboard:async()=>{}},'./order-notifications':{ensureOrderNotifications:async()=>{}}});
  const r=await mod.customerPrivacyInventory('7',2);assert.equal(r.documents.length,25);assert.equal(r.hasMore,true);assert.equal(r.unassignedPartnerJobs,3);assert.deepEqual(calls[0].args,['7']);assert.ok(calls.slice(1).some(c=>JSON.stringify(c.args)===JSON.stringify(['42',25])));assert.ok(calls.slice(1).some(c=>JSON.stringify(c.args)===JSON.stringify(['42'])));assert.ok(calls.some(c=>c.sql.includes('AS "emailNotices"')&&c.sql.includes("o.customer->>'accountId'=$1")&&c.sql.includes("IS DISTINCT FROM 'new_admin'")));
 });
+
+test('authentication inventory counts only owner records, including expired links and sessions',async()=>{
+ const calls=[];const db={query:async(sql,args)=>{calls.push({sql,args});if(sql.includes('FROM rpm_customer_privacy_requests p LEFT JOIN'))return {rowCount:1,rows:[{customerId:'42',id:'7'}]};if(sql.includes('customer_id IS NULL'))return {rows:[{count:0}]};return {rows:[]}}};
+ const mod=load('app/lib/customer-privacy-inventory.ts',{'./db':{getDbPool:()=>db},'./customer-dashboard':{ensureDashboard:async()=>{}},'./order-notifications':{ensureOrderNotifications:async()=>{}}});
+ await mod.customerPrivacyInventory('7',1);
+ const count=calls.find(c=>c.sql.includes('AS "activeSessions"'));assert.ok(count);assert.deepEqual(count.args,['42']);
+ for(const boundary of ['>','<=']){
+  assert.ok(count.sql.includes('FROM rpm_native_sessions WHERE customer_id=$1::bigint AND expires_at'+boundary+'NOW()'));
+  assert.ok(count.sql.includes('FROM rpm_native_auth_links l JOIN rpm_native_customers c ON c.email=l.email WHERE c.id=$1::bigint AND l.expires_at'+boundary+'NOW()'));
+ }
+ assert.ok(count.sql.includes('FROM rpm_customer_dyno_preferences WHERE customer_id=$1::bigint'));
+ assert.doesNotMatch(count.sql,/token_hash|password_hash|SELECT \*/i);
+});
