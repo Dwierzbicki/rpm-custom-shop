@@ -64,3 +64,33 @@ test('canonical normalization never treats query data as an external redirect',(
 test('normalizing an unparameterized alias yields the clean canonical URL',()=>{
  for(const sku of ['RPM-00032','ABC/123'])assert.equal(productRedirectPath('Kolektor BMW',sku,{}),productPath('Kolektor BMW',sku));
 });
+
+test('product route redirects legacy identities without losing options and indexes only canonical eligible pages',async()=>{
+ const policy=load('app/lib/seo-policy.ts');
+ const product={name:'Kolektor BMW',sku:'RPM-00032'};
+ const approved={SITE_LOCK_ENABLED:'0',SEO_INDEXING_ENABLED:'1'};
+ const route=load('app/produkt/[slug]/[[...sku]]/page.tsx',{
+  'next/navigation':{redirect:path=>{throw Error('REDIRECT '+path)},notFound:()=>{throw Error('NOT_FOUND')}},
+  '../../../lib/read-product':{readProduct:async sku=>sku===product.sku?{product}:null},
+  '../../../lib/product-path':{productPath,productRouteSku,isCanonicalProductRoute,productRedirectPath},
+  '../../../lib/social-metadata':{productSocialMetadata:(p,canonical)=>({alternates:{canonical}})},
+  '../../../lib/seo-content':{ownProductEligible:()=>true},
+  '../../../lib/seo-policy':{...policy,seoRobots:eligible=>policy.seoRobots(eligible,approved)},
+  '../../../lib/manifold-configurator':{},
+  '../../ProductPageClient':{},
+  'react/jsx-runtime':{}
+ });
+ const props=(slug,sku,query={})=>({params:Promise.resolve({slug,sku}),searchParams:Promise.resolve(query)});
+ const alias=props('stary-kolektor',['RPM-00032'],{flansza:'T4'});
+ await assert.rejects(route.default(alias),/REDIRECT \/produkt\/kolektor-bmw\/RPM-00032\?flansza=T4/);
+ const m=await route.generateMetadata(alias);
+ assert.equal(m.robots.index,false);
+ assert.equal(m.alternates.canonical,'/produkt/kolektor-bmw/RPM-00032');
+ assert.equal((await route.generateMetadata(props('kolektor-bmw',['RPM-00032'],{utm_source:'test'}))).robots.index,true);
+ assert.equal((await route.generateMetadata(props('kolektor-bmw',['RPM-00032'],{flansza:'T4'}))).robots.index,false);
+ assert.equal((await route.generateMetadata(props('kolektor-bmw',undefined,{sku:'RPM-00032'}))).robots.index,false);
+ for(const invalid of [props('kolektor-bmw',['UNKNOWN']),props('kolektor-bmw',undefined,{sku:['A','B']}),props('kolektor-bmw',['RPM-00032'],{sku:'RPM-00032'})]){
+  await assert.rejects(route.default(invalid),/NOT_FOUND/);
+  assert.equal((await route.generateMetadata(invalid)).robots.index,false);
+ }
+});
