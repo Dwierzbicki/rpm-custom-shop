@@ -1,3 +1,4 @@
+import {boundedAuthBody} from '../../../lib/native-auth-security';
 import {NextResponse} from 'next/server';
 import {agentAuthConfigured,verifyB2BAgentBearer} from '../../../lib/b2b-agent-protocol';
 import {recordB2BCartPreflight,QueueConflict} from '../../../lib/b2b-queue-db';
@@ -18,15 +19,12 @@ export async function POST(request:Request){
   return NextResponse.json({error:'Nieautoryzowany agent'},{status:401,
    headers:{'Cache-Control':'no-store','WWW-Authenticate':'Bearer'}});
  }
- if(!(request.headers.get('content-type')??'').startsWith('application/json'))
+ if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')
   return NextResponse.json({error:'Wymagany JSON'},{status:415});
- const length=Number(request.headers.get('content-length'));
- if(Number.isFinite(length)&&length>15000)
-  return NextResponse.json({error:'Zbyt duży raport koszyka'},{status:413});
  let body:unknown;
  try{
-  const raw=await request.text();
-  if(raw.length>15000)return NextResponse.json({error:'Zbyt duży raport koszyka'},{status:413});
+  const raw=await boundedAuthBody(request,15000);
+  if(raw===null)return NextResponse.json({error:'Zbyt duży raport koszyka'},{status:413});
   body=JSON.parse(raw);
  }catch{return NextResponse.json({error:'Niepoprawny JSON'},{status:400})}
  try{
