@@ -26,7 +26,13 @@ export async function middleware(request:NextRequest){
   }
   if(!isAdminPath(path)){const response=NextResponse.next();for(const [k,v] of Object.entries(headers))response.headers.set(k,v);return response;}
  }
- if(!isAdminPath(path))return isPrivateStorePath(path)?privateResponse(NextResponse.next()):NextResponse.next();
+ if(!isAdminPath(path)){
+  if(isPrivateStorePath(path))return privateResponse(NextResponse.next());
+  const response=NextResponse.next();
+  // Public APIs are machine endpoints, never search landing pages. Preserve their caching policy.
+  if(path==='/api'||path.startsWith('/api/'))response.headers.set('X-Robots-Tag','noindex, nofollow');
+  return response;
+ }
  const config=adminConfig();
  if(!config)return new NextResponse('Admin unavailable',{status:503,headers:privateHeaders});
  // Central write boundary for all admin APIs, including legacy handlers.
