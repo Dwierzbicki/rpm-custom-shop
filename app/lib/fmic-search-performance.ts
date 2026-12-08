@@ -6,10 +6,10 @@ export function searchPatterns(q:string){return searchTokens(q).map(t=>'%'+t.rep
 export function searchConditions(patterns:string[],start:number){return patterns.map((_,i)=>searchExpression+' LIKE $'+(start+i)).join(' AND ')||'TRUE'}
 type Entry={expires:number;value:unknown;bytes:number};
 /** Bounded process-local LRU. Byte limits estimate serialized payload size, not heap usage. */
-export function createSearchCache({maxEntries=200,maxBytes=8*1024*1024,maxEntryBytes=256*1024,now=Date.now}={}){
+export function createSearchCache({maxEntries=200,maxBytes=8*1024*1024,maxEntryBytes=256*1024,maxPending=32,now=Date.now}={}){
  const cache=new Map<string,Entry>();
  const pending=new Map<string,Promise<unknown>>();
- let bytes=0,generation=0;
+ let bytes=0,generation=0,inFlight=0;
  const remove=(key:string)=>{const entry=cache.get(key);if(entry){bytes-=entry.bytes;cache.delete(key)}};
  function clear(){generation++;cache.clear();pending.clear();bytes=0}
  async function get<T>(key:string,ttl:number,load:()=>Promise<T>):Promise<T>{
@@ -17,6 +17,10 @@ export function createSearchCache({maxEntries=200,maxBytes=8*1024*1024,maxEntryB
   if(hit&&hit.expires>now()){cache.delete(key);cache.set(key,hit);return hit.value as T}
   if(hit)remove(key);
   const active=pending.get(key);if(active)return active as Promise<T>;
+  // Same-key requests share existing work; distinct cache misses have a hard cap.
+  // Invalidation does not cancel already running loaders or release their slots.
+  if(inFlight>=maxPending)throw Object.assign(new Error('Katalog jest chwilowo obciążony.'),{code:'RPM_CATALOG_BUSY'});
+  inFlight++;
   const started=generation;
   const work=Promise.resolve().then(load).then(value=>{
    if(started!==generation||ttl<=0)return value;
@@ -29,7 +33,7 @@ export function createSearchCache({maxEntries=200,maxBytes=8*1024*1024,maxEntryB
    while(cache.size&&(cache.size>=maxEntries||bytes+size>maxBytes))remove(cache.keys().next().value!);
    cache.set(key,{expires:time+ttl,value,bytes:size});bytes+=size;
    return value;
-  }).finally(()=>{if(pending.get(key)===work)pending.delete(key)});
+  }).finally(()=>{inFlight--;if(pending.get(key)===work)pending.delete(key)});
   pending.set(key,work);return work;
  }
  return {get,clear};
