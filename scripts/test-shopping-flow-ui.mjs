@@ -5,6 +5,8 @@ import { mkdir } from 'node:fs/promises';
 import { chromium, firefox, webkit } from 'playwright';
 
 const base = process.env.RPM_BASE_URL ?? 'http://localhost:3000';
+const origin=new URL(base);
+assert.ok(origin.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(origin.hostname)&&!origin.username&&!origin.password&&origin.pathname==='/'&&!origin.search&&!origin.hash,'Checkout regression must use an isolated loopback server');
 const screenshots = process.env.RPM_UI_SCREENSHOTS;
 const shipping = {courierPrice:29,freeShippingFrom:10_000,pickupEnabled:true,courierEnabled:true};
 const payments = {bankTransferEnabled:true,payOnPickupEnabled:true,bankAccount:'',transferRecipient:'',transferInstructions:''};
@@ -22,7 +24,10 @@ try {
   const page=await browser.newPage({viewport:{width,height},hasTouch:width<=1024,...(engine==='firefox'?{}:{isMobile:width<=390})});
   page.setDefaultNavigationTimeout(60_000);
   const errors=[];
-  const orders=[];
+  const orders=[],requestKeys=[];
+  let releaseFirstOrder=()=>{},markFirstOrder=()=>{};
+  const firstOrderArrived=new Promise(resolve=>{markFirstOrder=resolve});
+  const firstOrderHeld=new Promise(resolve=>{releaseFirstOrder=resolve});
   let catalogRequests=0;
   let currentPrice=width===390?2599:2499;
   let conflictOnce=width===390;
@@ -36,8 +41,14 @@ try {
    assert.equal(route.request().method(),'POST');
    orders.push(route.request().postDataJSON());
    assert.equal(orders.at(-1).requestConfirmed,true,'server receives explicit confirmation');
-   assert.ok(route.request().headers()['idempotency-key']);
+   const requestKey=route.request().headers()['idempotency-key'];
+   assert.ok(requestKey);
+   requestKeys.push(requestKey);
    assert.deepEqual(orders.at(-1).expected,{unitPrices:[currentPrice],shippingCost:0,total:currentPrice*2});
+   if(width===1280&&orders.length===1){
+    markFirstOrder();await firstOrderHeld;
+    return route.fulfill({status:503,json:{error:'QA: chwilowa niedostępność zamówień'}});
+   }
    if(conflictOnce){conflictOnce=false;currentPrice=2699;return route.fulfill({status:409,json:{code:'PRICE_CHANGED',error:'Cena uległa zmianie'}})}
    await route.fulfill({json:{orderId:'QA-012',subtotal:currentPrice*2,total:currentPrice*2,shipping:{cost:0},items:[{name:'Kolektor testowy',qty:2,unitPrice:currentPrice}],payment:{method:width===1280?'bank_transfer':'pay_on_pickup',status:'pending'},paymentInstructions:null,requestOnly:true}});
   });
@@ -73,6 +84,22 @@ try {
    assert.equal(orders.length,0,'native validation still requires consent');
    await summary.getByRole('checkbox').check();
    await submit.click();
+   if(width===1280){
+    try{
+     await Promise.race([firstOrderArrived,page.waitForFunction(()=>false,undefined,{timeout:15000})]);
+     assert.equal(await submit.isEnabled(),false,'pending checkout disables submit');
+     // A second submit event while the first request is held must not enqueue another request.
+     await checkout.locator('form.checkout-form').evaluate(form=>form.requestSubmit());
+     assert.equal(orders.length,1);
+    }finally{releaseFirstOrder()}
+    await checkout.getByRole('alert').filter({hasText:'QA: chwilowa niedostępność zamówień'}).waitFor();
+    assert.ok(await submit.isEnabled(),'retry is available after temporary failure');
+    for(const [name,value] of Object.entries(fields))assert.equal(await checkout.locator('input[name='+name+']').inputValue(),value,'input survives failed submission');
+    assert.equal(await summary.getByRole('checkbox').isChecked(),true);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('rpm-cart')??'[]')[0]?.qty),2,'cart survives temporary failure');
+    assert.equal(orders.length,1);
+    await submit.click();
+   }
    if(width===390){
     await cart.getByRole('button',{name:'Akceptuję aktualne ceny',exact:true}).waitFor();assert.equal(await start.isEnabled(),false);
     assert.equal(catalogRequests,2,'price conflict must trigger a new catalog read');
@@ -90,7 +117,11 @@ try {
    assert.ok(await fits(page),'receipt fits viewport');
    assert.equal(await checkout.getByRole('button',{name:'Wróć do koszyka',exact:true}).count(),0);
    assert.equal(await checkout.locator('.rpm-receipt-copy input').count(),0);assert.ok(await checkout.getByText(/Nie dokonuj jeszcze płatności/).isVisible());
-   assert.equal(orders.length,width===390?2:1);
+   assert.equal(orders.length,2);
+   if(width===1280){assert.equal(requestKeys[0],requestKeys[1],'retry must reuse the exact idempotency key');assert.deepEqual(orders[0],orders[1],'retry must preserve checkout payload')}
+   if(width===390)assert.notEqual(requestKeys[0],requestKeys[1],'accepted price change is a new request identity');
+   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('rpm-cart')??'[]').length===0);
+   assert.equal(await page.evaluate(()=>sessionStorage.getItem('rpm-checkout-request-v2')),null,'successful receipt clears pending key');
    assert.equal(orders.at(-1).shippingMethod,'pickup');
    assert.equal(orders[0].lines[0].qty,2);
    if(screenshots)await page.screenshot({...snapshot,path:screenshots+'/potwierdzenie-'+width+'.png'});
