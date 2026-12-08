@@ -4,7 +4,7 @@ import ts from 'typescript';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../app/lib/site-lock.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
-const {isRoadAssistance,isAdminPath,authorizedBasic,isPublicSocialArtwork,isPublicManifoldPage}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const {isRoadAssistance,isAdminPath,authorizedBasic,isPublicSocialArtwork,isPublicManifoldPage,safeReturnPath}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 const basic=(s)=>'Basic '+Buffer.from(s).toString('base64');
 test('site gate rejects missing, malformed and incorrect credentials',async()=>{
  for(const header of [null,'Bearer abc','Basic !!!',basic('user:wrong'),basic('other:pass')])assert.equal(await authorizedBasic(header,'user','pass'),false);
@@ -36,4 +36,10 @@ test('workshop artwork is public only at its exact read-only paths',()=>{
   assert.equal(isPublicSocialArtwork(path,'POST'),false);
   assert.equal(isPublicSocialArtwork(path+'/other','GET'),false);
  }
+});
+
+test('site gate return paths remain local after URL normalization',()=>{
+ for(const value of ['//example.invalid','/a/..//example.invalid','/a/%2e%2e//example.invalid','/a/../site-access','/\\example.invalid','https://example.invalid','/a\n/b'])assert.equal(safeReturnPath(value),'/',value);
+ assert.equal(safeReturnPath('/sklep?q=turbo'),'/sklep?q=turbo');
+ assert.equal(safeReturnPath('/a/../koszyk?x=1'),'/koszyk?x=1');
 });

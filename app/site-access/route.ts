@@ -1,3 +1,4 @@
+import {boundedAuthBody} from '../lib/native-auth-security';
 import {allowPublicRequest} from '../lib/public-rate-limit';
 import {NextResponse} from 'next/server';
 import {socialOrigin,socialFallback,siteTitle,siteDescription} from '../lib/social-metadata';
@@ -17,10 +18,14 @@ export async function POST(request:Request){
  if(process.env.NODE_ENV!=='production')allowed.add(new URL(request.url).origin);
  if(!origin||!allowed.has(origin))return new NextResponse('Niedozwolone pochodzenie formularza. Otwórz stronę bezpośrednio na rpmcustom.pl.',{status:403,headers});
  try{if(!await allowPublicRequest(request,'site-login',15,900))return new NextResponse('Za dużo prób. Spróbuj ponownie później.',{status:429,headers:{...headers,'Retry-After':'900'}})}catch{return new NextResponse('Logowanie chwilowo niedostępne',{status:503,headers})}
- let form:FormData;try{form=await request.formData()}catch{return new NextResponse('Invalid form',{status:400,headers})}
+ const media=request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+ if(media!=='application/x-www-form-urlencoded')return new NextResponse('Invalid form type',{status:415,headers});
+ const raw=await boundedAuthBody(request,8192);if(raw===null)return new NextResponse('Invalid or oversized form',{status:413,headers});
+ const form=new URLSearchParams(raw);
+ if(['next','username','password'].some(key=>form.getAll(key).length>1))return new NextResponse('Invalid form',{status:400,headers});
  const next=safeReturnPath(String(form.get('next')??'')),u=String(form.get('username')??''),p=String(form.get('password')??'');
  if(u.length>200||p.length>200||!(await authorizedBasic('Basic '+Buffer.from(u+':'+p).toString('base64'),user,password)))return page(next,true);
  const expires=String(Date.now()+86400000),signature=await signSiteSession(expires,secret,user,password);
  const response=new NextResponse(null,{status:303,headers:{Location:next}});
- response.headers.set('Cache-Control','private, no-store');response.cookies.set(SITE_COOKIE,expires+'.'+signature,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:86400});return response;
+ response.headers.set('Cache-Control','private, no-store');response.headers.set('X-Robots-Tag','noindex, nofollow');response.cookies.set(SITE_COOKIE,expires+'.'+signature,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:86400});return response;
 }
