@@ -71,16 +71,26 @@ export async function listCustomerSetups(customerId:string,vehicleId?:string):Pr
  const r=await getDbPool().query(`SELECT s.id::text,s.vehicle_id::text AS "vehicleId",s.version,s.title,s.fields,s.boost_bar::float8 AS "boostBar",s.compression_ratio::float8 AS "compressionRatio",s.parts,s.created_at AS "createdAt" FROM rpm_customer_setups s JOIN rpm_customer_vehicles v ON v.id=s.vehicle_id WHERE v.customer_id=$1 `+(vehicleId?'AND v.id=$2 ':'')+'ORDER BY s.vehicle_id,s.version DESC',vehicleId?[customerId,vehicleId]:[customerId]);
  return r.rows;
 }
+// Explicit public projection: database JSON may gain internal fields independently of the API.
+function publicDynoFields(data:GarageDynoRun){
+ const {title,basis,powerPs,torqueNm,powerRpm,torqueRpm,boostBar,fuel,dyno,correction,inconsistentPoints,provenance}=data;
+ return {title,basis,powerPs,torqueNm,powerRpm,torqueRpm,boostBar,fuel,dyno,correction,inconsistentPoints,...(provenance==='partner-reported'?{provenance}:{})};
+}
+function publicDynoMeasurement(data:GarageDynoRun){
+ const measurement=data.measurement;
+ if(!measurement||!['csv','manual-transcription'].includes(measurement.source)||!Array.isArray(measurement.points))return null;
+ return {source:measurement.source,points:measurement.points.map(({rpm,powerPs,torqueNm})=>({rpm,powerPs,torqueNm}))};
+}
 // Only requested setup has measurement points in normal customer API; admin detail uses summaries.
 export async function listCustomerDynoRuns(customerId:string,setupId?:string):Promise<GarageDynoRun[]>{
  await ensureDashboard();
  const r=await getDbPool().query(`SELECT r.id::text,r.setup_id::text AS "setupId",r.created_at AS "createdAt",r.data FROM rpm_customer_dyno_runs r JOIN rpm_customer_setups s ON s.id=r.setup_id JOIN rpm_customer_vehicles v ON v.id=s.vehicle_id WHERE v.customer_id=$1 `+(setupId?'AND r.setup_id=$2 ':'')+'ORDER BY r.created_at DESC,r.id',setupId?[customerId,setupId]:[customerId]);
- return r.rows.map(({id,setupId,createdAt,data})=>({...data,id,setupId,createdAt}));
+ return r.rows.map(({id,setupId,createdAt,data})=>({...publicDynoFields(data),measurement:publicDynoMeasurement(data),id,setupId,createdAt}));
 }
 export async function listCustomerDynoSummaries(customerId:string):Promise<GarageDynoSummary[]>{
  await ensureDashboard();
  const r=await getDbPool().query(`SELECT r.id::text,r.setup_id::text AS "setupId",r.created_at AS "createdAt",r.data-'measurement' AS data,CASE WHEN jsonb_typeof(r.data->'measurement')='object' THEN 'csv' ELSE 'declared' END AS source FROM rpm_customer_dyno_runs r JOIN rpm_customer_setups s ON s.id=r.setup_id JOIN rpm_customer_vehicles v ON v.id=s.vehicle_id WHERE v.customer_id=$1 ORDER BY r.created_at DESC,r.id`,[customerId]);
- return r.rows.map(({id,setupId,createdAt,data,source})=>({...data,id,setupId,createdAt,source}));
+ return r.rows.map(({id,setupId,createdAt,data,source})=>({...publicDynoFields(data),id,setupId,createdAt,source}));
 }
 export async function loadDashboard(id:string,page=1){
  await ensureDashboard();const db=getDbPool();
@@ -115,7 +125,7 @@ export async function exportAccount(id:string){
  db.query("SELECT n.order_id::text,n.kind,n.created_at,n.read_at FROM rpm_customer_notifications n JOIN rpm_orders o ON o.id=n.order_id AND o.customer->>'accountId'=n.customer_id::text WHERE n.customer_id=$1 ORDER BY n.id",[id]),listVehicles(id),listCustomerSetups(id),listCustomerDynoRuns(id),db.query(`SELECT j.id::text,j.status,j.created_at,jsonb_build_object('partner',j.data->'partner','service',j.data->'service','vehicle',j.data->'vehicle','engine',j.data->'engine','setupVersion',j.data->'setupVersion','technical',j.data->'technical','scope',j.data->'scope','targetPower',j.data->'targetPower','appointment',j.data->'appointment') AS job,CASE WHEN r.job_id IS NULL THEN NULL ELSE jsonb_build_object('revision',r.revision,'powerPs',r.data->'powerPs','torqueNm',r.data->'torqueNm','basis',r.data->'basis','powerRpm',r.data->'powerRpm','torqueRpm',r.data->'torqueRpm','boostBar',r.data->'boostBar','fuel',r.data->'fuel','dyno',r.data->'dyno','correction',r.data->'correction','measurement',r.data->'measurement','hasChart',r.chart IS NOT NULL) END AS result FROM rpm_partner_jobs j LEFT JOIN rpm_partner_results r ON r.job_id=j.id WHERE j.customer_id=$1 ORDER BY j.id`,[id]),db.query('SELECT paused_at FROM rpm_customer_dyno_preferences WHERE customer_id=$1',[id]),db.query(`SELECT h.job_id::text AS "jobId",h.revision,h.created_at AS "createdAt",h.corrected_at AS "correctedAt",h.chart IS NOT NULL AS "hasChart",jsonb_build_object('title',h.data->'title','powerPs',h.data->'powerPs','torqueNm',h.data->'torqueNm','basis',h.data->'basis','powerRpm',h.data->'powerRpm','torqueRpm',h.data->'torqueRpm','boostBar',h.data->'boostBar','fuel',h.data->'fuel','dyno',h.data->'dyno','correction',h.data->'correction','measurement',h.data->'measurement','inconsistentPoints',h.data->'inconsistentPoints') AS result FROM rpm_partner_result_history h JOIN rpm_partner_jobs j ON j.id=h.job_id WHERE j.customer_id=$1 ORDER BY h.job_id,h.revision`,[id])
  ]);
  if(!account.rowCount)return null;
- return {format:'my-rpm-export-v1',exportedAt:new Date().toISOString(),account:account.rows[0],profile:profile.rows[0]?.details??{},garage:garage.rows,vehicles,setups,dynoRuns,partnerJobs:partnerJobs.rows,partnerResultHistory:partnerHistory.rows,dynoUsagePausedAt:dynoPreference.rows[0]?.paused_at??null,orders:orders.rows,privacyRequests:requests.rows,notifications:notifications.rows};
+ return {format:'my-rpm-export-v1',exportedAt:new Date().toISOString(),account:account.rows[0],profile:normalizeProfile(profile.rows[0]?.details??{})??{},garage:garage.rows,vehicles,setups,dynoRuns,partnerJobs:partnerJobs.rows,partnerResultHistory:partnerHistory.rows,dynoUsagePausedAt:dynoPreference.rows[0]?.paused_at??null,orders:orders.rows,privacyRequests:requests.rows,notifications:notifications.rows};
 }
 export async function submitPrivacyRequest(id:string,kind:'access'|'closure',token:string|undefined){
  await ensureDashboard();const db=await getDbPool().connect();try{await db.query('BEGIN');if(!await lockCustomerMutation(db,id,token)){await db.query('ROLLBACK');return null}
