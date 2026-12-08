@@ -27,3 +27,13 @@ test('checkout profile endpoint does not load order history or garage',async()=>
 });
 
 test('customer API never loads analytics and rejects admin or unknown views',async()=>{const f=fixture();const r=await f.route.GET(new Request('https://rpmcustom.pl/api/account?view=orders&customerId=999'));assert.equal(r.status,200);assert.deepEqual(await r.json(),{user:{email:user.email,display_name:user.display_name},orders:[],hasMore:false,page:1});assert.equal((await f.route.GET(new Request('https://rpmcustom.pl/api/account?view=stats'))).status,400);assert.deepEqual(f.calls,[['view','42','orders',1]]);});
+
+test('account writes require exact JSON media type and object input',async()=>{
+ const f=fixture();
+ const req=(type,body)=>new Request('https://rpmcustom.pl/api/account',{method:'POST',headers:{'content-type':type},body:JSON.stringify(body)});
+ for(const type of ['text/application/json','application/jsonp','application/json-other'])assert.equal((await f.route.POST(req(type,{action:'export',password:'fixture'}))).status,415);
+ assert.equal((await f.route.POST(req('application/json',[]))).status,400);
+ assert.deepEqual(f.calls,[]);
+ assert.equal((await f.route.POST(req('Application/JSON; charset=utf-8',{action:'export',password:'fixture'}))).status,200);
+ assert.deepEqual(f.calls,[['export','42']]);
+});

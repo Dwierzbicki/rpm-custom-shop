@@ -39,3 +39,33 @@ test('FMIC quote helper rejects untrusted, oversize and malformed input before D
  assert.equal((await mod.respondToFmicQuotes(req('x'.repeat(26000)),30)).status,413);
  assert.equal((await mod.respondToFmicQuotes(req('{'),30)).status,400);
 });
+
+test('B2B cart preflight authenticates before parsing and enforces a 15 KB streamed byte limit',async()=>{
+ const token='fixture-only-'+ 'x'.repeat(32);
+ const old=process.env.RPM_B2B_AGENT_TOKEN;process.env.RPM_B2B_AGENT_TOKEN=token;
+ const calls=[];
+ const agent=load('app/lib/b2b-agent-protocol.ts',{'node:crypto':crypto});
+ const route=load('app/api/b2b-agent/cart-preflight/route.ts',{'next/server':next,'../../../lib/native-auth-security':auth,'../../../lib/b2b-agent-protocol':agent,'../../../lib/b2b-queue-db':{recordB2BCartPreflight:async body=>{calls.push(body);return {ok:true}},QueueConflict:class extends Error{}},'../../../lib/b2b-cart-preflight':{InvalidCartPreflight:class extends Error{}},'../../../lib/procurement-db':{ProcurementNotFound:class extends Error{},ProcurementConflict:class extends Error{}}});
+ const request=(body,headers={})=>new Request('https://rpmcustom.pl/api/b2b-agent/cart-preflight',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json',...headers},body,...(typeof body!=='string'?{duplex:'half'}:{})});
+ try{
+  assert.equal((await route.POST(request('{}',{authorization:'Bearer invalid'}))).status,401);
+  for(const type of ['application/jsonp','text/application/json','application/json-other'])assert.equal((await route.POST(request('{}',{'content-type':type}))).status,415);
+  assert.equal((await route.POST(request('{}',{'content-length':'15001'}))).status,413);
+  assert.equal((await route.POST(request('ą'.repeat(7501)))).status,413);
+  const stream=new ReadableStream({start(c){c.enqueue(new Uint8Array(15000));c.enqueue(new Uint8Array(1));c.close()}});
+  assert.equal((await route.POST(request(stream))).status,413);
+  assert.equal((await route.POST(request('{'))).status,400);
+  assert.deepEqual(calls,[]);
+  const valid=await route.POST(request('{"status":"empty"}',{'content-type':'Application/JSON; charset=utf-8'}));
+  assert.equal(valid.status,200);assert.deepEqual(calls,[{status:'empty'}]);
+  assert.match(valid.headers.get('cache-control'),/no-store/);
+ }finally{if(old===undefined)delete process.env.RPM_B2B_AGENT_TOKEN;else process.env.RPM_B2B_AGENT_TOKEN=old}
+});
+test('customer notification writes reject non-JSON media types before account lookup',async()=>{
+ let calls=0;
+ const route=load('app/api/account/notifications/route.ts',{'next/server':next,'../../../lib/native-auth-security':auth,'../../../lib/customer-dashboard':{accountFromRequest:async()=>{calls++;return null}},'../../../lib/customer-notifications':{}});
+ const request=type=>new Request('https://rpmcustom.pl/api/account/notifications',{method:'POST',headers:{origin:'https://rpmcustom.pl','content-type':type},body:'{}'});
+ for(const type of ['text/application/json','application/jsonp','application/json-other'])assert.equal((await route.POST(request(type))).status,415);
+ assert.equal(calls,0);
+ assert.equal((await route.POST(request('application/json; charset=utf-8'))).status,401);assert.equal(calls,1);
+});

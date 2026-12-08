@@ -24,10 +24,10 @@ export async function POST(request:NextRequest){
  const fail=async(reason:AuthReason,message:string,status=400)=>{await log(reason);return error(message,status)};
  try{
   if(!trustedOrigin(request))return fail('invalid_origin','Niedozwolone pochodzenie.',403);
-  if(!request.headers.get('content-type')?.includes('application/json'))return fail('invalid_request','Wymagany JSON.',415);
+  if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return fail('invalid_request','Wymagany JSON.',415);
   const raw=await boundedAuthBody(request);if(raw===null)return fail('invalid_request','Zbyt duże żądanie.',413);
   let b;try{b=JSON.parse(raw)}catch{return fail('invalid_request','Niepoprawne dane.')}
-  if(!b||typeof b!=='object')return fail('invalid_request','Niepoprawne dane.');
+  if(!b||typeof b!=='object'||Array.isArray(b))return fail('invalid_request','Niepoprawne dane.');
   action=eventAction(b.action==='link'?(b.purpose==='reset'?'reset':'register'):b.action==='inspect'?'setup':b.action);mailbox=normalizeEmail(b.email);
   if(!['link','setup','login','inspect'].includes(b.action))return fail('invalid_request','Nieznana operacja.');
   if(process.env.CUSTOMER_ACCOUNTS_ENABLED!=='1')return fail('disabled','Konta klientów nie są jeszcze aktywne.',503);

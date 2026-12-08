@@ -80,3 +80,12 @@ test('successful login remains successful when notification delivery fails',asyn
  const r=await f.route.POST(request);assert.equal(r.status,200);assert.equal(f.cookies.length,1);assert.equal(f.notices.length,0);
  await f.scheduled[0]();assert.deepEqual(f.notices,[['fixture@example.invalid','login_notice','pl']]);assert.equal(r.status,200);
 });
+
+test('native auth requires exact JSON media type and object input',async()=>{
+ const f=fixture();
+ for(const type of ['text/application/json','application/jsonp','application/json-other'])assert.equal((await f.route.POST(req({action:'link',email:'qa@example.test'},{'content-type':type}))).status,415);
+ assert.equal((await f.route.POST(req([]))).status,400);
+ assert.deepEqual(f.calls,[]);
+ assert.equal((await f.route.POST(req({action:'link',email:'qa@example.test'},{'content-type':'Application/JSON; charset=utf-8'}))).status,200);
+ assert.deepEqual(f.calls,['issue','send']);
+});
