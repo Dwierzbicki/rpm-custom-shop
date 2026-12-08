@@ -15,7 +15,7 @@ export async function GET(request:Request){
 }
 export async function POST(request:Request){
  if(!trustedOrigin(request))return reply({error:'Niedozwolone pochodzenie.'},403);
- if(!request.headers.get('content-type')?.includes('application/json'))return reply({error:'Wymagany JSON.'},415);
+ if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return reply({error:'Wymagany JSON.'},415);
  try{const user=await accountFromRequest(request);if(!user)return reply({error:'Zaloguj się.'},401);
  const raw=await boundedAuthBody(request,1024);if(raw===null)return reply({error:'Zbyt duże żądanie.'},413);
  let b;try{b=JSON.parse(raw)}catch{return reply({error:'Niepoprawne dane.'},400)}
