@@ -279,7 +279,7 @@ export async function GET(request:Request){
  const requestedFamily=selectedFamily??manifoldFamilies[0];
  let catalogError=false;
  const products=await getCatalog('published-manifolds').catch(()=>{catalogError=true;return []});
- if(catalogError&&query.get('format')==='quote')return Response.json({error:'Wycena chwilowo niedostępna'},{status:503,headers:{'Cache-Control':'private, no-store'}});
+ if(catalogError&&query.get('format')==='quote')return Response.json({error:'Wycena chwilowo niedostępna'},{status:503,headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}});
  const published=products.filter(product=>product.visible===true&&product.configurable&&isRpmManifold(product.brand,product.category)
   &&product.optionGroups?.some(group=>group.id==='rpm-flange')&&product.optionGroups.some(group=>group.id==='rpm-wg-diameter'));
  const explicitProduct=published.find(product=>product.sku===query.get('produkt'));
