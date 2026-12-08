@@ -44,6 +44,21 @@ test('real PostgreSQL garage ownership, concurrent setup versions, partner trans
  assert.equal(await results.savePartnerResult(job.id,corrected,true,null,{revision:1,reason:'stale correction',keepChart:false}),'conflict');
  result=await results.getPartnerResult(job.id);assert.equal(result.revision,2);assert.equal(result.run.powerPs,299);assert.equal((await results.listPartnerResultHistory(job.id))[0].revision,1);
  const shared=await dash.listCustomerDynoRuns(a.id,setup.id);assert.equal(shared.length,1);assert.equal(shared[0].powerPs,299);assert.equal(shared[0].provenance,'partner-reported');assert.equal(await review.getDynoReview(job.id),null);
+
+ // Stored JSON can acquire internal metadata in a future admin workflow.
+ await pool.query("UPDATE rpm_customer_dyno_runs SET data=jsonb_set(jsonb_set(data||'{\"internalNotes\":\"PRIVATE_DYNO_FIXTURE\"}'::jsonb,'{measurement,internalSource}','\"PRIVATE_SOURCE_FIXTURE\"'::jsonb),'{measurement,points,0,internalCost}','999'::jsonb) WHERE id=$1",[shared[0].id]);
+ await pool.query('INSERT INTO rpm_customer_profile(customer_id,details) VALUES($1,$2::jsonb) ON CONFLICT(customer_id) DO UPDATE SET details=EXCLUDED.details',[a.id,JSON.stringify({name:'Fixture',internalNotes:'PRIVATE_PROFILE_FIXTURE'})]);
+ const projected=await dash.listCustomerDynoRuns(a.id,setup.id),summaries=await dash.listCustomerDynoSummaries(a.id),personal=await dash.exportAccount(a.id);
+ assert.equal(projected[0].provenance,'partner-reported');assert.equal(projected[0].powerPs,299);assert.equal(projected[0].measurement.points.length,2);
+ assert.deepEqual(Object.keys(projected[0].measurement.points[0]).sort(),['powerPs','rpm','torqueNm']);
+ assert.equal(summaries[0].source,'csv');assert.equal('measurement' in summaries[0],false);
+ assert.equal(personal.profile.name,'Fixture');assert.equal(personal.dynoRuns.length,1);
+ for(const value of [projected,summaries,personal])assert.doesNotMatch(JSON.stringify(value),/PRIVATE_DYNO_FIXTURE|PRIVATE_SOURCE_FIXTURE|PRIVATE_PROFILE_FIXTURE|internalCost/);
+ assert.equal((await dash.listCustomerDynoRuns(b.id,setup.id)).length,0);
+ assert.equal(await runs.mutateDynoRun(b.id,setup.id,'delete',shared[0].id,null,b.token),'missing');
+ assert.equal(await setups.mutateSetup(b.id,vehicle.id,'delete',setup.id,null,b.token),'missing');
+ assert.equal(await vehicles.mutateVehicle(b.id,'update',vehicle.id,v,b.token),'missing');
+ const otherExport=await dash.exportAccount(b.id);assert.equal(otherExport.dynoRuns.length,0);assert.equal(otherExport.vehicles.length,0);assert.equal(otherExport.setups.length,0);assert.notEqual(otherExport.profile.name,'Fixture');
  assert.ok(await review.submitDynoReview(job.id,technical,permission));assert.equal(await review.decideDynoReview(job.id,'approved','fixture checked again'),'ok');
  const second=await jobs.createPartnerJob(ps.normalizePartnerJob({...preview,partner:'Fixture partner',service:'package',scope:'Fixture tune',appointment:null}),setup.id);
  assert.ok(await jobs.setPartnerJobStatus(second.id,'ready','draft',''));assert.ok(await jobs.setPartnerJobStatus(second.id,'sent','ready',''));
