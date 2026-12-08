@@ -66,8 +66,18 @@ jobs:
             RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-shopping-flow-ui.mjs || result=1
             RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-loader-ui.mjs || result=1
             RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-customer-auth-ui.mjs || result=1
+            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-header-search-ui.mjs || result=1
           done
           if [ "$result" != 0 ]; then cat /tmp/rpm-shop.log; exit 1; fi
+
+      - name: Header search evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: header-search-regression
+          path: test-artifacts/header-search/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Authenticated admin partner and PDF regression (isolated PostgreSQL)
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
