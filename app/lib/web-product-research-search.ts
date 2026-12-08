@@ -13,6 +13,10 @@ export async function researchSearchUsage(client:Pick<PoolClient,'query'>){
  const result=await client.query("SELECT used FROM rpm_web_research_usage WHERE provider='tavily' AND month=(date_trunc('month',NOW() AT TIME ZONE 'UTC'))::date");
  return Number(result.rows[0]?.used??0);
 }
+/** Advisory preflight only. The atomic reservation remains the billing guard. */
+export async function researchQuotaExhausted(client:Pick<PoolClient,'query'>){
+ return researchSearchProvider()==='tavily'&&await researchSearchUsage(client)>=TAVILY_MONTHLY_LIMIT;
+}
 export class SearchQuotaReached extends Error{}
 export class SearchProviderError extends Error{constructor(public status:number){super('Search HTTP '+status)}}
 type Lead={url:string;title:string};
