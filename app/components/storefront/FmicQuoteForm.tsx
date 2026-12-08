@@ -20,7 +20,7 @@ export default function FmicQuoteForm({cart,ready,onCatalogChanged}:{cart:CartLi
    const key=await checkoutRequestKey('fmic-quote:'+body);
    const response=await fetch('/api/catalog/quote-request',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body});
    const data=await response.json();
-   if(!response.ok){setError(data.error==='CATALOG_CHANGED'?'changed':'failed');if(data.error==='CATALOG_CHANGED')onCatalogChanged?.();return}
+   if(!response.ok){setError(data.error==='CATALOG_CHANGED'?'changed':data.error==='FEED_STALE'?'stale':'failed');if(data.error==='CATALOG_CHANGED')onCatalogChanged?.();return}
    setReceipt({id:data.id,subtotal:data.subtotal});
   }catch{setError('failed')}finally{lock.current=false;setBusy(false)}
  }
@@ -35,7 +35,7 @@ export default function FmicQuoteForm({cart,ready,onCatalogChanged}:{cart:CartLi
  <label>{tr('Kod pocztowy dostawy (opcjonalnie)','Delivery postal code (optional)')}<input name="postalCode" maxLength={20} autoComplete="postal-code"/></label>
  <label>{tr('Uwagi (opcjonalnie)','Notes (optional)')}<textarea name="notes" maxLength={1000} rows={3}/></label>
  <label className="rpm-fmic-quote-consent"><input type="checkbox" name="consent" required/><span>{tr('Proszę o kontakt w sprawie tego zapytania.','Please contact me regarding this request.')} <a href="/informacje#kontakt">{tr('Informacje kontaktowe','Contact information')}</a></span></label>
- {error&&<p role="alert">{error==='changed'?tr('Cena lub dostępność uległa zmianie. Odśwież koszyk i sprawdź pozycje.','Price or availability changed. Refresh the cart and review your items.'):tr('Nie udało się wysłać zapytania. Spróbuj ponownie.','Could not submit the request. Try again.')}</p>}
+ {error&&<p role="alert">{error==='changed'?tr('Cena lub dostępność uległa zmianie. Odśwież koszyk i sprawdź pozycje.','Price or availability changed. Refresh the cart and review your items.'):error==='stale'?tr('Dane dostawcy wymagają aktualizacji. Zapytanie nie zostało zapisane. Koszyk pozostaje bez zmian.','Supplier data needs refreshing. Your request was not saved. Your cart is unchanged.'):tr('Nie udało się wysłać zapytania. Spróbuj ponownie.','Could not submit the request. Try again.')}</p>}
  <button className="primary" type="submit" disabled={!valid||busy}>{busy?tr('Wysyłanie…','Submitting…'):tr('Wyślij niewiążące zapytanie','Send non-binding request')}</button>
  </form>}
  </div>

@@ -1,3 +1,4 @@
+import {boundedAuthBody,trustedOrigin} from '../../../../lib/native-auth-security';
 import {invalidateFmicSearchCache} from '../../../../lib/fmic-search-performance';
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../../../lib/db';
@@ -32,10 +33,10 @@ export async function GET(request:Request){
 }
 
 export async function PUT(request:Request){
- const origin=request.headers.get('origin'),host=request.headers.get('host');
- try{if(!origin||!host||new URL(origin).host!==host)return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403})}catch{return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403})}
- let discount:unknown;
- try{discount=(await request.json()).discount}catch{return NextResponse.json({error:'Niepoprawne dane'},{status:400})}
+ if(!trustedOrigin(request))return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403});
+ if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return NextResponse.json({error:'Wymagany JSON'},{status:415});
+ const raw=await boundedAuthBody(request,1024);if(raw===null)return NextResponse.json({error:'Zbyt duże żądanie'},{status:413});
+ let discount:unknown;try{discount=JSON.parse(raw)?.discount}catch{return NextResponse.json({error:'Niepoprawne dane'},{status:400})}
  if(typeof discount!=='number'||!Number.isFinite(discount)||discount<0||discount>99.99||Math.abs(discount*100-Math.round(discount*100))>1e-7)return NextResponse.json({error:'Podaj procent od 0 do 99,99 (maks. dwa miejsca po przecinku)'},{status:400});
  try{
   await setupFmicCatalog();

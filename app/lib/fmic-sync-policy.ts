@@ -1,6 +1,14 @@
 /** Conservative feed policy. A suspicious snapshot must not replace the last known good catalogue. */
 export const FMIC_SYNC_INTERVAL_HOURS=24;
 export const FMIC_STALE_HOURS=48;
+export const FMIC_MAX_FEED_BYTES=512*1024*1024;
+export function feedSizeIssue(bytes:number,expected:number|null,complete=false){
+ if(!Number.isSafeInteger(bytes)||bytes<0||bytes>FMIC_MAX_FEED_BYTES)return 'XML exceeds size limit';
+ if(expected!==null&&(!Number.isSafeInteger(expected)||expected<1||expected>FMIC_MAX_FEED_BYTES))return 'Invalid XML Content-Length';
+ if(complete&&(bytes===0||expected!==null&&bytes!==expected))return 'Incomplete XML download';
+ if(expected!==null&&bytes>expected)return 'XML exceeds declared size';
+ return null;
+}
 export type FeedCounts={total:number;available:number};
 export function feedImportIssue(before:FeedCounts,after:FeedCounts):string|null{
  if(![before.total,before.available,after.total,after.available].every(n=>Number.isSafeInteger(n)&&n>=0)||before.available>before.total||after.available>after.total||after.total===0)return 'Niepoprawna liczba produktów.';
