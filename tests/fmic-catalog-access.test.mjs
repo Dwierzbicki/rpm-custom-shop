@@ -25,6 +25,7 @@ function load(path, deps = {}, env = {}) {
 const NextResponse = Object.assign(Response, {
   next: () => new Response(null),
   json: Response.json,
+  redirect: (url) => new Response(null, {status:307,headers:{Location:url.href}}),
 });
 const siteLock = load('app/lib/site-lock.ts');
 const nativeSecurity=load('app/lib/native-auth-security.ts',{'node:crypto':nodeCrypto});
@@ -77,6 +78,25 @@ test('enabling the public catalog does not bypass the site or admin session chec
   }
   const locked = makeMiddleware('1');
   const open = makeMiddleware('0');
+  const privateResponse = (response,status,path) => {
+    assert.equal(response.status,status,path);
+    assert.equal(response.headers.get('X-Robots-Tag'),'noindex, nofollow',path);
+    assert.equal(response.headers.get('Cache-Control'),'private, no-store',path);
+  };
+  for (const path of ['/account','/account/orders','/login','/register','/forgot-password','/reset-password','/garage','/koszyk','/checkout','/site-access','/api/account','/api/auth/native']){
+    privateResponse(await open(request(path)),200,path);
+  }
+  for(const path of ['/','/sklep','/accounting','/login-help','/api/catalog','/robots.txt','/sitemap.xml','/konfigurator-kolektora']){
+    const response=await open(request(path));
+    assert.equal(response.status,200,path);
+    assert.equal(response.headers.get('X-Robots-Tag'),null,path);
+  }
+  privateResponse(await open(request('/admin/login')),200,'admin login');
+  privateResponse(await open(request('/api/admin/login')),200,'admin login API');
+  privateResponse(await open(request('/admin/login',undefined,'fixture-admin-token')),307,'authenticated login redirect');
+  privateResponse(await open(request('/admin/office')),307,'unauthenticated admin redirect');
+  privateResponse(await open(request('/api/admin/orders')),401,'unauthenticated admin API');
+  privateResponse(await open(request('/admin/overview',undefined,'fixture-admin-token')),200,'authenticated admin page');
   const expires = String(Date.now() + 60000);
   const signature = await siteLock.signSiteSession(expires, credentials.ADMIN_SESSION_SECRET,
     credentials.ADMIN_USERNAME, credentials.ADMIN_PASSWORD);
