@@ -238,7 +238,8 @@ try{
   };
   await fillPayment();
   await page.getByRole('alert').filter({hasText:'Zamówienie zostało zmienione'}).waitFor();
-  assert.equal(await page.getByRole('button',{name:'Zapisz operację',exact:true}).isEnabled(),false);
+  const blockedSubmit=page.locator('.rpm-order-action-form button[type=submit]');
+  assert.equal(await blockedSubmit.isEnabled(),false);
   assert.equal(patches.length,1);assert.equal(patches[0].revision,0);
   await page.getByRole('button',{name:'Wczytaj aktualną wersję zamówienia',exact:true}).click();
   await page.getByRole('heading',{name:'Zamówienie #900001',exact:true}).waitFor();
