@@ -29,9 +29,9 @@ export async function catalogQuery<T extends QueryResultRow=any>(sql:string,args
  return observeOperation('catalog_sql',()=>budget.run(async()=>{
   const client=await getDbPool().connect();let broken=false;
   try{
-   await client.query('BEGIN READ ONLY');
-   await client.query("SET LOCAL statement_timeout='10s'");
-   await client.query("SET LOCAL lock_timeout='2s'");
+   // Static, unparameterized setup uses one PostgreSQL simple-query round trip.
+   // Keep the actual catalog SQL separate and parameterized.
+   await client.query("BEGIN READ ONLY; SET LOCAL statement_timeout='10s'; SET LOCAL lock_timeout='2s'");
    const result=await client.query<T>(sql,args);
    await client.query('COMMIT');return result;
   }catch(error){try{await client.query('ROLLBACK')}catch{broken=true}throw error}
