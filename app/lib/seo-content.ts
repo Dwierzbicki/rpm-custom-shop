@@ -1,4 +1,4 @@
-import {productPath} from './product-path';
+import {productPath,productRouteSku} from './product-path';
 import {categoryPath,resolveCategoryPath} from '../category-routing';
 import {productImageUrls,socialOrigin} from './social-metadata';
 export const origin=socialOrigin;
@@ -7,10 +7,16 @@ export const plainText=(s:string|undefined)=>(s??'').replace(/<[^>]*>/g,' ').rep
 export function realImages(images:string[]|undefined){return productImageUrls(images).slice(0,8)}
 export function ownProductEligible(p:SeoProduct){
  const price=Number(p.price??p.proposed_gross),description=plainText(p.description);
- return !!(p.id||p.manual_id)&&p.visible!==false&&p.available!==false&&p.stockStatus!=='unavailable'&&p.manual_stock_status!=='unavailable'&&!!p.sku&&!!plainText(p.name)&&description.length>=40&&description!==plainText(p.name)&&realImages(p.images).length>0&&Number.isFinite(price)&&price>0;
+ return !!(p.id||p.manual_id)&&p.visible!==false&&p.available!==false&&p.stockStatus!=='unavailable'&&p.manual_stock_status!=='unavailable'&&typeof p.sku==='string'&&p.sku.trim().length>0&&productRouteSku(undefined,p.sku)===p.sku&&!!plainText(p.name)&&description.length>=40&&description!==plainText(p.name)&&realImages(p.images).length>0&&Number.isFinite(price)&&price>0;
 }
 export function initialSitemap(products:SeoProduct[]){
- return [...new Set(['/','/konfigurator-kolektora',...products.filter(ownProductEligible).map(p=>productPath(p.name,p.sku))])].map(path=>({url:new URL(path,origin).href}));
+ const identities=new Map<string,Set<string>>();
+ for(const p of products){
+  if(p.visible===false||typeof p.sku!=='string'||typeof p.name!=='string')continue;
+  const urls=identities.get(p.sku)??new Set<string>();urls.add(productPath(p.name,p.sku));identities.set(p.sku,urls);
+ }
+ // Conflicting product identities must be repaired in the catalogue before indexing.
+ return [...new Set(['/','/konfigurator-kolektora',...products.filter(p=>ownProductEligible(p)&&identities.get(p.sku)?.size===1).map(p=>productPath(p.name,p.sku))])].map(path=>({url:new URL(path,origin).href}));
 }
 export function categoryMetadata(path:string[]){
  const title=path.length?path.at(-1)!:'Części tuningowe i motorsport';
