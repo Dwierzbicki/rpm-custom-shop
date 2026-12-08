@@ -277,3 +277,5 @@ Odczyt prod: 6 opublikowanych; 1 280 nieopublikowanych szkiców zgodnych z tekst
 - 2026-12-08 | 0784b98 Validate 48011330757 and Office 48011330836 PASS. Added A08 stale full update/delete mock assertions, exact microsecond token, shared API boundary tests. Need real PostgreSQL concurrent edit/delete fixture and browser conflict recovery; latest CI pending. No production changes.
 
 - 2026-12-08 | 7979d18 Validate 48014968452 and Office 48014968465 FAIL on missing edit_version in OfficeCalendar Item type; aligned. Added quick-create replay/conflict mock regression and actual isolated PostgreSQL concurrent duplicate, payment vs stale save/delete, simultaneous edits and post-delete replay tests. Latest CI pending; no live iCloud sync or production deployment.
+
+- 2026-12-08 | 3b3371b Validate 48015663068 and Office 48015663091 PASS. A08 DST tests 2026/2027 gaps/overlaps and invalid dates, quick/full/deadline write rejection, mocked CalDAV preflight and personal event protection, manual sync contract. New CI pending; live iCloud still unverified.

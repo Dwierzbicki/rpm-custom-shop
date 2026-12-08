@@ -3,6 +3,7 @@ import {getDbPool} from '../../../lib/db';
 import {trustedOrigin,boundedAuthBody} from '../../../lib/native-auth-security';
 import {syncOfficeCalendar} from '../../../lib/office-icloud';
 import {cleanProduction} from '../../../lib/office-production';
+import {warsawInstant} from '../../../lib/office-calendar-events';
 import {isValidIdempotencyKey,orderRequestHash} from '../../../lib/order-idempotency';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -48,6 +49,7 @@ function required(v:unknown,max=200){const s=str(v,max);if(!s)throw Error('Uzupe
 function date(v:unknown){const s=str(v,10);if(!s)return '';if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||!Number.isFinite(Date.parse(s))||new Date(s).toISOString().slice(0,10)!==s)throw Error('Nieprawidłowa data');return s}
 function calendarTime(v:unknown){const s=str(v,5)||'09:00';if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(s))throw Error('Nieprawidłowa godzina');return s}
 function calendarAlarm(v:unknown){const s=str(v,5)||'15';if(!['none','0','15','60','1440','10080'].includes(s))throw Error('Nieprawidłowe przypomnienie');return s}
+function validateSchedule(d:{due?:string;dueTime?:string;followup?:string;followupTime?:string}){if(d.due)warsawInstant(d.due,d.dueTime||'09:00');if(d.followup)warsawInstant(d.followup,d.followupTime||'09:00')}
 function amount(v:unknown){const s=str(v,14).replace(',','.');if(!s)return '';if(!/^\d{1,8}(\.\d{1,2})?$/.test(s))throw Error('Nieprawidłowa kwota');return Number(s).toFixed(2)}
 function ident(v:unknown){if(typeof v!=='number'||!Number.isInteger(v)||v<1||v>2147483647)throw Error('Nieprawidłowy identyfikator');return v}
 function clean(kind:string,d:Record<string,unknown>){
@@ -85,7 +87,7 @@ export async function POST(request:Request){
     patch={deposit:amount((total/100).toFixed(2))};expected={deposit:str(old.deposit,14),status:required(old.status,80)};
     if(expected.status==='Anulowane')throw Error('Zlecenie jest anulowane');
    }else if(body.operation==='deadline'){
-    patch={due:date(d.due),dueTime:calendarTime(d.dueTime),dueAlarm:calendarAlarm(d.dueAlarm)};
+    patch={due:date(d.due),dueTime:calendarTime(d.dueTime),dueAlarm:calendarAlarm(d.dueAlarm)};validateSchedule(patch);
     expected={due:str(old.due,10),dueTime:str(old.dueTime,5),dueAlarm:str(old.dueAlarm,5),status:required(old.status,80)};sync=true;
     if(['Anulowane','Zakończone'].includes(expected.status))throw Error('Zlecenie jest zamknięte');
    }else if(body.operation==='note'){
@@ -117,7 +119,7 @@ export async function POST(request:Request){
   try{
    if(!body.data||typeof body.data!=='object'||Array.isArray(body.data))throw Error('Uzupełnij zlecenie');
    if(!isValidIdempotencyKey(body.requestKey))throw Error('Brak identyfikatora zapisu. Odśwież formularz.');requestKey=body.requestKey.toLowerCase();
-   job=clean('job',body.data);
+   job=clean('job',body.data);validateSchedule(job);
    if(body.clientId!=null)clientId=ident(body.clientId);
    else {if(!body.client||typeof body.client!=='object'||Array.isArray(body.client))throw Error('Uzupełnij klienta');client=clean('client',body.client)}
   }catch(e){return response({error:e instanceof Error?e.message:'Nieprawidłowe dane'},400)}
@@ -149,7 +151,7 @@ export async function POST(request:Request){
   id=body.id==null?null:ident(body.id);clientId=action==='save'&&(kind==='job'||kind==='contact')?ident(body.clientId):null;
   if(action==='delete'&&id===null)throw Error('Brak identyfikatora');
   if(id!==null)expectedVersion=version(body.expectedVersion);
-  if(action==='save'){if(!body.data||typeof body.data!=='object'||Array.isArray(body.data))throw Error('Nieprawidłowe dane');data=clean(kind,body.data)}
+  if(action==='save'){if(!body.data||typeof body.data!=='object'||Array.isArray(body.data))throw Error('Nieprawidłowe dane');data=clean(kind,body.data);if(kind==='job'||kind==='note'||kind==='contact')validateSchedule(data)}
  }catch(e){return response({error:e instanceof Error?e.message:'Nieprawidłowe dane'},400)}
  try{
   await init();const db=getDbPool();let result;

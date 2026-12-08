@@ -27,7 +27,12 @@ export async function syncOfficeCalendar({waitForLock=false}:{waitForLock?:boole
   const id=await connection.query('SELECT namespace FROM rpm_office_calendar_identity WHERE id=1');
   const prefix='rpm-office-'+id.rows[0].namespace+'-';
   const rows=await connection.query('SELECT id,kind,data,updated_at FROM rpm_office_entries WHERE kind IN ($1,$2,$3)',['job','note','contact']);
-  const desired=officeEvents(rows.rows as OfficeEntry[]);
+  let desired:ReturnType<typeof officeEvents>;
+  try{
+   desired=officeEvents(rows.rows as OfficeEntry[]);
+   // Validate every event before any external write (including unchanged hashes).
+   for(const e of desired)calendarObject(e,prefix+e.key+'@rpmcustom.pl',0);
+  }catch{return {status:'invalid_schedule',count:0}}
   const end=Date.now()+45000;
   const transport:typeof fetch=async(input,init)=>{
    const url=appleUrl(input);const remaining=end-Date.now();
@@ -51,6 +56,9 @@ export async function syncOfficeCalendar({waitForLock=false}:{waitForLock?:boole
    if(existing.has(uid))throw Error('Zduplikowany identyfikator wydarzenia');
    existing.set(uid,object);
   }
+  // Preflight ETags for all modifications/deletions before changing Apple data.
+  const desiredUids=new Map(desired.map(e=>[prefix+e.key+'@rpmcustom.pl',e]));
+  for(const [uid,object] of existing){const e=desiredUids.get(uid);if((!e||calendarProperty(object.data as string,'X-RPM-HASH')!==eventHash(e))&&!object.etag)throw Error('Brak ETag przy zmianie wydarzenia')}
   let count=0;
   for(const e of desired){
    const uid=prefix+e.key+'@rpmcustom.pl',previous=existing.get(uid);

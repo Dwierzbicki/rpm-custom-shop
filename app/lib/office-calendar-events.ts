@@ -24,10 +24,17 @@ export function officeEvents(entries:OfficeEntry[]):CalendarEvent[]{
 }
 const formatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 export function warsawInstant(date:string,time:string){
- const target=Date.parse(date+'T'+time+':00Z');if(!Number.isFinite(target))throw Error('Nieprawidłowa data');
- let guess=target;
- for(let i=0;i<4;i++){const parts=Object.fromEntries(formatter.formatToParts(new Date(guess)).map(p=>[p.type,p.value]));const local=Date.parse(parts.year+'-'+parts.month+'-'+parts.day+'T'+parts.hour+':'+parts.minute+':'+parts.second+'Z');if(local===target)return new Date(guess);guess+=target-local}
- throw Error('Wybrana godzina nie istnieje w strefie Europe/Warsaw (zmiana czasu)');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))throw Error('Nieprawidłowa data lub godzina');
+ const target=Date.parse(date+'T'+time+':00Z');
+ if(!Number.isFinite(target)||new Date(target).toISOString().slice(0,16)!==date+'T'+time)throw Error('Nieprawidłowa data');
+ // Discover the actual offsets around the requested day rather than assuming
+ // a fixed UTC+1/UTC+2. Verify each candidate by a local-time round trip.
+ const localMillis=(ms:number)=>{const parts=Object.fromEntries(formatter.formatToParts(new Date(ms)).map(p=>[p.type,p.value]));return Date.parse(parts.year+'-'+parts.month+'-'+parts.day+'T'+parts.hour+':'+parts.minute+':'+parts.second+'Z')};
+ const offsets=new Set([-36,-12,0,12,36].map(h=>{const sample=target+h*3600000;return localMillis(sample)-sample}));
+ const matches=[...offsets].filter(Number.isFinite).map(offset=>target-offset).filter(ms=>localMillis(ms)===target);
+ if(matches.length===1)return new Date(matches[0]);
+ if(matches.length>1)throw Error('Wybrana godzina występuje dwukrotnie w strefie Europe/Warsaw (zmiana czasu). Wybierz inną godzinę.');
+ throw Error('Wybrana godzina nie istnieje w strefie Europe/Warsaw (zmiana czasu). Wybierz inną godzinę.');
 }
 const stamp=(d:Date)=>d.toISOString().replace(/[-:]|\.\d{3}/g,'');
 const esc=(s:string)=>s.replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,'');

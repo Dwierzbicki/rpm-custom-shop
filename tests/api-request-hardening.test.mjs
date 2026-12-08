@@ -8,7 +8,7 @@ const auth=load('app/lib/native-auth-security.ts',{'node:crypto':crypto});
 const next={'NextResponse':{json:(body,init)=>Response.json(body,init)}};
 const stub=new Proxy({}, {get:()=>()=>{throw Error('must not reach business operation')}});
 const cases=[
- ['app/api/admin/office/route.ts','../../../lib/','POST',40000,{'../../../lib/db':stub,'../../../lib/office-icloud':stub,'../../../lib/office-production':stub,'../../../lib/order-idempotency':stub}],
+ ['app/api/admin/office/route.ts','../../../lib/','POST',40000,{'../../../lib/db':stub,'../../../lib/office-icloud':stub,'../../../lib/office-production':stub,'../../../lib/office-calendar-events':stub,'../../../lib/order-idempotency':stub}],
  ['app/api/admin/office/job-resources/route.ts','../../../../lib/','POST',4000,{'../../../../lib/db':stub,'../../../../lib/office-job-resources':{resourceId:()=>35},sharp:stub}],
  ['app/api/admin/products/route.ts','../../../lib/', 'PATCH',524288,{'../../../category-routing':stub,'../../../lib/motolab-rpm-parts':stub,'../../../lib/manifold-options':stub,'../../../lib/manifold-configurator':stub,'../../../lib/catalog-db':stub}],
  ['app/api/admin/products/route.ts','../../../lib/', 'POST',524288,{'../../../category-routing':stub,'../../../lib/motolab-rpm-parts':stub,'../../../lib/manifold-options':stub,'../../../lib/manifold-configurator':stub,'../../../lib/catalog-db':stub}],
