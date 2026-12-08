@@ -1,6 +1,6 @@
 import {getDbPool} from './db';
 import {setupWebResearch} from './web-product-research';
-import {researchConfigured,searchResearchLeads,SearchQuotaReached,SearchProviderError} from './web-product-research-search';
+import {researchConfigured,researchQuotaExhausted,searchResearchLeads,SearchQuotaReached,SearchProviderError} from './web-product-research-search';
 import {setupEnrichment} from './fmic-enrichment';
 import {visibleCatalog} from './fmic-category-membership';
 import {allCandidates} from './motolab-build-plan';
@@ -109,8 +109,14 @@ export function startWebResearchWorker(){
    locked=!!(await client.query('SELECT pg_try_advisory_lock(27391,12) AS acquired')).rows[0]?.acquired;
    if(locked){
     const control=(await client.query('SELECT enabled FROM rpm_web_research_control WHERE id=1')).rows[0];
-    await client.query("UPDATE rpm_web_research_control SET heartbeat=NOW(),stage=$1,active_sku=NULL WHERE id=1",[control?.enabled?'queue':'paused']);
-    if(!control?.enabled){await sleep(5000);continue}
+    if(!control?.enabled){
+     await client.query("UPDATE rpm_web_research_control SET heartbeat=NOW(),stage='paused',active_sku=NULL WHERE id=1");
+     delay=5000;
+    }else if(await researchQuotaExhausted(client)){
+     await client.query("UPDATE rpm_web_research_control SET heartbeat=NOW(),stage='quota',active_sku=NULL,last_error=$1 WHERE id=1",['Monthly research budget exhausted']);
+     delay=60000;
+    }else{
+    await client.query("UPDATE rpm_web_research_control SET heartbeat=NOW(),stage='queue',active_sku=NULL WHERE id=1");
     const row=(await client.query<Row>(`SELECT c.sku,c.name,COALESCE(c.data->>'mpn','') AS mpn,COALESCE(c.data->>'brand','') AS brand,c.target_category AS category
      FROM rpm_fmic_catalog c LEFT JOIN rpm_web_product_research w USING(sku)
      LEFT JOIN rpm_fmic_product_descriptions d USING(sku)
@@ -145,11 +151,12 @@ export function startWebResearchWorker(){
       WHERE rpm_web_product_research.status<>'published' OR EXCLUDED.status='published' OR rpm_web_product_research.catalog_name<>EXCLUDED.catalog_name OR rpm_web_product_research.mpn<>EXCLUDED.mpn`,[row.sku,row.name,row.mpn,brandOf(row),fields.length?'published':'no_match',JSON.stringify({description,fields,manufacturerFields,sources,conflicts:[...new Set([...conflicts,...manufacturerConflicts])]}),JSON.stringify(leads)]);
      await client.query("UPDATE rpm_web_research_control SET processed=processed+1,heartbeat=NOW(),stage=$1 WHERE id=1",[fields.length?'published':'no_match']);
     }
+    }
    }
    }catch(e){
    const quota=e instanceof SearchQuotaReached;
    const stop=e instanceof SearchProviderError&&[401,403,432,433].includes(e.status);
-   console.warn('Web research worker',String(e).slice(0,200));
+   if(!quota)console.warn('Web research worker',String(e).slice(0,200));
    delay=quota?60000:e instanceof SearchProviderError&&e.status===429?300000:60000;
    if(client&&locked)await client.query("UPDATE rpm_web_research_control SET heartbeat=NOW(),stage=$1,last_error=$2,enabled=CASE WHEN $3 THEN false ELSE enabled END WHERE id=1",[quota?'quota':stop?'paused':'error',String(e).slice(0,200),stop]).catch(()=>{});
   }

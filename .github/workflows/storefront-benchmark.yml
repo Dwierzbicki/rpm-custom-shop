@@ -35,7 +35,8 @@ jobs:
       - name: Install browser only for accessible storefront
         if: steps.probe.outputs.eligible == 'true'
         run: |
-          npm ci --no-audit --no-fund
+          # Match current Validate until a reviewed root lockfile is tracked.
+          npm install --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: Public storefront browser sample
         if: steps.probe.outputs.eligible == 'true'
