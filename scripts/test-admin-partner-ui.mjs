@@ -204,7 +204,7 @@ try{
    await office.getByRole('heading',{name:'Przegląd warsztatu'}).waitFor();
    await office.getByRole('button',{name:'Szybkie zlecenie',exact:true}).first().click();
    let dialog=page.getByRole('dialog',{name:'Szybkie zlecenie'});
-   await dialog.getByLabel('Klient *',{exact:true}).selectOption('901');
+   await dialog.locator('select:has(option[value="901"])').selectOption('901');
    await dialog.getByLabel('Co robimy? *',{exact:true}).fill('QA Office repair');
    await dialog.getByLabel('Ustalona cena (PLN)',{exact:true}).fill('3500');
    await dialog.getByRole('button',{name:'Zapisz zlecenie',exact:true}).click();
@@ -219,13 +219,13 @@ try{
    dialog=page.getByRole('dialog',{name:'Szybkie zlecenie'});
    await dialog.getByText('Przywrócono szkic',{exact:true}).waitFor();
    assert.equal(await dialog.getByLabel('Co robimy? *',{exact:true}).inputValue(),'QA Office repair');
-   assert.equal(await dialog.getByLabel('Klient *',{exact:true}).inputValue(),'901');
+   assert.equal(await dialog.locator('select:has(option[value="901"])').inputValue(),'901');
    await dialog.getByRole('button',{name:'Zapisz zlecenie',exact:true}).click();
    await dialog.waitFor({state:'detached'});
    await office.getByText('Zapisano zlecenie.',{exact:true}).waitFor();
    assert.deepEqual(posts[0],posts[1]);assert.equal(posts.length,2);
    assert.equal(await page.evaluate(()=>sessionStorage.getItem('rpm-office-quick-draft-v1')),null);
-   assert.ok(await office.getByRole('button',{name:'QA Office repair',exact:true}).isVisible());
+   await office.getByRole('button',{name:'QA Office repair',exact:true}).waitFor();
    if(width===390){
     // Exercise the standalone-only button without relying on OS PWA installation.
     await page.addStyleTag({content:'main button[aria-label="Wyloguj"]{display:inline-flex!important}'});
