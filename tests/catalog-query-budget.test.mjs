@@ -20,8 +20,8 @@ test('queued query expires without consuming a database slot',async()=>{
  await assert.rejects(budget.run(async()=>42),api.CatalogBusy);assert.equal(budget.state().waiting,0);finish();await first;assert.equal(budget.state().active,0);
 });
 test('catalog SQL uses local timeout in read-only transaction and releases on rollback',async()=>{
- await api.catalogQuery('SELECT fixture');assert.deepEqual(statements.splice(0),['BEGIN READ ONLY',"SET LOCAL statement_timeout='10s'","SET LOCAL lock_timeout='2s'",'SELECT fixture','COMMIT','RELEASE false']);
- fail=true;await assert.rejects(api.catalogQuery('SELECT fixture'));assert.deepEqual(statements.splice(0),['BEGIN READ ONLY',"SET LOCAL statement_timeout='10s'","SET LOCAL lock_timeout='2s'",'SELECT fixture','ROLLBACK','RELEASE false']);
+ await api.catalogQuery('SELECT fixture');assert.deepEqual(statements.splice(0),["BEGIN READ ONLY; SET LOCAL statement_timeout='10s'; SET LOCAL lock_timeout='2s'",'SELECT fixture','COMMIT','RELEASE false']);
+ fail=true;await assert.rejects(api.catalogQuery('SELECT fixture'));assert.deepEqual(statements.splice(0),["BEGIN READ ONLY; SET LOCAL statement_timeout='10s'; SET LOCAL lock_timeout='2s'",'SELECT fixture','ROLLBACK','RELEASE false']);
  assert.equal(api.catalogTemporaryFailure({code:'57014'}),true);assert.equal(api.catalogTemporaryFailure(Error('syntax')),false);
 });
 test('public health exception is exact and does not expose admin diagnostics',()=>{
