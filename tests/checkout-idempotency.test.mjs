@@ -42,3 +42,10 @@ test('successful checkout clears the previous submission',async()=>{
  const second=await checkoutRequestKey(payload);
  assert.notEqual(first,second);
 });
+
+test('new confirmation field does not change the key for an existing retry',async()=>{
+ clearCheckoutRequestKey();const old={customer:{name:'Fixture'},lines:[{productId:1,qty:2}]};
+ const key=await checkoutRequestKey(JSON.stringify(old));
+ assert.equal(await checkoutRequestKey(JSON.stringify({...old,requestConfirmed:true})),key);
+ assert.notEqual(await checkoutRequestKey(JSON.stringify({...old,lines:[{productId:1,qty:3}],requestConfirmed:true})),key);
+});
