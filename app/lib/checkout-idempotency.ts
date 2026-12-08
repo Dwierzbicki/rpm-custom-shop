@@ -7,7 +7,16 @@ type PendingCheckout={fingerprint:string;key:string};
 let pending:PendingCheckout|null=null;
 
 async function payloadFingerprint(payload:string):Promise<string>{
- const bytes=new TextEncoder().encode(payload);
+ // Preserve the v2 fingerprint for an in-flight checkout created before the
+ // confirmation field was introduced. The server requires it for new writes.
+ let identity=payload;
+ try{
+  const parsed=JSON.parse(payload);
+  if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed)&&typeof parsed.requestConfirmed==='boolean'){
+   delete parsed.requestConfirmed;identity=JSON.stringify(parsed);
+  }
+ }catch{}
+ const bytes=new TextEncoder().encode(identity);
  const hash=await crypto.subtle.digest('SHA-256',bytes);
  return Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
 }
