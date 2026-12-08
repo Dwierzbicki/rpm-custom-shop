@@ -508,7 +508,7 @@ export default function CrCalculatorPage() {
     setNote("Zastosowano obliczoną objętość denka tłoka. Wynik jest geometryczny.");
   };
   const save = () => {
-    const data = { app: "RPM Custom CR Calculator 2D", version: 2, parameters: params, baseline, advanced, result: { ratio: calc.ratio, swept: calc.swept, clearance: calc.clearance } };
+    const data = { app: "RPM Custom CR Calculator 2D", version: 2, parameters: params, baseline, advanced, result: { valid: calc.valid, ratio: calc.valid ? calc.ratio : null, swept: calc.swept, clearance: calc.clearance } };
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
@@ -614,7 +614,7 @@ export default function CrCalculatorPage() {
             <div className={styles.projectActions}>
               <button type="button" className={styles.saveButton} onClick={save}><Icon name="download"/> Zapisz JSON</button>
               <label className={styles.saveButton}>Wczytaj JSON<input type="file" accept=".json,application/json" onChange={e=>{const file=e.currentTarget.files?.[0];if(file)void importProject(file);e.currentTarget.value="";}}/></label>
-              <button type="button" className={styles.saveButton} onClick={()=>{setRunning(false);window.print();}}>Raport / PDF</button>
+              <button type="button" className={styles.saveButton} disabled={!calc.valid} onClick={()=>{if(!calc.valid)return;setRunning(false);window.print();}}>Raport / PDF</button>
               <button type="button" className={styles.saveButton} onClick={()=>{selectPreset("m54");setBaseline(null);setNote("Przywrócono ustawienia domyślne.");}}>Reset projektu</button>
             </div>
             <p className={styles.helper}>Ostatni projekt zapisywany lokalnie w tej przeglądarce.</p>
@@ -651,7 +651,7 @@ export default function CrCalculatorPage() {
                 <a href="https://www.jepistons.com/je-auto-blog/how-to-calculate-engine-compression-ratio-and-displacement/" target="_blank" rel="noopener noreferrer" style={{textDecoration:"underline"}}>Poradnik techniczny JE Pistons ↗</a>
               </div>
             </details>
-            {!calc.valid && <div className={styles.warning}>Nieprawidłowa geometria. Sprawdź zakresy wymiarów i całkowitą objętość komory.</div>}
+            {!calc.valid && <div className={styles.warning}>Nieprawidłowa geometria. Sprawdź wymiary, średnicę uszczelki, nominalny luz tłok–głowica i objętość komory. Raport obliczeniowy jest zablokowany.</div>}
             {params.gasketBore<params.bore&&<div className={styles.warning}>Otwór uszczelki mniejszy od cylindra. Zweryfikuj dopasowanie.</div>}
             {nominalSquish(params)<=0&&<div className={styles.warning}>Nominalny squish ≤ 0 mm. Ryzyko kontaktu tłoka z głowicą.</div>}
           </section>
@@ -691,7 +691,7 @@ export default function CrCalculatorPage() {
             <strong>{active ? parameterNames[active] : "Geometria silnika"}</strong>
             <p>{active ? parameterHints[active] : "Zmień dowolny parametr, aby wyróżnić jego wpływ na przekrój i wynik CR."}</p>
             <details><summary>Założenia i ograniczenia wizualizacji</summary><p>Głowica DOHC: w płaszczyźnie przekroju widoczny jeden zawór ssący i jeden wydechowy. Wałki obracają się z połową prędkości wału. Wznios i fazy rozrządu są przykładowe (nie są danymi seryjnego silnika). Kolory mieszanki, spalanie i strzałki przepływu są ilustracją czterech suwów, a nie symulacją CFD ani ciśnienia. Geometria nie służy do sprawdzania kolizji ani luzów.</p></details>
-            {(params.gasketBore<params.bore || params.gasketThickness+params.deckClearance<=0) && <p className={styles.assetError}>Uwaga: sprawdź średnicę uszczelki oraz luz tłok–głowica. Obliczony CR nie potwierdza poprawności montażu.</p>}
+            {(params.gasketBore<params.bore || params.gasketThickness+params.deckClearance<=0) && <p className={styles.assetError}>Uwaga: sprawdź średnicę uszczelki oraz luz tłok–głowica. Nie można zatwierdzić wyniku. Nawet dodatni nominalny luz nie gwarantuje bezkolizyjnego montażu.</p>}
           </div>
         </aside>
       </div>

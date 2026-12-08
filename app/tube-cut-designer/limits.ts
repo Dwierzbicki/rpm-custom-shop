@@ -4,7 +4,8 @@ import type {CutParams} from "./model";
 export type Range={min:number;max:number};
 const up=(n:number)=>Math.ceil((n-1e-9)*10)/10;
 const down=(n:number)=>Math.floor((n+1e-9)*10)/10;
-export function bounded(value:number,range:Range,fallback:number){return Number.isFinite(value)?Math.min(range.max,Math.max(range.min,value)):fallback;}
+export function validRange(range:Range){return Number.isFinite(range.min)&&Number.isFinite(range.max)&&range.min<=range.max;}
+export function bounded(value:number,range:Range,fallback:number){if(!validRange(range))return fallback;return Number.isFinite(value)?Math.min(range.max,Math.max(range.min,value)):fallback;}
 export function mergeLimits(p:GuideParams){
  const a=mergeOutletAnalysis(p),minHeight=up(a.minHeight);
  return {outlet:{min:0,max:a.max},target:{min:Math.max(20,minHeight),max:Math.max(250,minHeight)}};

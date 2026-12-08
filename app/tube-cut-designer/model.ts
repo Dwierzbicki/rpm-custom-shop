@@ -1,7 +1,7 @@
 export type CutParams={main:number;branch:number;angle:number;offset:number;allowance:number;wall:number;mode:"saddle"|"miter"};
 export const DEFAULT_CUT:CutParams={main:60.3,branch:42.4,angle:90,offset:0,allowance:0,wall:2,mode:"saddle"};
 export function calculateCut(p:CutParams){
- if(![p.main,p.branch,p.angle,p.offset,p.allowance,p.wall].every(Number.isFinite)||p.main<10||p.main>300||p.branch<10||p.branch>300||p.angle<15||p.angle>90||p.allowance<0||p.allowance>10||p.wall<.5||2*p.wall>=p.branch||Math.abs(p.offset)>150)throw Error("PARAMETERS");
+ if(!["saddle","miter"].includes(p.mode)||![p.main,p.branch,p.angle,p.offset,p.allowance,p.wall].every(Number.isFinite)||p.main<10||p.main>300||p.branch<10||p.branch>300||p.angle<15||p.angle>90||p.allowance<0||p.allowance>10||p.wall<.5||2*p.wall>=p.branch||Math.abs(p.offset)>150)throw Error("PARAMETERS");
  const R=p.main/2,r=p.branch/2,a=p.angle*Math.PI/180;
  if(p.mode==="saddle"&&Math.abs(p.offset)+r>R+1e-8)throw Error("INTERSECTION");
  const perimeter=Math.PI*p.branch;
@@ -20,6 +20,7 @@ export function templateSvg(p:CutParams){
  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+f(w)+'mm" height="'+f(h)+'mm" viewBox="0 0 '+f(w)+' '+f(h)+'"><rect width="'+f(w)+'" height="'+f(h)+'" fill="white" stroke="#777" stroke-width=".2"/><polyline points="'+c.points.map(v=>f(v.x)+","+f(v.y)).join(" ")+'" fill="none" stroke="#111" stroke-width=".25"/><path d="M'+f(c.perimeter)+' 0V'+f(h)+'" stroke="#777" stroke-width=".2" stroke-dasharray="2 1"/><text x="2" y="5" font-size="2.7" font-family="sans-serif">RPM CUSTOM | OD '+p.branch+' mm | 1:1 | KEEP ABOVE</text></svg>';
 }
 export function tileLayout(p:CutParams,format:"A4"|"A3"){
+ if(format!=="A4"&&format!=="A3")throw Error("PARAMETERS");
  const c=calculateCut(p),width=format==="A3"?420:297,height=format==="A3"?297:210,usableW=width-20,usableH=height-35,overlap=10;
  const count=(size:number,usable:number)=>Math.max(1,Math.ceil((size-overlap)/(usable-overlap)));
  const cols=count(c.perimeter+10,usableW),rows=count(c.height,usableH);
