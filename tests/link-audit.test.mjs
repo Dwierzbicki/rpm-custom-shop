@@ -21,3 +21,11 @@ test('CSV escapes formula injection and quotes',()=>{
  const csv=auditCsv([{id:'1',path:'/produkt/x',sku:'=1+1',result:'Błąd "test"',checkedAt:'2026-11-26'}]);
  assert.ok(csv.startsWith('\uFEFF'));assert.ok(csv.includes('"\'=1+1"'));assert.ok(csv.includes('"Błąd ""test"""'));
 });
+
+test('audit CSV neutralizes formula prefixes after whitespace and Unicode variants in every field',()=>{
+ for(const value of ['  =1+1','\u00a0+1',' \t-1','\uFEFF@SUM(A1)','\u0001=1','＝1','＋1','－1','＠SUM(A1)','\nplain']){
+  const csv=auditCsv([{id:'1',path:value,sku:value,result:value,checkedAt:value}]);
+  assert.equal(csv.split('\r\n')[1],Array(4).fill('"'+ "'"+value+'"').join(';'),value);
+ }
+ assert.ok(auditCsv([{id:'1',path:'/produkt/test',sku:'SKU-123',result:'Normalny wynik',checkedAt:'2026-12-08'}]).includes('"/produkt/test";"SKU-123";"Normalny wynik";"2026-12-08"'));
+});
