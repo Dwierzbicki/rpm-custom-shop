@@ -86,7 +86,9 @@ try {
    await submit.click();
    if(width===1280){
     try{
-     await Promise.race([firstOrderArrived,page.waitForFunction(()=>false,undefined,{timeout:15000})]);
+     let arrivalTimer;
+     try{await Promise.race([firstOrderArrived,new Promise((_,reject)=>{arrivalTimer=setTimeout(()=>reject(Error('First order did not reach mock API')),15000)})])}
+     finally{clearTimeout(arrivalTimer)}
      assert.equal(await submit.isEnabled(),false,'pending checkout disables submit');
      // A second submit event while the first request is held must not enqueue another request.
      await checkout.locator('form.checkout-form').evaluate(form=>form.requestSubmit());
