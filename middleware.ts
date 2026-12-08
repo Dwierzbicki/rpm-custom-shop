@@ -3,6 +3,11 @@ import {verifySiteSession,SITE_COOKIE,isRoadAssistance,isAdminPath,isPublicSocia
 import {adminConfig,adminCredentialKey,ADMIN_COOKIE} from './app/lib/admin-session-security';
 import {verifyAdminSession} from './app/lib/admin-session-db';
 import {trustedOrigin} from './app/lib/native-auth-security';
+const privateHeaders={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
+function privateResponse(response:NextResponse){for(const [k,v] of Object.entries(privateHeaders))response.headers.set(k,v);return response;}
+function isPrivateStorePath(path:string){
+ return ['/account','/login','/register','/forgot-password','/reset-password','/garage','/koszyk','/checkout','/site-access','/api/account','/api/auth'].some(prefix=>path===prefix||path.startsWith(prefix+'/'));
+}
 export async function middleware(request:NextRequest){
  const path=request.nextUrl.pathname;
  if(path==='/api/health'&&(request.method==='GET'||request.method==='HEAD'))return NextResponse.next();
@@ -21,9 +26,8 @@ export async function middleware(request:NextRequest){
   }
   if(!isAdminPath(path)){const response=NextResponse.next();for(const [k,v] of Object.entries(headers))response.headers.set(k,v);return response;}
  }
- if(!isAdminPath(path))return NextResponse.next();
+ if(!isAdminPath(path))return isPrivateStorePath(path)?privateResponse(NextResponse.next()):NextResponse.next();
  const config=adminConfig();
- const privateHeaders={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
  if(!config)return new NextResponse('Admin unavailable',{status:503,headers:privateHeaders});
  // Central write boundary for all admin APIs, including legacy handlers.
  if((path==='/api/admin'||path.startsWith('/api/admin/'))&&!['GET','HEAD','OPTIONS'].includes(request.method)&&!trustedOrigin(request))return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403,headers:privateHeaders});
@@ -31,15 +35,15 @@ export async function middleware(request:NextRequest){
  try{authenticated=await verifyAdminSession(request.cookies.get(ADMIN_COOKIE)?.value,adminCredentialKey(config))}
  catch{return new NextResponse('Admin unavailable',{status:503,headers:privateHeaders})}
  if(path==='/admin/login'||path==='/api/admin/login'){
-  if(authenticated&&path==='/admin/login')return NextResponse.redirect(new URL(request.nextUrl.searchParams?.get('next')==='/admin/office'?'/admin/office':'/admin/overview',request.url));
-  return NextResponse.next();
+  if(authenticated&&path==='/admin/login')return privateResponse(NextResponse.redirect(new URL(request.nextUrl.searchParams?.get('next')==='/admin/office'?'/admin/office':'/admin/overview',request.url)));
+  return privateResponse(NextResponse.next());
  }
  if(!authenticated){
   if(path.startsWith('/api/'))return NextResponse.json({error:'Wymagane logowanie administratora'},{status:401,headers:privateHeaders});
   const url=new URL('/admin/login',request.url);
   if(path==='/admin/office')url.searchParams.set('next','/admin/office');
-  return NextResponse.redirect(url);
+  return privateResponse(NextResponse.redirect(url));
  }
- const response=NextResponse.next();for(const [k,v] of Object.entries(privateHeaders))response.headers.set(k,v);return response;
+ return privateResponse(NextResponse.next());
 }
 export const config={matcher:['/:path*'],runtime:'nodejs'};
