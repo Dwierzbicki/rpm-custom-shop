@@ -20,7 +20,14 @@ export async function verifyAdminSession(token:string|undefined,credentialKey:st
  if(!validToken(token))return false;await ensureAdminSessions();const r=await getDbPool().query('SELECT 1 FROM rpm_admin_sessions WHERE token_hash=$1 AND credential_key=$2 AND expires_at>NOW()',[tokenHash(token),credentialKey]);return !!r.rowCount
 }
 export async function revokeAdminSession(token:string|undefined,credentialKey:string,all=false){
- if(!validToken(token))return;await ensureAdminSessions();const db=getDbPool();
- if(all)await db.query('DELETE FROM rpm_admin_sessions WHERE credential_key=$2 AND EXISTS(SELECT 1 FROM rpm_admin_sessions WHERE token_hash=$1 AND credential_key=$2 AND expires_at>NOW())',[tokenHash(token),credentialKey]);
- else await db.query('DELETE FROM rpm_admin_sessions WHERE token_hash=$1 AND credential_key=$2',[tokenHash(token),credentialKey]);
+ if(!validToken(token))return;await ensureAdminSessions();const db=await getDbPool().connect();
+ try{
+  await db.query('BEGIN');
+  // Serialize revocation with session creation and rotation for the same credential.
+  await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 93871))',[credentialKey]);
+  // Transaction NOW() predates a possible lock wait; check expiry at authorization time.
+  if(all)await db.query('DELETE FROM rpm_admin_sessions WHERE credential_key=$2 AND EXISTS(SELECT 1 FROM rpm_admin_sessions WHERE token_hash=$1 AND credential_key=$2 AND expires_at>clock_timestamp())',[tokenHash(token),credentialKey]);
+  else await db.query('DELETE FROM rpm_admin_sessions WHERE token_hash=$1 AND credential_key=$2',[tokenHash(token),credentialKey]);
+  await db.query('COMMIT');
+ }catch(e){await db.query('ROLLBACK').catch(()=>{});throw e}finally{db.release()}
 }
