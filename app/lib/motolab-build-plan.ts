@@ -167,6 +167,14 @@ export function injectorNominalFlow(key:string,candidate?:BuildCandidate):number
  const value=candidate?.injectorFlowCc??knownInjectorFlow[key];
  return typeof value==='number'&&Number.isFinite(value)&&value>0?value:null;
 }
+/** A catalogue rating is not a flow curve. Ambiguous multiple ratings require review. */
+export function pumpNominalFlow(candidate?:BuildCandidate):number|null{
+ if(!candidate)return null;
+ if(candidate.pumpFlowLph!==undefined)return Number.isFinite(candidate.pumpFlowLph)&&candidate.pumpFlowLph>0?candidate.pumpFlowLph:null;
+ const values=[...new Set([...candidate.expectedName.matchAll(/\b(\d{2,4})\s*(?:lph|l\s*\/\s*h)\b/gi)].map(m=>Number(m[1])))];
+ return values.length===1&&values[0]>0?values[0]:null;
+}
+export function injectorQuantityIssue(candidate:BuildCandidate|undefined,qty:number):boolean{return candidate?.injectorPackSize===1&&(!Number.isSafeInteger(qty)||qty<6||qty>50);}
 export function filterInjectorSlot(slot:PartsSlot,selection:Record<string,string>,minimum:number|null,candidateMap:Record<string,BuildCandidate>):PartsSlot{
  if(slot.id!=='injectors'||minimum===null)return slot;
  const allowed=(key:string)=>{const flow=injectorNominalFlow(key,candidateMap[key]);return flow!==null&&flow>=minimum};
@@ -194,7 +202,11 @@ export function assessBuild(slots:PartsSlot[],selection:Record<string,string>,ve
  const tu=slots.some(s=>s.dependency==='m52tu');
  if(tu){const spec=tuTurboSpec(turbo,candidateMap);issues.push({id:'tu-turbo-review',slots:['turbo','manifold','wastegate'],level:'review',message:spec?[`Plan flanszy ${spec.flangeLabel}, ${spec.wg==='internal'?'IWG — bez zewnętrznego WG':'EWG — jeden WG45'}. Potwierdź rzeczywiste mocowania, przepływ i stabilność boostu.`,`Planned ${spec.flangeLabel}, ${spec.wg==='internal'?'IWG — no external WG':'EWG — one WG45'}. Confirm actual fittings, flow and boost stability.`]:['Nieznana konfiguracja turbo — ustal flanszę i wastegate indywidualnie.','Unknown turbo configuration — confirm flange and wastegate independently.']});}
  const pump=get('pump');
- if(pump)issues.push({id:'pump-review',slots:['pump'],level:'review',message:['Wydajność wybranej pompy przy rzeczywistym ciśnieniu i napięciu nie została obliczona.','Selected pump flow at actual operating pressure and voltage has not been calculated.']});
+ if(pump){
+  const nominal=pumpNominalFlow(candidateMap[pump]);
+  if(nominal!==null&&demand&&nominal<demand.pumpLph)issues.push({id:'pump-flow',slots:['pump'],level:'conflict',message:[`Nominalne ${nominal} l/h pojedynczej pompy to mniej niż szacowane ${demand.pumpLph} l/h z zapasem. Dobierz inny układ.`,`The single pump's nominal ${nominal} l/h is below estimated ${demand.pumpLph} l/h with reserve. Select another system.`]});
+  else issues.push({id:'pump-review',slots:['pump'],level:'review',message:[nominal===null?'Brak jednoznacznego przepływu nominalnego pompy. Potwierdź wydajność i paliwo.':'Wydajność wybranej pompy przy rzeczywistym ciśnieniu i napięciu nie została obliczona.',nominal===null?'No unambiguous nominal pump flow. Confirm flow and fuel compatibility.':'Selected pump flow at actual operating pressure and voltage has not been calculated.']});
+ }
  return issues;
 }
 

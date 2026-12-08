@@ -76,3 +76,5 @@ test('ethanol excludes a preselected injector when compatibility evidence is abs
 });
 
 test('known intake SKU cannot override engine restriction via conflicting exact metadata',()=>{const ge=option('ge','FP-INTK-2JZGE','GE intake',100,true,{enginePart:{application:'exact',kind:'intake-manifold'}});const m54=option('m54','FMICPRO-INTAKE-32','M54 intake',100,true,{enginePart:{application:'exact',kind:'intake-manifold'}});assert.equal(pick('intake-manifold',[ge,m54],{version:'2jz-gte'}),undefined);assert.equal(pick('intake-manifold',[ge,m54],{version:'2jz-ge'}),'ge');});
+
+test('ambiguous pump ratings or invalid demand cannot be automatically chosen',()=>{const ambiguous=option('a','P','Pompa DeatschWerks 255 lph / 450 lph');assert.equal(pick('pump',[ambiguous]),undefined);assert.equal(pick('pump',[option('a','P','Pompa DeatschWerks 450 lph')],{pumpLph:NaN}),undefined);assert.equal(pick('pump',[option('a','P','Pompa DeatschWerks 450 lph',100,true,{pumpFlowLph:NaN})]),undefined);});

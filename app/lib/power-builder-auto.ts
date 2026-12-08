@@ -3,7 +3,7 @@ type Quote={sku:string;name:string;unitPrice:number;available:boolean};
 type Context={version:string;power:number;tier:string;usage:string;fuel:Fuel;ecu?:string;inletMm:number|null;externalWg:boolean;injectorCc:number|null;pumpLph:number|null;internals?:string;rods?:string;intakeSku?:string;chassis?:string;}
 type Option={key:string;candidate:BuildCandidate;quote:Quote};
 const number=(name:string,pattern:RegExp)=>{const m=name.match(pattern);return m?Number(m[1].replace(',','.')):null};
-const pumpFlow=(o:Option)=>o.candidate.pumpFlowLph??number(o.candidate.expectedName,/\b(\d{2,4})\s*(?:lph|l\s*\/\s*h)\b/i);
+const pumpFlow=(o:Option)=>{const explicit=o.candidate.pumpFlowLph;if(explicit!==undefined)return Number.isFinite(explicit)&&explicit>0?explicit:null;const values=[...new Set([...o.candidate.expectedName.matchAll(/\b(\d{2,4})\s*(?:lph|l\s*\/\s*h)\b/gi)].map(m=>Number(m[1])))];return values.length===1&&values[0]>0?values[0]:null};
 const injFlow=(o:Option)=>o.candidate.injectorFlowCc??number(o.candidate.expectedName,/\b(\d{3,4})\s*cc\b/i);
 const fullInjectors=(o:Option)=>o.candidate.injectorPackSize===6||/zestaw\s*6|\b6\s*szt\b|set of 6|matched set of six/i.test(o.candidate.expectedName)||['tuInjectors','injectors','injectors1500','geInjectors','universal1200','universal1500'].includes(o.key);
 /** Known intake applications, not a blanket match for all BMW six-cylinder heads. */
@@ -84,7 +84,7 @@ export function autoRecommendKey(slot:PartsSlot,options:Option[],ctx:Context):st
    return sorted(good,o=>(fullInjectors(o)?0:10000)+(injFlow(o)??Infinity));
   }
   case 'pump':{
-   if(ctx.pumpLph===null)return undefined;
+   if(ctx.pumpLph===null||!Number.isFinite(ctx.pumpLph)||ctx.pumpLph<=0)return undefined;
    const good=live.filter(o=>{const f=pumpFlow(o);return f!==null&&f>=ctx.pumpLph!&&(ctx.fuel==='petrol'||/\bE85\b/i.test(o.candidate.expectedName))});
    return current&&good.includes(current)?current.key:sorted(good.filter(o=>/deatschwerks|walbro|\baem\b/i.test(o.candidate.expectedName)),o=>pumpFlow(o)??Infinity);
   }
