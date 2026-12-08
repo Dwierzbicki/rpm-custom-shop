@@ -171,6 +171,90 @@ try{
    console.log('PASS admin partner UI',engine,width,height);
   }catch(e){await page.screenshot({path:out+'/'+engine+'-'+width+'-failure.png'}).catch(()=>{});throw e}finally{await context.close()}
  }
+
+ // Mutations in these two scenarios are fulfilled entirely in the browser.
+ // The authenticated server and existing fixture remain isolated from live services.
+ const recoveryContext=await browser.newContext({viewport:{width:1280,height:800}});
+ try{
+  await recoveryContext.addCookies([{name:'rpm_admin_session',value:cookie.split('=')[1],url:base,httpOnly:true,secure:false,sameSite:'Strict'}]);
+  const page=await recoveryContext.newPage();page.setDefaultTimeout(15000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  let failRead=true,failSave=true;
+  const product={id:900001,sku:'QA-ADMIN',name:'Fixture product',brand:'QA',category:'Kolektory',engine:'BMW',price:100,configurable:false,description:'Fixture',stockStatus:'order',leadTime:'Fixture',visible:false};
+  const saves=[];
+  await page.route('**/api/admin/products',r=>{
+   if(r.request().method()==='GET'){
+    if(failRead){failRead=false;return r.fulfill({status:503,json:{error:'fixture outage'}})}
+    return r.fulfill({json:{products:[product]}});
+   }
+   assert.equal(r.request().method(),'PATCH');const body=r.request().postDataJSON();saves.push(body);
+   if(failSave){failSave=false;return r.fulfill({status:503,json:{error:'QA: zapis produktu nieudany'}})}
+   return r.fulfill({json:{product:body}});
+  });
+  await page.goto(base+'/admin/products');
+  await page.getByText('Katalog niedostępny',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Dodaj produkt',exact:true}).isEnabled(),false);
+  assert.equal(await page.getByRole('button',{name:'Eksport JSON',exact:true}).isEnabled(),false);
+  assert.equal(await page.getByText('Brak produktów spełniających filtry.',{exact:true}).count(),0);
+  await page.getByRole('button',{name:'Ponów pobieranie',exact:true}).click();
+  const productRow=page.getByRole('row').filter({hasText:'QA-ADMIN'});
+  await productRow.getByRole('button',{name:'Otwórz',exact:true}).click();
+  const price=page.getByLabel('Cena brutto (PLN)',{exact:true});
+  await price.fill('125.50');
+  await page.getByRole('button',{name:'Zapisz produkt',exact:true}).click();
+  await page.getByRole('alert').filter({hasText:'QA: zapis produktu nieudany'}).waitFor();
+  assert.equal(Number(await price.inputValue()),125.5);
+  await page.getByRole('button',{name:'Zapisz produkt',exact:true}).click();
+  await page.getByText('Zapisano w bazie danych',{exact:true}).waitFor();
+  assert.deepEqual(saves[0],saves[1]);assert.equal(saves.length,2);assert.equal(saves[1].visible,false);
+  assert.equal(await page.getByRole('button',{name:'Zapisz produkt',exact:true}).isEnabled(),false);
+  await page.getByRole('button',{name:'Wróć do listy',exact:false}).click();
+  await productRow.waitFor();assert.match(await productRow.innerText(),/125,50/);
+  let failOrders=true,revision=0;
+  const patches=[];
+  const order={id:'900001',status:'confirmed',total:100,created_at:'2026-12-07T10:00:00Z',items:[],customer:{name:'Fixture',email:'fixture@example.invalid',address:'Fixture',postalCode:'00-001',city:'Fixture',payment:{status:'pending',method:'bank_transfer'},shipping:{method:'courier',cost:0},lifecycle:{revision:0,history:[]}}};
+  await page.route('**/api/admin/orders?*',r=>{
+   const params=new URL(r.request().url()).searchParams;
+   if(params.has('id'))return r.fulfill({json:{orders:[{...order,customer:{...order.customer,lifecycle:{revision,history:[]}}}]}});
+   if(failOrders){failOrders=false;return r.fulfill({status:503,json:{error:'QA: lista niedostępna'}})}
+   return r.fulfill({json:{orders:[{id:order.id,name:'Fixture',payment:'pending',total:100,status:'confirmed',created_at:order.created_at}],hasMore:false,page:1}});
+  });
+  await page.route('**/api/admin/orders',r=>{
+   assert.equal(r.request().method(),'PATCH');const body=r.request().postDataJSON();patches.push(body);
+   if(patches.length===1){revision=1;return r.fulfill({status:409,json:{error:'Zamówienie zostało zmienione. Odśwież dane.'}})}
+   revision=2;return r.fulfill({json:{order:{...order,customer:{...order.customer,payment:{...order.customer.payment,status:'paid'},lifecycle:{revision,history:[]}}}}});
+  });
+  await page.goto(base+'/admin/orders');
+  await page.getByRole('status').filter({hasText:'Nie udało się pobrać listy'}).waitFor();
+  assert.equal(await page.getByText('Brak zamówień spełniających filtry.',{exact:true}).count(),0);
+  await page.getByRole('button',{name:'Odśwież',exact:true}).click();
+  await page.getByRole('row').filter({hasText:'#900001'}).getByRole('button',{name:'Otwórz',exact:true}).click();
+  const fillPayment=async()=>{
+   await page.getByRole('button',{name:'Potwierdź wpłatę',exact:true}).click();
+   await page.getByLabel('Otrzymana kwota PLN',{exact:true}).fill('100');
+   await page.getByLabel('Odniesienie do operacji / notatka',{exact:true}).fill('Synthetic fixture');
+   await page.getByRole('checkbox',{name:'Potwierdzam otrzymanie pełnej wpłaty.'}).check();
+   await page.getByRole('button',{name:'Zapisz operację',exact:true}).click();
+  };
+  await fillPayment();
+  await page.getByRole('alert').filter({hasText:'Zamówienie zostało zmienione'}).waitFor();
+  const blockedSubmit=page.locator('.rpm-order-action-form button[type=submit]');
+  assert.equal(await blockedSubmit.isEnabled(),false);
+  assert.equal(patches.length,1);assert.equal(patches[0].revision,0);
+  const refreshed=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/admin/orders'&&new URL(r.url()).searchParams.get('id')==='900001'&&r.status()===200);
+  await page.getByRole('button',{name:'Wczytaj aktualną wersję zamówienia',exact:true}).click();
+  await refreshed;
+  await page.getByRole('heading',{name:'Zamówienie #900001',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Potwierdź wpłatę',exact:true}).waitFor();
+  await page.locator('.rpm-order-action-form').waitFor({state:'detached'});
+  assert.equal(await page.getByLabel('Otrzymana kwota PLN',{exact:true}).count(),0,'refresh clears stale confirmation');
+  assert.equal(patches.length,1,'no automatic replay of payment operation');
+  await fillPayment();
+  await page.getByRole('button',{name:'Odnotuj pełny zwrot',exact:true}).waitFor();
+  assert.equal(patches.length,2);assert.equal(patches[1].revision,1);
+  assert.deepEqual(errors,[]);
+  console.log('PASS admin catalog and order conflict recovery',engine);
+ }finally{await recoveryContext.close()}
  const logoutContext=await browser.newContext({viewport:{width:1280,height:800}});try{await logoutContext.addCookies([{name:'rpm_admin_session',value:cookie.split('=')[1],url:base,httpOnly:true,secure:false,sameSite:'Strict'}]);const logoutPage=await logoutContext.newPage();await logoutPage.goto(base+'/admin/partner-jobs');await logoutPage.route('**/api/admin/logout',route=>route.fulfill({status:503,json:{error:'fixture failure'}}));await logoutPage.getByRole('button',{name:'Wyloguj',exact:true}).click();await logoutPage.getByRole('alert').filter({hasText:'Nie udało się zakończyć sesji. Spróbuj ponownie.'}).waitFor();assert.match(logoutPage.url(),/\/admin\/partner-jobs/);assert.equal(await logoutPage.getByRole('button',{name:'Wyloguj',exact:true}).isEnabled(),true)}finally{await logoutContext.close()}
  const loggedOut=await call('/api/admin/logout',{});assert.equal(loggedOut.status,200);
  assert.equal((await call(jobsPath)).status,401,'revoked cookie must fail');
