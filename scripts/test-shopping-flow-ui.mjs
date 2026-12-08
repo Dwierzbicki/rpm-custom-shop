@@ -89,7 +89,9 @@ try {
      let arrivalTimer;
      try{await Promise.race([firstOrderArrived,new Promise((_,reject)=>{arrivalTimer=setTimeout(()=>reject(Error('First order did not reach mock API')),15000)})])}
      finally{clearTimeout(arrivalTimer)}
-     assert.equal(await submit.isEnabled(),false,'pending checkout disables submit');
+     const pendingSubmit=summary.locator('button[type=submit]');
+     assert.equal(await pendingSubmit.isEnabled(),false,'pending checkout disables submit');
+     assert.match(await pendingSubmit.innerText(),/Zapisywanie/);
      // A second submit event while the first request is held must not enqueue another request.
      await checkout.locator('form.checkout-form').evaluate(form=>form.requestSubmit());
      assert.equal(orders.length,1);
