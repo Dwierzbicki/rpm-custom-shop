@@ -8,7 +8,7 @@ function load(path,deps={}){
 }
 const tree=load('app/fmic-categories.ts');
 const routing=load('app/category-routing.ts',{'./fmic-categories':tree});
-const {productPath,productRouteSku,isCanonicalProductRoute}=load('app/lib/product-path.ts',{'../category-routing':routing});
+const {productPath,productRouteSku,isCanonicalProductRoute,productRedirectPath}=load('app/lib/product-path.ts',{'../category-routing':routing});
 test('manual and supplier canonical URL share the same path generator',()=>{
  assert.equal(productPath('Kute korbowody PRISM BMW M50 / M52 / M54 135 mm','RPM-00031'),'/produkt/kute-korbowody-prism-bmw-m50-m52-m54-135-mm/RPM-00031');
  assert.equal(productPath('Część turbo','ABC/123'),'/produkt/czesc-turbo?sku=ABC%2F123');
@@ -37,4 +37,30 @@ test('legacy encoded and split path resolve to exact SKU without double decoding
  assert.equal(isCanonicalProductRoute('Część turbo','004548/70-G','czesc-turbo',['004548','70-G']),false);
  assert.equal(isCanonicalProductRoute('Część turbo','ABC-123','czesc-turbo',undefined),false);
  for(const args of [[undefined,undefined],[undefined,['A','B']],[['A'],'B'],[undefined,''],[undefined,'A'.repeat(121)]])assert.equal(productRouteSku(...args),null);
+});
+
+test('canonical normalization retains options, tracking and repeated parameters without overriding SKU',()=>{
+ const query={sku:'wrong',flansza:'T4 Twin',egt:'egt-count-6',utm_source:'facebook',tag:['x','y'],empty:'',ignored:undefined};
+ for(const sku of ['RPM-00032','004548/70-G','A%2FB','A?B']){
+  const url=new URL(productRedirectPath('Kolektor BMW',sku,query),'https://rpmcustom.pl');
+  assert.equal(url.origin,'https://rpmcustom.pl');
+  assert.equal(url.pathname,sku==='RPM-00032'?'/produkt/kolektor-bmw/RPM-00032':'/produkt/kolektor-bmw');
+  assert.equal(url.searchParams.get('sku'),sku==='RPM-00032'?null:sku);
+  assert.equal(url.searchParams.get('flansza'),'T4 Twin');
+  assert.equal(url.searchParams.get('egt'),'egt-count-6');
+  assert.equal(url.searchParams.get('utm_source'),'facebook');
+  assert.deepEqual(url.searchParams.getAll('tag'),['x','y']);
+  assert.equal(url.searchParams.get('empty'),'');
+  assert.equal(url.searchParams.has('ignored'),false);
+ }
+});
+test('canonical normalization never treats query data as an external redirect',()=>{
+ const value='https://evil.invalid/#foo?sku=other';
+ const url=new URL(productRedirectPath('Kolektor BMW','RPM-00032',{next:value}), 'https://rpmcustom.pl');
+ assert.equal(url.origin,'https://rpmcustom.pl');
+ assert.equal(url.searchParams.get('next'),value);
+ assert.equal(url.hash,'');
+});
+test('normalizing an unparameterized alias yields the clean canonical URL',()=>{
+ for(const sku of ['RPM-00032','ABC/123'])assert.equal(productRedirectPath('Kolektor BMW',sku,{}),productPath('Kolektor BMW',sku));
 });
