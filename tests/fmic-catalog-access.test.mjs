@@ -86,10 +86,16 @@ test('enabling the public catalog does not bypass the site or admin session chec
   for (const path of ['/account','/account/orders','/login','/register','/forgot-password','/reset-password','/garage','/koszyk','/checkout','/site-access','/api/account','/api/auth/native']){
     privateResponse(await open(request(path)),200,path);
   }
-  for(const path of ['/','/sklep','/accounting','/login-help','/api/catalog','/robots.txt','/sitemap.xml','/konfigurator-kolektora']){
+  for(const path of ['/','/sklep','/accounting','/login-help','/robots.txt','/sitemap.xml','/konfigurator-kolektora']){
     const response=await open(request(path));
     assert.equal(response.status,200,path);
     assert.equal(response.headers.get('X-Robots-Tag'),null,path);
+  }
+  for(const path of ['/api/catalog','/api/catalog/fmic','/api/settings']){
+    const response=await open(request(path));
+    assert.equal(response.status,200,path);
+    assert.equal(response.headers.get('X-Robots-Tag'),'noindex, nofollow',path);
+    assert.equal(response.headers.get('Cache-Control'),null,path);
   }
   privateResponse(await open(request('/admin/login')),200,'admin login');
   privateResponse(await open(request('/api/admin/login')),200,'admin login API');
