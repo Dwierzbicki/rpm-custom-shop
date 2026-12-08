@@ -35,6 +35,7 @@ try {
   await page.route('**/api/orders',async route=>{
    assert.equal(route.request().method(),'POST');
    orders.push(route.request().postDataJSON());
+   assert.equal(orders.at(-1).requestConfirmed,true,'server receives explicit confirmation');
    assert.ok(route.request().headers()['idempotency-key']);
    assert.deepEqual(orders.at(-1).expected,{unitPrices:[currentPrice],shippingCost:0,total:currentPrice*2});
    if(conflictOnce){conflictOnce=false;currentPrice=2699;return route.fulfill({status:409,json:{code:'PRICE_CHANGED',error:'Cena uległa zmianie'}})}
