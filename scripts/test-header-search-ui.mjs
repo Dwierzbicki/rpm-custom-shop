@@ -11,7 +11,11 @@ try{
   const page=await browser.newPage({viewport:{width,height},hasTouch:width<=1024,...(engine==='firefox'?{}:{isMobile:width<=390})});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/api/catalog/fmic/suggest?*',route=>route.fulfill({json:{items:Array.from({length:12},(_,i)=>({sku:'FIX-'+i,name:'Fixture turbo '+i,proposed_gross:'123.45',available:true,image:null})),categories:[{name:'Układ dolotowy',count:12},{name:'Silnik i turbo',count:4}],total:16}}));
-  await page.goto(base+'/koszyk',{waitUntil:'domcontentloaded'});
+  // Wait for the client header effect, not merely server-rendered markup.
+  await page.route('**/api/account/notifications?view=count',route=>route.fulfill({json:{authenticated:false}}));
+  const hydrated=page.waitForResponse(r=>r.url().endsWith('/api/account/notifications?view=count')&&r.ok());
+  await page.goto(base+'/koszyk',{waitUntil:'load'});
+  await hydrated;
   const header=page.locator('.rpm-header-v2'),input=header.getByRole('combobox',{name:'Szukaj produktów'});
   if(width===360||width===390){
    const toggle=header.locator('.rpm-clean-categories-button');
@@ -31,7 +35,7 @@ try{
    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
    assert.equal(await page.locator('#rpm-category-drawer').getAttribute('inert'),'');
   }
-  await input.fill('fixture');const list=header.getByRole('listbox',{name:'Podpowiedzi wyszukiwania'});await list.getByRole('option').nth(13).waitFor();
+  await input.click();await input.fill('fixture');const list=header.getByRole('listbox',{name:'Podpowiedzi wyszukiwania'});await list.getByRole('option').nth(13).waitFor();
   assert.equal(await list.getByRole('option').count(),14);assert.equal(await input.getAttribute('aria-expanded'),'true');
   await input.press('ArrowDown');assert.equal(await input.getAttribute('aria-activedescendant'),'rpm-search-option-0');assert.match(await list.getByRole('option').first().innerText(),/Układ dolotowy/);
   for(let i=0;i<13;i++)await input.press('ArrowDown');
