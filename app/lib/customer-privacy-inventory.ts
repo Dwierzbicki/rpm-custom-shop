@@ -10,6 +10,11 @@ export async function customerPrivacyInventory(requestId:string,page:number){
  const [counts,documents,unknown]=await Promise.all([
  db.query(`SELECT
  (SELECT count(*)::int FROM rpm_orders WHERE customer->>'accountId'=$1) AS orders,
+ (SELECT count(*)::int FROM rpm_native_sessions WHERE customer_id=$1::bigint AND expires_at>NOW()) AS "activeSessions",
+ (SELECT count(*)::int FROM rpm_native_sessions WHERE customer_id=$1::bigint AND expires_at<=NOW()) AS "expiredSessions",
+ (SELECT count(*)::int FROM rpm_native_auth_links l JOIN rpm_native_customers c ON c.email=l.email WHERE c.id=$1::bigint AND l.expires_at>NOW()) AS "activeAuthLinks",
+ (SELECT count(*)::int FROM rpm_native_auth_links l JOIN rpm_native_customers c ON c.email=l.email WHERE c.id=$1::bigint AND l.expires_at<=NOW()) AS "expiredAuthLinks",
+ (SELECT count(*)::int FROM rpm_customer_dyno_preferences WHERE customer_id=$1::bigint) AS "dynoPreferences",
  (SELECT count(*)::int FROM rpm_customer_profile WHERE customer_id=$1::bigint) AS profiles,
  (SELECT count(*)::int FROM rpm_customer_garage WHERE customer_id=$1::bigint) AS parts,
  (SELECT count(*)::int FROM rpm_customer_vehicles WHERE customer_id=$1::bigint) AS vehicles,
