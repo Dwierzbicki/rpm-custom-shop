@@ -11,7 +11,7 @@ function hull(points:P[]):P[]{
  * No changes to geometry or scale. Nominal plate only; slicer exclusions and brim are separate.
  */
 export function flatPrintFit(m:Surface,bed=256){
- if(!m.vertices.length||!Number.isFinite(bed)||bed<=0||m.vertices.some(v=>!v.every(Number.isFinite)))throw Error("PARAMETERS");
+ if(!m.vertices.length||!Number.isFinite(bed)||bed<=0||m.vertices.some(v=>v.length!==3||!v.every(Number.isFinite)))throw Error("PARAMETERS");
  const outline=hull(m.vertices.map(([x,y])=>[x,y]));
  let minZ=Infinity,maxZ=-Infinity;
  for(const v of m.vertices){minZ=Math.min(minZ,v[2]);maxZ=Math.max(maxZ,v[2]);}
@@ -32,7 +32,7 @@ export function flatPrintFit(m:Surface,bed=256){
  return {...selected,fits,bed,footprint};
 }
 export function orientForPrint(m:Surface,fit:ReturnType<typeof flatPrintFit>):Surface{
- if(!fit.fits||fit.angle===0)return m;
+ if(!fit.fits)return m;
  const t=fit.angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
  return {...m,vertices:m.vertices.map(([x,y,z])=>[x*c-y*s-fit.minX,x*s+y*c-fit.minY,z-fit.minZ])};
 }
