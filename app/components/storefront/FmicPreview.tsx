@@ -46,6 +46,7 @@ function FilterChip({label,onRemove}:{label:string;onRemove:()=>void}){
 export default function FmicPreview({pathname,lang,sort,globalQuery='',onCategorySelect}:{pathname:string;lang:'pl'|'en';sort:string;globalQuery?:string;onCategorySelect:(path:string,query:string)=>void}){
  const {t}=useStorefrontLanguage();
  const [data,setData]=useState<Result|null>(null),[page,setPage]=useState(1),[q,setQ]=useState(globalQuery),[search,setSearch]=useState(globalQuery),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [retry,setRetry]=useState(0);
  const [stock,setStock]=useState('all'),[order,setOrder]=useState(sort),[filtersOpen,setFiltersOpen]=useState(false),[layout,setLayout]=useState('grid');
  const [facets,setFacets]=useState<Facet[]>([]),[selected,setSelected]=useState<Record<string,string>>({}),[min,setMin]=useState(''),[max,setMax]=useState(''),[price,setPrice]=useState({min:'',max:''});
  const [categories,setCategories]=useState<CategoryCount[]>([]),[treeOpen,setTreeOpen]=useState(true);
@@ -97,7 +98,7 @@ export default function FmicPreview({pathname,lang,sort,globalQuery='',onCategor
  const params=new URLSearchParams({category:pathname,page:String(page),q:search,sort:order,stock,...selected,...price});
  fetch('/api/catalog/fmic?'+params,{cache:'no-store',signal:controller.signal}).then(async r=>{if(!r.ok)throw Error(r.status===401?'Zaloguj się do sklepu.':'Nie udało się pobrać produktów FMIC.');return r.json()}).then(d=>{if(!controller.signal.aborted){const last=Math.max(1,Math.ceil(Number(d.total)/Math.max(1,Number(d.size)||24)));if(page>last){setPage(last);return}setData(d);setFacets(d.facets??[]);setCategories(d.categories??[])}}).catch(e=>{if(!controller.signal.aborted)setError(e.message)}).finally(()=>{if(!controller.signal.aborted)setBusy(false)});
  return()=>controller.abort();
- },[readyScope,scope,pathname,page,search,order,stock,selected,price,sku]);
+ },[readyScope,scope,pathname,page,search,order,stock,selected,price,sku,retry]);
  if(sku&&path)return <FmicProductPreview key={sku} sku={sku} onBack={closeProduct} onOpen={openProduct}/>;
  if(!path)return <p>{t("Wybierz kategorię z menu, aby zobaczyć produkty FMIC.")}</p>;
  const pages=Math.max(1,Math.ceil((data?.total??0)/(data?.size??24)));
@@ -132,7 +133,7 @@ export default function FmicPreview({pathname,lang,sort,globalQuery='',onCategor
  {activeFacets.map(([key,value])=><FilterChip key={key} label={t(facets.find(f=>f.key===key)?.label??key)+': '+value} onRemove={()=>{setSelected(old=>{const next={...old};delete next[key];return next});setPage(1)}}/>)}
  {stock!=='all'&&<FilterChip label={stock==='available'?t('Dostępne'):t('Niedostępne')} onRemove={()=>{setStock('all');setPage(1)}}/>}
  {hasPrice&&<FilterChip label={t('Cena: ')+(price.min||'0')+' – '+(price.max||t('bez limitu'))+' zł'} onRemove={()=>{setMin('');setMax('');setPrice({min:'',max:''});setPage(1)}}/>}</div>
- {error&&<p role="alert">{t(error)}</p>}
+ {error&&<div className="fplp-empty"><p role="alert">{t(error)}</p><button type="button" className="outline" onClick={()=>{setError('');setBusy(true);setRetry(v=>v+1)}}>{lang==='en'?'Try again':'Spróbuj ponownie'}</button></div>}
  {busy&&<RpmLoader variant="section" lang={lang} title={lang==='en'?'Loading products':'Ładowanie produktów'} description={lang==='en'?'Retrieving the latest catalog data.':'Pobieramy produkty z katalogu.'} skeleton/>}
  {data&&<><div className={'fplp-grid '+(layout==='list'?'fplp-list':'')}>{data.items.map(p=><FmicListingCard key={p.variant_family_id??p.sku} product={p} lang={lang} chosen={p.variant_family_id?choices[p.variant_family_id]:undefined} onChoose={next=>{if(p.variant_family_id){const id=p.variant_family_id;setChoices(old=>Object.fromEntries([...Object.entries(old).filter(([key])=>key!==id),[id,next]].slice(-200)))}}} onOpen={openProduct}/>)}</div>
  {!data.items.length&&<div className="fplp-empty"><Package size={32}/><h2>{t("Brak produktów")}</h2><p>{t("Zmień kryteria wyszukiwania.")}</p><button className="outline" onClick={reset}>{t("Wyczyść filtry")}</button></div>}
