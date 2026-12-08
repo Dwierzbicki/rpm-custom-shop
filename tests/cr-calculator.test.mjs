@@ -78,3 +78,31 @@ for(const [id,bore,stroke,rod,block,ch,expected] of [
 }
 
 test('CR rejects physically invalid gasket and nonpositive nominal clearance even with positive chamber volume',()=>{const p=m.PRESETS.m54.params;for(const invalid of [{...p,gasketBore:p.bore-.1},{...p,deckClearance:-1.7},{...p,deckClearance:-2}]){const c=m.calculateCompression(invalid);assert.ok(c.clearance>0);assert.equal(c.geometryValid,false);assert.equal(c.valid,false);assert.ok(Number.isNaN(c.ratio));assert.ok(Number.isNaN(m.requiredPistonCc(invalid,9)));assert.ok(Number.isNaN(m.dynamicCompression(invalid,60)));assert.ok(Number.isNaN(m.volumeAtAngle(invalid,180)))}assert.ok(m.calculateCompression({...p,gasketBore:p.bore,deckClearance:-.2}).valid);assert.ok(Number.isNaN(m.pistonTravel({...p,rodLength:10},90)));assert.ok(Number.isNaN(m.pistonTravel(p,Infinity)));assert.ok(Number.isNaN(m.requiredPistonCc({...p,bore:NaN},9)));});
+
+test('slider-crank derivatives agree with independent position differences in SI units',()=>{
+ for(const id of ['m54','2jz-gte','m50b25']){
+  const p=m.PRESETS[id].params,r=p.stroke/2000,L=p.rodLength/1000,rpm=7000,omega=rpm*2*Math.PI/60,h=.0001;
+  const x=theta=>r*(1-Math.cos(theta))+L-Math.sqrt(L*L-(r*Math.sin(theta))**2);
+  for(const angle of [0,30,90,120,180,270,330,360]){
+   const theta=angle*Math.PI/180,k=m.pistonKinematics(p,angle,rpm,500);
+   near(k.travel,1000*x(theta),1e-8);
+   near(k.velocity,omega*(x(theta+h)-x(theta-h))/(2*h),1e-5);
+   near(k.acceleration,omega**2*(x(theta+h)-2*x(theta)+x(theta-h))/h**2,.02);
+   near(k.inertiaForce,-.5*k.acceleration,1e-8);
+   near(m.pistonKinematics(p,angle,2*rpm,500).acceleration,4*k.acceleration,1e-7);
+  }
+  const summary=m.kinematicSummary(p,rpm,500);
+  near(summary.meanSpeed,2*p.stroke/1000*rpm/60);
+  near(summary.maxRodAngle,Math.asin(r/L)*180/Math.PI);
+  near(summary.tdc.acceleration,(r+r*r/L)*omega**2);
+  near(summary.bdc.acceleration,(-r+r*r/L)*omega**2);
+ }
+});
+test('kinematics rejects invalid geometry and speed and remains stationary at zero rpm',()=>{
+ const p=m.PRESETS.m54.params;
+ for(const args of [[{...p,rodLength:p.stroke/2},90,7000],[p,NaN,7000],[p,90,-1],[p,90,Infinity]]){
+  assert.ok(Object.values(m.pistonKinematics(...args)).every(Number.isNaN));
+ }
+ const zero=m.pistonKinematics(p,90,0,500);assert.equal(zero.velocity,0);assert.ok(zero.acceleration===0&&zero.inertiaForce===0);
+ assert.ok(Number.isNaN(m.pistonKinematics(p,90,7000,-1).inertiaForce));
+});
