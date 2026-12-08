@@ -3,7 +3,6 @@ import {useCallback,useEffect,useRef,useState,type Dispatch,type SetStateAction}
 import type {Product,CartLine} from '../../../data';
 import type {GuidePart} from '../../../lib/power-guides';
 import {POWER_ENGINES} from '../../../lib/storefront-config';
-import {openPowerGuidePdf} from '../../../lib/power-guide-pdf';
 import {automaticWastegate,allowedConfigurationGroups} from '../../../lib/product-configuration';
 function engineFromUrl(){
  const requested=new URLSearchParams(window.location.search).get('engine');
@@ -78,7 +77,6 @@ export function usePowerGuides({enabled=true,products,storageReady,setCart,onCar
  };
  const [guideDiscount,setGuideDiscount]=useState(5);
  const [guideDataError,setGuideDataError]=useState(false);
- const exportGuidePdf=()=>openPowerGuidePdf({guideParts,guideVersion,guideRange,guideUsage,guideTier,guideEngine,guideDiscount,products});
 
  useEffect(()=>{if(!enabled)return;const controller=new AbortController();fetch('/api/power-guides',{cache:'no-store',signal:controller.signal}).then(async r=>{if(!r.ok)throw Error('guides');return r.json()}).then(d=>{if(controller.signal.aborted)return;setGuideParts(d.parts);setGuideDiscount(d.discountPercent);setGuideDataError(false)}).catch(()=>{if(!controller.signal.aborted)setGuideDataError(true)});return()=>controller.abort()},[enabled]);
 
@@ -86,5 +84,5 @@ export function usePowerGuides({enabled=true,products,storageReady,setCart,onCar
  // Covers direct navigation, search, categories, browser Back/Forward and initial mount.
  useEffect(()=>{if(enabled)setGuideEngine(engineFromUrl());else resetGuide()},[enabled,resetGuide]);
  useEffect(()=>{if(!enabled)return;const restore=(event:PageTransitionEvent)=>{if(event.persisted){resetGuide();setGuideEngine(engineFromUrl())}};window.addEventListener('pageshow',restore);return()=>window.removeEventListener('pageshow',restore)},[enabled,resetGuide]);
- return {guideEngine,setGuideEngine,guideVersion,setGuideVersion,guideRange,setGuideRange,guideUsage,setGuideUsage,guideTier,setGuideTier,guideParts,guideOpenCategories,setGuideOpenCategories,guideCartSelection,guideConfigOpen,setGuideConfigOpen,guideConfigValues,setGuideConfigValues,guideConfigError,setGuideConfigError,guideDiscount,guideDataError,matchedGuideParts,updateGuideSelection,selectedGuideProducts,guideCartTotal,guideEligibleProducts,guideConfigItems,guideConfigGroups,guideConfigKey,confirmGuideCart,addGuideProductsToCart,exportGuidePdf,resetGuide};
+ return {guideEngine,setGuideEngine,guideVersion,setGuideVersion,guideRange,setGuideRange,guideUsage,setGuideUsage,guideTier,setGuideTier,guideParts,guideOpenCategories,setGuideOpenCategories,guideCartSelection,guideConfigOpen,setGuideConfigOpen,guideConfigValues,setGuideConfigValues,guideConfigError,setGuideConfigError,guideDiscount,guideDataError,matchedGuideParts,updateGuideSelection,selectedGuideProducts,guideCartTotal,guideEligibleProducts,guideConfigItems,guideConfigGroups,guideConfigKey,confirmGuideCart,addGuideProductsToCart,resetGuide};
 }
