@@ -28,6 +28,7 @@ try{
   }finally{await fast.close()}
  }
  for(const width of [360,1280])await listingRegression(browser,engine,width);
+ for(const width of [320,900,901])await accessibleFilters(browser,engine,width);
 }finally{await browser.close()}
 
 async function listingRegression(browser,engine,width){
@@ -98,5 +99,56 @@ async function listingRegression(browser,engine,width){
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'listing fits viewport');
   assert.deepEqual(errors,[]);
   console.log('PASS listing filters, retry, pagination, empty state',engine,width);
+ }finally{await page.close()}
+}
+
+async function accessibleFilters(browser,engine,width){
+ const page=await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce'});
+ const requests=[],errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ try{
+  await page.route('**/api/catalog/fmic?**',route=>{
+   requests.push(Object.fromEntries(new URL(route.request().url()).searchParams));
+   return route.fulfill({json:{items:[{sku:'QA-A11Y',name:'Fixture',proposed_gross:'150.00',available:true,image:null,brand:'QA'}],total:1,page:1,size:24,path:['Układ paliwowy'],facets:[],includesManual:true}});
+  });
+  await page.goto(base+'/sklep/uklad-paliwowy');
+  await page.locator('[data-listing-sku="QA-A11Y"]').waitFor();
+  const filters=page.locator('#fplp-filters'),toggle=page.locator('.fplp-mobile-filter');
+  if(width<=900){
+   assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+   assert.equal(await filters.isVisible(),false);
+   await toggle.focus();await toggle.press('Enter');
+   await filters.waitFor();
+   assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+  }else{
+   assert.equal(await toggle.isVisible(),false);await filters.waitFor();
+  }
+  const min=filters.getByRole('spinbutton',{name:'Cena od'}),max=filters.getByRole('spinbutton',{name:'Cena do'});
+  await min.fill('250');await max.fill('100');
+  const before=requests.length;
+  await max.press('Enter');
+  const error=filters.getByRole('alert').filter({hasText:'Cena minimalna nie może być wyższa od maksymalnej.'});
+  await error.waitFor();
+  assert.equal(await min.getAttribute('aria-invalid'),'true');
+  assert.equal(await max.getAttribute('aria-invalid'),'true');
+  assert.equal(await min.getAttribute('aria-describedby'),await error.getAttribute('id'));
+  assert.equal(await max.getAttribute('aria-describedby'),await error.getAttribute('id'));
+  assert.equal(await min.evaluate(e=>document.activeElement===e),true);
+  assert.equal(requests.length,before,'invalid range must not request the catalog');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'invalid range message must fit viewport');
+  await min.fill('50');await error.waitFor({state:'detached'});
+  assert.equal(await min.getAttribute('aria-invalid'),null);
+  const updated=page.waitForResponse(r=>{const u=new URL(r.url());return u.pathname==='/api/catalog/fmic'&&u.searchParams.get('min')==='50'&&u.searchParams.get('max')==='100'&&r.ok()});
+  await max.press('Enter');await updated;
+  assert.ok(requests.some(p=>p.min==='50'&&p.max==='100'));
+  if(width<=900){
+   await min.press('Escape');
+   await filters.waitFor({state:'hidden'});
+   assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+   assert.equal(await toggle.evaluate(e=>document.activeElement===e),true);
+  }
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'listing must fit viewport');
+  assert.deepEqual(errors,[]);
+  console.log('PASS accessible price filter',engine,width);
  }finally{await page.close()}
 }
