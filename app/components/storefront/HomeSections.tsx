@@ -71,7 +71,7 @@ export default function HomeSections({lang,products,translate:t}:Props){
   <div className="section-heading"><h2 id="rpm-home-category-title">{en?'Shop by category':'Przeglądaj kategorie'}</h2></div>
   <div className="rpm-home-category-links">
    {categories.map(({path,image,...label})=><a key={categoryPath(path)} href={categoryPath(path)}>
-    <img src={path.length===2&&path[1]==='Kolektory wydechowe'?(manifolds[0]?.images?.[0]||'/category-photos/exhaust.webp'):'/category-photos/'+image+'.webp'} alt="" width={356} height={215} decoding="async" onError={e=>{const fallback='/category-photos/'+image+'.webp';if(!e.currentTarget.src.endsWith(fallback))e.currentTarget.src=fallback}}/>
+    <img src={path.length===2&&path[1]==='Kolektory wydechowe'?(manifolds[0]?.images?.[0]||'/category-photos/exhaust.webp'):'/category-photos/'+image+'.webp'} alt="" width={356} height={215} loading="lazy" decoding="async" onError={e=>{const fallback='/category-photos/'+image+'.webp';if(!e.currentTarget.src.endsWith(fallback))e.currentTarget.src=fallback}}/>
     <span>{label[lang]}</span><ArrowRight size={18} aria-hidden="true"/>
    </a>)}
   </div>

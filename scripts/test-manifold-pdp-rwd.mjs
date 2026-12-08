@@ -17,6 +17,18 @@ try{
     if(new URL(page.url()).pathname==='/site-access')throw Error('BLOCKED: authenticated storage state required');
     await page.locator('.rpm-manifold-cta a').waitFor();
     const gallery=page.locator('.fmic-pdp-gallery');
+    const mainPhoto=gallery.locator('img.detail-photo');
+    if(await mainPhoto.count()){
+     assert.equal(await mainPhoto.getAttribute('loading'),'eager');
+     assert.equal(await mainPhoto.getAttribute('fetchpriority'),'high');
+     const lightbox=page.locator('.rpm-fmic-lightbox');
+     assert.equal(await lightbox.locator('.rpm-fmic-lightbox-media img').count(),0,'Full-size image must not be mounted before zoom');
+     await gallery.getByRole('button',{name:'Powiększ zdjęcie'}).click();
+     await lightbox.locator('.rpm-fmic-lightbox-media img').waitFor();
+     assert.ok(await lightbox.evaluate(el=>el.open));
+     await lightbox.getByRole('button',{name:'Zamknij powiększenie'}).click();
+     await lightbox.locator('.rpm-fmic-lightbox-media img').waitFor({state:'detached'});
+    }
     const bounds=await gallery.boundingBox();
     assert.ok(bounds&&bounds.height>=200,'Collapsed gallery');
     const title=await page.locator('.rpm-pdp-title').boundingBox();
