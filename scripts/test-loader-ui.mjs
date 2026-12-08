@@ -75,6 +75,15 @@ async function listingRegression(browser,engine,width){
   assert.equal(await page.getByRole('button',{name:'Następna strona',exact:true}).isEnabled(),false);
   await page.getByRole('button',{name:'Widok listy',exact:true}).click();
   await page.locator('.fplp-grid.fplp-list').waitFor();
+  // Exercise history persistence with a synthetic product destination; the
+  // actual PDP has its own authenticated fixture and routing smoke tests.
+  await page.route('**/produkt/**',route=>route.request().isNavigationRequest()?route.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixture PDP</title><h1>Fixture product destination</h1>'}):route.continue());
+  await first.locator('.fplp-name').click();
+  await page.getByRole('heading',{name:'Fixture product destination'}).waitFor();
+  await page.goBack();
+  await page.locator('.fplp-grid.fplp-list [data-listing-sku="QA-PAGE2"]').waitFor();
+  assert.equal(await page.locator('.fplp-pagination [aria-current=page]').innerText(),'2');
+  assert.equal(await page.locator('.fplp-sort select').inputValue(),'priceDesc');
   await page.getByRole('button',{name:'Usuń filtr: Dostępne',exact:true}).click();
   await waitSku('QA-HIGH');
   assert.equal(requests.at(-1).page,'1');assert.equal(requests.at(-1).stock,'all');assert.equal(requests.at(-1).min,'50');assert.equal(requests.at(-1).sort,'priceDesc');
