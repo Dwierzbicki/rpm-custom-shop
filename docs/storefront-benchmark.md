@@ -1,0 +1,14 @@
+# Storefront browser benchmark (A11.7)
+
+Run against a local production build or an approved RPM Custom host:
+```sh
+npx playwright install chromium
+RPM_BASE_URL=http://127.0.0.1:3000 RPM_BENCH_OUTPUT=baseline.json node scripts/storefront-benchmark.mjs
+```
+For a protected production site, use an existing authorized Playwright storage state via RPM_STORAGE_STATE. Never commit storage state or credentials. For production set RPM_BASE_URL=https://rpmcustom.pl. A login redirect or missing page is a failure, not a valid sample. The benchmark blocks non-read HTTP methods and does not submit orders.
+
+Default: 3 serial samples per route and profile (18 page visits), new browser context per sample. RPM_BENCH_REPEATS accepts 1–5. Profiles emulate viewport and touch settings, not physical phones. Optional RPM_BENCH_COMMIT records the actual deployed Git SHA provided by the operator.
+
+Compare the JSON reports from the same runner, browser version, network, authorization and deployed configuration, before and after the change. Track median TTFB, DOMContentLoaded, load, observed LCP and CLS, same-origin JS/CSS/image transfer and decoded bytes. Asset transfer includes response headers when reported by Resource Timing. Cross-origin assets are excluded; zero transfer can indicate a cache hit. New contexts do not guarantee cold server caches. The 2-second post-readiness observation window is a laboratory snapshot, not field Core Web Vitals. INP is not measured; a separate representative interaction test is needed. No claim of performance improvement without measured comparable reports.
+
+CSS cleanup should follow measurement and visual regression, not remove selectors based solely on a single page sample. This script does not change application CSS or deployment settings.
