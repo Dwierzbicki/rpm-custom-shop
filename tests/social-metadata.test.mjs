@@ -41,3 +41,17 @@ test('locked homepage uses the full storefront social description',()=>{
  assert.equal(siteSocialMetadata().openGraph.description,m.exports.siteDescription);
  assert.doesNotMatch(m.exports.siteDescription,/DEMO|prototyp|sklep w przygotowaniu/i);
 });
+
+test('social cards skip placeholders and use absolute local product artwork',()=>{
+ const images=['/placeholder.jpg','https://example.test/no-image.png','//example.test/other.jpg','https://user:pass@example.test/private.jpg','/products/part.jpg'];
+ const data=productSocialMetadata({...p,images},'/produkt/kolektor/RPM-00032');
+ assert.equal(data.openGraph.images[0].url,'https://rpmcustom.pl/products/part.jpg');
+ assert.equal(data.twitter.images[0],data.openGraph.images[0].url);
+ assert.equal(productSocialMetadata({...p,images:images.slice(0,-1)},'/produkt/kolektor/RPM-00032').openGraph.images[0].url,socialFallback);
+});
+test('social and document titles share normalized product identity',()=>{
+ const data=productSocialMetadata({...p,name:' <b>Kolektor&nbsp;BMW</b> '},'/produkt/kolektor/RPM-00032');
+ assert.equal(data.title,'Kolektor BMW');
+ assert.equal(data.openGraph.title,data.title);
+ assert.equal(data.twitter.title,data.title);
+});

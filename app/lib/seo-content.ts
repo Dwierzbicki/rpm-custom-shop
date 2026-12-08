@@ -1,9 +1,10 @@
 import {productPath} from './product-path';
 import {categoryPath,resolveCategoryPath} from '../category-routing';
-export const origin='https://rpmcustom.pl';
+import {productImageUrls,socialOrigin} from './social-metadata';
+export const origin=socialOrigin;
 export type SeoProduct={name:string;sku:string;brand?:string;description?:string;images?:string[];visible?:boolean;price?:number;proposed_gross?:string;available?:boolean;manual_stock_status?:string;stockStatus?:string;manual_id?:number;id?:number;target_category?:string[]};
 export const plainText=(s:string|undefined)=>(s??'').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\s+/g,' ').trim();
-export function realImages(images:string[]|undefined){return [...new Set((images??[]).flatMap(s=>{try{if(typeof s!=='string'||!s.trim())return [];const u=new URL(s,origin);return u.pathname!=='/'&&u.protocol==='https:'&&!u.username&&!u.password&&!/placeholder|social-card|rpm-logo/i.test(u.pathname)?[u.href]:[]}catch{return []}}))].slice(0,8)}
+export function realImages(images:string[]|undefined){return productImageUrls(images).slice(0,8)}
 export function ownProductEligible(p:SeoProduct){
  const price=Number(p.price??p.proposed_gross),description=plainText(p.description);
  return !!(p.id||p.manual_id)&&p.visible!==false&&p.available!==false&&p.stockStatus!=='unavailable'&&p.manual_stock_status!=='unavailable'&&!!p.sku&&!!plainText(p.name)&&description.length>=40&&description!==plainText(p.name)&&realImages(p.images).length>0&&Number.isFinite(price)&&price>0;
