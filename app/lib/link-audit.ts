@@ -13,6 +13,7 @@ export function classifyAuditResponse(status:number,type:string,contentType:stri
  return '200';
 }
 export function auditCsv(issues:AuditIssue[]){
- const cell=(value:string)=>'"'+(/^[=+\-@\t\r\n]/.test(value)?"'"+value:value).replace(/"/g,'""')+'"';
+ // Preserve the original value while neutralizing formula prefixes after whitespace.
+ const cell=(value:string)=>'"'+(/^[\s\u0000-\u001f]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]|^[\t\r\n]/u.test(value)?"'"+value:value).replace(/"/g,'""')+'"';
  return '\uFEFF'+[['URL','SKU','Wynik','Data'],...issues.map(i=>[i.path,i.sku??'',i.result,i.checkedAt])].map(row=>row.map(cell).join(';')).join('\r\n');
 }

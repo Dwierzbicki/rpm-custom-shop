@@ -18,3 +18,11 @@ for(const p of ['/','/sklep','/robots.txt','/sitemap.xml']){
 }
 const invalid=await fetchPath('/sklep/nieistniejaca-kategoria-qa');assert.equal(invalid.r.status,404);
 console.log('PASS SEO HTTP: default noindex, empty sitemap, category metadata and invalid category');
+
+
+// Machine endpoints must not be indexed even when the site gate is disabled.
+for(const p of ['/api/health','/api/catalog','/api/catalog/fmic','/api/catalog/fmic/suggest?q=E46','/api/settings','/api/account']){
+ const result=await fetchPath(p);
+ assert.match(result.r.headers.get('x-robots-tag')??'',/noindex/i,p);
+}
+console.log('PASS SEO HTTP: public and private APIs carry noindex without a site gate');

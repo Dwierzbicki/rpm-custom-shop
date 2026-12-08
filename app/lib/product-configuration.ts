@@ -37,7 +37,7 @@ export function describeConfiguration(selected:Product,{chosenOptions,engine,fla
  const usesCustom=customGroups.length>0;
  const customReady=customGroups.every(g=>chosenOptions[g.id]?g.options.some(o=>o.id===chosenOptions[g.id]):!g.required);
  const customExtra=customGroups.reduce((sum,g)=>sum+(g.options.find(o=>o.id===chosenOptions[g.id])?.price??0),0);
- const selectedPrice=selected.price+customExtra;
+ const selectedPrice=Math.round((selected.price+customExtra)*100)/100;
  const unitPrice=usesCustom?selectedPrice:selected.price;
  const totalPrice=Math.round(unitPrice*qty*100)/100;
  const canAdd=usesCustom?customReady:!selected.configurable||((selected.id!==1||!!engine)&&!!flange&&!!wg);

@@ -1,7 +1,9 @@
 import {chromium,firefox,webkit} from 'playwright';
 import assert from 'node:assert/strict';
-const engine=process.env.RPM_UI_BROWSER??'chromium',browser=await ({chromium,firefox,webkit})[engine].launch();
 const base=process.env.RPM_BASE_URL??'http://127.0.0.1:3000';
+const origin=new URL(base);
+assert.ok(origin.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(origin.hostname)&&!origin.username&&!origin.password&&origin.pathname==='/'&&!origin.search&&!origin.hash,'Account regression requires isolated loopback server');
+const engine=process.env.RPM_UI_BROWSER??'chromium',browser=await ({chromium,firefox,webkit})[engine].launch();
 try{
  for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1280,800],[1920,1080]]){
   const page=await browser.newPage({viewport:{width,height}});
@@ -51,4 +53,81 @@ try{
   await page.getByRole('button',{name:'Ustawienia',exact:true}).click();await page.getByRole('button',{name:'Wstrzymaj wykorzystanie pomiarów'}).waitFor();page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'Wstrzymaj wykorzystanie pomiarów'}).click();assert.equal(privacyPosts.length,0);page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Wstrzymaj wykorzystanie pomiarów'}).click();await page.getByText('Wykorzystanie danych w katalogu jest wstrzymane.',{exact:true}).waitFor();assert.deepEqual(privacyPosts,[{action:'pause'}]);assert.equal(await page.getByRole('button',{name:'Wstrzymaj wykorzystanie pomiarów'}).count(),0);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   await page.close();console.log('PASS auth UI',engine,width);
  }
+ for(const width of [360,1280])await accountRecovery(browser,engine,width);
 }finally{await browser.close()}
+
+async function accountRecovery(browser,engine,width){
+ const page=await browser.newPage({viewport:{width,height:844}});
+ const user={email:'fixture@example.invalid',display_name:'Fixture'};
+ const errors=[],profilePosts=[],notificationPosts=[];
+ let failProfile=true,failProfileSave=true,failNotifications=true,expired=false,profile={city:'Warszawa'};
+ let rows=[{id:'1',order_id:'123',kind:'new',created_at:'2026-12-07T10:00:00Z',read_at:null},{id:'2',order_id:'124',kind:'paid',created_at:'2026-12-07T10:01:00Z',read_at:null}];
+ page.on('pageerror',e=>errors.push(e.message));
+ try{
+  await page.route('**/api/auth/me',r=>r.fulfill({json:{user:expired?null:user}}));
+  await page.route('**/api/auth/native',r=>r.fulfill({json:{enabled:true,mailReady:true}}));
+  await page.route('**/api/account?*',r=>{
+   const view=new URL(r.request().url()).searchParams.get('view');
+   if(expired)return r.fulfill({status:401,json:{error:'Zaloguj się.'}});
+   if(view==='profile'&&failProfile){failProfile=false;return r.fulfill({status:503,json:{error:'fixture outage'}})}
+   return r.fulfill({json:{user,...(view==='orders'?{orders:[],hasMore:false,page:1}:view==='profile'?{profile}:{})}});
+  });
+  await page.route('**/api/account',r=>{
+   assert.equal(r.request().method(),'POST');const body=r.request().postDataJSON();profilePosts.push(body);
+   assert.equal(body.action,'profile');
+   if(failProfileSave){failProfileSave=false;return r.fulfill({status:503,json:{error:'QA: nie udało się zapisać profilu'}})}
+   profile={...body.profile};return r.fulfill({json:{ok:true}});
+  });
+  await page.route('**/api/account/notifications?*',r=>{
+   const params=new URL(r.request().url()).searchParams;
+   if(params.get('view')==='count')return r.fulfill({json:{authenticated:!expired,count:rows.filter(n=>!n.read_at).length}});
+   if(expired)return r.fulfill({status:401,json:{error:'Zaloguj się.'}});
+   if(failNotifications){failNotifications=false;return r.fulfill({status:503,json:{error:'fixture outage'}})}
+   return r.fulfill({json:{notifications:rows,hasMore:false}});
+  });
+  await page.route('**/api/account/notifications',r=>{
+   assert.equal(r.request().method(),'POST');
+   const body=r.request().postDataJSON();notificationPosts.push(body);
+   rows=rows.map(n=>body.action==='read_all'||n.id===body.id?{...n,read_at:'2026-12-07T11:00:00Z'}:n);
+   return r.fulfill({json:{ok:true}});
+  });
+  await page.goto(base+'/account');
+  await page.getByRole('heading',{name:'Brak zamówień'}).waitFor();
+  await page.getByRole('button',{name:'Dane i adresy',exact:true}).click();
+  const panel=page.locator('.rpm-account-panel');
+  await panel.getByRole('alert').filter({hasText:'Nie udało się otworzyć konta'}).waitFor();
+  await panel.getByRole('button',{name:'Spróbuj ponownie',exact:true}).click();
+  const city=panel.getByLabel('Miejscowość',{exact:true});
+  await city.waitFor();assert.equal(await city.inputValue(),'Warszawa');
+  const email=panel.getByLabel('Zweryfikowany e-mail',{exact:true});
+  assert.equal(await email.inputValue(),user.email);assert.equal(await email.getAttribute('readonly'),'');
+  await city.fill('Pomiechówek');
+  await panel.getByRole('button',{name:'Zapisz dane',exact:true}).click();
+  await panel.getByRole('alert').filter({hasText:'QA: nie udało się zapisać profilu'}).waitFor();
+  assert.equal(await city.inputValue(),'Pomiechówek');
+  await panel.getByRole('button',{name:'Zapisz dane',exact:true}).click();
+  await panel.getByText('Zapisano zmiany.',{exact:true}).waitFor();
+  await page.waitForFunction(()=>document.querySelector('.rpm-account-panel')?.getAttribute('aria-busy')==='false');
+  assert.equal(profilePosts.length,2);assert.deepEqual(profilePosts[0],profilePosts[1]);assert.equal(profile.city,'Pomiechówek');
+  await page.getByRole('button',{name:'Powiadomienia',exact:true}).click();
+  const notifications=panel.locator('.rpm-account-notifications');
+  await notifications.getByRole('alert').filter({hasText:'Nie udało się pobrać powiadomień'}).waitFor();
+  await notifications.getByRole('button',{name:'Odśwież',exact:true}).click();
+  const first=notifications.locator('article').filter({hasText:'Zamówienie #123'});
+  await first.getByRole('button',{name:'Oznacz jako przeczytane',exact:true}).click();
+  await first.getByRole('button',{name:'Oznacz jako przeczytane',exact:true}).waitFor({state:'detached'});
+  assert.equal(await notifications.locator('.rpm-notification-unread').count(),1);
+  await notifications.getByRole('button',{name:'Oznacz wszystkie jako przeczytane',exact:true}).click();
+  await notifications.locator('.rpm-notification-unread').waitFor({state:'detached'});
+  assert.deepEqual(notificationPosts.map(n=>n.action),['read','read_all']);
+  assert.equal(notificationPosts[0].id,'1');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  expired=true;
+  await notifications.getByRole('button',{name:'Odśwież',exact:true}).click();
+  await page.waitForURL('**/login');
+  await page.getByRole('heading',{name:'Witaj ponownie'}).waitFor();
+  assert.equal(await page.locator('.rpm-my-account').count(),0);
+  assert.deepEqual(errors,[]);
+  console.log('PASS account recovery, notifications and expired session',engine,width);
+ }finally{await page.close()}
+}

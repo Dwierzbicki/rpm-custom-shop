@@ -116,3 +116,26 @@ test('mixed Y collector has matching nominal merge seams, oval and circular rims
 });
 
 test('already fitting translated mesh is placed at origin without rescaling even at zero rotation',()=>{const m={vertices:[[-20,10,-7],[30,10,-7],[-20,50,5]],triangles:[]},fit=printFit.flatPrintFit(m),q=printFit.orientForPrint(m,fit);assert.equal(fit.angle,0);assert.equal(fit.fits,true);assert.deepEqual(q.vertices,[[0,0,0],[50,0,0],[0,40,12]]);assert.equal(q.triangles,m.triangles);});
+
+test('print placement preserves mesh dimensions, topology and distances at nominal bed boundaries',()=>{
+ const vertices=[[0,0,0],[280,0,0],[280,20,0],[0,20,0],[0,0,25],[280,0,25],[280,20,25],[0,20,25]];
+ const mesh={vertices,triangles:[[0,1,2],[0,2,3]]},snapshot=JSON.stringify(mesh);
+ const fit=printFit.flatPrintFit(mesh,256);assert.ok(fit.fits&&fit.angle>0);
+ const placed=printFit.orientForPrint(mesh,fit);
+ for(let axis=0;axis<3;axis++){
+  const values=placed.vertices.map(v=>v[axis]);assert.ok(Math.abs(Math.min(...values))<1e-8);
+  assert.ok(Math.max(...values)<=256+1e-8);
+  assert.ok(Math.abs(Math.max(...values)-[fit.width,fit.depth,fit.height][axis])<1e-8);
+ }
+ for(let i=0;i<vertices.length;i++)for(let j=0;j<vertices.length;j++){
+  const dist=(a,b)=>Math.hypot(...a.map((v,k)=>v-b[k]));
+  assert.ok(Math.abs(dist(vertices[i],vertices[j])-dist(placed.vertices[i],placed.vertices[j]))<1e-8);
+ }
+ assert.equal(placed.triangles,mesh.triangles);assert.equal(JSON.stringify(mesh),snapshot);
+ const exact={vertices:[[0,0,0],[256,0,0],[256,256,256],[0,256,256]],triangles:[]};
+ assert.equal(printFit.flatPrintFit(exact).fits,true);
+ const tall={...exact,vertices:exact.vertices.map(([x,y,z])=>[x,y,z?256.01:0])};
+ const rejected=printFit.flatPrintFit(tall);assert.equal(rejected.fits,false);assert.equal(printFit.orientForPrint(tall,rejected),tall);
+ for(const bed of [0,-1,NaN,Infinity])assert.throws(()=>printFit.flatPrintFit(mesh,bed),/PARAMETERS/);
+ assert.throws(()=>printFit.flatPrintFit({vertices:[[NaN,0,0]],triangles:[]}),/PARAMETERS/);
+});
