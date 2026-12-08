@@ -33,6 +33,6 @@ test('only three uncached lookups can run, capacity recovers, cache hits skip up
  assert.deepEqual((await Promise.all(running)).map(r=>r.status),[200,200,200]);
  const count=f.calls.length;assert.equal((await f.get(nip)).status,200);assert.equal(f.calls.length,count);
  // An additional valid, uncached NIP must be accepted after release.
- const next=Array.from({length:10},(_,i)=>'123456789'+i).find(validNip);
+ const next=Array.from({length:10},(_,i)=>'123456788'+i).find(validNip);
  assert.ok(next);assert.equal((await f.get(next)).status,200);
 });
