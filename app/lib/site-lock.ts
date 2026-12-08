@@ -28,7 +28,7 @@ export async function verifySiteSession(token:string,secret:string,user:string,p
 }
 export function safeReturnPath(value:string|null){
  if(!value||!value.startsWith('/')||value.startsWith('//')||/[\\\u0000-\u001f\u007f]/.test(value))return '/';
- try{const url=new URL(value,'https://local.invalid');if(url.origin!=='https://local.invalid'||url.pathname==='/site-access')return '/';return url.pathname+url.search}catch{return '/'}
+ try{const url=new URL(value,'https://local.invalid');if(url.origin!=='https://local.invalid'||url.pathname.startsWith('//')||url.pathname==='/site-access')return '/';return url.pathname+url.search}catch{return '/'}
 }
 
 // Public artwork for the storefront teaser and the public manifold configurator.
