@@ -59,19 +59,9 @@ export default function HomeSections({lang,products,translate:t}:Props){
    <span className="rpm-home-kicker">PERFORMANCE / FABRICATION / ENGINEERING</span>
    <h1 id="rpm-home-title">{en?'Build more than power.':'Zbuduj więcej niż moc.'}</h1>
    <p>{en?'Performance parts, custom-built turbo manifolds and engineering tools. Build your next motorsport project with RPM Custom.':'Części do tuningu i motorsportu, własna produkcja kolektorów turbo oraz narzędzia inżynierskie. Zbuduj swój kolejny projekt z RPM Custom.'}</p>
-   <div className="hero-buttons">
-    <a className="primary" href="/sklep">{en?'Browse the catalogue':'Przeglądaj katalog'} <ArrowRight size={18} aria-hidden="true"/></a>
-    <a className="outline" href="/konfigurator-kolektora" style={{textAlign:'center'}}><span style={{display:'block',lineHeight:1.3}}>{en?'Turbo Manifold Configurator':'Konfigurator Kolektorów Turbo'}<br/>RPM CUSTOM</span></a>
-   </div>
   </div>
  </section>
 
- <nav className="rpm-home-pillars" aria-labelledby="rpm-home-pillars-title">
-  <span id="rpm-home-pillars-title" className="rpm-visually-hidden">{en?'Explore RPM Custom':'Poznaj RPM Custom'}</span>
-  <a href="/sklep"><Package size={23} aria-hidden="true"/><div><small>01 / PERFORMANCE</small><strong>RPM Shop</strong><span>{en?'Tuning and motorsport parts':'Części tuningowe i motorsportowe'}</span></div><ArrowRight size={17} aria-hidden="true"/></a>
-  <a href="#rpm-home-manifolds"><Wrench size={23} aria-hidden="true"/><div><small>02 / FABRICATION</small><strong>RPM Custom</strong><span>{en?'Custom turbo manifolds':'Własna produkcja kolektorów'}</span></div><ArrowRight size={17} aria-hidden="true"/></a>
-  <a href="#rpm-motolab"><Settings2 size={23} aria-hidden="true"/><div><small>03 / ENGINEERING</small><strong>MotoLab</strong><span>{en?'Design and engineering tools':'Narzędzia inżynierskie i projektowe'}</span></div><ArrowRight size={17} aria-hidden="true"/></a>
- </nav>
  <BrandCarousel lang={lang}/>
 
  <nav className="rpm-home-entry section drift-section" aria-labelledby="rpm-home-category-title">
