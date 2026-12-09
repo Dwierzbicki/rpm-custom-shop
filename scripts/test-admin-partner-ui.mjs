@@ -47,6 +47,35 @@ try{
  const paginationTag='PAGE-FIXTURE-'+randomUUID();
  const pagination=await db.query("INSERT INTO rpm_orders(customer,items,total,status,created_at) SELECT jsonb_build_object('name',$1::text,'email','pagination@example.invalid','language','pl','payment',jsonb_build_object('status','pending')),jsonb_build_array(jsonb_build_object('sku','FIX-PAGE','name','Pagination product','qty',1,'unitPrice',10)),10,'new',NOW()-g*interval '1 second' FROM generate_series(1,52) g RETURNING id::text",[paginationTag]);paginationIds.push(...pagination.rows.map(r=>r.id));
  fixtureRequest=(await db.query("INSERT INTO rpm_customer_privacy_requests(customer_id,kind) VALUES($1,'access') RETURNING id::text",[fixtureCustomer])).rows[0].id;
+ const membershipPath='/api/admin/customers/motolab';
+ assert.equal((await fetch(base+membershipPath+'?id='+fixtureCustomer)).status,401);
+ const grantContext=await browser.newContext({viewport:{width:1280,height:800}});
+ try{
+  await grantContext.addCookies([{name:'rpm_admin_session',value:cookie.split('=')[1],url:base,httpOnly:true,secure:false,sameSite:'Strict'}]);
+  const grantPage=await grantContext.newPage();grantPage.setDefaultTimeout(15000);
+  await grantPage.route('**'+membershipPath,async route=>{
+   if(route.request().method()!=='PUT')return route.continue();
+   const r=await fetch(base+membershipPath,{method:'PUT',headers:{cookie,origin,'sec-fetch-site':'same-origin','content-type':'application/json'},body:route.request().postData()});
+   return route.fulfill({status:r.status,contentType:'application/json',body:await r.text()});
+  });
+  await grantPage.goto(base+'/admin/customers?id='+fixtureCustomer);
+  await grantPage.locator('.rpm-customer-detail').getByRole('button',{name:'MotoLab',exact:true}).click();
+  await grantPage.getByLabel('Pakiet MotoLab',{exact:true}).selectOption('pro');
+  await grantPage.getByLabel('Ważność pakietu w dniach',{exact:true}).fill('30');
+  grantPage.once('dialog',d=>d.accept());
+  await grantPage.getByRole('button',{name:'Zapisz pakiet MotoLab',exact:true}).click();
+  await grantPage.getByRole('status').filter({hasText:'Zapisano pakiet.'}).waitFor();
+  await grantPage.locator('.rpm-customer-data dd').first().filter({hasText:'PRO'}).waitFor();
+  const granted=await api(membershipPath+'?id='+fixtureCustomer);
+  assert.equal(granted.membership.effectivePlan,'pro');assert.equal(granted.events.length,1);
+  await grantPage.setViewportSize({width:390,height:844});await checkBounds(grantPage,'.rpm-admin-workspace');
+  await grantPage.screenshot({path:out+'/'+engine+'-motolab-membership.png'});
+  await grantPage.getByLabel('Pakiet MotoLab',{exact:true}).selectOption('free');
+  grantPage.once('dialog',d=>d.accept());await grantPage.getByRole('button',{name:'Zapisz pakiet MotoLab',exact:true}).click();
+  await grantPage.locator('.rpm-customer-data dd').first().filter({hasText:'Free'}).waitFor();
+  assert.equal((await api(membershipPath+'?id='+fixtureCustomer)).events.length,2);
+  console.log('PASS MotoLab admin manual grant and revoke',engine);
+ }finally{await grantContext.close()}
  for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1280,800],[1920,1080]]){
   const context=await browser.newContext({viewport:{width,height}});
   // Loopback HTTP transport only: verify production Secure header above, then install
