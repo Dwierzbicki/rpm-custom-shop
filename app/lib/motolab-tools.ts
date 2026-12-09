@@ -19,3 +19,6 @@ export function motoLabReturnPath(value:string|null):string|null{
   return url.pathname+url.search+url.hash;
  }catch{return null}
 }
+
+export function authReturnPath(value:unknown):string|null{return typeof value==='string'&&value.length<=2048?motoLabReturnPath(value):null;}
+export function authPageHref(path:'/login'|'/register'|'/forgot-password',next:unknown){const target=authReturnPath(next);return target?path+'?'+new URLSearchParams({next:target}):path;}

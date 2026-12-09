@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {randomBytes,randomUUID,createHash} from 'node:crypto';
+import {randomBytes,randomUUID,createHash,scryptSync} from 'node:crypto';
 import {mkdir,mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -14,6 +14,7 @@ assert.equal(process.env.RPM_ITB_UI_FIXTURE,'1');
 assert.equal(process.env.DATABASE_URL,'postgres://rpm_test:test_password@127.0.0.1:5432/rpm_admin_ui_test');
 const cookieName='__Host-rpm_native_session',token=randomBytes(32).toString('base64url'),hash=createHash('sha256').update(token).digest('hex');
 const email='itb-ui-'+randomUUID()+'@example.invalid';
+const password='ITB CI '+randomUUID(),salt=randomBytes(16),passwordHash='scrypt-v1:'+salt.toString('hex')+':'+scryptSync(password,salt,64,{N:131072,r:8,p:1,maxmem:160*1024*1024}).toString('hex');
 const db=new Pool({connectionString:process.env.DATABASE_URL});
 const req=(path,session,method='GET')=>fetch(base+path,{method,redirect:'manual',headers:session?{cookie:cookieName+'='+session}:{}});
 const privateHeaders=r=>{assert.match(r.headers.get('cache-control')??'',/no-store/i);assert.match(r.headers.get('x-robots-tag')??'',/noindex/i)};
@@ -31,7 +32,7 @@ try{
  const alias=await req('/?power-guides=1&engine=m52');assert.equal(alias.status,307);assert.equal(new URL(alias.headers.get('location'),base).pathname,'/power-guides');
  // A valid-format but unknown token initializes the same account schema used by the app.
  assert.equal((await req('/itb-designer',token)).status,303);
- id=(await db.query("INSERT INTO rpm_native_customers(email,password_hash,display_name) VALUES($1,'fixture-no-login','ITB Fixture') RETURNING id::text",[email])).rows[0].id;
+ id=(await db.query("INSERT INTO rpm_native_customers(email,password_hash,display_name) VALUES($1,$2,'ITB Fixture') RETURNING id::text",[email,passwordHash])).rows[0].id;
  await db.query("INSERT INTO rpm_native_sessions(token_hash,customer_id,expires_at) VALUES($1,$2,NOW()+interval '10 minutes')",[hash,id]);
  const allowed=await req('/itb-designer',token);assert.equal(allowed.status,200);privateHeaders(allowed);
  const html=await allowed.text();assert.match(html,/ITB Designer/);
@@ -40,8 +41,14 @@ try{
  const keyPath=join(certDir,'key.pem'),certPath=join(certDir,'cert.pem');
  execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1','-keyout',keyPath,'-out',certPath],{stdio:'ignore'});
  tls=createServer({key:await readFile(keyPath),cert:await readFile(certPath)},(incoming,outgoing)=>{
-  const upstream=request(base+incoming.url,{method:incoming.method,headers:{...incoming.headers,host:new URL(base).host,'x-forwarded-host':new URL(browserBase).host,'x-forwarded-proto':'https'}},response=>{
-   outgoing.writeHead(response.statusCode,response.headers);response.pipe(outgoing);
+  // Fixture only: simulate the canonical public Origin for genuine same-origin
+  // requests to the isolated local auth endpoint. No production trust changes.
+  const headers={...incoming.headers,host:new URL(base).host,'x-forwarded-host':new URL(browserBase).host,'x-forwarded-proto':'https'};
+  if(incoming.url==='/api/auth/native'&&incoming.headers.origin===browserBase&&incoming.headers['sec-fetch-site']==='same-origin')headers.origin='https://rpmcustom.pl';
+  const upstream=request(base+incoming.url,{method:incoming.method,headers},response=>{
+   const headers={...response.headers};
+   if(headers.location){const target=new URL(headers.location,browserBase);if(target.origin===base)headers.location=browserBase+target.pathname+target.search+target.hash;}
+   outgoing.writeHead(response.statusCode,headers);response.pipe(outgoing);
   });
   upstream.on('error',()=>{if(!outgoing.headersSent)outgoing.writeHead(502);outgoing.end()});
   incoming.pipe(upstream);
@@ -49,6 +56,28 @@ try{
  await new Promise((resolve,reject)=>{tls.once('error',reject);tls.listen(3443,'127.0.0.1',resolve)});
  browser=await chromium.launch({args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  await mkdir('test-artifacts/itb-native',{recursive:true});
+ // Real sign-in from an anonymous tool visit; the old seeded-cookie tests did
+ // not exercise the login form or its post-authentication destination.
+ const guest=await browser.newContext({viewport:{width:1440,height:1000},ignoreHTTPSErrors:true});
+ try{
+  const page=await guest.newPage();page.setDefaultTimeout(30000);
+  await page.goto(browserBase+'/itb-designer?view=front');
+  await page.waitForURL(u=>u.pathname==='/login'&&u.searchParams.get('next')==='/itb-designer?view=front');
+  await page.getByText('Po zalogowaniu wrócisz do:',{exact:false}).waitFor();
+  await page.locator('.rpm-auth-nav a[href^="/register"]').click();
+  await page.waitForURL(u=>u.pathname==='/register'&&u.searchParams.get('next')==='/itb-designer?view=front');
+  await page.locator('.rpm-auth-nav a[href^="/login"]').click();
+  await page.waitForURL(u=>u.pathname==='/login'&&u.searchParams.get('next')==='/itb-designer?view=front');
+  await page.locator('#rpm-auth-email').fill(email);
+  await page.locator('#rpm-auth-password').fill(password);
+  const result=page.waitForResponse(r=>r.url().endsWith('/api/auth/native')&&r.request().method()==='POST');
+  await page.locator('.rpm-auth-submit').click();
+  assert.equal((await result).status(),200);
+  await page.waitForURL(u=>u.pathname==='/itb-designer'&&u.searchParams.get('view')==='front');
+  await page.getByRole('heading',{name:'ITB Designer',exact:true}).waitFor();
+  console.log('PASS guest tool click, auth tab navigation and actual password login return to ITB');
+ }finally{await guest.close();}
+
  for(const [width,height] of [[390,844],[1440,1000]]){
   const context=await browser.newContext({viewport:{width,height},acceptDownloads:true,ignoreHTTPSErrors:true});
   await context.addCookies([{name:cookieName,value:token,url:browserBase+'/',secure:true,httpOnly:true,sameSite:'Lax'}]);
