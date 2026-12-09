@@ -1,7 +1,7 @@
 /* RPM Custom storefront v2 — home only */
 .rpm-hp-v2{background:#090a0c;color:#f5f5f6}
 .rpm-hp-v2 .drift-hero.rpm-hp-hero{min-height:560px;background:#0c0d11}
-.rpm-hp-v2 .rpm-hp-hero .drift-hero-photo{background:linear-gradient(90deg,rgba(0,0,0,.35),rgba(0,0,0,.05)),url('/optimized/hero.webp') center 45%/cover no-repeat}
+.rpm-hp-v2 .rpm-hp-hero .drift-hero-photo{background:linear-gradient(90deg,rgba(0,0,0,.35),rgba(0,0,0,.05)),var(--rpm-hero-image,url('/optimized/hero.webp')) var(--rpm-hero-desktop-position,50% 45%)/cover no-repeat}
 .rpm-hp-v2 .rpm-hp-hero .drift-hero-photo:after{display:none}
 .rpm-hp-v2 .rpm-hp-hero .drift-hero-shade{background:linear-gradient(90deg,#07080bed 0%,#07080bd6 32%,#07080b44 67%,#07080b16 100%)}
 .rpm-hp-v2 .rpm-hp-hero .drift-hero-inner{padding:108px 24px 98px}
@@ -50,7 +50,7 @@
 .rpm-hp-about p{color:#bfc0c3;line-height:1.7;margin-bottom:25px}
 .rpm-hp-guides{border-top:1px solid #24252b}
 @media(max-width:1100px){.rpm-hp-featured .products-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rpm-hp-products-layout{grid-template-columns:240px minmax(0,1fr)}}
-@media(max-width:480px){.rpm-hp-v2 .drift-hero.rpm-hp-hero{min-height:490px}.rpm-hp-v2 .rpm-hp-hero h1{font-size:clamp(46px,12vw,65px)}.rpm-hp-v2 .rpm-hp-hero .drift-hero-photo{background-position:63% center}.rpm-hp-v2 .rpm-hp-hero .drift-hero-shade{background:linear-gradient(90deg,#07080bf0,#07080b80)}.rpm-hp-category{min-height:145px;padding:12px}.rpm-hp-cat-art{min-height:75px}.rpm-hp-cat-label strong{font-size:13px}.rpm-hp-featured .products-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rpm-hp-trust{padding:18px 16px}.rpm-hp-trust span{font-size:10px}.rpm-hp-v2 .drift-section{padding:38px 16px}.rpm-hp-brandstrip{font-size:11px}.rpm-hp-custom-copy{padding:30px 20px}}
+@media(max-width:480px){.rpm-hp-v2 .drift-hero.rpm-hp-hero{min-height:490px}.rpm-hp-v2 .rpm-hp-hero h1{font-size:clamp(46px,12vw,65px)}.rpm-hp-v2 .rpm-hp-hero .drift-hero-photo{background-position:var(--rpm-hero-mobile-position,63% 50%)}.rpm-hp-v2 .rpm-hp-hero .drift-hero-shade{background:linear-gradient(90deg,#07080bf0,#07080b80)}.rpm-hp-category{min-height:145px;padding:12px}.rpm-hp-cat-art{min-height:75px}.rpm-hp-cat-label strong{font-size:13px}.rpm-hp-featured .products-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rpm-hp-trust{padding:18px 16px}.rpm-hp-trust span{font-size:10px}.rpm-hp-v2 .drift-section{padding:38px 16px}.rpm-hp-brandstrip{font-size:11px}.rpm-hp-custom-copy{padding:30px 20px}}
 
 /* Brand image in the refreshed homepage */
 .rpm-hp-brandstrip img{display:block;width:150px;max-height:46px;object-fit:contain;object-position:left center}

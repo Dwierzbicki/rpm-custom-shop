@@ -20,7 +20,7 @@ export async function POST(request:Request){
   if(file.size===0||file.size>MAX_PRODUCT_IMAGE_BYTES)return reply({error:'Zdjęcie musi mieć maksymalnie 5 MB'},413);
   const safe=await sanitizeProductImage(Buffer.from(await file.arrayBuffer()));
   if(!safe)return reply({error:'Niepoprawny lub za duży obraz JPG, PNG, WEBP (maks. 24 Mpx).'},415);
-  const timestamp=Math.floor(Date.now()/1000),folder='rpm-custom/products';
+  const timestamp=Math.floor(Date.now()/1000),folder=new URL(request.url).searchParams.get('scope')==='homepage'?'rpm-custom/homepage':'rpm-custom/products';
   const signature=createHash('sha1').update('folder='+folder+'&timestamp='+timestamp+secret).digest('hex');
   const upload=new FormData();upload.set('file',new Blob([Uint8Array.from(safe.bytes)],{type:safe.mime}),safe.filename);upload.set('api_key',key);upload.set('timestamp',String(timestamp));upload.set('folder',folder);upload.set('signature',signature);
   const response=await fetch('https://api.cloudinary.com/v1_1/'+encodeURIComponent(cloud)+'/image/upload',{method:'POST',body:upload,signal:AbortSignal.timeout(20000)});

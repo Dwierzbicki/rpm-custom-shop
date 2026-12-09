@@ -27,13 +27,13 @@ test('admin publication rejects invalid bodies, origins and stale revisions with
   'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)}},
   '../../../../lib/homepage-settings-db':{getHomepageSettings:async()=>fresh(),saveHomepageSettings:async()=>{writes++;return null}},
   '../../../../lib/homepage-settings':model,
-  '../../../../lib/native-auth-security':{trustedOrigin:r=>r.headers.get('origin')==='https://rpmcustom.pl',boundedAuthBody:async r=>{const t=await r.text();return t.length>8192?null:t}}
+  '../../../../lib/native-auth-security':{trustedOrigin:r=>r.headers.get('origin')==='https://rpmcustom.pl',boundedAuthBody:async (r,max)=>{const t=await r.text();return Buffer.byteLength(t)>max?null:t}}
  });
  const req=(body,origin='https://rpmcustom.pl',type='application/json')=>new Request('https://rpmcustom.pl/api/admin/settings/homepage',{method:'PUT',headers:{origin,'content-type':type},body});
  assert.equal((await GET()).headers.get('Cache-Control'),'no-store');
  assert.equal((await PUT(req(JSON.stringify({homepage:fresh()}),'https://evil.invalid'))).status,403);
  assert.equal((await PUT(req('{}','https://rpmcustom.pl','text/plain'))).status,415);
- assert.equal((await PUT(req('x'.repeat(9000)))).status,413);
+ assert.equal((await PUT(req('x'.repeat(17000)))).status,413);
  assert.equal((await PUT(req('{'))).status,400);
  assert.equal((await PUT(req('{}'))).status,400);
  assert.equal(writes,0);

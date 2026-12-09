@@ -1,5 +1,5 @@
 import {getDbPool} from './db';
-import {DEFAULT_HOMEPAGE,parseHomepage,type HomepageSettings} from './homepage-settings';
+import {DEFAULT_HOMEPAGE,parseHomepage,homepageMediaRefs,type HomepageSettings} from './homepage-settings';
 const ensure=()=>getDbPool().query("CREATE TABLE IF NOT EXISTS rpm_shop_settings (key TEXT PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
 export async function getHomepageSettings():Promise<HomepageSettings>{
  try{
@@ -11,7 +11,7 @@ export async function getHomepageSettings():Promise<HomepageSettings>{
  }catch(error){if((error as {code?:string})?.code==='42P01')return DEFAULT_HOMEPAGE;throw error}
 }
 export async function getPublicHomepageSettings():Promise<HomepageSettings>{
- try{return await getHomepageSettings()}catch{return DEFAULT_HOMEPAGE}
+ try{const settings=await getHomepageSettings();const refs=homepageMediaRefs(settings.media);return {...settings,media:{...settings.media,library:settings.media.library.filter(url=>refs.includes(url))}}}catch{return DEFAULT_HOMEPAGE}
 }
 export async function saveHomepageSettings(input:HomepageSettings):Promise<HomepageSettings|null>{
  const validated=parseHomepage(input);if(!validated)throw Error('Invalid homepage settings');
