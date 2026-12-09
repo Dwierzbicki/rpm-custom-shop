@@ -36,6 +36,8 @@ test('featured catalogue selects forged rods instead of manifolds, including des
    '../../../lib/fmic-category-membership':load('app/lib/fmic-category-membership.ts'),
    '../../../lib/fmic-image-ranking':load('app/lib/fmic-image-ranking.ts'),
    '../../../lib/fmic-search-performance':{cachedSearch:(key,ttl,fn)=>{assert.equal(key,'homepage-featured-pools-v2');assert.equal(ttl,300000);return fn()}},
+   '../../../lib/homepage-settings-db':{getPublicHomepageSettings:async()=>({featured:{mode:'auto',skus:[]}})},
+   '../../../lib/homepage-merchandise-db':{curatedHomepageProducts:async()=>{throw Error('manual mode unexpected')}},
    '../../../category-routing':routing
   });
   const result=await GET();
@@ -45,5 +47,46 @@ test('featured catalogue selects forged rods instead of manifolds, including des
   assert.deepEqual(items.map(p=>p.sku),['turbo','intercooler','exhaust','intake','rods','fuel']);
   assert.equal(items[4].category,'Kute korbowody');
   assert.equal(new Set(items.map(p=>p.sku)).size,6);
+ }finally{await db.query('ROLLBACK');db.release();await pool.end()}
+});
+
+test('curated recommendations resolve live RPM and FMIC in selected order and omit unavailable or hidden offers',async()=>{
+ const pool=new Pool({connectionString:process.env.DATABASE_URL}),db=await pool.connect();
+ try{
+  await db.query('BEGIN');
+  await db.query('CREATE TEMP TABLE rpm_fmic_catalog (sku text PRIMARY KEY,name text,target_category text[],mapping_status text,data jsonb,available boolean,proposed_gross numeric)');
+  await db.query('CREATE TEMP TABLE rpm_fmic_image_audit (url text,status text)');
+  const a=routing.manualCategoryAliases;
+  for(const [sku,available,status,price] of [['SUP-1',true,'exact',121],['SUP-2',false,'exact',100],['SUP-3',true,'unresolved',100],['SUP-4',true,'exact',0],['RPM-CLASH',true,'exact',100]]){
+   await db.query('INSERT INTO rpm_fmic_catalog VALUES($1,$2,$3,$4,$5,$6,$7)',[sku,'Turbo '+sku,a.Turbo,status,JSON.stringify({brand:'Supplier',images:['https://example.test/'+sku]}),available,price]);
+  }
+  const manual=[
+   {sku:'RPM-1',id:31,name:'Turbo RPM fixture',brand:'RPM Custom',category:'Turbo',price:390,visible:true,stockStatus:'order',configurable:true,images:[]},
+   {sku:'RPM-HIDDEN',id:32,name:'Hidden',brand:'RPM Custom',category:'Turbo',price:390,visible:false,stockStatus:'available'},
+   {sku:'RPM-CLASH',id:33,name:'Unavailable',brand:'RPM Custom',category:'Turbo',price:390,visible:true,stockStatus:'unavailable'}
+  ];
+  let supplierEnabled=true;
+  const header=load('app/lib/header-search.ts');
+  const {curatedHomepageProducts,searchHomepageProducts}=load('app/lib/homepage-merchandise-db.ts',{
+   './catalog-db':{getCatalog:async()=>manual},
+   './catalog-query-budget':{catalogQuery:(q,args)=>db.query(q,args)},
+   './fmic-catalog-access':{isFmicCatalogEnabled:()=>supplierEnabled},
+   './fmic-category-membership':load('app/lib/fmic-category-membership.ts'),
+   './fmic-image-ranking':load('app/lib/fmic-image-ranking.ts'),
+   './fmic-search-performance':load('app/lib/fmic-search-performance.ts',{'./header-search':header}),
+   './header-search':header,
+   '../category-routing':routing
+  });
+  const selected=['SUP-1','RPM-1','SUP-2','RPM-HIDDEN','SUP-3','SUP-4','RPM-CLASH'];
+  const first=await curatedHomepageProducts(selected);
+  assert.deepEqual(first.map(p=>p.sku),['SUP-1','RPM-1']);
+  assert.deepEqual(first.map(p=>p.source),['FMIC','RPM']);assert.equal(first[1].configurable,true);
+  assert.equal(first[0].proposed_gross,'121');
+  await db.query("UPDATE rpm_fmic_catalog SET proposed_gross=129 WHERE sku='SUP-1'");
+  assert.equal((await curatedHomepageProducts(selected))[0].proposed_gross,'129');
+  assert.deepEqual(new Set((await searchHomepageProducts('Turbo')).map(p=>p.sku)),new Set(['SUP-1','RPM-1']));
+  supplierEnabled=false;
+  assert.deepEqual((await curatedHomepageProducts(selected)).map(p=>p.sku),['RPM-1']);
+  assert.deepEqual((await searchHomepageProducts('Turbo')).map(p=>p.sku),['RPM-1']);
  }finally{await db.query('ROLLBACK');db.release();await pool.end()}
 });
