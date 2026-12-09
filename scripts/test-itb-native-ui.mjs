@@ -47,7 +47,7 @@ try{
   if(incoming.url==='/api/auth/native'&&incoming.headers.origin===browserBase&&incoming.headers['sec-fetch-site']==='same-origin')headers.origin='https://rpmcustom.pl';
   const upstream=request(base+incoming.url,{method:incoming.method,headers},response=>{
    const headers={...response.headers};
-   if(headers.location){const target=new URL(headers.location,browserBase);if(target.origin===base)headers.location=browserBase+target.pathname+target.search+target.hash;}
+   if(headers.location){const target=new URL(headers.location,browserBase);if(target.host===new URL(base).host&&(target.protocol==='http:'||target.protocol==='https:'))headers.location=browserBase+target.pathname+target.search+target.hash;}
    outgoing.writeHead(response.statusCode,headers);response.pipe(outgoing);
   });
   upstream.on('error',()=>{if(!outgoing.headersSent)outgoing.writeHead(502);outgoing.end()});
