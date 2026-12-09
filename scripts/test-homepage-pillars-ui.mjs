@@ -9,7 +9,7 @@ await mkdir(target,{recursive:true});
 try{
  for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1440,900],[1920,1080]]){
   const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
-  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const errors=[];let phase='initial load';page.on('pageerror',e=>errors.push(e.message));page.on('crash',()=>console.error('Homepage browser crash',engine,width,phase));
   await page.route('**/api/catalog/featured',route=>route.fulfill({json:{items:[]}}));
   await page.goto(base,{waitUntil:'domcontentloaded'});
   await page.getByRole('heading',{name:'Zbuduj więcej niż moc.',exact:true}).waitFor();
@@ -39,8 +39,14 @@ try{
     await page.locator('#rpm-motolab').screenshot({path:target+'/motolab-'+width+'.png',animations:'disabled'});
    }
   }
+  phase='language switch';
+  // Exercise the language switch at the header, not during lazy image scrolling.
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+  await page.waitForFunction(()=>window.scrollY===0);
   await page.getByRole('button',{name:'English',exact:true}).click();
   await page.getByRole('heading',{name:'Build more than power.',exact:true}).waitFor();
+  phase='English layout';
+  await page.getByRole('navigation',{name:'Explore RPM Custom'}).waitFor();
   assert.equal(await page.getByRole('navigation',{name:'Explore RPM Custom'}).locator('a').count(),3);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'EN overflow '+width);
   assert.deepEqual(errors,[]);

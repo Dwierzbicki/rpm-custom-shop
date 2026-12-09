@@ -56,7 +56,7 @@ function CameraRig({view,revision,controls,geometry}:{
   return null;
 }
 
-export default function ItbScene({geometry,params}:{geometry:THREE.BufferGeometry;params:ItbParams}) {
+export default function ItbScene({geometry,params}:{geometry:THREE.BufferGeometry;params?:ItbParams}) {
   const controls=useRef<OrbitControlsImpl>(null);
   const [view,setView]=useState<View>("iso");
   const [revision,setRevision]=useState(0);
@@ -137,7 +137,7 @@ export default function ItbScene({geometry,params}:{geometry:THREE.BufferGeometr
       <div className="flex items-center justify-between gap-2"><strong className="text-cyan-200">{result?.value!==undefined?`${mode==="diameter"?"Ø ≈ ":"L = "}${result.value.toFixed(2)} mm`:result?.error??`Wskaż punkt ${points.length+1} z ${mode==="distance"?2:3}`}</strong><button onClick={reset} className="rounded border border-white/20 px-2 py-1">Wyczyść</button><button onClick={()=>chooseMode("off")} className="rounded border border-white/20 px-2 py-1">Zakończ</button></div>
       <p className="text-[10px] text-zinc-400">Wybierz widok lub użyj zoomu. Obrót myszą jest wyłączony podczas wskazywania punktów.</p>
       <p className="text-[10px] text-zinc-400">{mode==="diameter"?"Wybierz 3 odległe punkty tej samej krawędzi. Wynik przybliżony z siatki, nie nominalny wymiar CAD.":"Odległość prosta pomiędzy punktami siatki 3D."}</p>
-      <p className="text-[10px] text-zinc-300">Nominalne: kanał Ø {params.diameter.toFixed(2)} · wlot wew. Ø {(2*innerLipRadius(params,1)).toFixed(2)} · wlot zew. Ø {(2*outerWallRadius(params,1)).toFixed(2)} mm</p>
+      {params&&<p className="text-[10px] text-zinc-300">Nominalne: kanał Ø {params.diameter.toFixed(2)} · wlot wew. Ø {(2*innerLipRadius(params,1)).toFixed(2)} · wlot zew. Ø {(2*outerWallRadius(params,1)).toFixed(2)} mm</p>}
     </div>}
     {cut&&<div className="relative z-10 flex shrink-0 items-center gap-2 border-t border-white/10 bg-[#17191e] px-2 py-1 text-[11px]">
       {(["x","y","z"] as const).map(v=><button key={v} onClick={()=>setAxis(v)} aria-pressed={axis===v} className={"rounded border px-2 py-1 "+(axis===v?"border-rpm-400 text-rpm-200":"border-white/20")}>{v.toUpperCase()}</button>)}

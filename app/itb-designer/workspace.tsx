@@ -19,6 +19,7 @@ import {drawingSvg} from "./lib/technical-drawing";
 import {historyReducer, initialHistory} from "./lib/project-history";
 import {assertValidMesh} from "./lib/mesh-validation";
 import ProjectLibrary from "./project-library";
+import ImportedModelWorkspace from "./imported-model-workspace";
 
 const Scene=dynamic(()=>import("./itb-scene"),{
   ssr:false,
@@ -105,6 +106,7 @@ export default function ItbWorkspace({customerId}:{customerId:string}){
   const [exportingFusion,setExportingFusion]=useState(false);
   const [notice,setNotice]=useState("");
   const [showDrawing,setShowDrawing]=useState(false);
+  const [importedMode,setImportedMode]=useState(false);
 
   useEffect(()=>{
     try {
@@ -119,13 +121,14 @@ export default function ItbWorkspace({customerId}:{customerId:string}){
   useEffect(()=>{const g=createItbGeometry(params);setModel({params,geometry:g});return ()=>g.dispose();},[params]);
   useEffect(()=>{
     const onKey=(e:KeyboardEvent)=>{
+      if(importedMode)return;
       const el=e.target as HTMLElement|null;
       if(el?.closest("input,textarea,select,[contenteditable=true]")||!(e.ctrlKey||e.metaKey)||e.altKey)return;
       if(e.key.toLowerCase()==="z"){e.preventDefault();dispatch({type:e.shiftKey?"redo":"undo"});}
       else if(e.key.toLowerCase()==="y"){e.preventDefault();dispatch({type:"redo"});}
     };
     window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);
-  },[]);
+  },[importedMode]);
 
   const update=(key:NumericItbKey)=>(value:number)=>setParams(prev=>{
     if(prev[key]===value)return prev;
@@ -211,6 +214,7 @@ export default function ItbWorkspace({customerId}:{customerId:string}){
       maxOverride={field.key==="lipRecess"?params.lipRoll:field.key==="bendAngle"?maxBendAngle(params):undefined}/>
   );
 
+  if(importedMode)return <ImportedModelWorkspace onClose={()=>setImportedMode(false)}/>;
   return <main className="bg-[#090a0d] text-white xl:flex xl:min-h-[760px] xl:h-[calc(100dvh-120px)] xl:flex-col xl:overflow-hidden">
     <header className="rpm-header flex min-h-[62px] flex-wrap items-center justify-between gap-3 border-b border-white/10 px-3 py-2 lg:px-5">
       <div className="flex items-center gap-3">
@@ -218,6 +222,7 @@ export default function ItbWorkspace({customerId}:{customerId:string}){
         <span className="hidden border-l border-white/20 pl-3 text-[11px] tracking-widest text-zinc-400 sm:block">ITB DESIGNER · CAD V2</span>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
+        <button type="button" onClick={()=>setImportedMode(true)} className="rounded-md border border-rpm-400 bg-rpm-500/15 px-3 py-2 text-xs font-bold text-rpm-200">Import 3MF / STL</button>
         <button title="Cofnij (Ctrl/⌘+Z)" aria-label="Cofnij" disabled={!history.past.length} onClick={()=>dispatch({type:"undo"})} className="rounded-md border border-white/25 px-3 py-2 text-xs font-bold disabled:opacity-30">↶</button>
         <button title="Ponów (Ctrl/⌘+Shift+Z)" aria-label="Ponów" disabled={!history.future.length} onClick={()=>dispatch({type:"redo"})} className="rounded-md border border-white/25 px-3 py-2 text-xs font-bold disabled:opacity-30">↷</button>
         <button onClick={()=>setShowDrawing(true)} disabled={!geometry} className="rounded-md border border-white/25 px-3 py-2 text-xs font-semibold hover:bg-white/10 disabled:opacity-40">Rysunek 2D</button>
