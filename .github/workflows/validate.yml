@@ -165,11 +165,15 @@ jobs:
           RPM_BASE_URL=http://127.0.0.1:3002 node scripts/test-seo-locked-http.mjs || { cat /tmp/rpm-locked.log; exit 1; }
 
   postgres_integration:
-    name: Procurement PostgreSQL integration
+    name: Procurement PostgreSQL integration (${{ matrix.postgres }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: [16, 18]
     services:
       postgres:
-        image: postgres:16
+        image: postgres:${{ matrix.postgres }}
         env:
           POSTGRES_DB: rpm_test
           POSTGRES_USER: rpm_test
