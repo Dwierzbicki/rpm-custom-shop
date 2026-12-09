@@ -1,7 +1,8 @@
 'use client';
 import {ArrowRight,Check,Hexagon,Package,Settings2,Wrench,Scissors,Gauge,Zap} from 'lucide-react';
 import {money,isRetiredDemoProductId,type Product} from '../../data';
-import {useEffect,useState} from 'react';
+import {Fragment,useEffect,useState,type ReactNode} from 'react';
+import {DEFAULT_HOMEPAGE,parseHomepage,type HomepageSettings,type HomepageSectionId} from '../../lib/homepage-settings';
 import {productPath} from '../../lib/product-path';
 import {categoryPath,manualCategoryAliases,manualCategoryPath} from '../../category-routing';
 import type {CatalogState} from '../../lib/cart-readiness';
@@ -18,6 +19,7 @@ type Props={
  products:Product[];
  catalogState:CatalogState;
  translate:(label:string)=>string;
+ homepage?:HomepageSettings;
 };
 
 const categories=[
@@ -36,34 +38,46 @@ function isRpmManifold(product:Product){
 }
 const toolIcons={power:Wrench,cr:Settings2,itb:Package,hardware:Hexagon,tube:Scissors};
 
-export default function HomeSections({lang,products,translate:t}:Props){
+export default function HomeSections({lang,products,translate:t,homepage}:Props){
  const en=lang==='en';
+ const [remote,setRemote]=useState<HomepageSettings|null>(null);
+ const settings=homepage??remote??DEFAULT_HOMEPAGE;
+ const showFeatured=settings.sections.some(s=>s.id==='featured'&&s.enabled);
+ useEffect(()=>{
+  if(homepage)return;
+  const controller=new AbortController();
+  fetch('/api/homepage',{cache:'no-store',signal:controller.signal}).then(r=>r.ok?r.json():null).then(data=>{const parsed=parseHomepage(data?.homepage);if(parsed&&!controller.signal.aborted)setRemote(parsed)}).catch(()=>{});
+  return()=>controller.abort();
+ },[homepage]);
  const manifolds=products.filter(isRpmManifold).slice(0,4);
  const [featured,setFeatured]=useState<{sku:string;name:string;brand:string|null;image:string;proposed_gross:string;category:string}[]|null>(null);
  useEffect(()=>{
+  if(!showFeatured)return;
   const controller=new AbortController();
   fetch('/api/catalog/featured',{cache:'no-store',signal:controller.signal})
    .then(async response=>{if(!response.ok)throw Error('featured');return response.json()})
    .then(data=>{if(!controller.signal.aborted)setFeatured(Array.isArray(data.items)?data.items:[])})
    .catch(()=>{if(!controller.signal.aborted)setFeatured([])});
   return()=>controller.abort();
- },[]);
+ },[showFeatured]);
 
- return (
-<main className="drift-home rpm-hp-v2">
+ const hero=(
  <section className="drift-hero rpm-hp-hero" aria-labelledby="rpm-home-title">
   <link rel="preload" as="image" href="/optimized/hero.webp" fetchPriority="high"/>
   <div className="drift-hero-photo" aria-hidden="true"/>
   <div className="drift-hero-shade" aria-hidden="true"/>
   <div className="drift-hero-inner">
    <span className="rpm-home-kicker">PERFORMANCE / FABRICATION / ENGINEERING</span>
-   <h1 id="rpm-home-title">{en?'Build more than power.':'Zbuduj więcej niż moc.'}</h1>
-   <p>{en?'Performance parts, custom-built turbo manifolds and engineering tools. Build your next motorsport project with RPM Custom.':'Części do tuningu i motorsportu, własna produkcja kolektorów turbo oraz narzędzia inżynierskie. Zbuduj swój kolejny projekt z RPM Custom.'}</p>
+   <h1 id="rpm-home-title">{en?settings.hero.titleEn:settings.hero.titlePl}</h1>
+   <p>{en?settings.hero.descriptionEn:settings.hero.descriptionPl}</p>
   </div>
  </section>
-
+ );
+ const blocks:Record<HomepageSectionId,ReactNode>={
+  brands:(
  <BrandCarousel lang={lang}/>
-
+  ),
+  categories:(
  <nav className="rpm-home-entry section drift-section" aria-labelledby="rpm-home-category-title">
   <div className="section-heading"><h2 id="rpm-home-category-title">{en?'Shop by category':'Przeglądaj kategorie'}</h2></div>
   <div className="rpm-home-category-links">
@@ -73,7 +87,8 @@ export default function HomeSections({lang,products,translate:t}:Props){
    </a>)}
   </div>
  </nav>
-
+  ),
+  manifolds:(
  <section id="rpm-home-manifolds" className="rpm-home-production section drift-section" aria-labelledby="rpm-home-production-title">
   <div className="rpm-home-production-intro">
    <div><span className="rpm-home-kicker">RPM CUSTOM / MADE TO ORDER</span><h2 id="rpm-home-production-title">{en?'Built by RPM Custom':'Kolektory turbo RPM Custom'}</h2><p>{en?'Designed and fabricated for your engine and project. Choose the turbo flange, wastegate and EGT configuration; we confirm fitment before fabrication.':'Projektujemy i wykonujemy kolektory pod konkretny silnik i projekt. Wybierz flanszę turbo, wastegate i króćce EGT — dopasowanie potwierdzamy przed wykonaniem.'}</p>
@@ -85,7 +100,8 @@ export default function HomeSections({lang,products,translate:t}:Props){
   {manifolds.length>0?<div className="rpm-home-own-grid">{manifolds.map(p=><a key={p.sku} className="rpm-home-own-card" href={productPath(p.name,p.sku)}><div className="rpm-home-own-image"><ProductImage src={p.images?.[0]} alt={p.name}/></div><div><span className="rpm-home-kicker">RPM CUSTOM</span><h3>{p.name}</h3>{p.price>0&&<p>{en?'Base gross price':'Cena bazowa brutto'} <strong>{money(p.price)}</strong></p>}<span className="rpm-home-own-link">{en?'View product':'Zobacz produkt'} <ArrowRight size={15} aria-hidden="true"/></span></div></a>)}</div>:<p className="rpm-home-product-status">{en?'Explore available configurations in our manifold configurator.':'Sprawdź dostępne konfiguracje w konfiguratorze kolektorów.'}</p>}
   <a className="rpm-home-all-manifolds" href={categoryPath(manifoldCategory)}>{en?'All manifolds':'Wszystkie kolektory'} <ArrowRight size={16} aria-hidden="true"/></a>
  </section>
-
+  ),
+  motolab:(
  <section id="rpm-motolab" className="rpm-motolab" aria-labelledby="motolab-title">
   <div className="rpm-motolab-glow" aria-hidden="true"/>
   <div className="rpm-motolab-content">
@@ -102,7 +118,8 @@ export default function HomeSections({lang,products,translate:t}:Props){
    <img src="/motolab/engine-bay-motorsport.webp" width={1080} height={720} alt="" loading="lazy" decoding="async"/>
   </div>
  </section>
-
+  ),
+  featured:(
  <section className="rpm-home-merch section drift-section" aria-labelledby="rpm-home-featured-title">
   <div className="section-heading">
    <h2 id="rpm-home-featured-title">{en?'Featured products':'Polecane produkty'}</h2>
@@ -114,10 +131,14 @@ export default function HomeSections({lang,products,translate:t}:Props){
     <div className="product-info"><small>{p.brand?p.brand+' · ':''}{p.sku}</small><strong>{p.name}</strong><span className="price">{money(Number(p.proposed_gross))} <small>{t('brutto')}</small></span><span className="product-link">{t('Zobacz produkt')} <ArrowRight size={15} aria-hidden="true"/></span></div>
    </a>)}</div>:<p className="rpm-home-product-status">{en?'Browse the catalogue for more products.':'Sprawdź aktualne produkty w katalogu.'}</p>}
  </section>
-
+  ),
+  catcams:(
  <HomeCatCams lang={lang}/>
-
+  ),
+  custom:(
  <section className="rpm-hp-custom" id="rpm-custom-home"><CustomProjectPhoto lang={lang}/><div className="rpm-hp-custom-copy"><span className="eyebrow">RPM CUSTOM / CUSTOM FABRICATION</span><h2>{lang==='en'?'CUSTOM SOLUTIONS FOR DEMANDING BUILDS':'INDYWIDUALNE ROZWIĄZANIA DLA WYMAGAJĄCYCH'}</h2><p>{lang==='en'?'We design and fabricate turbo manifolds, exhaust components and custom solutions tailored to your build.':'Projektujemy i wykonujemy kolektory turbo, elementy układów wydechowych i komponenty dopasowane do Twojego projektu.'}</p><div className="rpm-hp-custom-features"><span><Wrench size={18}/> TIG</span><span><Settings2 size={18}/> CUSTOM</span><span><Check size={18}/> PERFORMANCE</span></div><MessengerLink className="primary">{lang==='en'?'Ask on Messenger':'Zapytaj na Messengerze'} <ArrowRight size={16} aria-hidden="true"/></MessengerLink></div></section>
+  ),
+  partners:(
  <section className="rpm-hp-about" id="turbo-familia" aria-labelledby="turbo-familia-title">
   <div className="rpm-hp-about-panel">
    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,340px),1fr))',gap:'clamp(22px,4vw,60px)',alignItems:'center'}}>
@@ -142,10 +163,10 @@ export default function HomeSections({lang,products,translate:t}:Props){
    </div>
   </div>
  </section>
+  ),
+  community:(
  <CommunitySection lang={lang}/>
-
-
-
- </main>
- );
+  )
+ };
+ return <main className="drift-home rpm-hp-v2">{hero}{settings.sections.filter(section=>section.enabled).map(section=><Fragment key={section.id}>{blocks[section.id]}</Fragment>)}</main>;
 }
