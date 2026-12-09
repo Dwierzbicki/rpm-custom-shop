@@ -355,17 +355,27 @@ try{
   await hp.getByRole('button',{name:'Przenieś wyżej: Kolektory turbo RPM Custom',exact:true}).click();
   const featured=hp.getByRole('button',{name:'Widoczność: Polecane produkty',exact:true});
   if(await featured.getAttribute('aria-pressed')==='true')await featured.click();
+  await hp.route('**/api/admin/settings/homepage/products?**',route=>route.fulfill({json:{items:[{sku:'RPM-HP-FIXTURE',name:'Fixture Turbo',brand:'RPM Custom',image:null,proposed_gross:'999',category:'Turbosprężarki',source:'RPM',configurable:false}]}}));
+  await hp.getByLabel('Tryb rekomendacji',{exact:true}).selectOption('manual');
+  assert.equal(await publish.isDisabled(),true,'manual mode needs a product');
+  await hp.getByLabel('Szukaj produktu do polecanych',{exact:true}).fill('Fixture Turbo');
+  await hp.getByRole('button',{name:'Dodaj RPM-HP-FIXTURE',exact:true}).click();
+  await hp.getByRole('button',{name:'Kategoria niżej 1',exact:true}).click();
   const publicBefore=await (await fetch(base+'/api/homepage')).json();assert.deepEqual(publicBefore.homepage,initialHomepage,'draft is not published');
   await checkBounds(hp,'.rpm-admin-workspace');await hp.screenshot({path:out+'/'+engine+'-homepage-admin.png'});
   await publish.click();await hp.getByRole('status').filter({hasText:'Opublikowano.'}).waitFor();
   const stored=(await api(hpPath)).homepage;assert.equal(stored.hero.titlePl,titleText);assert.equal(stored.revision,initialHomepage.revision+1);
   assert.equal(stored.sections.find(s=>s.id==='featured').enabled,false);
+  assert.deepEqual(stored.featured,{mode:'manual',skus:['RPM-HP-FIXTURE']});
+  assert.deepEqual(stored.categories[0],initialHomepage.categories[1]);
+  assert.deepEqual(stored.categories[1],initialHomepage.categories[0]);
   const stale=await fetch(base+hpPath,{method:'PUT',headers:{cookie,origin,'sec-fetch-site':'same-origin','content-type':'application/json'},body:JSON.stringify({homepage:initialHomepage})});assert.equal(stale.status,409);
   const badOrigin=await fetch(base+hpPath,{method:'PUT',headers:{cookie,origin:'https://evil.invalid','sec-fetch-site':'cross-site','content-type':'application/json'},body:JSON.stringify({homepage:stored})});assert.equal(badOrigin.status,403);
   const guest=await browser.newPage({viewport:{width:1440,height:900}});
   try{
    await guest.goto(base+'/');await guest.getByRole('heading',{name:titleText,exact:true}).waitFor();
    assert.equal(await guest.locator('.rpm-home-featured-grid,#rpm-home-featured-title').count(),0);
+   assert.equal(await guest.locator('.rpm-home-category-links>a').first().getAttribute('href'),'/sklep/uklad-chlodzenia/intercoolery');
    const actual=await guest.locator('main.rpm-hp-v2').evaluate(el=>Array.from(el.children).map(n=>n.id||n.className));
    assert.ok(actual.indexOf('rpm-home-manifolds')<actual.findIndex(s=>String(s).includes('rpm-home-entry')));
    await guest.getByRole('button',{name:'English',exact:true}).click();await guest.getByRole('heading',{name:stored.hero.titleEn,exact:true}).waitFor();

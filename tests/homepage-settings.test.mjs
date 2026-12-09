@@ -40,3 +40,16 @@ test('admin publication rejects invalid bodies, origins and stale revisions with
  assert.equal((await PUT(req(JSON.stringify({homepage:fresh()})))).status,409);
  assert.equal(writes,1);
 });
+
+test('V1 publication upgrades without losing revision, copy or section order',()=>{
+ const old=fresh();delete old.featured;delete old.categories;old.revision=12;old.sections.reverse();
+ const upgraded=parseHomepage(old);assert.equal(upgraded.revision,12);assert.deepEqual(upgraded.sections,old.sections);assert.deepEqual(upgraded.hero,old.hero);assert.deepEqual(upgraded.categories,DEFAULT_HOMEPAGE.categories);assert.deepEqual(upgraded.featured,{mode:'auto',skus:[]});
+});
+test('curated products and category tiles validate identifiers, bounds, uniqueness and local image choices',()=>{
+ const s=fresh();s.featured={mode:'manual',skus:['RPM-00032','FMIC/42']};s.categories.reverse();
+ assert.deepEqual(parseHomepage(s),s);
+ for(const mutate of [
+  s=>s.featured={mode:'manual',skus:[]},s=>s.featured={mode:'manual',skus:['a','a']},s=>s.featured={mode:'manual',skus:Array.from({length:7},(_,i)=>'sku'+i)},s=>s.featured={mode:'invalid',skus:[]},
+  s=>s.featured={mode:'manual',skus:[' '+ 'a']},s=>s.categories.pop(),s=>s.categories[0]=s.categories[1],s=>s.categories[0].path=['Not a category'],s=>s.categories[0].image='https://invalid.example/a',s=>s.categories[0].en='',s=>s.categories[0].pl='x'.repeat(41)
+ ]){const v=fresh();mutate(v);assert.equal(parseHomepage(v),null)}
+});
