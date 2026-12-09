@@ -73,7 +73,32 @@ try{
   await grantPage.locator('.rpm-customer-data dd').first().filter({hasText:'Cofnięty'}).waitFor();
   assert.equal((await api(membershipPath+'?id='+fixtureCustomer)).events.length,2);
   console.log('PASS MotoLab admin manual grant and revoke',engine);
- }finally{await grantContext.close()}
+  const commercialPath='/api/admin/settings/motolab-commercial';
+  assert.equal((await fetch(base+commercialPath)).status,401);
+  await grantPage.route('**'+commercialPath,async route=>{
+   if(route.request().method()!=='PUT')return route.continue();
+   const r=await fetch(base+commercialPath,{method:'PUT',headers:{cookie,origin,'sec-fetch-site':'same-origin','content-type':'application/json'},body:route.request().postData()});
+   return route.fulfill({status:r.status,contentType:'application/json',body:await r.text()});
+  });
+  await grantPage.goto(base+'/admin/motolab-access');
+  const price=grantPage.getByLabel('Cena 30 dni',{exact:true});await price.waitFor();assert.equal(await price.inputValue(),'39,99');
+  await price.fill('49,99');await grantPage.getByRole('button',{name:'Dodaj kod rabatowy',exact:true}).click();
+  await grantPage.getByLabel('Kod 1',{exact:true}).fill('rpm10');
+  await grantPage.getByLabel('Okres kodu 1',{exact:true}).selectOption('30');
+  await grantPage.getByLabel('Aktywny w symulacji',{exact:true}).check();
+  await grantPage.getByLabel('Kod do symulacji',{exact:true}).fill('rpm10');
+  assert.match(await grantPage.getByTestId('motolab-price-estimate').innerText(),/44,99/);
+  const prior=(await api(commercialPath)).commercial;assert.equal(prior.price30,3999);assert.deepEqual(prior.codes,[]);
+  await grantPage.getByRole('button',{name:'Zapisz cennik i kody',exact:true}).click();
+  await grantPage.getByRole('status').filter({hasText:'Zapisano konfigurację sprzedaży.'}).waitFor();
+  const saved=(await api(commercialPath)).commercial;assert.equal(saved.price30,4999);assert.equal(saved.revision,prior.revision+1);assert.equal(saved.codes[0].code,'RPM10');
+  const stale=await fetch(base+commercialPath,{method:'PUT',headers:{cookie,origin,'sec-fetch-site':'same-origin','content-type':'application/json'},body:JSON.stringify({commercial:prior})});assert.equal(stale.status,409);
+  await grantPage.reload();await grantPage.getByLabel('Kod 1',{exact:true}).waitFor();
+  assert.equal(await grantPage.getByLabel('Cena 30 dni',{exact:true}).inputValue(),'49,99');
+  await checkBounds(grantPage,'.rpm-admin-workspace');
+  await grantPage.screenshot({path:out+'/'+engine+'-motolab-commercial.png'});
+  console.log('PASS MotoLab commercial pricing, private codes, simulation and persistence',engine);
+ }finally{await grantContext.close();await db.query("DELETE FROM rpm_shop_settings WHERE key='motolab-commercial-v1'")}
  for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1280,800],[1920,1080]]){
   const context=await browser.newContext({viewport:{width,height}});
   // Loopback HTTP transport only: verify production Secure header above, then install

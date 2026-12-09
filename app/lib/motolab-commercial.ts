@@ -6,8 +6,8 @@ export type MotoLabCommercial={revision:number;price30:number;price365:number;co
 export const DEFAULT_MOTOLAB_COMMERCIAL:MotoLabCommercial={revision:0,price30:MOTOLAB_ACCESS_OFFERS[0].grossMinor,price365:MOTOLAB_ACCESS_OFFERS[1].grossMinor,codes:[]};
 export function normalizeMotoLabCode(value:unknown):string|null{
  if(typeof value!=='string')return null;
- const code=value.trim().toUpperCase();
- return /^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(code)&&code===code.trim()?code:null;
+ const raw=value.trim();
+ return /^[A-Za-z0-9][A-Za-z0-9_-]{2,31}$/.test(raw)?raw.toUpperCase():null;
 }
 export function parseMotoLabPrice(value:string):number|null{
  const normalized=value.trim().replace(',','.');
