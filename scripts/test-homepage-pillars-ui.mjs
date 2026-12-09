@@ -5,9 +5,23 @@ const base=process.env.RPM_BASE_URL??'http://127.0.0.1:3000';
 const engine=process.env.RPM_UI_BROWSER??'chromium';
 const browser=await ({chromium,firefox,webkit}[engine]).launch();
 const target='test-artifacts/homepage';
+async function assertDesktopFold(page,width,height,lang){
+ if(width<1200)return;
+ const layout=await page.evaluate(()=>{
+  const rect=el=>{const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height}};
+  const links=Array.from(document.querySelectorAll('.rpm-home-category-links>a')).map(rect);
+  return {links,categories:rect(document.querySelector('.rpm-home-entry')),heading:rect(document.querySelector('#rpm-home-production-title')),viewport:innerHeight};
+ });
+ assert.equal(layout.links.length,6);
+ assert.ok(layout.links.every(r=>Math.abs(r.top-layout.links[0].top)<=1),'desktop categories form one row');
+ assert.ok(layout.links.every(r=>r.height>=44&&r.height<=76),'compact category links retain touch targets');
+ assert.ok(layout.categories.height<=125,'compact category section '+JSON.stringify(layout));
+ assert.ok(layout.heading.top>=0&&layout.heading.bottom<=layout.viewport,'manifold heading above fold '+width+'x'+height+' '+lang+' '+JSON.stringify(layout));
+ console.log('PASS desktop fold '+width+'x'+height+' '+lang+' heading bottom '+Math.round(layout.heading.bottom));
+}
 await mkdir(target,{recursive:true});
 try{
- for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1440,900],[1920,1080]]){
+ for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1366,768],[1440,900],[1920,1080]]){
   const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
   const errors=[];let phase='initial load';page.on('pageerror',e=>errors.push(e.message));page.on('crash',()=>console.error('Homepage browser crash',engine,width,phase));
   await page.route('**/api/catalog/featured',route=>route.fulfill({json:{items:[]}}));
@@ -26,6 +40,7 @@ try{
   const sectionBounds=await page.locator('#rpm-home-manifolds,#rpm-motolab').evaluateAll(nodes=>nodes.map(el=>({top:el.getBoundingClientRect().top,bottom:el.getBoundingClientRect().bottom})));
   assert.equal(sectionBounds.length,2);
   assert.ok(sectionBounds[0].bottom<=sectionBounds[1].top+1,'visual order matches DOM order');
+  await assertDesktopFold(page,width,height,'pl');
   const own=page.locator('#rpm-home-manifolds');
   assert.equal(await own.getByRole('link',{name:'Skonfiguruj kolektor'}).getAttribute('href'),'/konfigurator-kolektora');
   assert.equal(await own.getByRole('link',{name:'Wszystkie kolektory'}).count(),1);
@@ -56,6 +71,7 @@ try{
   assert.equal(await page.locator('.rpm-hp-hero .hero-buttons,.rpm-home-pillars').count(),0);
   assert.equal(await categories.locator('h2').textContent(),'Shop by category');
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
+  await assertDesktopFold(page,width,height,'en');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'EN overflow '+width);
   phase='return to Polish';
   await page.getByRole('button',{name:'Polski',exact:true}).click();
