@@ -198,3 +198,44 @@
 .rpm-hp-v2 .rpm-home-featured-grid .product-info strong{min-height:30px}
 @media(max-width:780px){.rpm-hp-v2 .rpm-home-featured-grid .product-art{height:113px}.rpm-hp-v2 .rpm-home-featured-grid .product-info{padding:10px;gap:7px}.rpm-hp-v2 .rpm-home-featured-grid .product-info strong{min-height:0}}
 @media(max-width:480px){.rpm-hp-v2 .rpm-home-featured-grid .product-art{height:96px}.rpm-hp-v2 .rpm-home-featured-grid .product-info{padding:8px;gap:6px}}
+
+
+/* RPM home pillars — scoped to HP. */
+.rpm-hp-v2 .rpm-home-kicker{display:block;color:#ff6076;font-weight:800;font-size:11px;letter-spacing:.13em;line-height:1.55}
+.rpm-hp-v2 .rpm-hp-hero .rpm-home-kicker{margin-bottom:13px}
+.rpm-hp-v2 .rpm-home-pillars{box-sizing:border-box;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:min(100%,1368px);padding:16px var(--hp-gutter);margin:0 auto}
+.rpm-hp-v2 .rpm-home-pillars a{display:grid;grid-template-columns:26px minmax(0,1fr) 18px;align-items:center;gap:14px;min-height:98px;padding:14px 16px;border:1px solid #353942;background:linear-gradient(145deg,#1d2027,#101216);border-radius:8px;color:#f5f5f6;text-decoration:none}
+.rpm-hp-v2 .rpm-home-pillars a:hover,.rpm-hp-v2 .rpm-home-pillars a:focus-visible{border-color:#f34b64;outline-offset:3px}
+.rpm-hp-v2 .rpm-home-pillars a>svg{color:#ff6076;flex:none}
+.rpm-home-pillars a>div{display:grid;gap:4px;min-width:0}
+.rpm-home-pillars small{color:#ff6076;font-size:10px;font-weight:800;letter-spacing:.08em}
+.rpm-home-pillars strong{font-size:clamp(17px,1.8vw,23px);line-height:1.2}
+.rpm-home-pillars span{color:#c3c6ce;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.rpm-hp-v2 .rpm-home-lab-access{font-size:12px;color:#cbd0d9;margin-top:-10px;margin-bottom:16px}
+.rpm-hp-v2 .rpm-motolab-tools a:focus-visible,.rpm-hp-v2 .rpm-home-production a:focus-visible{outline:2px solid #ff6076;outline-offset:3px}
+.rpm-hp-v2 .rpm-home-production{padding-block:clamp(24px,3vw,48px)}
+.rpm-home-production-intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:clamp(20px,4vw,48px);align-items:center;border:1px solid #353942;border-radius:10px;background:linear-gradient(120deg,#1b1e24,#101216);overflow:hidden}
+.rpm-home-production-intro>div{padding:clamp(20px,3.2vw,40px)}
+.rpm-home-production-intro h2{color:#fff;font-size:clamp(26px,3.4vw,48px);font-style:italic;line-height:1.06;letter-spacing:-.035em;margin:10px 0 14px}
+.rpm-home-production-intro p{color:#cbd0d9;font-size:14px;line-height:1.65;margin:0 0 16px}
+.rpm-home-production-intro figure{position:relative;align-self:stretch;min-height:260px;margin:0;overflow:hidden;background:#13151a}
+.rpm-home-production-intro figure img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.rpm-home-production-intro figcaption{position:absolute;bottom:0;left:0;right:0;padding:24px 12px 10px;background:linear-gradient(transparent,#090a0ded);font-size:12px;color:#fff}
+.rpm-home-production-facts{display:flex;flex-wrap:wrap;gap:8px 14px;margin:0 0 22px}
+.rpm-home-production-facts span{display:inline-flex;align-items:center;gap:6px;color:#e5e7ec;font-size:12px}
+.rpm-home-production-facts svg{color:#ff6076;flex:none}
+.rpm-home-production .primary,.rpm-home-all-manifolds{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;text-decoration:none;box-sizing:border-box;white-space:normal}
+.rpm-home-production .primary{padding:11px 16px;font-weight:750}
+.rpm-home-all-manifolds{margin-top:12px;color:#ff7184;font-weight:750}
+.rpm-home-own-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.rpm-home-own-card{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);align-items:center;border:1px solid #353942;background:#171a20;border-radius:8px;overflow:hidden;color:#f5f5f6;text-decoration:none}
+.rpm-home-own-card:hover{border-color:#f34b64}
+.rpm-home-own-card>div:last-child{padding:16px;min-width:0}
+.rpm-home-own-image{display:grid;place-items:center;min-height:160px;height:100%;background:#101216;overflow:hidden}
+.rpm-home-own-image img{display:block;width:100%;height:160px;object-fit:contain}
+.rpm-home-own-card h3{margin:6px 0 10px;font-size:clamp(15px,1.5vw,19px);line-height:1.35;overflow-wrap:anywhere}
+.rpm-home-own-card p{color:#cbd0d9;font-size:12px;line-height:1.45;margin:8px 0}
+.rpm-home-own-card p strong{display:block;color:#fff;font-size:17px}
+.rpm-home-own-link{display:inline-flex;align-items:center;gap:5px;color:#ff7184;font-size:12px;font-weight:750}
+@media(max-width:800px){.rpm-hp-v2 .rpm-home-pillars{grid-template-columns:1fr;gap:7px}.rpm-hp-v2 .rpm-home-pillars a{min-height:76px;padding:11px 13px}.rpm-home-production-intro{grid-template-columns:1fr;gap:0}.rpm-home-production-intro figure{min-height:0;aspect-ratio:16/9}.rpm-home-own-grid{grid-template-columns:1fr}}
+@media(max-width:420px){.rpm-home-own-card{grid-template-columns:minmax(0,.65fr) minmax(0,1fr)}.rpm-home-own-card>div:last-child{padding:11px}.rpm-home-own-image{min-height:128px}.rpm-home-own-image img{height:128px}}
