@@ -23,7 +23,9 @@ try{
   assert.equal(await own.getByRole('link',{name:'Skonfiguruj kolektor'}).getAttribute('href'),'/konfigurator-kolektora');
   assert.equal(await own.getByRole('link',{name:'Wszystkie kolektory'}).count(),1);
   await own.locator('figure img').scrollIntoViewIfNeeded();
-  await own.locator('figure img').evaluate(img=>img.decode());
+  // WebKit can cancel decode during lazy-load source selection. Assert the
+  // actual image is loaded with intrinsic dimensions, not decode timing.
+  await page.waitForFunction(()=>{const img=document.querySelector('#rpm-home-manifolds figure img');return img instanceof HTMLImageElement&&img.complete&&img.naturalWidth>0&&img.naturalHeight>0;});
   const tools=page.locator('#rpm-motolab .rpm-motolab-tools');
   assert.deepEqual(await tools.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href'))),['/power-guides','/cr-calculator','/itb-designer','/engine-hardware','/tube-cut-designer']);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'PL overflow '+width);
