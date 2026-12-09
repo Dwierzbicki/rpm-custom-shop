@@ -40,7 +40,7 @@ try{
  await db.query('CREATE TABLE IF NOT EXISTS rpm_shop_settings (key TEXT PRIMARY KEY,data JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');
  const commercial={revision:1,price30:3999,price365:29999,codes:[{code:'FIXTURE10',percent:10,scope:30,enabled:true,validThrough:null}]};
  await db.query("INSERT INTO rpm_shop_settings(key,data) VALUES('motolab-commercial-v1',$1::jsonb) ON CONFLICT(key) DO UPDATE SET data=EXCLUDED.data",[JSON.stringify(commercial)]);
- const prices=await req(quotePath,token);assert.equal(prices.status,200);privateHeaders(prices);assert.deepEqual(await prices.json(),{offers:[{period:30,grossMinor:3999},{period:365,grossMinor:29999}],currency:'PLN',preview:true});
+ const prices=await req(quotePath,token);assert.equal(prices.status,200);privateHeaders(prices);assert.deepEqual(await prices.json(),{offers:[{period:30,grossMinor:3999},{period:365,grossMinor:29999}],currency:'PLN',preview:true,draftPilot:true});
  const allowed=await req('/itb-designer',token);assert.equal(allowed.status,200);privateHeaders(allowed);
  const html=await allowed.text();assert.match(html,/ITB Designer/);
  const asset=await req('/itb-designer/fusion/README.txt',token);assert.equal(asset.status,200);assert.match(await asset.text(),/Fusion/i);
@@ -51,7 +51,7 @@ try{
   // Fixture only: simulate the canonical public Origin for genuine same-origin
   // requests to the isolated local auth endpoint. No production trust changes.
   const headers={...incoming.headers,host:new URL(base).host,'x-forwarded-host':new URL(browserBase).host,'x-forwarded-proto':'https'};
-  if(['/api/auth/native','/api/account/motolab/checkout'].includes(incoming.url)&&incoming.headers.origin===browserBase&&incoming.headers['sec-fetch-site']==='same-origin')headers.origin='https://rpmcustom.pl';
+  if(['/api/auth/native','/api/account/motolab/checkout','/api/account/motolab/orders'].includes(incoming.url)&&incoming.headers.origin===browserBase&&incoming.headers['sec-fetch-site']==='same-origin')headers.origin='https://rpmcustom.pl';
   const upstream=request(base+incoming.url,{method:incoming.method,headers},response=>{
    const headers={...response.headers};
    if(headers.location){
@@ -161,6 +161,16 @@ try{
    await page.getByLabel('Kod rabatowy (opcjonalny)',{exact:true}).fill('fixture10');
    await page.getByRole('button',{name:'Przelicz cenę',exact:true}).click();
    await page.getByText('Kod uwzględniony w wycenie.',{exact:true}).waitFor();assert.match(await total.innerText(),/35,99/);
+   const draftsBefore=(await db.query('SELECT count(*)::int AS n FROM rpm_motolab_order_drafts WHERE customer_id=$1',[id])).rows[0].n;
+   const saveDraft=page.getByRole('button',{name:'Zapisz testowe zamówienie',exact:true});
+   const savedDraft=page.waitForResponse(r=>r.url().endsWith('/api/account/motolab/orders')&&r.request().method()==='POST');
+   await saveDraft.click();assert.equal((await savedDraft).status(),201);
+   await page.getByText('Zapisano szkic testowy.',{exact:true}).waitFor();
+   await page.locator('.rpm-access-order-list article').first().waitFor();
+   const replay=page.waitForResponse(r=>r.url().endsWith('/api/account/motolab/orders')&&r.request().method()==='POST');
+   await saveDraft.click();assert.equal((await replay).status(),200);
+   assert.equal((await db.query('SELECT count(*)::int AS n FROM rpm_motolab_order_drafts WHERE customer_id=$1',[id])).rows[0].n,draftsBefore+1);
+   console.log('PASS MotoLab test order snapshot and idempotent retry',width);
    await page.locator('input[name=duration]').nth(1).check();assert.match(await total.innerText(),/299,99/);
    await page.getByRole('button',{name:'Przelicz cenę',exact:true}).click();
    await page.getByText('Kod niedostępny dla tego okresu.',{exact:true}).waitFor();assert.match(await total.innerText(),/299,99/);

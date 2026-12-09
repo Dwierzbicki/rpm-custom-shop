@@ -4,7 +4,7 @@ import type {MotoLabQuote} from '../../lib/motolab-checkout';
 import type {MotoLabOrderDraft} from '../../lib/motolab-order-drafts';
 import {authPageHref} from '../../lib/motolab-tools';
 const endpoint='/api/account/motolab/orders';
-export default function OrderDraftHistory({quote,code,lang,onRequote}:{quote:MotoLabQuote|null;code:string;lang:'pl'|'en';onRequote:()=>void}){
+export default function OrderDraftHistory({quote,code,lang,onRequote}:{quote:MotoLabQuote|null;code:string;lang:'pl'|'en';onRequote:(quote:MotoLabQuote)=>void}){
  const tr=(pl:string,en:string)=>lang==='en'?en:pl;
  const [drafts,setDrafts]=useState<MotoLabOrderDraft[]>([]),[before,setBefore]=useState<string|null>(null),[next,setNext]=useState<string|null>(null),[retry,setRetry]=useState(0),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(false);
  const key=useRef<{quote:MotoLabQuote;code:string;id:string}|null>(null);
@@ -17,12 +17,12 @@ export default function OrderDraftHistory({quote,code,lang,onRequote}:{quote:Mot
  },[before,retry]);
  async function create(){
   if(!quote||saving||loading||operation.current||code.trim()&&!quote.codeAccepted)return;
-  if(key.current?.quote!==quote||key.current.code!==code)key.current={quote,code,id:crypto.randomUUID()};
+  if(!key.current||key.current.quote!==quote||key.current.code!==code)key.current={quote,code,id:crypto.randomUUID()};
   const requestKey=key.current.id,c=new AbortController();operation.current=c;setSaving(true);setError('');setNotice(false);
   try{
    const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:c.signal,body:JSON.stringify({period:quote.period,code,expectedRevision:quote.revision,expectedTotalMinor:quote.totalMinor,requestKey})});
    if(r.status===401){location.replace(authPageHref('/login','/motolab/access'));return}
-   const data=await r.json();if(!r.ok){if(data.code==='REQUOTE'){onRequote();throw Error('price')}throw Error(r.status===429?'rate':'save')}
+   const data=await r.json();if(!r.ok){if(data.code==='REQUOTE'){onRequote(quote);throw Error('price')}throw Error(r.status===429?'rate':'save')}
    if(!c.signal.aborted){setNotice(true);setBefore(null);setRetry(v=>v+1)}
   }catch(e){if(!c.signal.aborted)setError(e instanceof Error?e.message:'save')}finally{if(!c.signal.aborted)setSaving(false);if(operation.current===c)operation.current=null}
  }

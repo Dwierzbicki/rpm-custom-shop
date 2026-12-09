@@ -16,7 +16,7 @@ export default function CheckoutPreview(){
  const request=useRef<AbortController|null>(null);
  const money=(minor:number)=>new Intl.NumberFormat(lang==='en'?'en-GB':'pl-PL',{style:'currency',currency:'PLN'}).format(minor/100);
  useEffect(()=>{
-  const controller=new AbortController();setLoading(true);setError('');setOffers([]);setQuote(null);
+  const controller=new AbortController();setLoading(true);setError('');setOffers([]);setQuote(null);setDraftPilot(false);
   fetch(endpoint,{cache:'no-store',signal:controller.signal}).then(async r=>{if(r.status===401){location.replace(authPageHref('/login','/motolab/access'));return null}if(!r.ok)throw Error('load');return r.json()}).then(data=>{if(data&&!controller.signal.aborted&&Array.isArray(data.offers)){setOffers(data.offers);setDraftPilot(data.draftPilot===true)}}).catch(()=>{if(!controller.signal.aborted)setError('load')}).finally(()=>{if(!controller.signal.aborted)setLoading(false)});
   return()=>{controller.abort();request.current?.abort()}
  },[retry]);
@@ -42,6 +42,6 @@ export default function CheckoutPreview(){
  <dl><div><dt>{tr('Dostęp','Access')}</dt><dd>{period} {tr('dni','days')}</dd></div><div><dt>{tr('Cena brutto','Gross price')}</dt><dd>{money(quote?.baseMinor??base??0)}</dd></div>{quote&&<div><dt>{tr('Rabat','Discount')}</dt><dd>−{money(quote.discountMinor)}</dd></div>}<div className="rpm-access-total"><dt>{tr('Orientacyjnie do zapłaty','Estimated total')}</dt><dd data-testid="motolab-quote-total">{money(quote?.totalMinor??base??0)}</dd></div></dl>
  {quote&&<p role="status">{code.trim()?quote.codeAccepted?tr('Kod uwzględniony w wycenie.','Code applied to estimate.'):tr('Kod niedostępny dla tego okresu.','Code unavailable for this period.'):tr('Przeliczono według bieżącej konfiguracji.','Calculated using current settings.')}</p>}
  <button type="button" className="primary" disabled><LockKeyhole size={17}/> {tr('Płatności jeszcze niedostępne','Payments not available yet')}</button><small>{tr('Brak rezerwacji ceny i kodu. Nie powstaje zamówienie.','Price and code are not reserved. No order is created.')}</small></section></form>}
- {draftPilot&&<OrderDraftHistory quote={quote} code={code} lang={lang} onRequote={()=>setQuote(null)}/>}
+ {draftPilot&&<OrderDraftHistory quote={quote} code={code} lang={lang} onRequote={stale=>setQuote(current=>current===stale?null:current)}/>}
  </main>
 }
