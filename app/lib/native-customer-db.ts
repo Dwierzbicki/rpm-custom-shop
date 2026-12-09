@@ -18,7 +18,12 @@ export async function ensureNativeAccounts(){
  CREATE TABLE IF NOT EXISTS rpm_native_sessions (
  token_hash text PRIMARY KEY,customer_id bigint NOT NULL REFERENCES rpm_native_customers(id) ON DELETE CASCADE,
  expires_at timestamptz NOT NULL,created_at timestamptz NOT NULL DEFAULT NOW());
- CREATE INDEX IF NOT EXISTS rpm_native_sessions_customer ON rpm_native_sessions(customer_id)`);
+ CREATE INDEX IF NOT EXISTS rpm_native_sessions_customer ON rpm_native_sessions(customer_id);
+ CREATE TABLE IF NOT EXISTS rpm_motolab_grants (
+ id BIGSERIAL PRIMARY KEY,customer_id bigint NOT NULL REFERENCES rpm_native_customers(id) ON DELETE CASCADE,
+ action text NOT NULL CHECK(action IN ('extend','revoke')),days integer NOT NULL,expires_at timestamptz,created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CHECK((action='revoke' AND days=0 AND expires_at IS NULL) OR (action='extend' AND days BETWEEN 1 AND 366 AND expires_at IS NOT NULL AND expires_at>created_at)));
+ CREATE INDEX IF NOT EXISTS rpm_motolab_grants_owner ON rpm_motolab_grants(customer_id,id DESC)`);
  try{await setup}catch(e){setup=undefined;throw e}
 }
 export async function issueLink(email:string){
