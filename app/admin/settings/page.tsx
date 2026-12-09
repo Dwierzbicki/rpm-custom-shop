@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import {Truck,CreditCard,Building2,Settings2,ArrowRight,Users} from 'lucide-react';
+import {Truck,CreditCard,Building2,Settings2,ArrowRight,Users,LayoutTemplate} from 'lucide-react';
 const groups=[
  {title:'Sprzedaż',items:[
  {href:'/admin/settings/shipping',title:'Dostawa i odbiór',desc:'Kurier, darmowa dostawa i odbiór osobisty',icon:Truck},
@@ -7,7 +7,8 @@ const groups=[
  {title:'Sklep',items:[
  {href:'/admin/settings/company',title:'Dane firmy',desc:'Dane kontaktowe, NIP i adres',icon:Building2},
  {href:'/admin/settings/appearance',title:'Wygląd sklepu',desc:'Logo i efekty wizualne',icon:Settings2},
- {href:'/admin/community',title:'Treści strony głównej',desc:'Sekcja RPM Community',icon:Users}]}
+ {href:'/admin/settings/homepage',title:'Strona główna',desc:'Kolejność sekcji, widoczność i treść hero',icon:LayoutTemplate},
+ {href:'/admin/community',title:'RPM Community',desc:'Treść sekcji społeczności',icon:Users}]}
 ];
 export default function SettingsPage(){
  return <main className="admin-page rpm-settings-page">
