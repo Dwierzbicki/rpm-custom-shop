@@ -91,3 +91,25 @@ h=historyReducer(h,{type:"redo"});assert.equal(h.present.length,80);
 h=historyReducer(h,{type:"undo"});h=historyReducer(h,{type:"change",value:p=>({...p,length:90}),at:1000});assert.equal(h.future.length,0);
 const invalid=createItbGeometry(DEFAULT_ITB);invalid.setIndex([0,1,2]);assert.throws(()=>validateMesh(invalid));invalid.dispose();
 console.log("ITB: partial bends, mesh presets, export validation and undo/redo checks passed.");
+
+// Verify the migrated 3MF exporter actually emits a millimetre mesh and valid ZIP directory.
+const {export3MF}=load("lib/export-3mf.ts");
+const exported=createItbGeometry(normalizeItbParams({...DEFAULT_ITB,meshQuality:0}));
+try {
+ const blob=export3MF(exported);assert.equal(blob.type,"model/3mf");
+ const bytes=Buffer.from(await blob.arrayBuffer());
+ let offset=0;const files=new Map();
+ while(bytes.readUInt32LE(offset)===0x04034b50){
+  const size=bytes.readUInt32LE(offset+18),nameLength=bytes.readUInt16LE(offset+26),extra=bytes.readUInt16LE(offset+28);
+  const name=bytes.subarray(offset+30,offset+30+nameLength).toString();
+  const dataStart=offset+30+nameLength+extra;
+  files.set(name,bytes.subarray(dataStart,dataStart+size).toString());offset=dataStart+size;
+ }
+ assert.equal(bytes.readUInt32LE(offset),0x02014b50);
+ assert.equal(bytes.readUInt32LE(bytes.length-22),0x06054b50);
+ assert.equal(bytes.readUInt16LE(bytes.length-12),3);
+ assert.deepEqual([...files.keys()],["[Content_Types].xml","_rels/.rels","3D/3dmodel.model"]);
+ assert.match(files.get("3D/3dmodel.model"),/unit="millimeter"/);
+ assert.match(files.get("3D/3dmodel.model"),/ z="0"/);
+ exported.setIndex([0,1,2]);assert.throws(()=>export3MF(exported));
+} finally {exported.dispose()}
