@@ -64,3 +64,15 @@
 .rpm-homepage-media-preview.mobile strong{font-size:clamp(19px,9cqw,30px)}
 .rpm-homepage-media-preview.mobile p{font-size:clamp(9px,3cqw,12px)}
 @media(max-width:1100px){.rpm-homepage-media-columns{grid-template-columns:1fr}}
+
+.rpm-homepage-preview-dialog{width:min(96vw,1600px);max-width:96vw;max-height:96dvh;box-sizing:border-box;padding:14px;border:1px solid #414550;border-radius:12px;background:#16191f;color:#f4f4f5;overflow:auto}
+.rpm-homepage-preview-dialog::backdrop{background:#090a0dba}
+.rpm-homepage-preview-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.rpm-homepage-preview-toolbar>div{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-width:0}
+.rpm-homepage-preview-toolbar small{color:#bfc3cc;font-size:12px}
+.rpm-homepage-preview-toolbar button{min-height:44px;display:inline-flex;align-items:center;gap:6px}
+.rpm-homepage-preview-toolbar button[aria-pressed=true]{border-color:#f34b64;color:#ff7184}
+.rpm-homepage-preview-area{width:100%;min-width:0;display:grid;justify-items:center;overflow:hidden}
+.rpm-homepage-preview-frame-box{position:relative;overflow:hidden;max-width:100%;background:#090a0d;border-radius:6px}
+.rpm-homepage-preview-frame-box iframe{position:absolute;top:0;left:0;border:0;max-width:none;transform-origin:top left;background:#090a0d}
+.rpm-homepage-preview-note{font-size:12px;color:#bfc3cc;margin:10px 0 0}

@@ -75,6 +75,8 @@ export async function middleware(request:NextRequest){
   if(path==='/admin/office')url.searchParams.set('next','/admin/office');
   return privateResponse(NextResponse.redirect(url));
  }
- return privateResponse(NextResponse.next());
+ const response=privateResponse(NextResponse.next());
+ if(path==='/admin-homepage-preview'){response.headers.set('X-Frame-Options','SAMEORIGIN');response.headers.set('Content-Security-Policy',"frame-ancestors 'self'");}
+ return response;
 }
 export const config={matcher:['/:path*'],runtime:'nodejs'};

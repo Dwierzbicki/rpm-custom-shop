@@ -29,16 +29,19 @@ test('featured catalogue selects forged rods instead of manifolds, including des
    assert.ok(routing.validCategoryPath(path),JSON.stringify(path));
    await db.query("INSERT INTO rpm_fmic_catalog VALUES($1,$1,$2,'exact',$3,true,100)",[sku,path,JSON.stringify({brand:'Fixture',images:['https://example.test/'+sku+'.webp']})]);
   }
+  const featured=load('app/lib/homepage-featured-db.ts',{
+   './db':{getDbPool:()=>db},
+   './fmic-catalog-access':{isFmicCatalogEnabled:()=>true},
+   './fmic-category-membership':load('app/lib/fmic-category-membership.ts'),
+   './fmic-image-ranking':load('app/lib/fmic-image-ranking.ts'),
+   './fmic-search-performance':{cachedSearch:(key,ttl,fn)=>{assert.equal(key,'homepage-featured-pools-v2');assert.equal(ttl,300000);return fn()}},
+   './homepage-merchandise-db':{curatedHomepageProducts:async()=>{throw Error('manual mode unexpected')}},
+   '../category-routing':routing
+  });
   const {GET}=load('app/api/catalog/featured/route.ts',{
    'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)}},
-   '../../../lib/db':{getDbPool:()=>db},
-   '../../../lib/fmic-catalog-access':{isFmicCatalogEnabled:()=>true},
-   '../../../lib/fmic-category-membership':load('app/lib/fmic-category-membership.ts'),
-   '../../../lib/fmic-image-ranking':load('app/lib/fmic-image-ranking.ts'),
-   '../../../lib/fmic-search-performance':{cachedSearch:(key,ttl,fn)=>{assert.equal(key,'homepage-featured-pools-v2');assert.equal(ttl,300000);return fn()}},
    '../../../lib/homepage-settings-db':{getPublicHomepageSettings:async()=>({featured:{mode:'auto',skus:[]}})},
-   '../../../lib/homepage-merchandise-db':{curatedHomepageProducts:async()=>{throw Error('manual mode unexpected')}},
-   '../../../category-routing':routing
+   '../../../lib/homepage-featured-db':featured
   });
   const result=await GET();
   assert.equal(result.status,200);

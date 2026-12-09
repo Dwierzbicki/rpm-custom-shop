@@ -14,8 +14,8 @@ test('only exact road service prefix is excluded',()=>{
  assert.equal(isRoadAssistance('/autopomoc'),true);assert.equal(isRoadAssistance('/autopomoc/api/orders'),true);assert.equal(isRoadAssistance('/autopomoc-other'),false);assert.equal(isRoadAssistance('/api/catalog'),false);
 });
 test('admin paths retain their own authentication',()=>{
- for(const path of ['/admin','/admin/login','/api/admin','/api/admin/orders'])assert.equal(isAdminPath(path),true);
- for(const path of ['/','/sklep','/api/catalog','/admin-other'])assert.equal(isAdminPath(path),false);
+ for(const path of ['/admin','/admin/login','/api/admin','/api/admin/orders','/admin-homepage-preview'])assert.equal(isAdminPath(path),true);
+ for(const path of ['/','/sklep','/api/catalog','/admin-other','/admin-homepage-preview-other'])assert.equal(isAdminPath(path),false);
 });
 
 test('only exact branded assets can be requested without a storefront session',()=>{for(const path of ['/optimized/social-card.jpg','/optimized/logo.webp']){for(const method of ['GET','HEAD'])assert.equal(isPublicSocialArtwork(path,method),true);assert.equal(isPublicSocialArtwork(path,'POST'),false);assert.equal(isPublicSocialArtwork(path+'/other','GET'),false);}for(const path of ['/','/sklep','/produkt/x/RPM-00032','/api/catalog','/admin','/optimized/icon.png','/optimized/social-card.jpg/'])assert.equal(isPublicSocialArtwork(path,'GET'),false)});
