@@ -19,7 +19,8 @@ async function motoLabGate(request:NextRequest):Promise<NextResponse|null>{
  if(access.allowed)return privateResponse(NextResponse.next());
  if(access.reason==='unavailable')return new NextResponse('MotoLab unavailable',{status:503,headers:privateHeaders});
  if(path.startsWith('/api/')||path.startsWith('/itb-designer/api/'))return NextResponse.json({error:'Wymagane logowanie'},{status:401,headers:privateHeaders});
- return privateResponse(NextResponse.redirect(new URL('/login',request.url),303));
+ const login=new URL('/login',request.url);login.searchParams.set('next',path+request.nextUrl.search);
+ return privateResponse(NextResponse.redirect(login,303));
 }
 const privateHeaders={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
 function privateResponse(response:NextResponse){for(const [k,v] of Object.entries(privateHeaders))response.headers.set(k,v);return response;}

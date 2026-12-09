@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import Link from 'next/link';
+import {motoLabReturnPath} from '../../lib/motolab-tools';
 import {ACCOUNT_TERMS_VERSION} from '../../lib/account-terms';
 import {ArrowLeft,ArrowRight,CheckCircle2,Eye,EyeOff,KeyRound,LockKeyhole,Mail,ShieldCheck,UserRound} from 'lucide-react';
 import StandaloneStorefrontHeader from '../storefront/StandaloneStorefrontHeader';
@@ -31,7 +32,7 @@ export default function CustomerAuthPage({initialMode}:{initialMode:Exclude<Mode
    const body=action==='login'?{action,email:String(new FormData(e.currentTarget).get('email')??email).trim(),password:String(new FormData(e.currentTarget).get('password')??password),language:lang}:action==='setup'?{action,token:token.current,name,password,confirm,language:lang,termsVersion:acceptedTerms?ACCOUNT_TERMS_VERSION:undefined}:{action,email,purpose:mode,language:lang};
    const r=await fetch('/api/auth/native',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(body)});
    const d=await r.json();if(!r.ok)throw Error(d.error??tr('Nie udało się wykonać operacji.','The request could not be completed.'));
-   if(action==='login'){clearPasswords();location.assign('/account');return}
+   if(action==='login'){clearPasswords();location.assign(motoLabReturnPath(new URLSearchParams(location.search).get('next'))??'/account');return}
    if(action==='setup'){token.current='';setEmail(setupEmail);setSetupEmail('');clearPasswords();setMode('login');setMessage(tr('Hasło zostało ustawione. Możesz się zalogować.','Your password is ready. You can now sign in.'))}
    else setMessage(tr('Sprawdź skrzynkę pocztową oraz spam. Jeśli wiadomość została wysłana, link będzie ważny 30 minut.','Check your inbox and spam folder. If sent, the link is valid for 30 minutes.'));
   }catch(e){setError(e instanceof Error?e.message:tr('Błąd połączenia.','Connection error.'))}

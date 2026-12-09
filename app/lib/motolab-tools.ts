@@ -7,3 +7,15 @@ export const MOTOLAB_TOOLS=[
  {id:'tube',name:'RPM Fabrication Studio',href:'/tube-cut-designer',pl:'Wzorniki warsztatowe 3D',en:'3D printable workshop jigs'}
 ] as const;
 export type MotoLabToolId=typeof MOTOLAB_TOOLS[number]['id'] | 'cam'; // Archived CAM route remains available by direct URL.
+
+// Only known internal tool paths are accepted as post-login destinations.
+export function motoLabReturnPath(value:string|null):string|null{
+ if(!value||!value.startsWith('/')||value.startsWith('//')||/[\\\u0000-\u0020\u007f]/.test(value))return null;
+ try{
+  const url=new URL(value,'https://rpm.invalid');
+  if(url.origin!=='https://rpm.invalid')return null;
+  const roots=[...MOTOLAB_TOOLS.map(tool=>tool.href),'/cam-studio'];
+  if(!roots.some(root=>url.pathname===root||url.pathname.startsWith(root+'/')))return null;
+  return url.pathname+url.search+url.hash;
+ }catch{return null}
+}
