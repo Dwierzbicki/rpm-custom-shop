@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+import {chromium,firefox,webkit} from 'playwright';
+const base=process.env.RPM_BASE_URL??'http://127.0.0.1:3000';
+const engine=process.env.RPM_UI_BROWSER??'chromium';
+const browser=await ({chromium,firefox,webkit}[engine]).launch();
+const target='test-artifacts/homepage';
+await mkdir(target,{recursive:true});
+try{
+ for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1440,900],[1920,1080]]){
+  const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/api/catalog/featured',route=>route.fulfill({json:{items:[]}}));
+  await page.goto(base,{waitUntil:'domcontentloaded'});
+  await page.getByRole('heading',{name:'Zbuduj więcej niż moc.',exact:true}).waitFor();
+  assert.equal(await page.locator('h1').count(),1);
+  const pillars=page.getByRole('navigation',{name:'Poznaj RPM Custom'});
+  assert.deepEqual(await pillars.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href'))),['/sklep','#rpm-home-manifolds','#rpm-motolab']);
+  const order=await page.locator('.rpm-hp-v2').evaluate(el=>Array.from(el.children).map(n=>n.id||n.className));
+  assert.ok(order.indexOf('rpm-motolab')<order.indexOf('rpm-home-manifolds'));
+  assert.ok(order.indexOf('rpm-home-manifolds')<order.findIndex(s=>String(s).includes('rpm-home-merch')));
+  const own=page.locator('#rpm-home-manifolds');
+  assert.equal(await own.getByRole('link',{name:'Skonfiguruj kolektor'}).getAttribute('href'),'/konfigurator-kolektora');
+  assert.equal(await own.getByRole('link',{name:'Wszystkie kolektory'}).count(),1);
+  await own.locator('figure img').scrollIntoViewIfNeeded();
+  await own.locator('figure img').evaluate(img=>img.decode());
+  const tools=page.locator('#rpm-motolab .rpm-motolab-tools');
+  assert.deepEqual(await tools.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href'))),['/power-guides','/cr-calculator','/itb-designer','/engine-hardware','/tube-cut-designer']);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'PL overflow '+width);
+  await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:target+'/'+engine+'-'+width+'.png',fullPage:true,animations:'disabled'});
+  await page.getByRole('button',{name:'English',exact:true}).click();
+  await page.getByRole('heading',{name:'Build more than power.',exact:true}).waitFor();
+  assert.equal(await page.getByRole('navigation',{name:'Explore RPM Custom'}).locator('a').count(),3);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'EN overflow '+width);
+  assert.deepEqual(errors,[]);
+  await page.close();
+  console.log('PASS homepage pillars '+engine+' '+width);
+ }
+}finally{await browser.close()}

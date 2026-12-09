@@ -67,8 +67,18 @@ jobs:
             RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-loader-ui.mjs || result=1
             RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-customer-auth-ui.mjs || result=1
             RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-header-search-ui.mjs || result=1
+            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-homepage-pillars-ui.mjs || result=1
           done
           if [ "$result" != 0 ]; then cat /tmp/rpm-shop.log; exit 1; fi
+
+      - name: Homepage layout evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: homepage-pillars-regression
+          path: test-artifacts/homepage/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Header search evidence
         if: ${{ always() }}
