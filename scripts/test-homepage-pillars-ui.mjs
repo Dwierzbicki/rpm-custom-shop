@@ -5,20 +5,6 @@ const base=process.env.RPM_BASE_URL??'http://127.0.0.1:3000';
 const engine=process.env.RPM_UI_BROWSER??'chromium';
 const browser=await ({chromium,firefox,webkit}[engine]).launch();
 const target='test-artifacts/homepage';
-const expectedPillarLinks=['/sklep','#rpm-home-manifolds','#rpm-motolab'];
-// Inspect the exact native landmark instead of scanning every navigation
-// and accessible name in the page while Gecko updates the language tree.
-async function assertPillars(page,name){
- const nav=page.locator('main.rpm-hp-v2 > nav.rpm-home-pillars');
- await nav.waitFor({state:'visible'});
- assert.equal(await nav.count(),1);
- assert.equal(await nav.getAttribute('aria-labelledby'),'rpm-home-pillars-title');
- assert.equal(await nav.locator('#rpm-home-pillars-title').textContent(),name);
- assert.deepEqual(await nav.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href'))),expectedPillarLinks);
- const snapshot=await nav.ariaSnapshot();
- assert.ok(snapshot.includes('navigation "'+name+'"'),'accessible landmark name: '+snapshot);
- return nav;
-}
 await mkdir(target,{recursive:true});
 try{
  for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1440,900],[1920,1080]]){
@@ -28,7 +14,11 @@ try{
   await page.goto(base,{waitUntil:'domcontentloaded'});
   await page.getByRole('heading',{name:'Zbuduj więcej niż moc.',exact:true}).waitFor();
   assert.equal(await page.locator('h1').count(),1);
-  await assertPillars(page,'Poznaj RPM Custom');
+  assert.equal(await page.locator('.rpm-hp-hero .hero-buttons,.rpm-home-pillars').count(),0);
+  assert.equal(await page.locator('.rpm-hp-v2 > .rpm-hp-hero + .rpm-brand-carousel').count(),1);
+  const categories=page.locator('.rpm-home-entry');
+  assert.equal(await categories.locator('a').count(),6);
+  assert.equal(await categories.locator('a[href="/sklep/uklad-wydechowy/kolektory-wydechowe"]').count(),1);
   const order=await page.locator('.rpm-hp-v2').evaluate(el=>Array.from(el.children).map(n=>n.id||n.className));
   assert.ok(order.indexOf('rpm-motolab')<order.indexOf('rpm-home-manifolds'));
   assert.ok(order.indexOf('rpm-home-manifolds')<order.findIndex(s=>String(s).includes('rpm-home-merch')));
@@ -59,19 +49,15 @@ try{
   await page.getByRole('button',{name:'English',exact:true}).click();
   await page.getByRole('heading',{name:'Build more than power.',exact:true}).waitFor();
   phase='English layout';
-  const englishPillars=await assertPillars(page,'Explore RPM Custom');
+  assert.equal(await page.locator('.rpm-hp-hero .hero-buttons,.rpm-home-pillars').count(),0);
+  assert.equal(await categories.locator('h2').textContent(),'Shop by category');
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
-  phase='English anchor navigation';
-  await englishPillars.locator('a[href="#rpm-motolab"]').click();
-  await page.waitForURL(url=>url.hash==='#rpm-motolab');
-  await page.locator('#rpm-motolab').waitFor({state:'visible'});
-  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-  await page.waitForFunction(()=>window.scrollY===0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'EN overflow '+width);
   phase='return to Polish';
   await page.getByRole('button',{name:'Polski',exact:true}).click();
   await page.getByRole('heading',{name:'Zbuduj więcej niż moc.',exact:true}).waitFor();
-  await assertPillars(page,'Poznaj RPM Custom');
+  assert.equal(await page.locator('.rpm-hp-hero .hero-buttons,.rpm-home-pillars').count(),0);
+  assert.equal(await categories.locator('h2').textContent(),'Przeglądaj kategorie');
   assert.equal(await page.locator('html').getAttribute('lang'),'pl');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'PL after switch overflow '+width);
   assert.deepEqual(errors,[]);

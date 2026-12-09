@@ -52,8 +52,7 @@
 .rpm-hp-v2 .rpm-hp-hero .drift-hero-inner{padding-block:clamp(32px,3.1vw,52px)}
 .rpm-hp-v2 .rpm-hp-hero h1{font-size:clamp(46px,4.2vw,82px)}
 .rpm-hp-v2 .rpm-hp-hero h2{font-size:clamp(19px,2vw,30px);margin-bottom:14px}
-.rpm-hp-v2 .rpm-hp-hero p{margin-bottom:18px}
-.rpm-hp-v2 .rpm-hp-hero .hero-buttons{margin:18px 0 0}
+.rpm-hp-v2 .rpm-hp-hero p{margin-bottom:0}
 @media(min-width:701px) and (max-width:1100px){
  .rpm-hp-v2 .drift-hero.rpm-hp-hero{min-height:400px}
  .rpm-hp-v2 .rpm-hp-hero h1{font-size:clamp(46px,6vw,66px)}
@@ -63,8 +62,6 @@
  .rpm-hp-v2 .rpm-hp-hero .drift-hero-inner{padding:32px 20px}
  .rpm-hp-v2 .rpm-hp-hero h1{font-size:clamp(36px,10vw,56px);line-height:1.02}
  .rpm-hp-v2 .rpm-hp-hero h2{font-size:clamp(18px,4.5vw,24px);line-height:1.2}
- .rpm-hp-v2 .rpm-hp-hero .hero-buttons{gap:10px;margin-top:16px}
- .rpm-hp-v2 .rpm-hp-hero .hero-buttons button{min-height:44px}
 }
 
 /* The first screen leads into the catalogue and to RPM's own products. */
@@ -73,12 +70,10 @@
  letter-spacing:-.045em;text-wrap:wrap;overflow-wrap:break-word;
 }
 .rpm-hp-v2 .rpm-hp-hero p{max-width:45ch;color:#f0f2f6}
-.rpm-hp-v2 .hero-buttons>a,.rpm-home-merch-actions>a,.rpm-home-merch .section-heading>a{
+.rpm-home-merch-actions>a,.rpm-home-merch .section-heading>a{
  display:inline-flex;align-items:center;justify-content:center;gap:8px;
  min-height:44px;text-decoration:none;
 }
-.rpm-hp-v2 .hero-buttons>a{box-sizing:border-box;padding:10px 16px;font-size:13px;font-weight:800}
-.rpm-hp-v2 .hero-buttons .outline{background:#12151ce6;color:#f5f5f6}
 .rpm-hp-v2 :is(.rpm-hp-hero,.rpm-home-entry,.rpm-home-merch) a:focus-visible{
  outline:2px solid var(--rpm-color-accent-hover);outline-offset:3px;
 }
@@ -134,7 +129,6 @@
  .rpm-home-category-links>a{min-height:54px;padding-inline:12px}
  .rpm-home-category-links img{width:53%}
  .rpm-hp-v2 .rpm-hp-hero h1{max-width:13ch}
- .rpm-hp-v2 .rpm-hp-hero .hero-buttons{justify-content:flex-start}
  .rpm-hp-v2 .rpm-home-merch .section-heading:has(>a){flex-wrap:wrap}
 }
 
@@ -184,12 +178,6 @@
 @media(max-width:780px){.rpm-hp-v2 .rpm-home-merch .rpm-home-featured-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:360px){.rpm-hp-v2 .rpm-home-merch .rpm-home-featured-grid{grid-template-columns:minmax(0,1fr)}}
 
-/* Keep the hero actions readable on touch screens and narrow tablets. */
-.rpm-hp-v2 .rpm-hp-hero .hero-buttons{display:flex;flex-wrap:wrap;align-items:stretch}
-.rpm-hp-v2 .rpm-hp-hero .hero-buttons>a{min-height:48px;max-width:100%;white-space:normal;justify-content:center;text-align:center}
-@media (min-width:641px) and (max-width:1024px){.rpm-hp-v2 .rpm-hp-hero .hero-buttons{gap:10px}}
-@media (max-width:640px){.rpm-hp-v2 .rpm-hp-hero .hero-buttons{flex-direction:column;align-items:stretch;width:min(100%,360px)}.rpm-hp-v2 .rpm-hp-hero .hero-buttons>a{width:100%;min-height:48px}}
-
 /* Homepage recommendations only: compact media and card rhythm, preserve readable prices. */
 .rpm-hp-v2 .rpm-home-merch:has(.rpm-home-featured-grid){padding-block:clamp(14px,1.6vw,27px)}
 .rpm-hp-v2 .rpm-home-merch .rpm-home-featured-grid{gap:clamp(8px,.9vw,12px)}
@@ -200,17 +188,9 @@
 @media(max-width:480px){.rpm-hp-v2 .rpm-home-featured-grid .product-art{height:96px}.rpm-hp-v2 .rpm-home-featured-grid .product-info{padding:8px;gap:6px}}
 
 
-/* RPM home pillars — scoped to HP. */
+/* RPM homepage production section. */
 .rpm-hp-v2 .rpm-home-kicker{display:block;color:#ff6076;font-weight:800;font-size:11px;letter-spacing:.13em;line-height:1.55}
 .rpm-hp-v2 .rpm-hp-hero .rpm-home-kicker{margin-bottom:13px}
-.rpm-hp-v2 .rpm-home-pillars{box-sizing:border-box;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:min(100%,1368px);padding:16px var(--hp-gutter);margin:0 auto}
-.rpm-hp-v2 .rpm-home-pillars a{display:grid;grid-template-columns:26px minmax(0,1fr) 18px;align-items:center;gap:14px;min-height:98px;padding:14px 16px;border:1px solid #353942;background:linear-gradient(145deg,#1d2027,#101216);border-radius:8px;color:#f5f5f6;text-decoration:none}
-.rpm-hp-v2 .rpm-home-pillars a:hover,.rpm-hp-v2 .rpm-home-pillars a:focus-visible{border-color:#f34b64;outline-offset:3px}
-.rpm-hp-v2 .rpm-home-pillars a>svg{color:#ff6076;flex:none}
-.rpm-home-pillars a>div{display:grid;gap:4px;min-width:0}
-.rpm-home-pillars small{color:#ff6076;font-size:10px;font-weight:800;letter-spacing:.08em}
-.rpm-home-pillars strong{font-size:clamp(17px,1.8vw,23px);line-height:1.2}
-.rpm-home-pillars span{color:#c3c6ce;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
 .rpm-hp-v2 .rpm-home-lab-access{font-size:12px;color:#cbd0d9;margin-top:-10px;margin-bottom:16px}
 .rpm-hp-v2 .rpm-motolab-tools a:focus-visible,.rpm-hp-v2 .rpm-home-production a:focus-visible{outline:2px solid #ff6076;outline-offset:3px}
 .rpm-hp-v2 .rpm-home-production{padding-block:clamp(24px,3vw,48px)}
@@ -237,8 +217,7 @@
 .rpm-home-own-card p{color:#cbd0d9;font-size:12px;line-height:1.45;margin:8px 0}
 .rpm-home-own-card p strong{display:block;color:#fff;font-size:17px}
 .rpm-home-own-link{display:inline-flex;align-items:center;gap:5px;color:#ff7184;font-size:12px;font-weight:750}
-@media(max-width:800px){.rpm-hp-v2 .rpm-home-pillars{grid-template-columns:1fr;gap:7px}.rpm-hp-v2 .rpm-home-pillars a{min-height:76px;padding:11px 13px}.rpm-home-production-intro{grid-template-columns:1fr;gap:0}.rpm-home-production-intro figure{min-height:0;aspect-ratio:16/9}.rpm-home-own-grid{grid-template-columns:1fr}}
+@media(max-width:800px){.rpm-home-production-intro{grid-template-columns:1fr;gap:0}.rpm-home-production-intro figure{min-height:0;aspect-ratio:16/9}.rpm-home-own-grid{grid-template-columns:1fr}}
 @media(max-width:420px){.rpm-home-own-card{grid-template-columns:minmax(0,.65fr) minmax(0,1fr)}.rpm-home-own-card>div:last-child{padding:11px}.rpm-home-own-image{min-height:128px}.rpm-home-own-image img{height:128px}}
 
-/* Keep the accessible landmark label out of the pillar grid. */
-.rpm-home-pillars>#rpm-home-pillars-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
+
