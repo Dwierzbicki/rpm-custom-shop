@@ -8,5 +8,5 @@ test('native ITB route is not shadowed by legacy service rewrites',async()=>{
  const page=read('app/itb-designer/page.tsx');assert.match(page,/resolveMotoLabAccess/);assert.match(page,/SESSION_COOKIE/);assert.match(page,/if\(!access.allowed\)/);assert.match(page,/force-dynamic/);assert.match(page,/index:false/);
 });
 test('ITB keeps account-specific local storage and scoped styling',()=>{
- assert.match(read('app/itb-designer/workspace.tsx'),/STORAGE_KEY\+":"+customerId/);assert.match(read('app/itb-designer/project-library.tsx'),/KEY\+":"+customerId/);assert.match(read('tailwind.config.cjs'),/important:'.rpm-itb-workspace'/);assert.match(read('tailwind.config.cjs'),/preflight:false/);
+ assert.match(read('app/itb-designer/workspace.tsx'),/STORAGE_KEY\s*\+\s*":"\s*\+\s*customerId/);assert.match(read('app/itb-designer/project-library.tsx'),/KEY\s*\+\s*":"\s*\+\s*customerId/);assert.match(read('tailwind.config.cjs'),/important:'.rpm-itb-workspace'/);assert.match(read('tailwind.config.cjs'),/preflight:false/);
 });
