@@ -42,6 +42,23 @@ try{
    const toolbar=page.getByRole('toolbar',{name:'Narzędzia podglądu 3D'});
    await toolbar.getByRole('button',{name:'Miarka',exact:true}).click();
    await page.getByText('Wskaż punkt 1 z 2',{exact:true}).waitFor();
+   if(width===1440){
+    // Default straight ITB: 74 mm ID / 80 mm OD at z=35. Select opposite
+    // points in the middle of the annular lip using the same fitted camera.
+    await toolbar.getByRole('combobox',{name:'Widok modelu 3D'}).selectOption('front');
+    const canvas=page.locator('.rpm-itb-workspace canvas');await canvas.scrollIntoViewIfNeeded();
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const b=await canvas.boundingBox();assert.ok(b&&b.width>100&&b.height>100);
+    const fov=Math.tan(42*Math.PI/360),distance=Math.max(25,Math.hypot(40,35)/Math.max(.08,Math.min(fov,fov*b.width/b.height))*1.85);
+    const offset=b.height/2*38.5/((distance-35)*fov);
+    await page.mouse.click(b.x+b.width/2-offset,b.y+b.height/2);
+    await page.getByText('Wskaż punkt 2 z 2',{exact:true}).waitFor();
+    const next=await canvas.boundingBox();assert.ok(next);
+    await page.mouse.click(next.x+next.width/2+offset,next.y+next.height/2);
+    const readout=page.getByText(/^L = [0-9.]+ mm$/);await readout.waitFor();
+    const measured=Number((await readout.innerText()).match(/[0-9.]+/)[0]);assert.ok(Math.abs(measured-77)<3,'measured lip chord: '+measured);
+    await page.getByRole('button',{name:'Wyczyść',exact:true}).click();await page.getByText('Wskaż punkt 1 z 2',{exact:true}).waitFor();
+   }
    await toolbar.getByRole('button',{name:'Ø z 3 pkt',exact:true}).click();
    await page.getByText('Wskaż punkt 1 z 3',{exact:true}).waitFor();
    await page.getByRole('button',{name:'Zakończ',exact:true}).click();
@@ -52,6 +69,12 @@ try{
    await page.screenshot({path:'test-artifacts/itb-native/itb-'+width+'.png',fullPage:true});
   }finally{await context.close()}
  }
+ await db.query("UPDATE rpm_native_sessions SET expires_at=NOW()-interval '1 second' WHERE token_hash=$1",[hash]);
+ assert.equal((await req('/itb-designer',token)).status,303,'expired session');
+ await db.query("UPDATE rpm_native_sessions SET expires_at=NOW()+interval '10 minutes' WHERE token_hash=$1",[hash]);
+ await db.query('UPDATE rpm_native_customers SET blocked_at=NOW() WHERE id=$1',[id]);
+ assert.equal((await req('/itb-designer',token)).status,303,'blocked account');
+ await db.query('UPDATE rpm_native_customers SET blocked_at=NULL WHERE id=$1',[id]);
  await db.query('DELETE FROM rpm_native_sessions WHERE token_hash=$1',[hash]);
  const revoked=await req('/itb-designer',token);assert.equal(revoked.status,303);privateHeaders(revoked);
  assert.equal((await req('/api/power-guides',token)).status,401);

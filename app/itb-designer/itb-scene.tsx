@@ -82,7 +82,10 @@ export default function ItbScene({geometry,params}:{geometry:THREE.BufferGeometr
   const pick=(event:ThreeEvent<MouseEvent>)=>{
     if(mode==="off"||event.delta>5)return;
     event.stopPropagation();
-    const hit=event.intersections.find(i=>i.object===event.object&&(!cut||clip.distanceToPoint(i.point)>=-1e-6));
+    // R3F deduplicates intersections for an object. Recast the ray when clipped
+    // so the nearest *visible* surface is picked even behind a discarded face.
+    const hits=cut?new THREE.Raycaster(event.ray.origin,event.ray.direction).intersectObject(event.object,false):event.intersections;
+    const hit=hits.find(i=>i.object===event.object&&(!cut||clip.distanceToPoint(i.point)>=-1e-6));
     if(!hit)return;
     const point:Point3=[hit.point.x,hit.point.y,hit.point.z];
     setSelection(previous=>{
@@ -117,12 +120,12 @@ export default function ItbScene({geometry,params}:{geometry:THREE.BufferGeometr
       <Environment resolution={128} frames={1}><Lightformer intensity={2} position={[0,100,100]} scale={[100,50,1]}/><Lightformer intensity={1} position={[-100,0,20]} rotation={[0,Math.PI/2,0]} scale={[50,100,1]}/></Environment>
     </Canvas>
     </div>
-    {/* Mobile/tablet: actions occupy their own strip BELOW the WebGL viewport,
-        never overlap the model. Desktop keeps the original floating controls. */}
+    {/* Toolbar below the WebGL viewport on all screen sizes. */}
     <div role="toolbar" aria-label="Narzędzia podglądu 3D"
       className="relative z-10 flex w-full shrink-0 flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain border-t border-white/10 bg-[#1c1e24] px-2 py-1.5 xl:flex-wrap">
       <button onClick={()=>chooseMode(mode==="distance"?"off":"distance")} aria-pressed={mode==="distance"} className={"shrink-0 rounded border px-2 py-1.5 text-xs "+(mode==="distance"?"border-cyan-400 text-cyan-200":"border-white/20")}>Miarka</button>
       <button onClick={()=>chooseMode(mode==="diameter"?"off":"diameter")} aria-pressed={mode==="diameter"} className={"shrink-0 rounded border px-2 py-1.5 text-xs "+(mode==="diameter"?"border-cyan-400 text-cyan-200":"border-white/20")}>Ø z 3 pkt</button>
+      <select aria-label="Widok modelu 3D" value={view} onChange={e=>choose(e.target.value as View)} className="shrink-0 rounded border border-white/20 bg-[#17191e] px-2 py-1.5 text-xs text-white"><option value="iso">Izometria</option><option value="front">Od wlotu (+Z)</option><option value="back">Od podstawy (−Z)</option><option value="side">Bok (+X)</option><option value="top">Bok (+Y)</option></select>
       <button onClick={()=>choose(view)} title="Dopasuj cały model do okna 3D" className="shrink-0 whitespace-nowrap rounded-md border border-white/20 bg-[#17191e]/95 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#292d35] xl:px-3 xl:py-2 xl:text-xs xl:shadow-lg">⛶ Dopasuj</button>
       <button onClick={()=>setTransparent(v=>!v)}
         className={`shrink-0 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-[11px] font-semibold shadow-sm xl:px-3 xl:py-2 xl:text-xs xl:shadow-lg ${transparent?"border-cyan-400 bg-cyan-500/20 text-cyan-200":"border-white/20 bg-[#17191e]/95 text-white"}`}>
@@ -132,6 +135,7 @@ export default function ItbScene({geometry,params}:{geometry:THREE.BufferGeometr
     </div>
     {mode!=="off"&&<div className="shrink-0 border-t border-white/10 bg-[#17191e] px-2 py-1 text-[11px]" aria-live="polite">
       <div className="flex items-center justify-between gap-2"><strong className="text-cyan-200">{result?.value!==undefined?`${mode==="diameter"?"Ø ≈ ":"L = "}${result.value.toFixed(2)} mm`:result?.error??`Wskaż punkt ${points.length+1} z ${mode==="distance"?2:3}`}</strong><button onClick={reset} className="rounded border border-white/20 px-2 py-1">Wyczyść</button><button onClick={()=>chooseMode("off")} className="rounded border border-white/20 px-2 py-1">Zakończ</button></div>
+      <p className="text-[10px] text-zinc-400">Wybierz widok lub użyj zoomu. Obrót myszą jest wyłączony podczas wskazywania punktów.</p>
       <p className="text-[10px] text-zinc-400">{mode==="diameter"?"Wybierz 3 odległe punkty tej samej krawędzi. Wynik przybliżony z siatki, nie nominalny wymiar CAD.":"Odległość prosta pomiędzy punktami siatki 3D."}</p>
       <p className="text-[10px] text-zinc-300">Nominalne: kanał Ø {params.diameter.toFixed(2)} · wlot wew. Ø {(2*innerLipRadius(params,1)).toFixed(2)} · wlot zew. Ø {(2*outerWallRadius(params,1)).toFixed(2)} mm</p>
     </div>}
