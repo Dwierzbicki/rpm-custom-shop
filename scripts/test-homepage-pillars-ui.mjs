@@ -29,7 +29,16 @@ try{
   const tools=page.locator('#rpm-motolab .rpm-motolab-tools');
   assert.deepEqual(await tools.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href'))),['/power-guides','/cr-calculator','/itb-designer','/engine-hardware','/tube-cut-designer']);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'PL overflow '+width);
-  await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:target+'/'+engine+'-'+width+'.png',fullPage:true,animations:'disabled'});
+  // Keep the cross-browser assertions independent of full-page rasterization.
+  // Chromium captures visual evidence; Firefox and WebKit still run every assertion.
+  if(engine==='chromium'){
+   await page.evaluate(()=>scrollTo(0,0));
+   await page.screenshot({path:target+'/'+engine+'-'+width+'.png',animations:'disabled'});
+   if(width===390||width===1440){
+    await own.screenshot({path:target+'/production-'+width+'.png',animations:'disabled'});
+    await page.locator('#rpm-motolab').screenshot({path:target+'/motolab-'+width+'.png',animations:'disabled'});
+   }
+  }
   await page.getByRole('button',{name:'English',exact:true}).click();
   await page.getByRole('heading',{name:'Build more than power.',exact:true}).waitFor();
   assert.equal(await page.getByRole('navigation',{name:'Explore RPM Custom'}).locator('a').count(),3);
