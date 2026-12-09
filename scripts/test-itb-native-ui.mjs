@@ -134,6 +134,20 @@ try{
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);assert.ok(overflow<=3,'horizontal overflow '+overflow+' at '+width);
    const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'↓ PDF',exact:true}).click();const download=await downloadPromise;assert.match(download.suggestedFilename(),/\.pdf$/);assert.equal(await download.failure(),null);
    await page.screenshot({path:'test-artifacts/itb-native/itb-'+width+'.png',fullPage:true});
+   if(width===1440){
+    // Round-trip a real RPM export through the import workspace, change dimensions,
+    // undo, and export the edited geometry. No external files or account data.
+    const exported=page.waitForEvent('download');await page.getByRole('button',{name:'↓ 3MF',exact:true}).click();const original=await exported;const sourcePath=await original.path();
+    await page.getByRole('button',{name:'Import 3MF / STL',exact:true}).click();
+    await page.getByLabel('Wybierz plik 3MF lub STL').setInputFiles({name:'fixture.3mf',mimeType:'model/3mf',buffer:await (await import('node:fs/promises')).readFile(sourcePath)});
+    await page.getByText('Model wczytany.',{exact:false}).waitFor();
+    const x=page.getByRole('spinbutton',{name:'Wymiar X mm'});const old=Number(await x.inputValue());assert.ok(Math.abs(old-80)<.1);
+    await x.fill('100');await x.press('Enter');await page.getByText('Gabaryt po edycji: 100.00', {exact:false}).waitFor();
+    await page.getByRole('button',{name:'Cofnij',exact:true}).click();assert.ok(Math.abs(Number(await x.inputValue())-80)<.1);
+    await page.getByRole('button',{name:'Ponów',exact:true}).click();assert.equal(Number(await x.inputValue()),100);
+    const edited=page.waitForEvent('download');await page.getByRole('button',{name:'↓ 3MF',exact:true}).click();assert.match((await edited).suggestedFilename(),/fixture-RPM\.3mf$/);
+    await page.screenshot({path:'test-artifacts/itb-native/import-1440.png',fullPage:true});
+   }
   }finally{await context.close()}
  }
  await db.query("UPDATE rpm_native_sessions SET expires_at=NOW()-interval '1 second' WHERE token_hash=$1",[hash]);
