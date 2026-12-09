@@ -3,6 +3,30 @@ import {verifySiteSession,SITE_COOKIE,isRoadAssistance,isAdminPath,isPublicSocia
 import {adminConfig,adminCredentialKey,ADMIN_COOKIE} from './app/lib/admin-session-security';
 import {verifyAdminSession} from './app/lib/admin-session-db';
 import {trustedOrigin} from './app/lib/native-auth-security';
+import {resolveMotoLabAccess} from './app/lib/motolab-access';
+import {SESSION_COOKIE} from './app/lib/native-auth-security';
+import type {MotoLabToolId} from './app/lib/motolab-tools';
+const motoLabRoutes: [string,MotoLabToolId][] = [
+ ['/power-guides','power'], ['/cr-calculator','cr'], ['/itb-designer','itb'],
+ ['/engine-hardware','hardware'], ['/tube-cut-designer','tube'], ['/cam-studio','cam'],
+ ['/api/power-guides','power'], ['/api/cr-reference-model','cr'], ['/api/motolab-dyno','power'],
+ ['/api/catalog/fmic/build-discovery','power'], ['/api/catalog/fmic/build-quote','power']
+];
+async function motoLabGate(request:NextRequest):Promise<NextResponse|null>{
+ const path=request.nextUrl.pathname;
+ if(path==='/'&&request.nextUrl.searchParams.get('power-guides')==='1'&&(request.method==='GET'||request.method==='HEAD')){
+  const canonical=new URL('/power-guides',request.url);canonical.search=request.nextUrl.search;canonical.searchParams.delete('power-guides');
+  return privateResponse(NextResponse.redirect(canonical,307));
+ }
+ const route=motoLabRoutes.find(([prefix])=>path===prefix||path.startsWith(prefix+'/'));
+ if(!route)return null;
+ const access=await resolveMotoLabAccess(request.cookies.get(SESSION_COOKIE)?.value,route[1]);
+ if(access.allowed)return privateResponse(NextResponse.next());
+ if(access.reason==='unavailable')return new NextResponse('MotoLab unavailable',{status:503,headers:privateHeaders});
+ if(path.startsWith('/api/')||path.startsWith('/itb-designer/api/'))return NextResponse.json({error:'Wymagane logowanie'},{status:401,headers:privateHeaders});
+ const login=new URL('/login',request.url);login.searchParams.set('next',path+request.nextUrl.search);
+ return privateResponse(NextResponse.redirect(login,303));
+}
 const privateHeaders={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
 function privateResponse(response:NextResponse){for(const [k,v] of Object.entries(privateHeaders))response.headers.set(k,v);return response;}
 function isPrivateStorePath(path:string){
@@ -24,9 +48,10 @@ export async function middleware(request:NextRequest){
    if(path.startsWith('/api/')||path.startsWith('/_next/')||request.headers.get('sec-fetch-dest')&&request.headers.get('sec-fetch-dest')!=='document'&&request.headers.get('sec-fetch-dest')!=='empty')return new NextResponse('Site access required',{status:401,headers});
    const url=new URL('/site-access',request.url);url.searchParams.set('next',path+request.nextUrl.search);const response=path==='/'&&(request.method==='GET'||request.method==='HEAD')?NextResponse.rewrite(url):NextResponse.redirect(url);for(const [k,v] of Object.entries(headers))response.headers.set(k,v);return response;
   }
-  if(!isAdminPath(path)){const response=NextResponse.next();for(const [k,v] of Object.entries(headers))response.headers.set(k,v);return response;}
+  if(!isAdminPath(path)){const response=(await motoLabGate(request))??NextResponse.next();for(const [k,v] of Object.entries(headers))response.headers.set(k,v);return response;}
  }
  if(!isAdminPath(path)){
+  const gate=await motoLabGate(request);if(gate)return gate;
   if(isPrivateStorePath(path))return privateResponse(NextResponse.next());
   const response=NextResponse.next();
   // Public APIs are machine endpoints, never search landing pages. Preserve their caching policy.

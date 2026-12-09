@@ -1,0 +1,12 @@
+{
+  "autodeskProduct": "Fusion360",
+  "type": "script",
+  "id": "9fde21f3-1c3d-4614-a575-daf1aee9b129",
+  "author": "RPM Custom",
+  "description": {
+    "": "RPM Custom ITB - parametric native CAD import from project JSON"
+  },
+  "version": "2.0.0",
+  "runOnStartup": false,
+  "supportedOS": "windows|mac"
+}

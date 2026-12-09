@@ -101,6 +101,31 @@ jobs:
             RPM_UI_BROWSER="$engine" node scripts/test-admin-partner-ui.mjs || result=1
           done
           if [ "$result" != 0 ]; then cat /tmp/rpm-admin-ui.log; exit 1; fi
+      - name: MotoLab native authentication and ITB workspace (isolated PostgreSQL)
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        env:
+          DATABASE_URL: postgres://rpm_test:test_password@127.0.0.1:5432/rpm_admin_ui_test
+          DATABASE_SSL: disable
+          CUSTOMER_ACCOUNTS_ENABLED: '1'
+          SITE_LOCK_ENABLED: '0'
+          RPM_ITB_UI_FIXTURE: '1'
+          RPM_BASE_URL: http://127.0.0.1:3004
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3004 > /tmp/rpm-itb-ui.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3004/api/health >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3004/api/health | grep -q '"status":"ok"'
+          node scripts/test-itb-native-ui.mjs || { cat /tmp/rpm-itb-ui.log; exit 1; }
+      - name: ITB workspace evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: itb-native-regression
+          path: test-artifacts/itb-native/
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Admin visual and PDF test evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v4

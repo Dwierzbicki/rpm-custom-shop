@@ -32,7 +32,7 @@ const CartView=dynamic(()=>import('./components/storefront/CartView'),{loading:V
 const CheckoutView=dynamic(()=>import('./components/storefront/CheckoutView'),{loading:ViewLoading});
 const PowerGuidesView=dynamic(()=>import('./components/storefront/PowerGuidesView'),{loading:ViewLoading});
 
-export default function Shop(){
+export default function Shop({allowPowerGuides=false}:{allowPowerGuides?:boolean}){
  const [globalFmicQuery,setGlobalFmicQuery]=useState('');
  const fmicPreview=true;const [fmicPath,setFmicPath]=useState('');
  useEffect(()=>{setFmicPath(window.location.pathname);setGlobalFmicQuery(new URLSearchParams(window.location.search).get('q')??'');const sync=()=>{setFmicPath(window.location.pathname);setGlobalFmicQuery(new URLSearchParams(window.location.search).get('q')??'')};window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync)},[]);
@@ -56,12 +56,12 @@ export default function Shop(){
  const [checkoutNotice,setCheckoutNotice]=useState(false);
  const ownSuggestions=useMemo(()=>products.map(p=>({id:String(p.id),name:p.name,sku:p.sku,price:p.price,image:p.images?.[0],keywords:[p.brand,p.engine,p.description].join(' ')})),[products]);
  const notify=(t:string)=>{setToast(t);window.setTimeout(()=>setToast(''),3200)};
- const {guideEngine,setGuideEngine,guideVersion,setGuideVersion,guideRange,setGuideRange,guideUsage,setGuideUsage,guideTier,setGuideTier,guideParts,guideOpenCategories,setGuideOpenCategories,guideCartSelection,guideConfigOpen,setGuideConfigOpen,guideConfigValues,setGuideConfigValues,guideConfigError,setGuideConfigError,guideDiscount,guideDataError,matchedGuideParts,updateGuideSelection,selectedGuideProducts,guideCartTotal,guideEligibleProducts,guideConfigItems,guideConfigGroups,guideConfigKey,confirmGuideCart,addGuideProductsToCart,resetGuide}=usePowerGuides({enabled:view==='guides',products,storageReady,setCart,onCart:()=>navigate('cart'),notify});
+ const {guideEngine,setGuideEngine,guideVersion,setGuideVersion,guideRange,setGuideRange,guideUsage,setGuideUsage,guideTier,setGuideTier,guideParts,guideOpenCategories,setGuideOpenCategories,guideCartSelection,guideConfigOpen,setGuideConfigOpen,guideConfigValues,setGuideConfigValues,guideConfigError,setGuideConfigError,guideDiscount,guideDataError,matchedGuideParts,updateGuideSelection,selectedGuideProducts,guideCartTotal,guideEligibleProducts,guideConfigItems,guideConfigGroups,guideConfigKey,confirmGuideCart,addGuideProductsToCart,resetGuide}=usePowerGuides({enabled:view==='guides'&&allowPowerGuides,products,storageReady,setCart,onCart:()=>navigate('cart'),notify});
  const resetSearch=()=>{setQuery('');setGlobalFmicQuery('')};
-  const navigate=(v:View)=>{if(v!=='product')resetSearch();if(view==='guides'&&v!=='guides')resetGuide();setView(v);setMobileMenu(false);setFmicMenuOpen(false);if(typeof window!=='undefined'){const path=storefrontPath(v);if(path){setFmicPath(path);pushStorefrontPath(path)}}window.scrollTo({top:0,behavior:'smooth'})};
+  const navigate=(v:View)=>{if(v==='guides'&&!allowPowerGuides){window.location.assign('/power-guides');return}if(v!=='product')resetSearch();if(view==='guides'&&v!=='guides')resetGuide();setView(v);setMobileMenu(false);setFmicMenuOpen(false);if(typeof window!=='undefined'){const path=storefrontPath(v);if(path){setFmicPath(path);pushStorefrontPath(path)}}window.scrollTo({top:0,behavior:'smooth'})};
  const openCatalogPath=(names:string[])=>{setGlobalFmicQuery('');setShopSubcategory(null);setEngineFilter('Wszystkie');setSort('featured');setCategory('Wszystkie');setQuery(fmicPreview?'':(names.at(-1)??''));setView('catalog');setMobileMenu(false);setActiveFmicRoot(null);setActiveFmicSub(null);setFmicMenuOpen(false);const path=categoryPath(names);setFmicPath(path);pushStorefrontPath(path);window.scrollTo({top:0,behavior:'smooth'})};
- useEffect(()=>{const sync=()=>{const location=storefrontLocation(window.location.pathname,window.location.search);if(location.category===null){setQuery('');setGlobalFmicQuery('')}else{setCategory('Wszystkie');setQuery(location.query);setShopSubcategory(null)}if(location.view)setView(location.view)};sync();window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync)},[]);
- useEffect(()=>{if(new URLSearchParams(window.location.search).get('power-guides')==='1')setView('guides')},[]);
+ useEffect(()=>{const sync=()=>{const location=storefrontLocation(window.location.pathname,window.location.search);if(location.category===null){setQuery('');setGlobalFmicQuery('')}else{setCategory('Wszystkie');setQuery(location.query);setShopSubcategory(null)}if(location.view==='guides'&&!allowPowerGuides){window.location.replace('/power-guides'+window.location.search);return}if(location.view)setView(location.view)};sync();window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync)},[allowPowerGuides]);
+ useEffect(()=>{const url=new URL(window.location.href);if(url.searchParams.get('power-guides')==='1'&&url.pathname!=='/power-guides'){url.searchParams.delete('power-guides');window.location.replace('/power-guides'+url.search)}},[]);
  useEffect(()=>{const id=Number(new URLSearchParams(window.location.search).get('product'));if(!Number.isSafeInteger(id)||id<=0)return;const found=products.find(p=>p.id===id);if(found)window.location.replace(productPath(found.name,found.sku));},[products]);
  const openProduct=(p:Product)=>{window.location.assign(productPath(p.name,p.sku))};
  const cartList=(lines:CartLine[],editable:boolean)=><CartLineList lines={lines} editable={editable} products={products} onQuantityChange={changeQuantity} onRemove={removeLine}/>;
@@ -85,7 +85,7 @@ export default function Shop(){
     catalogState={catalogState}
     translate={t}
  />}
- {view==='guides'&&<PowerGuidesView
+ {view==='guides'&&allowPowerGuides&&<PowerGuidesView
  products={products}
  guideEngine={guideEngine} setGuideEngine={setGuideEngine}
  guideVersion={guideVersion} setGuideVersion={setGuideVersion}
