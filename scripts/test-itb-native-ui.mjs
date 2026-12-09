@@ -4,7 +4,7 @@ import {mkdir,mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {createServer} from 'node:https';
+import {createServer,get as requireHttpsGet} from 'node:https';
 import {request} from 'node:http';
 import {Pool} from 'pg';
 import {chromium} from 'playwright';
@@ -47,13 +47,32 @@ try{
   if(incoming.url==='/api/auth/native'&&incoming.headers.origin===browserBase&&incoming.headers['sec-fetch-site']==='same-origin')headers.origin='https://rpmcustom.pl';
   const upstream=request(base+incoming.url,{method:incoming.method,headers},response=>{
    const headers={...response.headers};
-   if(headers.location){const target=new URL(headers.location,browserBase);if(target.host===new URL(base).host&&(target.protocol==='http:'||target.protocol==='https:'))headers.location=browserBase+target.pathname+target.search+target.hash;}
+   if(headers.location){
+    const target=new URL(headers.location,browserBase);
+    // Next can canonicalize loopback to localhost or use X-Forwarded-Proto
+    // with the upstream port. Both ports belong only to this CI fixture.
+    if(['localhost','127.0.0.1','[::1]'].includes(target.hostname)&&['3004','3443'].includes(target.port)&&['http:','https:'].includes(target.protocol)){
+     headers.location=browserBase+target.pathname+target.search+target.hash;
+    }
+    console.log('fixture redirect',incoming.url,response.statusCode,headers.location);
+   }
    outgoing.writeHead(response.statusCode,headers);response.pipe(outgoing);
   });
   upstream.on('error',()=>{if(!outgoing.headersSent)outgoing.writeHead(502);outgoing.end()});
   incoming.pipe(upstream);
  });
  await new Promise((resolve,reject)=>{tls.once('error',reject);tls.listen(3443,'127.0.0.1',resolve)});
+ // Check the actual TLS redirect before starting the browser, with certificate
+ // verification disabled only for this generated local certificate.
+ const tlsProbe=await new Promise((resolve,reject)=>{
+  const probe=requireHttpsGet(browserBase+'/itb-designer?view=front',{rejectUnauthorized:false},res=>{res.resume();resolve({status:res.statusCode,location:res.headers.location});});
+  probe.on('error',reject);
+ });
+ assert.equal(tlsProbe.status,303);
+ const loginTarget=new URL(tlsProbe.location,browserBase);
+ assert.equal(loginTarget.origin,browserBase,'redirect must stay on TLS fixture');
+ assert.equal(loginTarget.pathname,'/login');
+ assert.equal(loginTarget.searchParams.get('next'),'/itb-designer?view=front');
  browser=await chromium.launch({args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  await mkdir('test-artifacts/itb-native',{recursive:true});
  // Real sign-in from an anonymous tool visit; the old seeded-cookie tests did
