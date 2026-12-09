@@ -9,10 +9,15 @@ import type {MotoLabToolId} from './app/lib/motolab-tools';
 const motoLabRoutes: [string,MotoLabToolId][] = [
  ['/power-guides','power'], ['/cr-calculator','cr'], ['/itb-designer','itb'],
  ['/engine-hardware','hardware'], ['/tube-cut-designer','tube'], ['/cam-studio','cam'],
- ['/api/power-guides','power'], ['/api/cr-reference-model','cr'], ['/api/motolab-dyno','power']
+ ['/api/power-guides','power'], ['/api/cr-reference-model','cr'], ['/api/motolab-dyno','power'],
+ ['/api/catalog/fmic/build-discovery','power'], ['/api/catalog/fmic/build-quote','power']
 ];
 async function motoLabGate(request:NextRequest):Promise<NextResponse|null>{
  const path=request.nextUrl.pathname;
+ if(path==='/'&&request.nextUrl.searchParams.get('power-guides')==='1'&&(request.method==='GET'||request.method==='HEAD')){
+  const canonical=new URL('/power-guides',request.url);canonical.search=request.nextUrl.search;canonical.searchParams.delete('power-guides');
+  return privateResponse(NextResponse.redirect(canonical,307));
+ }
  const route=motoLabRoutes.find(([prefix])=>path===prefix||path.startsWith(prefix+'/'));
  if(!route)return null;
  const access=await resolveMotoLabAccess(request.cookies.get(SESSION_COOKIE)?.value,route[1]);

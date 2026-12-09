@@ -92,7 +92,7 @@ test('enabling the public catalog does not bypass the site or admin session chec
     assert.equal(response.status,200,path);
     assert.equal(response.headers.get('X-Robots-Tag'),null,path);
   }
-  for(const path of ['/api/catalog','/api/catalog/fmic','/api/settings']){
+  for(const path of ['/api/catalog','/api/catalog/fmic','/api/catalog/fmic/cart-quote','/api/settings']){
     const response=await open(request(path));
     assert.equal(response.status,200,path);
     assert.equal(response.headers.get('X-Robots-Tag'),'noindex, nofollow',path);
@@ -119,10 +119,19 @@ test('enabling the public catalog does not bypass the site or admin session chec
       privateResponse(await middleware(request(path,siteCookie,undefined,'GET',{},'revoked')),303,path);
     }
   }
-  for(const path of ['/api/power-guides','/api/cr-reference-model','/api/motolab-dyno','/itb-designer/api/export']){
+  for(const path of ['/api/power-guides','/api/cr-reference-model','/api/motolab-dyno','/itb-designer/api/export','/api/catalog/fmic/build-discovery','/api/catalog/fmic/build-quote']){
     privateResponse(await open(request(path)),401,path);
     privateResponse(await locked(request(path,cookie)),401,path);
     privateResponse(await open(request(path,undefined,undefined,'GET',{},'fixture-customer-token')),200,path);
+  }
+  for(const [mw,siteCookie] of [[open,undefined],[locked,cookie]]){
+    const response=await mw(request('/?power-guides=1&engine=m52',siteCookie));
+    privateResponse(response,307,'legacy guide alias');
+    assert.equal(new URL(response.headers.get('Location')).pathname,'/power-guides');
+    assert.equal(new URL(response.headers.get('Location')).search,'?engine=m52');
+    privateResponse(await mw(request('/api/catalog/fmic/build-quote',siteCookie,undefined,'POST')),401,'guest build quote');
+    privateResponse(await mw(request('/api/catalog/fmic/build-quote',siteCookie,undefined,'POST',{},'fixture-customer-token')),200,'customer build quote');
+    assert.equal((await mw(request('/api/catalog/fmic/cart-quote',siteCookie,undefined,'POST'))).status,200,'public cart quote');
   }
   for (const [suffix] of readRoutes) {
     const path = '/api/catalog/fmic' + suffix;
