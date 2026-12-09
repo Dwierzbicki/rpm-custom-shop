@@ -1,0 +1,13 @@
+name: ITB production read-only smoke
+on:
+  push:
+    branches: [verify/itb-prod-smoke-1239a67]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/verify-itb-prod-smoke.py
