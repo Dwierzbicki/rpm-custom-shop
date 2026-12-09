@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID,createHash} from 'node:crypto';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {createServer} from 'node:https';
+import {request} from 'node:http';
 import {Pool} from 'pg';
 import {chromium} from 'playwright';
 const base=process.env.RPM_BASE_URL;
@@ -12,7 +17,10 @@ const email='itb-ui-'+randomUUID()+'@example.invalid';
 const db=new Pool({connectionString:process.env.DATABASE_URL});
 const req=(path,session,method='GET')=>fetch(base+path,{method,redirect:'manual',headers:session?{cookie:cookieName+'='+session}:{}});
 const privateHeaders=r=>{assert.match(r.headers.get('cache-control')??'',/no-store/i);assert.match(r.headers.get('x-robots-tag')??'',/noindex/i)};
-let browser,id;
+// Use a real TLS loopback origin for the browser: __Host- cookies must have
+// Secure, Path=/ and no Domain. The upstream Next server remains loopback-only.
+const browserBase='https://127.0.0.1:3443';
+let browser,id,tls,certDir;
 try{
  for(const path of ['/itb-designer','/itb-designer/cfd','/power-guides','/cr-calculator','/engine-hardware','/tube-cut-designer','/cam-studio']){
   const r=await req(path);assert.equal(r.status,303,path);assert.equal(new URL(r.headers.get('location'),base).pathname,'/login');privateHeaders(r);
@@ -28,15 +36,26 @@ try{
  const allowed=await req('/itb-designer',token);assert.equal(allowed.status,200);privateHeaders(allowed);
  const html=await allowed.text();assert.match(html,/ITB Designer/);
  const asset=await req('/itb-designer/fusion/README.txt',token);assert.equal(asset.status,200);assert.match(await asset.text(),/Fusion/i);
+ certDir=await mkdtemp(join(tmpdir(),'rpm-itb-tls-'));
+ const keyPath=join(certDir,'key.pem'),certPath=join(certDir,'cert.pem');
+ execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1','-keyout',keyPath,'-out',certPath],{stdio:'ignore'});
+ tls=createServer({key:await readFile(keyPath),cert:await readFile(certPath)},(incoming,outgoing)=>{
+  const upstream=request(base+incoming.url,{method:incoming.method,headers:{...incoming.headers,host:new URL(base).host,'x-forwarded-host':new URL(browserBase).host,'x-forwarded-proto':'https'}},response=>{
+   outgoing.writeHead(response.statusCode,response.headers);response.pipe(outgoing);
+  });
+  upstream.on('error',()=>{if(!outgoing.headersSent)outgoing.writeHead(502);outgoing.end()});
+  incoming.pipe(upstream);
+ });
+ await new Promise((resolve,reject)=>{tls.once('error',reject);tls.listen(3443,'127.0.0.1',resolve)});
  browser=await chromium.launch({args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  await mkdir('test-artifacts/itb-native',{recursive:true});
  for(const [width,height] of [[390,844],[1440,1000]]){
-  const context=await browser.newContext({viewport:{width,height},acceptDownloads:true});
-  // Secure cookies are normally accepted on Chromium's trustworthy loopback origin.
-  await context.addCookies([{name:cookieName,value:token,url:base,secure:true,httpOnly:true,sameSite:'Lax'}]);
+  const context=await browser.newContext({viewport:{width,height},acceptDownloads:true,ignoreHTTPSErrors:true});
+  await context.addCookies([{name:cookieName,value:token,url:browserBase+'/',secure:true,httpOnly:true,sameSite:'Lax'}]);
+  const stored=(await context.cookies(browserBase)).find(c=>c.name===cookieName);assert.ok(stored?.secure&&stored.httpOnly&&stored.path==='/', 'real secure host-only browser cookie');
   const page=await context.newPage();page.setDefaultTimeout(30000);
   try{
-   const response=await page.goto(base+'/itb-designer');assert.equal(response.status(),200);
+   const response=await page.goto(browserBase+'/itb-designer');assert.equal(response.status(),200);
    await page.getByRole('heading',{name:'ITB Designer',exact:true}).waitFor();
    await page.locator('.rpm-itb-workspace canvas').waitFor();
    const toolbar=page.getByRole('toolbar',{name:'Narzędzia podglądu 3D'});
@@ -79,4 +98,4 @@ try{
  const revoked=await req('/itb-designer',token);assert.equal(revoked.status,303);privateHeaders(revoked);
  assert.equal((await req('/api/power-guides',token)).status,401);
  console.log('PASS native MotoLab authentication, revocation, protected asset, responsive ITB and PDF download');
-}finally{if(browser)await browser.close();if(id)await db.query('DELETE FROM rpm_native_customers WHERE id=$1',[id]);await db.end()}
+}finally{if(browser)await browser.close();if(tls)await new Promise(resolve=>tls.close(resolve));if(certDir)await rm(certDir,{recursive:true,force:true});if(id)await db.query('DELETE FROM rpm_native_customers WHERE id=$1',[id]);await db.end()}
