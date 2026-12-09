@@ -32,3 +32,23 @@ test('actual upload handler refuses untrusted, oversized and invalid images with
  assert.equal((await post(form)).status,415);assert.equal(calls,0);
  }finally{globalThis.fetch=oldFetch;for(const k of Object.keys(process.env))if(!(k in prev))delete process.env[k];Object.assign(process.env,prev)}
 });
+
+test('homepage image upload uses the same sanitization and signs the dedicated folder; product upload remains unchanged',async()=>{
+ const auth=load('app/lib/native-auth-security.ts',{'node:crypto':crypto});const route=load('app/api/admin/upload/route.ts',{'next/server':{NextResponse:{json:(body,init)=>Response.json(body,init)}},'node:crypto':crypto,'../../../lib/native-auth-security':auth,'../../../lib/product-image-upload':img});
+ const prev={...process.env},oldFetch=globalThis.fetch;const folders=[];
+ try{
+  process.env.CLOUDINARY_CLOUD_NAME='fixture';process.env.CLOUDINARY_API_KEY='fixture';process.env.CLOUDINARY_API_SECRET='fixture-secret';
+  globalThis.fetch=async (url,options)=>{
+   assert.equal(url,'https://api.cloudinary.com/v1_1/fixture/image/upload');assert.equal(options.method,'POST');
+   const body=options.body,folder=body.get('folder');folders.push(folder);
+   assert.equal(body.get('signature'),crypto.createHash('sha1').update('folder='+folder+'&timestamp='+body.get('timestamp')+'fixture-secret').digest('hex'));
+   const file=body.get('file');const m=await sharp(Buffer.from(await file.arrayBuffer())).metadata();assert.equal(m.format,'png');assert.equal(m.exif,undefined);
+   return Response.json({secure_url:'https://res.cloudinary.com/fixture/image/upload/v1/'+folder+'/fixture.png'});
+  };
+  const bytes=await sharp({create:{width:64,height:32,channels:3,background:'#345678'}}).png().withMetadata().toBuffer();
+  const post=path=>{const form=new FormData();form.set('file',new Blob([bytes],{type:'image/png'}),'fixture.png');return route.POST(new Request('https://rpmcustom.pl/api/admin/upload'+path,{method:'POST',body:form,headers:{origin:'https://rpmcustom.pl'}}))};
+  const home=await post('?scope=homepage');assert.equal(home.status,200);assert.match((await home.json()).url,/rpm-custom\/homepage/);
+  const product=await post('');assert.equal(product.status,200);assert.match((await product.json()).url,/rpm-custom\/products/);
+  assert.deepEqual(folders,['rpm-custom/homepage','rpm-custom/products']);
+ }finally{globalThis.fetch=oldFetch;for(const k of Object.keys(process.env))if(!(k in prev))delete process.env[k];Object.assign(process.env,prev)}
+});

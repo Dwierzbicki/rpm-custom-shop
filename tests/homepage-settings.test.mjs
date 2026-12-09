@@ -53,3 +53,24 @@ test('curated products and category tiles validate identifiers, bounds, uniquene
   s=>s.featured={mode:'manual',skus:[' '+ 'a']},s=>s.categories.pop(),s=>s.categories[0]=s.categories[1],s=>s.categories[0].path=['Not a category'],s=>s.categories[0].image='https://invalid.example/a',s=>s.categories[0].en='',s=>s.categories[0].pl='x'.repeat(41)
  ]){const v=fresh();mutate(v);assert.equal(parseHomepage(v),null)}
 });
+
+test('V2 media defaults preserve the original hero and section images',()=>{
+ const old=fresh();delete old.media;old.revision=23;
+ const upgraded=parseHomepage(old);assert.equal(upgraded.revision,23);assert.deepEqual(upgraded.media,model.DEFAULT_HOMEPAGE_MEDIA);
+ assert.deepEqual(upgraded.categories,old.categories);assert.deepEqual(upgraded.featured,old.featured);
+});
+test('media library limits and assignments reject unsafe URLs and invalid focus positions',()=>{
+ const url='https://res.cloudinary.com/fixture/image/upload/v123/rpm-custom/homepage/banner.webp';
+ const valid=fresh();valid.media.library=[url];valid.media.hero={...valid.media.hero,src:url,desktopX:0,desktopY:100,mobileX:100,mobileY:0};
+ assert.deepEqual(parseHomepage(valid),valid);
+ for(const mutate of [
+  s=>s.media.hero.src='https://example.invalid/a.webp',s=>s.media.hero.src=url,
+  s=>s.media.workshop='/admin/settings',s=>s.media.motolab='//example.invalid/a',
+  s=>s.media.hero.desktopX=-1,s=>s.media.hero.mobileY=101,s=>s.media.hero.mobileX=4.5,s=>s.media.hero.desktopY='50',
+  s=>s.media.library=[url,url],s=>s.media.library=Array.from({length:13},(_,i)=>url.replace('banner','banner'+i)),
+  s=>s.media.library=[url+'?x=1'],s=>s.media.library=[url+'\n'],s=>s.media.library=[url.replace('.webp','.svg')],
+  s=>s.media.library=[url.replace('res.cloudinary.com','res.cloudinary.com.evil.invalid')],
+  s=>s.media.library=[url.replace('/v123/','/fetch/')],
+  s=>s.media.library=[url.replace('banner','banner%22%29')],s=>s.media.library=[url.replace('/v123/','/v123/../')]
+ ]){const s=fresh();mutate(s);assert.equal(parseHomepage(s),null)}
+});

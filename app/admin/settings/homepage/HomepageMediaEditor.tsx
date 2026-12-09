@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Upload,Trash2,RotateCcw} from 'lucide-react';
 import {DEFAULT_HOMEPAGE_MEDIA,HOMEPAGE_BUILTIN_MEDIA,MAX_HOMEPAGE_MEDIA,validHomepageUploadUrl,homepageMediaRefs,type HomepageMedia,type HomepageSettings} from '../../../lib/homepage-settings';
 const ranges=[['desktopX','Komputer – poziomo'],['desktopY','Komputer – pionowo'],['mobileX','Telefon – poziomo'],['mobileY','Telefon – pionowo']] as const;
-export default function HomepageMediaEditor({value,disabled,onChange}:{value:HomepageSettings;disabled:boolean;onChange:(media:HomepageMedia)=>void}){
+export default function HomepageMediaEditor({value,disabled,onBusy,onChange}:{value:HomepageSettings;disabled:boolean;onBusy:(busy:boolean)=>void;onChange:(media:HomepageMedia)=>void}){
  const {media}=value;const [busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState(''),[device,setDevice]=useState<'desktop'|'tablet'|'mobile'>('desktop'),[lang,setLang]=useState<'pl'|'en'>('pl');
  const latest=useRef(media);latest.current=media;
  const change=useRef(onChange);change.current=onChange;
@@ -14,7 +14,7 @@ export default function HomepageMediaEditor({value,disabled,onChange}:{value:Hom
   if(!file||busy||disabled||uploadRef.current)return;
   if(media.library.length>=MAX_HOMEPAGE_MEDIA){setError('Biblioteka jest pełna. Usuń nieużywaną pozycję.');return}
   if(file.size===0||file.size>5*1024*1024){setError('Wybierz zdjęcie o wielkości maksymalnie 5 MB.');return}
-  const controller=new AbortController();uploadRef.current=controller;setBusy(true);setError('');setStatus('');
+  const controller=new AbortController();uploadRef.current=controller;setBusy(true);onBusy(true);setError('');setStatus('');
   try{
    const body=new FormData();body.set('file',file);
    const response=await fetch('/api/admin/upload?scope=homepage',{method:'POST',body,signal:controller.signal});
@@ -26,7 +26,7 @@ export default function HomepageMediaEditor({value,disabled,onChange}:{value:Hom
    if(!current.library.includes(url))change.current({...current,library:[...current.library,url]});
    setStatus('Dodano zdjęcie do szkicu. Wybierz miejsce użycia i zapisz ustawienia.');
   }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Błąd uploadu')}
-  finally{if(uploadRef.current===controller){uploadRef.current=null;if(!controller.signal.aborted)setBusy(false)}}
+  finally{if(uploadRef.current===controller){uploadRef.current=null;if(!controller.signal.aborted){setBusy(false);onBusy(false)}}}
  }
  const active=homepageMediaRefs(media),options=choices.map(a=><option key={a.src} value={a.src}>{a.label}</option>);
  const mobile=device==='mobile',pos=mobile?media.hero.mobileX+'% '+media.hero.mobileY+'%':media.hero.desktopX+'% '+media.hero.desktopY+'%';

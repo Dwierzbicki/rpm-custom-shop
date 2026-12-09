@@ -361,6 +361,27 @@ try{
   await hp.getByLabel('Szukaj produktu do polecanych',{exact:true}).fill('Fixture Turbo');
   await hp.getByRole('button',{name:'Dodaj RPM-HP-FIXTURE',exact:true}).click();
   await hp.getByRole('button',{name:'Kategoria niżej 1',exact:true}).click();
+  // Image provider is mocked, while draft publication and storefront rendering use real DB/API.
+  const mediaRoot='https://res.cloudinary.com/fixture/image/upload/v123/rpm-custom/homepage/';
+  const heroUrl=mediaRoot+'hero.png',unusedUrl=mediaRoot+'unused.png';
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=','base64');
+  let uploads=0;
+  await hp.route('**/api/admin/upload?scope=homepage',route=>{assert.equal(route.request().method(),'POST');return route.fulfill({json:{url:[heroUrl,unusedUrl][uploads++]}})});
+  await hp.route(mediaRoot+'**',route=>route.fulfill({contentType:'image/png',body:png}));
+  const upload=hp.getByLabel('Dodaj zdjęcie HP',{exact:true});
+  await upload.setInputFiles({name:'hero.png',mimeType:'image/png',buffer:png});
+  await hp.getByText('Własne zdjęcia: 1/12',{exact:true}).waitFor();
+  await upload.setInputFiles({name:'unused.png',mimeType:'image/png',buffer:png});
+  await hp.getByText('Własne zdjęcia: 2/12',{exact:true}).waitFor();
+  await hp.getByLabel('Grafika hero',{exact:true}).selectOption(heroUrl);
+  await hp.getByLabel('Zdjęcie sekcji kolektorów',{exact:true}).selectOption('/manifold-workshop-upper.webp');
+  await hp.getByLabel('Zdjęcie MotoLab',{exact:true}).selectOption('/manifold-workshop-lower.webp');
+  await hp.getByLabel('Komputer – poziomo',{exact:true}).press('Home');
+  await hp.getByLabel('Telefon – poziomo',{exact:true}).press('End');
+  await hp.getByRole('button',{name:'Telefon',exact:true}).click();
+  assert.equal(await hp.getByTestId('homepage-media-preview').locator('img').evaluate(e=>e.style.objectPosition),'100% 50%');
+  assert.equal(await hp.getByRole('button',{name:'Usuń zdjęcie 1 z biblioteki',exact:true}).isDisabled(),true);
+  assert.equal(uploads,2);
   const publicBefore=await (await fetch(base+'/api/homepage')).json();assert.deepEqual(publicBefore.homepage,initialHomepage,'draft is not published');
   await checkBounds(hp,'.rpm-admin-workspace');await hp.screenshot({path:out+'/'+engine+'-homepage-admin.png'});
   await publish.click();await hp.getByRole('status').filter({hasText:'Opublikowano.'}).waitFor();
@@ -369,11 +390,25 @@ try{
   assert.deepEqual(stored.featured,{mode:'manual',skus:['RPM-HP-FIXTURE']});
   assert.deepEqual(stored.categories[0],initialHomepage.categories[1]);
   assert.deepEqual(stored.categories[1],initialHomepage.categories[0]);
+  assert.deepEqual(stored.media.library,[heroUrl,unusedUrl]);
+  assert.equal(stored.media.hero.src,heroUrl);assert.equal(stored.media.hero.desktopX,0);assert.equal(stored.media.hero.mobileX,100);
+  assert.equal(stored.media.workshop,'/manifold-workshop-upper.webp');assert.equal(stored.media.motolab,'/manifold-workshop-lower.webp');
+  const publicAfter=(await (await fetch(base+'/api/homepage')).json()).homepage;
+  assert.deepEqual(publicAfter.media.library,[heroUrl]);
   const stale=await fetch(base+hpPath,{method:'PUT',headers:{cookie,origin,'sec-fetch-site':'same-origin','content-type':'application/json'},body:JSON.stringify({homepage:initialHomepage})});assert.equal(stale.status,409);
   const badOrigin=await fetch(base+hpPath,{method:'PUT',headers:{cookie,origin:'https://evil.invalid','sec-fetch-site':'cross-site','content-type':'application/json'},body:JSON.stringify({homepage:stored})});assert.equal(badOrigin.status,403);
   const guest=await browser.newPage({viewport:{width:1440,height:900}});
   try{
+   await guest.route(mediaRoot+'**',route=>route.fulfill({contentType:'image/png',body:png}));
    await guest.goto(base+'/');await guest.getByRole('heading',{name:titleText,exact:true}).waitFor();
+   const photo=guest.locator('.drift-hero-photo');
+   assert.ok((await photo.evaluate(e=>getComputedStyle(e).backgroundImage)).includes(heroUrl));
+   assert.match(await photo.evaluate(e=>getComputedStyle(e).backgroundPosition),/0% 45%$/);
+   assert.equal(await guest.locator('.rpm-home-production-intro figure img').getAttribute('src'),'/manifold-workshop-upper.webp');
+   assert.equal(await guest.locator('.rpm-motolab-photo img').getAttribute('src'),'/manifold-workshop-lower.webp');
+   await guest.setViewportSize({width:390,height:844});
+   assert.match(await photo.evaluate(e=>getComputedStyle(e).backgroundPosition),/100% 50%$/);
+   await guest.setViewportSize({width:1440,height:900});
    assert.equal(await guest.locator('.rpm-home-featured-grid,#rpm-home-featured-title').count(),0);
    assert.equal(await guest.locator('.rpm-home-category-links>a').first().getAttribute('href'),'/sklep/uklad-chlodzenia/intercoolery');
    const actual=await guest.locator('main.rpm-hp-v2').evaluate(el=>Array.from(el.children).map(n=>n.id||n.className));
@@ -383,6 +418,7 @@ try{
   await hp.setViewportSize({width:390,height:844});await checkBounds(hp,'.rpm-admin-workspace');
   await hp.screenshot({path:out+'/'+engine+'-390-homepage-admin.png'});
   console.log('PASS homepage admin publication, public SSR and conflict guard',engine);
+  console.log('PASS homepage media library upload mock, draft isolation and responsive live crop',engine);
  }finally{
   await hpContext.close();
   // Restore fixture baseline for the next browser, even on assertion failure.

@@ -40,7 +40,7 @@ export const DEFAULT_HOMEPAGE_MEDIA:HomepageMedia={
 };
 // No arbitrary URLs, transformations, query strings, credentials, SVG or CSS delimiters.
 export function validHomepageUploadUrl(value:unknown):value is string{
- return typeof value==='string'&&value.length<=240&&/^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]+\/image\/upload\/v[0-9]+\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(value);
+ return typeof value==='string'&&value===value.trim()&&value.startsWith('https://res.cloudinary.com/')&&value.length<=240&&/^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]+\/image\/upload\/v[0-9]+\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(value);
 }
 export function homepageMediaRefs(media:HomepageMedia){return [media.hero.src,media.workshop,media.motolab]}
 export type HomepageSettings={revision:number;sections:HomepageSection[];categories:HomepageCategory[];featured:HomepageFeatured;media:HomepageMedia;hero:{titlePl:string;titleEn:string;descriptionPl:string;descriptionEn:string}};
