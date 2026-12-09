@@ -99,3 +99,22 @@ test('admin preview products endpoint accepts only bounded valid selections and 
  assert.equal((await get('mode=auto')).status,200);
  assert.deepEqual(reads,[{mode:'manual',skus:['RPM-00032','FMIC/42']},{mode:'auto',skus:[]}]);
 });
+
+test('homepage history validates pagination and restores only an older snapshot as a current-revision draft',()=>{
+ const history=load('app/lib/homepage-history.ts',{'./homepage-settings':model});
+ for(const value of ['','0','-1','1.2','01','1e2','9007199254740991','1\n','99999999999999999'])assert.equal(history.parseHomepageHistoryBefore(value),null,value);
+ assert.equal(history.parseHomepageHistoryBefore('20'),20);
+ const old=fresh();old.revision=2;old.hero.titlePl='Stara wersja';
+ const result=history.homepageRestoreDraft(old,5);assert.equal(result.revision,5);assert.equal(result.hero.titlePl,old.hero.titlePl);assert.equal(old.revision,2);
+ assert.equal(history.homepageRestoreDraft(old,2),null);assert.equal(history.homepageRestoreDraft(old,1),null);assert.equal(history.homepageRestoreDraft({},5),null);
+});
+test('homepage history endpoint is read-only, private and rejects invalid cursors',async()=>{
+ const history=load('app/lib/homepage-history.ts',{'./homepage-settings':model});
+ const calls=[];
+ const {GET}=load('app/api/admin/settings/homepage/history/route.ts',{'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)}},'../../../../../lib/homepage-settings-db':{getHomepageHistory:async before=>{calls.push(before);return {entries:[],nextBefore:null}}},'../../../../../lib/homepage-history':history});
+ const get=q=>GET(new Request('https://rpmcustom.pl/api/admin/settings/homepage/history?'+q));
+ for(const q of ['before=','before=0','before=-1','before=1&before=2','before=9007199254740991','before=1%0A'])assert.equal((await get(q)).status,400);
+ assert.equal(calls.length,0);
+ const result=await get('');assert.equal(result.status,200);assert.equal(result.headers.get('cache-control'),'private, no-store');assert.equal(result.headers.get('x-robots-tag'),'noindex, nofollow');
+ assert.equal((await get('before=20')).status,200);assert.deepEqual(calls,[undefined,20]);
+});
