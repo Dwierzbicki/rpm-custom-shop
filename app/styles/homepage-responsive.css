@@ -248,6 +248,9 @@
  .rpm-hp-v2 .rpm-hp-hero h1{font-size:clamp(40px,3.5vw,60px);max-width:19ch;margin-bottom:12px}
  .rpm-hp-v2 .rpm-hp-hero p{max-width:65ch}
  .rpm-hp-v2>.rpm-brand-carousel{margin-block:4px 0}
+ .rpm-hp-v2 .rpm-home-production-intro>div{padding-block:20px}
+ .rpm-hp-v2 .rpm-home-entry{padding-bottom:6px}
+ .rpm-hp-v2 .rpm-home-production{padding-top:8px}
 }
 @media(min-width:1366px){
  .rpm-hp-v2>.rpm-brand-carousel{max-width:calc(var(--rpm-desktop-shell) - 2*var(--hp-gutter))}
