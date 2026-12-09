@@ -74,6 +74,18 @@ export default function HomeSections({lang,products,translate:t}:Props){
   </div>
  </nav>
 
+ <section id="rpm-home-manifolds" className="rpm-home-production section drift-section" aria-labelledby="rpm-home-production-title">
+  <div className="rpm-home-production-intro">
+   <div><span className="rpm-home-kicker">RPM CUSTOM / MADE TO ORDER</span><h2 id="rpm-home-production-title">{en?'Built by RPM Custom':'Kolektory turbo RPM Custom'}</h2><p>{en?'Designed and fabricated for your engine and project. Choose the turbo flange, wastegate and EGT configuration; we confirm fitment before fabrication.':'Projektujemy i wykonujemy kolektory pod konkretny silnik i projekt. Wybierz flanszę turbo, wastegate i króćce EGT — dopasowanie potwierdzamy przed wykonaniem.'}</p>
+    <div className="rpm-home-production-facts"><span><Check size={16} aria-hidden="true"/> {en?'TIG welding':'Spawanie TIG'}</span><span><Check size={16} aria-hidden="true"/> {en?'Made to order':'Na zamówienie'}</span><span><Check size={16} aria-hidden="true"/> {en?'Individual configuration':'Indywidualna konfiguracja'}</span></div>
+    <a className="primary" href="/konfigurator-kolektora">{en?'Configure your manifold':'Skonfiguruj kolektor'} <ArrowRight size={17} aria-hidden="true"/></a>
+   </div>
+   <figure><img src="/manifold-workshop.webp" alt={en?'RPM Custom manifold fabrication workshop':'Warsztat i kolektor RPM Custom'} loading="lazy" decoding="async"/><figcaption>{en?'RPM Custom workshop':'Z warsztatu RPM Custom'}</figcaption></figure>
+  </div>
+  {manifolds.length>0?<div className="rpm-home-own-grid">{manifolds.map(p=><a key={p.sku} className="rpm-home-own-card" href={productPath(p.name,p.sku)}><div className="rpm-home-own-image"><ProductImage src={p.images?.[0]} alt={p.name}/></div><div><span className="rpm-home-kicker">RPM CUSTOM</span><h3>{p.name}</h3>{p.price>0&&<p>{en?'Base gross price':'Cena bazowa brutto'} <strong>{money(p.price)}</strong></p>}<span className="rpm-home-own-link">{en?'View product':'Zobacz produkt'} <ArrowRight size={15} aria-hidden="true"/></span></div></a>)}</div>:<p className="rpm-home-product-status">{en?'Explore available configurations in our manifold configurator.':'Sprawdź dostępne konfiguracje w konfiguratorze kolektorów.'}</p>}
+  <a className="rpm-home-all-manifolds" href={categoryPath(manifoldCategory)}>{en?'All manifolds':'Wszystkie kolektory'} <ArrowRight size={16} aria-hidden="true"/></a>
+ </section>
+
  <section id="rpm-motolab" className="rpm-motolab" aria-labelledby="motolab-title">
   <div className="rpm-motolab-glow" aria-hidden="true"/>
   <div className="rpm-motolab-content">
@@ -89,17 +101,6 @@ export default function HomeSections({lang,products,translate:t}:Props){
   <div className="rpm-motolab-photo" aria-hidden="true">
    <img src="/motolab/engine-bay-motorsport.webp" width={1080} height={720} alt="" loading="lazy" decoding="async"/>
   </div>
- </section>
- <section id="rpm-home-manifolds" className="rpm-home-production section drift-section" aria-labelledby="rpm-home-production-title">
-  <div className="rpm-home-production-intro">
-   <div><span className="rpm-home-kicker">RPM CUSTOM / MADE TO ORDER</span><h2 id="rpm-home-production-title">{en?'Built by RPM Custom':'Kolektory turbo RPM Custom'}</h2><p>{en?'Designed and fabricated for your engine and project. Choose the turbo flange, wastegate and EGT configuration; we confirm fitment before fabrication.':'Projektujemy i wykonujemy kolektory pod konkretny silnik i projekt. Wybierz flanszę turbo, wastegate i króćce EGT — dopasowanie potwierdzamy przed wykonaniem.'}</p>
-    <div className="rpm-home-production-facts"><span><Check size={16} aria-hidden="true"/> {en?'TIG welding':'Spawanie TIG'}</span><span><Check size={16} aria-hidden="true"/> {en?'Made to order':'Na zamówienie'}</span><span><Check size={16} aria-hidden="true"/> {en?'Individual configuration':'Indywidualna konfiguracja'}</span></div>
-    <a className="primary" href="/konfigurator-kolektora">{en?'Configure your manifold':'Skonfiguruj kolektor'} <ArrowRight size={17} aria-hidden="true"/></a>
-   </div>
-   <figure><img src="/manifold-workshop.webp" alt={en?'RPM Custom manifold fabrication workshop':'Warsztat i kolektor RPM Custom'} loading="lazy" decoding="async"/><figcaption>{en?'RPM Custom workshop':'Z warsztatu RPM Custom'}</figcaption></figure>
-  </div>
-  {manifolds.length>0?<div className="rpm-home-own-grid">{manifolds.map(p=><a key={p.sku} className="rpm-home-own-card" href={productPath(p.name,p.sku)}><div className="rpm-home-own-image"><ProductImage src={p.images?.[0]} alt={p.name}/></div><div><span className="rpm-home-kicker">RPM CUSTOM</span><h3>{p.name}</h3>{p.price>0&&<p>{en?'Base gross price':'Cena bazowa brutto'} <strong>{money(p.price)}</strong></p>}<span className="rpm-home-own-link">{en?'View product':'Zobacz produkt'} <ArrowRight size={15} aria-hidden="true"/></span></div></a>)}</div>:<p className="rpm-home-product-status">{en?'Explore available configurations in our manifold configurator.':'Sprawdź dostępne konfiguracje w konfiguratorze kolektorów.'}</p>}
-  <a className="rpm-home-all-manifolds" href={categoryPath(manifoldCategory)}>{en?'All manifolds':'Wszystkie kolektory'} <ArrowRight size={16} aria-hidden="true"/></a>
  </section>
 
  <section className="rpm-home-merch section drift-section" aria-labelledby="rpm-home-featured-title">

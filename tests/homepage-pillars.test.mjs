@@ -5,9 +5,9 @@ const home=readFileSync(new URL('../app/components/storefront/HomeSections.tsx',
 test('homepage keeps a clean hero and no duplicate navigation tiles',()=>{
  assert.doesNotMatch(home,/className="hero-buttons"/);
  assert.doesNotMatch(home,/className="rpm-home-pillars"/);
- assert.ok(home.indexOf('<BrandCarousel lang={lang}/>')<home.indexOf('id="rpm-motolab"'));
- assert.ok(home.indexOf('id="rpm-motolab"')<home.indexOf('id="rpm-home-manifolds"'));
- assert.ok(home.indexOf('id="rpm-home-manifolds"')<home.indexOf('className="rpm-home-merch'));
+ assert.ok(home.indexOf('<BrandCarousel lang={lang}/>')<home.indexOf('id="rpm-home-manifolds"'));
+ assert.ok(home.indexOf('id="rpm-home-manifolds"')<home.indexOf('id="rpm-motolab"'));
+ assert.ok(home.indexOf('id="rpm-motolab"')<home.indexOf('className="rpm-home-merch'));
 });
 test('own product section only uses live RPM inventory and retains the configurator fallback',()=>{
  assert.match(home,/isRetiredDemoProductId\(product.id\)/);

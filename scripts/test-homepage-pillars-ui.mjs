@@ -20,8 +20,12 @@ try{
   assert.equal(await categories.locator('a').count(),6);
   assert.equal(await categories.locator('a[href="/sklep/uklad-wydechowy/kolektory-wydechowe"]').count(),1);
   const order=await page.locator('.rpm-hp-v2').evaluate(el=>Array.from(el.children).map(n=>n.id||n.className));
-  assert.ok(order.indexOf('rpm-motolab')<order.indexOf('rpm-home-manifolds'));
-  assert.ok(order.indexOf('rpm-home-manifolds')<order.findIndex(s=>String(s).includes('rpm-home-merch')));
+  const manifoldIndex=order.indexOf('rpm-home-manifolds'),labIndex=order.indexOf('rpm-motolab');
+  assert.ok(manifoldIndex>=0&&labIndex===manifoldIndex+1,'own production directly precedes MotoLab');
+  assert.ok(labIndex<order.findIndex(s=>String(s).includes('rpm-home-merch')));
+  const sectionBounds=await page.locator('#rpm-home-manifolds,#rpm-motolab').evaluateAll(nodes=>nodes.map(el=>({top:el.getBoundingClientRect().top,bottom:el.getBoundingClientRect().bottom})));
+  assert.equal(sectionBounds.length,2);
+  assert.ok(sectionBounds[0].bottom<=sectionBounds[1].top+1,'visual order matches DOM order');
   const own=page.locator('#rpm-home-manifolds');
   assert.equal(await own.getByRole('link',{name:'Skonfiguruj kolektor'}).getAttribute('href'),'/konfigurator-kolektora');
   assert.equal(await own.getByRole('link',{name:'Wszystkie kolektory'}).count(),1);
