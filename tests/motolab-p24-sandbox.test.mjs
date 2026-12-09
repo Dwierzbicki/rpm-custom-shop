@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import * as crypto from 'node:crypto';
+import ts from 'typescript';
+const source=readFileSync(new URL('../app/lib/motolab-p24-sandbox.ts',import.meta.url),'utf8');
+const exports={};
+new Function('exports','require',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exports,name=>{assert.equal(name,'node:crypto');return crypto});
+const c={merchantId:12345,posId:12346,apiKey:'fixture-api-key',crc:'fixture-crc'};
+const expected={sessionId:'fixture-session-123',amount:3999,currency:'PLN'};
+const registration={...expected,email:'fixture@example.invalid',period:30,language:'pl'};
+const hash=fields=>crypto.createHash('sha384').update(JSON.stringify(fields),'utf8').digest('hex');
+const signed=(patch={})=>{const n={merchantId:c.merchantId,posId:c.posId,sessionId:expected.sessionId,amount:expected.amount,originAmount:expected.amount,currency:'PLN',orderId:98765,methodId:154,statement:'Fixture / test',...patch};return {...n,sign:hash({...n,crc:c.crc})}};
+test('sandbox registration signs integer amount and uses fixed hosted checkout',async()=>{
+ const requests=[];
+ const transport=async(url,init)=>{requests.push({url,init,body:JSON.parse(init.body)});return Response.json({data:{token:'fixture-token-123'},responseCode:0})};
+ const result=await exports.registerP24Sandbox(c,registration,transport);
+ assert.deepEqual(result,{token:'fixture-token-123',redirectUrl:'https://sandbox.przelewy24.pl/trnRequest/fixture-token-123',environment:'sandbox'});
+ const {url,init,body}=requests[0];
+ assert.equal(url,'https://sandbox.przelewy24.pl/api/v1/transaction/register');assert.equal(init.method,'POST');assert.equal(init.redirect,'error');
+ assert.equal(init.headers.Authorization,'Basic '+Buffer.from(c.posId+':'+c.apiKey).toString('base64'));
+ assert.equal(body.sign,hash({sessionId:expected.sessionId,merchantId:c.merchantId,amount:3999,currency:'PLN',crc:c.crc}));
+ assert.equal(body.amount,3999);assert.equal(body.channel,8195);assert.ok(!JSON.stringify(body).includes(c.apiKey));assert.ok(!JSON.stringify(body).includes(c.crc));
+ for(const patch of [{amount:39.99},{currency:'EUR'},{period:31},{email:'invalid'},{sessionId:'../wrong'}])assert.throws(()=>exports.buildP24Registration(c,{...registration,...patch}));
+});
+test('notification requires matching merchant, POS, session, both amounts, currency and valid signature',()=>{
+ const n=signed();assert.deepEqual(exports.authenticateP24Notification(c,expected,n),n);
+ for(const patch of [{merchantId:1},{posId:1},{sessionId:'different-session'},{amount:1},{originAmount:1},{currency:'EUR'},{orderId:Number.MAX_SAFE_INTEGER+1},{methodId:0}])assert.equal(exports.authenticateP24Notification(c,expected,signed(patch)),null,JSON.stringify(patch));
+ assert.equal(exports.authenticateP24Notification(c,expected,{...n,sign:'0'.repeat(96)}),null);
+ assert.equal(exports.authenticateP24Notification(c,expected,{...n,statement:'changed'}),null);
+});
+test('sandbox verification requires provider success and never calls provider for mismatched notification',async()=>{
+ let calls=0;
+ const transport=async(url,init)=>{calls++;assert.equal(url,'https://sandbox.przelewy24.pl/api/v1/transaction/verify');assert.equal(init.method,'PUT');const b=JSON.parse(init.body);assert.equal(b.sign,hash({sessionId:expected.sessionId,orderId:98765,amount:3999,currency:'PLN',crc:c.crc}));return Response.json({data:{status:'success'},responseCode:0})};
+ await assert.rejects(exports.verifyP24Sandbox(c,expected,signed({amount:1}),transport));assert.equal(calls,0);
+ assert.deepEqual(await exports.verifyP24Sandbox(c,expected,signed(),transport),{environment:'sandbox',sessionId:expected.sessionId,orderId:98765,amount:3999,currency:'PLN',verified:true});
+ assert.equal(calls,1);
+ for(const response of [{data:{status:'failed'},responseCode:0},{data:{status:'success'},responseCode:1},{data:{},responseCode:0}])await assert.rejects(exports.verifyP24Sandbox(c,expected,signed(),async()=>Response.json(response)));
+ await assert.rejects(exports.registerP24Sandbox(c,registration,async()=>Response.json({responseCode:0,data:{token:'https://evil.invalid'}})));
+ await assert.rejects(exports.registerP24Sandbox(c,registration,async()=>Response.json({}, {status:401})));
+});
