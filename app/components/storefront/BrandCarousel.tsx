@@ -25,7 +25,7 @@ export default function BrandCarousel({lang}:{lang:'pl'|'en'}){
  const animated=entries.length>=9;
  return <section className="rpm-brand-carousel" aria-labelledby="rpm-brand-carousel-title">
   <div className="rpm-brand-carousel-head">
-   <h2 id="rpm-brand-carousel-title">{lang==='en'?'BRANDS IN OUR RANGE':'MARKI W NASZEJ OFERCIE'}</h2>
+   <h2 id="rpm-brand-carousel-title">{lang==='en'?'Brands in our range':'Marki w naszej ofercie'}</h2>
   </div>
   <div className={'rpm-brand-carousel-window'+(animated?' is-animated':'')}>
    <div className="rpm-brand-carousel-track">

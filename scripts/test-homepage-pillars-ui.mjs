@@ -8,14 +8,19 @@ const target='test-artifacts/homepage';
 async function assertDesktopFold(page,width,height,lang){
  if(width<1200)return;
  const layout=await page.evaluate(()=>{
-  const rect=el=>{const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height}};
+  const rect=el=>{const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height,left:r.left,right:r.right}};
+  const titleStyle=el=>{const s=getComputedStyle(el);return [s.fontSize,s.lineHeight,s.fontWeight,s.fontStyle,s.letterSpacing]};
   const links=Array.from(document.querySelectorAll('.rpm-home-category-links>a')).map(rect);
-  return {links,categories:rect(document.querySelector('.rpm-home-entry')),heading:rect(document.querySelector('#rpm-home-production-title')),viewport:innerHeight};
+  return {links,categories:rect(document.querySelector('.rpm-home-entry')),grid:rect(document.querySelector('.rpm-home-category-links')),brand:rect(document.querySelector('.rpm-brand-carousel-window')),brandTile:rect(document.querySelector('.rpm-brand-carousel-group>a')),brandTitle:titleStyle(document.querySelector('#rpm-brand-carousel-title')),categoryTitle:titleStyle(document.querySelector('#rpm-home-category-title')),heading:rect(document.querySelector('#rpm-home-production-title')),viewport:innerHeight};
  });
  assert.equal(layout.links.length,6);
  assert.ok(layout.links.every(r=>Math.abs(r.top-layout.links[0].top)<=1),'desktop categories form one row');
  assert.ok(layout.links.every(r=>r.height>=44&&r.height<=76),'compact category links retain touch targets');
  assert.ok(layout.categories.height<=125,'compact category section '+JSON.stringify(layout));
+ assert.deepEqual(layout.brandTitle,layout.categoryTitle,'matching section title typography');
+ assert.ok(Math.abs(layout.brand.left-layout.grid.left)<=2&&Math.abs(layout.brand.right-layout.grid.right)<=2,'matching brand and category widths '+JSON.stringify(layout));
+ assert.ok(Math.abs(layout.brandTile.height+2-layout.links[0].height)<=2,'matching row heights');
+ assert.ok(Math.abs(layout.brand.height-layout.links[0].height)<=18,'matching rail height, allowing native scrollbars');
  assert.ok(layout.heading.top>=0&&layout.heading.bottom<=layout.viewport,'manifold heading above fold '+width+'x'+height+' '+lang+' '+JSON.stringify(layout));
  console.log('PASS desktop fold '+width+'x'+height+' '+lang+' heading bottom '+Math.round(layout.heading.bottom));
 }
