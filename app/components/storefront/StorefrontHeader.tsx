@@ -17,6 +17,7 @@ type Suggestion={sku:string;name:string;proposed_gross:string;available:boolean;
 type OwnSuggestion={id:string;name:string;sku:string;price:number;image?:string;keywords?:string};
 type Props=CategoryNavigationProps&{
  fmicPreview?:boolean;
+ previewOnly?:boolean;
  ownSuggestions?:OwnSuggestion[];
  onOwnSuggestion?:(id:string)=>void;
  compactCategories:boolean|null;
@@ -34,7 +35,7 @@ type Props=CategoryNavigationProps&{
 
 /** Storefront header keeps the existing DOM and CSS class names. */
 export default function StorefrontHeader({
- compactCategories,lang,query,count,onQuery,onHome,onSearchSubmit,onClearSearch,fmicPreview=false,ownSuggestions=[],onOwnSuggestion,
+ compactCategories,lang,query,count,onQuery,onHome,onSearchSubmit,onClearSearch,fmicPreview=false,previewOnly=false,ownSuggestions=[],onOwnSuggestion,
  onLanguageChange,onGarage,onCart,mobileMenu,setMobileMenu,
  activeFmicRoot,setActiveFmicRoot,activeFmicSub,setActiveFmicSub,
  onOpenCatalogPath,onMotoLab
@@ -55,7 +56,7 @@ export default function StorefrontHeader({
  useEffect(()=>{if(!activeOption)return;const box=list.current,option=box?.querySelector<HTMLElement>('#rpm-search-option-'+active);if(!box||!option)return;const b=box.getBoundingClientRect(),r=option.getBoundingClientRect();if(r.bottom>b.bottom)box.scrollTop+=r.bottom-b.bottom;else if(r.top<b.top)box.scrollTop-=b.top-r.top},[active,activeOption?.key]);
  function choose(i:number){const result=options[i];if(!result)return;setOpen(false);setActive(-1);result.choose()}
  return (
-<header className={"header rpm-header-v2"+(compactCategories===true?" rpm-header-compact":" rpm-header-wide")+(compactCategories===null?" rpm-header-measuring":"")+" rpm-header-product-first"}>
+<header inert={previewOnly} className={"header rpm-header-v2"+(compactCategories===true?" rpm-header-compact":" rpm-header-wide")+(compactCategories===null?" rpm-header-measuring":"")+" rpm-header-product-first"}>
  <div className="rpm-header-main">
  <HeaderLogo onHome={onHome}/>
  <form ref={form} className="rpm-header-search rpm-live-search" role="search" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false)}} onSubmit={e=>{e.preventDefault();if(activeOption){choose(active);return}setOpen(false);setActive(-1);onSearchSubmit()}}>
@@ -65,7 +66,7 @@ export default function StorefrontHeader({
  <button type="submit" aria-label={lang==='en'?'Search':'Szukaj'}><Search size={21}/></button>
  {visible&&<div className="rpm-search-dropdown"><div ref={list} id="rpm-search-results" role="listbox" aria-label={lang==='en'?'Search suggestions':'Podpowiedzi wyszukiwania'} aria-busy={pending}>{categories.length>0&&<><div className="rpm-search-caption" role="presentation" aria-hidden="true">{lang==='en'?'Matching categories':'Pasujące kategorie'}</div>{categories.map((c,i)=><div role="option" aria-selected={active===i} id={'rpm-search-option-'+i} className={'rpm-search-category '+(active===i?'active':'')} key={c.name} onMouseDown={e=>e.preventDefault()} onClick={()=>choose(i)}><span>{t(c.name)}</span><small>{c.count}</small><span aria-hidden="true">›</span></div>)}</>}<div className="rpm-search-caption" role="presentation" aria-hidden="true">{lang==='en'?'Product suggestions':'Podpowiedzi produktów'}</div>{results.map((p,i)=><div role="option" aria-selected={active===categories.length+i} id={'rpm-search-option-'+(categories.length+i)} key={p.key} className={'rpm-search-result '+(active===categories.length+i?'active':'')} onMouseDown={e=>e.preventDefault()} onClick={()=>choose(categories.length+i)}><span className="rpm-search-thumb">{p.image?<img src={p.image} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display='none'}}/>:<Package size={22}/>}</span><span className="rpm-search-info"><strong>{p.name}</strong><small>{p.sku}</small>{p.available!==null&&<small className={p.available?'in-stock':'out-stock'}>{p.stockStatus==='order'?t("Na zamówienie"):p.available?t("Dostępny"):t("Niedostępny")}</small>}</span><strong className="rpm-search-price">{p.price.toLocaleString('pl-PL',{style:'currency',currency:'PLN'})}</strong></div>)}</div>{pending&&<p role="status">{t("Szukam…")}</p>}{failed&&<p role="status">{t("Nie udało się pobrać podpowiedzi FMIC. Spróbuj wyszukać ponownie.")}</p>}{!pending&&!failed&&!results.length&&<p role="status">{t("Brak pasujących produktów")}</p>}<button type="button" className="rpm-search-all" onMouseDown={e=>e.preventDefault()} onClick={()=>{setOpen(false);setActive(-1);onSearchSubmit()}}>{lang==='en'?'View all results':'Zobacz wszystkie wyniki'}{remoteTotal!==null?' ('+remoteTotal.toLocaleString('pl-PL') + ')':''}</button></div>}
  </form>
- <div className="header-actions rpm-header-actions"><MotoLabMenu lang={lang}/><div className="language-switch" role="group" aria-label="Language / Język"><button type="button" className={lang==='pl'?'active':''} aria-label="Polski" aria-pressed={lang==='pl'} onClick={()=>onLanguageChange('pl')}>🇵🇱<span>PL</span></button><button type="button" className={lang==='en'?'active':''} aria-label="English" aria-pressed={lang==='en'} onClick={()=>onLanguageChange('en')}>🇬🇧<span>EN</span></button></div><a className="rpm-header-account" href="/account" title={t("Moje konto")}><UserRound size={20}/><span>{lang==='en'?'Account':t("Moje konto")}</span></a><CustomerNotificationBell lang={lang}/><button className="rpm-header-garage" title={t("Twój garaż")} onClick={onGarage}><Warehouse size={20}/><span>{t("Twój garaż")}</span></button><button className="cart-btn" aria-label={t("Koszyk")+(count>0?' ('+count+')':'')} title={t("Koszyk")} onClick={onCart}><ShoppingCart size={22}/><span>{lang==='en'?'Cart':'Koszyk'}</span>{count>0&&<i>{count}</i>}</button></div>
+ <div className="header-actions rpm-header-actions"><MotoLabMenu lang={lang}/><div className="language-switch" role="group" aria-label="Language / Język"><button type="button" className={lang==='pl'?'active':''} aria-label="Polski" aria-pressed={lang==='pl'} onClick={()=>onLanguageChange('pl')}>🇵🇱<span>PL</span></button><button type="button" className={lang==='en'?'active':''} aria-label="English" aria-pressed={lang==='en'} onClick={()=>onLanguageChange('en')}>🇬🇧<span>EN</span></button></div><a className="rpm-header-account" href="/account" title={t("Moje konto")}><UserRound size={20}/><span>{lang==='en'?'Account':t("Moje konto")}</span></a>{!previewOnly&&<CustomerNotificationBell lang={lang}/>}<button className="rpm-header-garage" title={t("Twój garaż")} onClick={onGarage}><Warehouse size={20}/><span>{t("Twój garaż")}</span></button><button className="cart-btn" aria-label={t("Koszyk")+(count>0?' ('+count+')':'')} title={t("Koszyk")} onClick={onCart}><ShoppingCart size={22}/><span>{lang==='en'?'Cart':'Koszyk'}</span>{count>0&&<i>{count}</i>}</button></div>
  </div>
  <CategoryNavigation
  mobileMenu={mobileMenu} setMobileMenu={setMobileMenu}

@@ -29,16 +29,19 @@ test('featured catalogue selects forged rods instead of manifolds, including des
    assert.ok(routing.validCategoryPath(path),JSON.stringify(path));
    await db.query("INSERT INTO rpm_fmic_catalog VALUES($1,$1,$2,'exact',$3,true,100)",[sku,path,JSON.stringify({brand:'Fixture',images:['https://example.test/'+sku+'.webp']})]);
   }
+  const featured=load('app/lib/homepage-featured-db.ts',{
+   './db':{getDbPool:()=>db},
+   './fmic-catalog-access':{isFmicCatalogEnabled:()=>true},
+   './fmic-category-membership':load('app/lib/fmic-category-membership.ts'),
+   './fmic-image-ranking':load('app/lib/fmic-image-ranking.ts'),
+   './fmic-search-performance':{cachedSearch:(key,ttl,fn)=>{assert.equal(key,'homepage-featured-pools-v2');assert.equal(ttl,300000);return fn()}},
+   './homepage-merchandise-db':{curatedHomepageProducts:async()=>{throw Error('manual mode unexpected')}},
+   '../category-routing':routing
+  });
   const {GET}=load('app/api/catalog/featured/route.ts',{
    'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)}},
-   '../../../lib/db':{getDbPool:()=>db},
-   '../../../lib/fmic-catalog-access':{isFmicCatalogEnabled:()=>true},
-   '../../../lib/fmic-category-membership':load('app/lib/fmic-category-membership.ts'),
-   '../../../lib/fmic-image-ranking':load('app/lib/fmic-image-ranking.ts'),
-   '../../../lib/fmic-search-performance':{cachedSearch:(key,ttl,fn)=>{assert.equal(key,'homepage-featured-pools-v2');assert.equal(ttl,300000);return fn()}},
    '../../../lib/homepage-settings-db':{getPublicHomepageSettings:async()=>({featured:{mode:'auto',skus:[]}})},
-   '../../../lib/homepage-merchandise-db':{curatedHomepageProducts:async()=>{throw Error('manual mode unexpected')}},
-   '../../../category-routing':routing
+   '../../../lib/homepage-featured-db':featured
   });
   const result=await GET();
   assert.equal(result.status,200);
@@ -47,6 +50,8 @@ test('featured catalogue selects forged rods instead of manifolds, including des
   assert.deepEqual(items.map(p=>p.sku),['turbo','intercooler','exhaust','intake','rods','fuel']);
   assert.equal(items[4].category,'Kute korbowody');
   assert.equal(new Set(items.map(p=>p.sku)).size,6);
+  const {GET:preview}=load('app/api/admin/settings/homepage/preview-products/route.ts',{'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)}},'../../../../../lib/homepage-featured-db':featured});
+  const previewResult=await preview(new Request('https://rpmcustom.pl/api/admin/settings/homepage/preview-products?mode=auto'));assert.equal(previewResult.status,200);assert.deepEqual((await previewResult.json()).items,items);
  }finally{await db.query('ROLLBACK');db.release();await pool.end()}
 });
 

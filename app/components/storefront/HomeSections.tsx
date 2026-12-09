@@ -3,6 +3,7 @@ import {ArrowRight,Check,Hexagon,Package,Settings2,Wrench,Scissors,Gauge,Zap} fr
 import {money,isRetiredDemoProductId,type Product} from '../../data';
 import {Fragment,useEffect,useState,type ReactNode,type CSSProperties} from 'react';
 import {DEFAULT_HOMEPAGE,parseHomepage,type HomepageSettings,type HomepageSectionId} from '../../lib/homepage-settings';
+import type {FeaturedItem} from '../../lib/homepage-featured-db';
 import {productPath} from '../../lib/product-path';
 import {categoryPath,manualCategoryAliases,manualCategoryPath} from '../../category-routing';
 import type {CatalogState} from '../../lib/cart-readiness';
@@ -20,6 +21,7 @@ type Props={
  catalogState:CatalogState;
  translate:(label:string)=>string;
  homepage?:HomepageSettings;
+ previewFeatured?:{items:FeaturedItem[]|null};
 };
 
 const manifoldCategory=manualCategoryAliases.Kolektory;
@@ -30,7 +32,7 @@ function isRpmManifold(product:Product){
 }
 const toolIcons={power:Wrench,cr:Settings2,itb:Package,hardware:Hexagon,tube:Scissors};
 
-export default function HomeSections({lang,products,translate:t,homepage}:Props){
+export default function HomeSections({lang,products,translate:t,homepage,previewFeatured}:Props){
  const en=lang==='en';
  const [remote,setRemote]=useState<HomepageSettings|null>(null);
  const settings=homepage??remote??DEFAULT_HOMEPAGE;
@@ -42,16 +44,18 @@ export default function HomeSections({lang,products,translate:t,homepage}:Props)
   return()=>controller.abort();
  },[homepage]);
  const manifolds=products.filter(isRpmManifold).slice(0,4);
- const [featured,setFeatured]=useState<{sku:string;name:string;brand:string|null;image:string|null;proposed_gross:string;category:string;configurable?:boolean}[]|null>(null);
+ const [liveFeatured,setFeatured]=useState<FeaturedItem[]|null>(null);
+ const preview=previewFeatured!==undefined;
+ const featured=preview?previewFeatured.items:liveFeatured;
  useEffect(()=>{
-  if(!showFeatured)return;
+  if(preview||!showFeatured)return;
   const controller=new AbortController();
   fetch('/api/catalog/featured',{cache:'no-store',signal:controller.signal})
    .then(async response=>{if(!response.ok)throw Error('featured');return response.json()})
    .then(data=>{if(!controller.signal.aborted)setFeatured(Array.isArray(data.items)?data.items:[])})
    .catch(()=>{if(!controller.signal.aborted)setFeatured([])});
   return()=>controller.abort();
- },[showFeatured,settings.revision]);
+ },[preview,showFeatured,settings.revision]);
 
  const media=settings.media;
  const heroStyle={'--rpm-hero-image':'url("'+media.hero.src+'")','--rpm-hero-desktop-position':media.hero.desktopX+'% '+media.hero.desktopY+'%','--rpm-hero-mobile-position':media.hero.mobileX+'% '+media.hero.mobileY+'%'} as CSSProperties;
