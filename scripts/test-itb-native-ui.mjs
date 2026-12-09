@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import {randomBytes,randomUUID,createHash} from 'node:crypto';
+import {mkdir} from 'node:fs/promises';
+import {Pool} from 'pg';
+import {chromium} from 'playwright';
+const base=process.env.RPM_BASE_URL;
+assert.equal(base,'http://127.0.0.1:3004');
+assert.equal(process.env.RPM_ITB_UI_FIXTURE,'1');
+assert.equal(process.env.DATABASE_URL,'postgres://rpm_test:test_password@127.0.0.1:5432/rpm_admin_ui_test');
+const cookieName='__Host-rpm_native_session',token=randomBytes(32).toString('base64url'),hash=createHash('sha256').update(token).digest('hex');
+const email='itb-ui-'+randomUUID()+'@example.invalid';
+const db=new Pool({connectionString:process.env.DATABASE_URL});
+const req=(path,session,method='GET')=>fetch(base+path,{method,redirect:'manual',headers:session?{cookie:cookieName+'='+session}:{}});
+const privateHeaders=r=>{assert.match(r.headers.get('cache-control')??'',/no-store/i);assert.match(r.headers.get('x-robots-tag')??'',/noindex/i)};
+let browser,id;
+try{
+ for(const path of ['/itb-designer','/itb-designer/cfd','/power-guides','/cr-calculator','/engine-hardware','/tube-cut-designer','/cam-studio']){
+  const r=await req(path);assert.equal(r.status,303,path);assert.equal(new URL(r.headers.get('location'),base).pathname,'/login');privateHeaders(r);
+ }
+ for(const path of ['/api/power-guides','/api/cr-reference-model','/api/motolab-dyno','/api/catalog/fmic/build-discovery','/api/catalog/fmic/build-quote']){
+  const r=await req(path,undefined,path.endsWith('build-quote')?'POST':'GET');assert.equal(r.status,401,path);privateHeaders(r);
+ }
+ const alias=await req('/?power-guides=1&engine=m52');assert.equal(alias.status,307);assert.equal(new URL(alias.headers.get('location'),base).pathname,'/power-guides');
+ // A valid-format but unknown token initializes the same account schema used by the app.
+ assert.equal((await req('/itb-designer',token)).status,303);
+ id=(await db.query("INSERT INTO rpm_native_customers(email,password_hash,display_name) VALUES($1,'fixture-no-login','ITB Fixture') RETURNING id::text",[email])).rows[0].id;
+ await db.query("INSERT INTO rpm_native_sessions(token_hash,customer_id,expires_at) VALUES($1,$2,NOW()+interval '10 minutes')",[hash,id]);
+ const allowed=await req('/itb-designer',token);assert.equal(allowed.status,200);privateHeaders(allowed);
+ const html=await allowed.text();assert.match(html,/ITB Designer/);
+ const asset=await req('/itb-designer/fusion/README.txt',token);assert.equal(asset.status,200);assert.match(await asset.text(),/Fusion/i);
+ browser=await chromium.launch({args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ await mkdir('test-artifacts/itb-native',{recursive:true});
+ for(const [width,height] of [[390,844],[1440,1000]]){
+  const context=await browser.newContext({viewport:{width,height},acceptDownloads:true});
+  // Secure cookies are normally accepted on Chromium's trustworthy loopback origin.
+  await context.addCookies([{name:cookieName,value:token,url:base,secure:true,httpOnly:true,sameSite:'Lax'}]);
+  const page=await context.newPage();page.setDefaultTimeout(30000);
+  try{
+   const response=await page.goto(base+'/itb-designer');assert.equal(response.status(),200);
+   await page.getByRole('heading',{name:'ITB Designer',exact:true}).waitFor();
+   await page.locator('.rpm-itb-workspace canvas').waitFor();
+   const toolbar=page.getByRole('toolbar',{name:'Narzędzia podglądu 3D'});
+   await toolbar.getByRole('button',{name:'Miarka',exact:true}).click();
+   await page.getByText('Wskaż punkt 1 z 2',{exact:true}).waitFor();
+   await toolbar.getByRole('button',{name:'Ø z 3 pkt',exact:true}).click();
+   await page.getByText('Wskaż punkt 1 z 3',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Zakończ',exact:true}).click();
+   const display=await page.locator('.rpm-itb-workspace main').evaluate(el=>getComputedStyle(el).backgroundColor);
+   assert.equal(display,'rgb(9, 10, 13)','scoped Tailwind utilities must be compiled');
+   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);assert.ok(overflow<=3,'horizontal overflow '+overflow+' at '+width);
+   const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'↓ PDF',exact:true}).click();const download=await downloadPromise;assert.match(download.suggestedFilename(),/\.pdf$/);assert.equal(await download.failure(),null);
+   await page.screenshot({path:'test-artifacts/itb-native/itb-'+width+'.png',fullPage:true});
+  }finally{await context.close()}
+ }
+ await db.query('DELETE FROM rpm_native_sessions WHERE token_hash=$1',[hash]);
+ const revoked=await req('/itb-designer',token);assert.equal(revoked.status,303);privateHeaders(revoked);
+ assert.equal((await req('/api/power-guides',token)).status,401);
+ console.log('PASS native MotoLab authentication, revocation, protected asset, responsive ITB and PDF download');
+}finally{if(browser)await browser.close();if(id)await db.query('DELETE FROM rpm_native_customers WHERE id=$1',[id]);await db.end()}
