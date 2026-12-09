@@ -15,7 +15,7 @@ export function motoLabReturnPath(value:string|null):string|null{
   const url=new URL(value,'https://rpm.invalid');
   if(url.origin!=='https://rpm.invalid')return null;
   const roots=[...MOTOLAB_TOOLS.map(tool=>tool.href),'/cam-studio'];
-  if(!roots.some(root=>url.pathname===root||url.pathname.startsWith(root+'/')))return null;
+  if(url.pathname!=='/motolab/access'&&!roots.some(root=>url.pathname===root||url.pathname.startsWith(root+'/')))return null;
   return url.pathname+url.search+url.hash;
  }catch{return null}
 }
