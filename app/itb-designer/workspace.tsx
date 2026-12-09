@@ -312,7 +312,7 @@ export default function ItbWorkspace({customerId}:{customerId:string}){
             <div className="text-[11px] font-bold tracking-wider text-rpm-400">MODEL 3D · LIVE</div>
             <div className="mt-1 hidden text-[10px] text-zinc-400 sm:block">Obrót · zoom · Dopasuj</div>
           </div>
-          {model?<Scene geometry={model.geometry}/>:<div className="flex h-full items-center justify-center text-sm text-zinc-400">Przygotowywanie geometrii 3D…</div>}
+          {geometry?<Scene geometry={geometry} params={params}/>:<div className="flex h-full items-center justify-center text-sm text-zinc-400">Przygotowywanie geometrii 3D…</div>}
         </section>
         <section aria-label="Profil osiowy 2D i gotowe krzywizny"
           className="order-3 grid min-w-0 gap-2 rounded-xl border border-white/10 bg-[#17191e] p-2 md:grid-cols-[minmax(0,1fr)_155px] xl:h-[226px] xl:flex-none">
