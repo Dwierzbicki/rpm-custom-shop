@@ -336,6 +336,16 @@ try{
  // loopback is not a production origin: adapt only the write request in this test.
  const hpPath='/api/admin/settings/homepage';
  const anonymous=await fetch(base+hpPath);assert.equal(anonymous.status,401);
+ const anonymousPreview=await fetch(base+'/admin-homepage-preview',{redirect:'manual'});
+ assert.equal(anonymousPreview.status,307);assert.match(anonymousPreview.headers.get('location')??'',/\/admin\/login$/);
+ assert.equal((await fetch(base+hpPath+'/preview-products?mode=auto')).status,401);
+ const privatePreview=await fetch(base+'/admin-homepage-preview',{headers:{cookie},redirect:'manual'});
+ assert.equal(privatePreview.status,200);assert.match(privatePreview.headers.get('cache-control')??'',/no-store/);
+ assert.equal(privatePreview.headers.get('x-robots-tag'),'noindex, nofollow');
+ assert.equal(privatePreview.headers.get('x-frame-options'),'SAMEORIGIN');
+ assert.match(privatePreview.headers.get('content-security-policy')??'',/frame-ancestors 'self'/);
+ assert.equal((await call(hpPath+'/preview-products?mode=manual')).status,400);
+ assert.deepEqual((await api(hpPath+'/preview-products?mode=manual&sku=RPM-NONEXISTENT-HP')).items,[]);
  const initialResponse=await api(hpPath),initialHomepage=initialResponse.homepage;
  const hpContext=await browser.newContext({viewport:{width:1280,height:800}});
  try{
@@ -382,6 +392,44 @@ try{
   assert.equal(await hp.getByTestId('homepage-media-preview').locator('img').evaluate(e=>e.style.objectPosition),'100% 50%');
   assert.equal(await hp.getByRole('button',{name:'Usuń zdjęcie 1 z biblioteki',exact:true}).isDisabled(),true);
   assert.equal(uploads,2);
+  // Private iframe renders the actual storefront using the draft, not the public settings.
+  await hp.evaluate(()=>localStorage.setItem('rpm-language','pl'));
+  await featured.click(); // show manual recommendations in the draft preview only
+  let previewReads=0,publishedReads=0;
+  await hp.route('**/api/admin/settings/homepage/preview-products?**',route=>{
+   const url=new URL(route.request().url());assert.equal(url.searchParams.get('mode'),'manual');assert.deepEqual(url.searchParams.getAll('sku'),['RPM-HP-FIXTURE']);
+   previewReads++;return route.fulfill({json:{items:[{sku:'RPM-HP-FIXTURE',name:'Fixture Turbo',brand:'RPM Custom',image:null,proposed_gross:'999',category:'Turbosprężarki',configurable:false}]}});
+  });
+  await hp.route('**/api/catalog/featured',route=>{publishedReads++;return route.continue()});
+  const previewOpen=hp.getByRole('button',{name:'Podgląd całego HP'});
+  await previewOpen.click();
+  const dialog=hp.getByRole('dialog',{name:'Podgląd całej strony głównej'});
+  const view=dialog.frameLocator('iframe[title="Szkic strony RPM Custom"]');
+  await view.getByRole('heading',{name:titleText,exact:true}).waitFor();
+  await view.locator('.rpm-home-featured-grid .product-card').filter({hasText:'Fixture Turbo'}).waitFor();
+  const previewFrame=hp.frames().find(f=>new URL(f.url()).pathname==='/admin-homepage-preview');assert.ok(previewFrame);
+  await previewFrame.waitForFunction(()=>window.innerWidth===1440);
+  assert.equal(await view.locator('.rpm-home-category-links>a').first().getAttribute('href'),'/sklep/uklad-chlodzenia/intercoolery');
+  assert.match(await view.locator('.drift-hero-photo').evaluate(e=>getComputedStyle(e).backgroundPosition),/0% 45%$/);
+  assert.equal(await view.locator('.rpm-store-footer').count(),1);
+  assert.equal(await view.locator('.rpm-header-v2').getAttribute('inert'),'');
+  const previewOrder=await view.locator('main.rpm-hp-v2').evaluate(el=>Array.from(el.children).map(n=>n.id||n.className));
+  assert.ok(previewOrder.indexOf('rpm-home-manifolds')<previewOrder.findIndex(s=>String(s).includes('rpm-home-entry')));
+  await dialog.getByRole('button',{name:'Tablet · 768 px',exact:true}).click();await previewFrame.waitForFunction(()=>window.innerWidth===768);
+  await dialog.getByRole('button',{name:'Telefon · 390 px',exact:true}).click();await previewFrame.waitForFunction(()=>window.innerWidth===390);
+  assert.match(await view.locator('.drift-hero-photo').evaluate(e=>getComputedStyle(e).backgroundPosition),/100% 50%$/);
+  await dialog.getByRole('button',{name:'EN',exact:true}).click();await view.getByRole('heading',{name:initialHomepage.hero.titleEn,exact:true}).waitFor();
+  assert.equal(await hp.evaluate(()=>localStorage.getItem('rpm-language')),'pl');
+  await view.locator('.rpm-home-all-manifolds').evaluate(el=>el.click());assert.equal(new URL(previewFrame.url()).pathname,'/admin-homepage-preview');
+  await previewFrame.evaluate(()=>window.postMessage({type:'rpm-homepage-preview-draft-v1',homepage:{},lang:'en'},window.location.origin));
+  assert.equal(await view.getByRole('heading',{name:initialHomepage.hero.titleEn,exact:true}).count(),1);
+  assert.ok(previewReads>=1);assert.equal(publishedReads,0);
+  assert.deepEqual((await (await fetch(base+'/api/homepage')).json()).homepage,initialHomepage,'preview cannot publish draft');
+  await hp.screenshot({path:out+'/'+engine+'-homepage-full-preview.png'});
+  await dialog.getByRole('button',{name:'Zamknij podgląd HP',exact:true}).click();
+  await dialog.waitFor({state:'hidden'});
+  await featured.click(); // restore prior test publication expectations
+  console.log('PASS homepage private full preview, responsive widths and draft isolation',engine);
   const publicBefore=await (await fetch(base+'/api/homepage')).json();assert.deepEqual(publicBefore.homepage,initialHomepage,'draft is not published');
   await checkBounds(hp,'.rpm-admin-workspace');await hp.screenshot({path:out+'/'+engine+'-homepage-admin.png'});
   await publish.click();await hp.getByRole('status').filter({hasText:'Opublikowano.'}).waitFor();

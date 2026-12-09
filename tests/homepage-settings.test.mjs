@@ -74,3 +74,28 @@ test('media library limits and assignments reject unsafe URLs and invalid focus 
   s=>s.media.library=[url.replace('banner','banner%22%29')],s=>s.media.library=[url.replace('/v123/','/v123/../')]
  ]){const s=fresh();mutate(s);assert.equal(parseHomepage(s),null)}
 });
+
+test('preview message checks origin, source and the complete settings schema',()=>{
+ const preview=load('app/lib/homepage-preview.ts',{'./homepage-settings':model});
+ const origin='https://rpmcustom.pl',parent={};
+ assert.equal(preview.trustedPreviewEvent({origin,source:parent},origin,parent),true);
+ assert.equal(preview.trustedPreviewEvent({origin:'https://evil.invalid',source:parent},origin,parent),false);
+ assert.equal(preview.trustedPreviewEvent({origin,source:{}},origin,parent),false);
+ assert.equal(preview.trustedPreviewEvent({origin,source:null},origin,null),false);
+ const homepage=fresh();homepage.hero.titlePl='Draft only';
+ assert.deepEqual(preview.parsePreviewMessage({type:'rpm-homepage-preview-draft-v1',homepage,lang:'pl'}).homepage,homepage);
+ assert.equal(preview.parsePreviewMessage({type:'rpm-homepage-preview-draft-v1',homepage,lang:'de'}),null);
+ assert.equal(preview.parsePreviewMessage({type:'bad',homepage,lang:'pl'}),null);
+ homepage.media.hero.src='javascript:alert(1)';
+ assert.equal(preview.parsePreviewMessage({type:'rpm-homepage-preview-draft-v1',homepage,lang:'en'}),null);
+});
+test('admin preview products endpoint accepts only bounded valid selections and never saves settings',async()=>{
+ const reads=[];
+ const {GET}=load('app/api/admin/settings/homepage/preview-products/route.ts',{'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)}},'../../../../../lib/homepage-featured-db':{readHomepageFeatured:async value=>{reads.push(value);return []}}});
+ const get=q=>GET(new Request('https://rpmcustom.pl/api/admin/settings/homepage/preview-products?'+q));
+ for(const q of ['', 'mode=manual','mode=auto&sku=abc','mode=manual&sku=a&sku=a','mode=manual&sku=%0A','mode=auto&mode=manual','mode=bad','mode=manual&'+Array.from({length:7},(_,i)=>'sku='+i).join('&')])assert.equal((await get(q)).status,400,q);
+ assert.equal(reads.length,0);
+ const manual=await get('mode=manual&sku=RPM-00032&sku=FMIC%2F42');assert.equal(manual.status,200);assert.equal(manual.headers.get('cache-control'),'private, no-store');
+ assert.equal((await get('mode=auto')).status,200);
+ assert.deepEqual(reads,[{mode:'manual',skus:['RPM-00032','FMIC/42']},{mode:'auto',skus:[]}]);
+});

@@ -50,6 +50,8 @@ test('featured catalogue selects forged rods instead of manifolds, including des
   assert.deepEqual(items.map(p=>p.sku),['turbo','intercooler','exhaust','intake','rods','fuel']);
   assert.equal(items[4].category,'Kute korbowody');
   assert.equal(new Set(items.map(p=>p.sku)).size,6);
+  const {GET:preview}=load('app/api/admin/settings/homepage/preview-products/route.ts',{'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)}},'../../../../../lib/homepage-featured-db':featured});
+  const previewResult=await preview(new Request('https://rpmcustom.pl/api/admin/settings/homepage/preview-products?mode=auto'));assert.equal(previewResult.status,200);assert.deepEqual((await previewResult.json()).items,items);
  }finally{await db.query('ROLLBACK');db.release();await pool.end()}
 });
 
