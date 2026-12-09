@@ -223,11 +223,18 @@
 /* Compact desktop category strip: prioritize visibility of RPM's own products.
    Leave the existing tablet and mobile navigation unchanged. */
 @media(min-width:1200px){
+ .rpm-hp-v2{--hp-desktop-strip-height:64px;--hp-desktop-strip-title:clamp(20px,1.65vw,26px);--hp-desktop-strip-gap:8px}
  .rpm-hp-v2 .rpm-home-entry{padding-block:8px 10px}
- .rpm-hp-v2 .rpm-home-entry .section-heading{margin-bottom:8px}
- .rpm-hp-v2 .rpm-home-entry .section-heading h2{font-size:clamp(20px,1.65vw,26px);line-height:1.2}
+ .rpm-hp-v2 .rpm-home-entry .section-heading{margin-bottom:var(--hp-desktop-strip-gap)}
+ .rpm-hp-v2 .rpm-home-entry .section-heading h2,
+ .rpm-hp-v2>.rpm-brand-carousel .rpm-brand-carousel-head h2{font-size:var(--hp-desktop-strip-title);line-height:1.2;font-style:italic;letter-spacing:-.035em;font-weight:700;color:inherit}
+ .rpm-hp-v2>.rpm-brand-carousel{width:calc(100% - 2*var(--hp-gutter));max-width:calc(1368px - 2*var(--hp-gutter));margin:6px auto 0}
+ .rpm-hp-v2>.rpm-brand-carousel .rpm-brand-carousel-head{min-height:0;padding:0 0 var(--hp-desktop-strip-gap)}
+ .rpm-hp-v2>.rpm-brand-carousel .rpm-brand-carousel-head h2{text-transform:none;margin:0}
+ .rpm-hp-v2>.rpm-brand-carousel .rpm-brand-carousel-group>a{height:calc(var(--hp-desktop-strip-height) - 2px);padding-block:6px}
+ .rpm-hp-v2>.rpm-brand-carousel .rpm-brand-carousel-window{border-radius:8px}
  .rpm-hp-v2 .rpm-home-category-links{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
- .rpm-hp-v2 .rpm-home-category-links>a{min-height:64px;padding:8px 10px;gap:6px;font-size:clamp(13px,1vw,16px);line-height:1.25}
+ .rpm-hp-v2 .rpm-home-category-links>a{min-height:var(--hp-desktop-strip-height);padding:8px 10px;gap:6px;font-size:clamp(13px,1vw,16px);line-height:1.25}
  .rpm-hp-v2 .rpm-home-category-links>a>span{overflow-wrap:break-word}
  .rpm-hp-v2 .rpm-home-category-links svg{width:15px;height:15px}
  .rpm-hp-v2 .rpm-home-category-links img{width:65%}
@@ -240,7 +247,8 @@
  .rpm-hp-v2 .rpm-hp-hero .drift-hero-inner{padding-block:22px}
  .rpm-hp-v2 .rpm-hp-hero h1{font-size:clamp(40px,3.5vw,60px);max-width:19ch;margin-bottom:12px}
  .rpm-hp-v2 .rpm-hp-hero p{max-width:65ch}
- .rpm-hp-v2 .rpm-brand-carousel{margin-block:10px 8px}
- .rpm-hp-v2 .rpm-brand-carousel-head{min-height:24px;padding-bottom:6px}
- .rpm-hp-v2 .rpm-brand-carousel-group>a{height:60px;padding-block:6px}
+ .rpm-hp-v2>.rpm-brand-carousel{margin-block:4px 0}
+}
+@media(min-width:1366px){
+ .rpm-hp-v2>.rpm-brand-carousel{max-width:calc(var(--rpm-desktop-shell) - 2*var(--hp-gutter))}
 }
