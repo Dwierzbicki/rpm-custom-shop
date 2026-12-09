@@ -28,6 +28,6 @@ test('customer membership route reads only session owner and exposes no grant au
  let user={id:'42',email:'fixture@example.invalid',display_name:'Fixture'},calls=[];
  const route=load('app/api/account/motolab/route.ts',{'next/server':{NextResponse:{json:(body,init)=>Response.json(body,init)}},'../../../lib/customer-dashboard':{accountFromRequest:async()=>user},'../../../lib/motolab-membership-db':{readMotoLabMembership:async id=>{calls.push(id);return {status:'active',expiresAt:'2027-01-01T00:00:00Z',version:'999',changedAt:'secret-audit'}}}});
  const req=new Request('https://rpmcustom.pl/api/account/motolab?customerId=43');
- const r=await route.GET(req);assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'private, no-store');assert.deepEqual(calls,['42']);assert.deepEqual(await r.json(),{user:{email:user.email,display_name:user.display_name},membership:{plan:'pro',effectivePlan:'pro',expiresAt:'2027-01-01T00:00:00Z',expired:false},mode:'beta'});
+ const r=await route.GET(req);assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'private, no-store');assert.deepEqual(calls,['42']);assert.deepEqual(await r.json(),{user:{email:user.email,display_name:user.display_name},membership:{status:'active',expiresAt:'2027-01-01T00:00:00Z'},mode:'beta'});
  user=null;assert.equal((await route.GET(req)).status,401);assert.equal(calls.length,1);assert.equal(route.POST,undefined);assert.equal(route.PUT,undefined);
 });
