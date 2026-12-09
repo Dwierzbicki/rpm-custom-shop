@@ -16,7 +16,7 @@ test('MotoLab quote uses persisted prices and exposes only selected discount, no
 test('checkout estimate is disabled by default, session scoped, origin checked, rate limited and never creates orders',async()=>{
  const old=process.env.MOTOLAB_CHECKOUT_PREVIEW_ENABLED;
  let user={id:'42'},allowed=true,reads=0,scopes=[];
- const route=load('app/api/account/motolab/checkout/route.ts',{'next/server':{NextResponse:{json:(body,init)=>Response.json(body,init)}},'../../../../lib/customer-dashboard':{accountFromRequest:async()=>user},'../../../../lib/motolab-commercial-db':{getMotoLabCommercial:async()=>{reads++;return {...settings,codes:[{...settings.codes[0],validThrough:null}]}}},'../../../../lib/motolab-checkout':model,'../../../../lib/native-auth-security':{trustedOrigin:r=>r.headers.get('origin')==='https://rpmcustom.pl',boundedAuthBody:async(r,n)=>{const s=await r.text();return s.length>n?null:s},tokenHash:id=>'hashed-'+id},'../../../../lib/public-rate-limit':{allowPublicRequest:async(r,scope)=>{scopes.push([r.headers.get('x-forwarded-for'),scope]);return allowed}}});
+ const route=load('app/api/account/motolab/checkout/route.ts',{'next/server':{NextResponse:{json:(body,init)=>Response.json(body,init)}},'../../../../lib/customer-dashboard':{accountFromRequest:async()=>user},'../../../../lib/motolab-commercial-db':{getMotoLabCommercial:async()=>{reads++;return {...settings,codes:[{...settings.codes[0],validThrough:null}]}}},'../../../../lib/motolab-checkout':model,'../../../../lib/motolab-order-drafts':{motolabDraftsEnabled:()=>false},'../../../../lib/native-auth-security':{trustedOrigin:r=>r.headers.get('origin')==='https://rpmcustom.pl',boundedAuthBody:async(r,n)=>{const s=await r.text();return s.length>n?null:s},tokenHash:id=>'hashed-'+id},'../../../../lib/public-rate-limit':{allowPublicRequest:async(r,scope)=>{scopes.push([r.headers.get('x-forwarded-for'),scope]);return allowed}}});
  const url='https://rpmcustom.pl/api/account/motolab/checkout';
  const get=()=>route.GET(new Request(url+'?customerId=999'));
  const post=(body,origin='https://rpmcustom.pl',type='application/json')=>route.POST(new Request(url,{method:'POST',headers:{origin,'content-type':type},body:JSON.stringify(body)}));
@@ -29,7 +29,7 @@ test('checkout estimate is disabled by default, session scoped, origin checked, 
   assert.equal((await post({huge:'x'.repeat(1024)})).status,413);
   assert.equal((await post({period:31,code:''})).status,400);
   allowed=false;assert.equal((await post({period:30,code:''})).status,429);assert.equal(reads,0);
-  allowed=true;const prices=await get();assert.equal(prices.headers.get('cache-control'),'private, no-store');assert.deepEqual(await prices.json(),{offers:model.checkoutOffers(settings),currency:'PLN',preview:true});
+  allowed=true;const prices=await get();assert.equal(prices.headers.get('cache-control'),'private, no-store');assert.deepEqual(await prices.json(),{offers:model.checkoutOffers(settings),currency:'PLN',preview:true,draftPilot:false});
   const result=await post({period:30,code:'rpm10',price:1,customerId:'999'});assert.equal(result.status,200);
   const data=await result.json();assert.equal(data.quote.totalMinor,4499);assert.equal(data.preview,true);assert.ok(!JSON.stringify(data).includes('RPM10'));assert.equal(reads,2);
   assert.deepEqual(scopes,[['hashed-42','motolab-checkout-preview-user'],['hashed-42','motolab-checkout-preview-user']]);

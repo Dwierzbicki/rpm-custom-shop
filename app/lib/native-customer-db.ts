@@ -23,7 +23,17 @@ export async function ensureNativeAccounts(){
  id BIGSERIAL PRIMARY KEY,customer_id bigint NOT NULL REFERENCES rpm_native_customers(id) ON DELETE CASCADE,
  action text NOT NULL CHECK(action IN ('extend','revoke')),days integer NOT NULL,expires_at timestamptz,created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  CHECK((action='revoke' AND days=0 AND expires_at IS NULL) OR (action='extend' AND days BETWEEN 1 AND 366 AND expires_at IS NOT NULL AND expires_at>created_at)));
- CREATE INDEX IF NOT EXISTS rpm_motolab_grants_owner ON rpm_motolab_grants(customer_id,id DESC)`);
+ CREATE INDEX IF NOT EXISTS rpm_motolab_grants_owner ON rpm_motolab_grants(customer_id,id DESC);
+ CREATE TABLE IF NOT EXISTS rpm_motolab_order_drafts (
+ id BIGSERIAL PRIMARY KEY,customer_id bigint NOT NULL REFERENCES rpm_native_customers(id) ON DELETE CASCADE,
+ request_key uuid NOT NULL,request_hash text NOT NULL CHECK(length(request_hash)=64),
+ period integer NOT NULL CHECK(period IN (30,365)),currency text NOT NULL DEFAULT 'PLN' CHECK(currency='PLN'),
+ commercial_revision bigint NOT NULL CHECK(commercial_revision>=0),base_minor integer NOT NULL CHECK(base_minor BETWEEN 100 AND 1000000),
+ total_minor integer NOT NULL CHECK(total_minor BETWEEN 1 AND base_minor),discount_percent integer NOT NULL CHECK(discount_percent BETWEEN 0 AND 90),
+ discount_code varchar(32),created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CHECK((discount_percent=0 AND discount_code IS NULL AND total_minor=base_minor) OR (discount_percent>0 AND discount_code IS NOT NULL AND total_minor=round(base_minor::numeric*(100-discount_percent)/100))),
+ UNIQUE(customer_id,request_key));
+ CREATE INDEX IF NOT EXISTS rpm_motolab_order_drafts_owner ON rpm_motolab_order_drafts(customer_id,id DESC)`);
  try{await setup}catch(e){setup=undefined;throw e}
 }
 export async function issueLink(email:string){

@@ -3,6 +3,7 @@ import {accountFromRequest} from '../../../../lib/customer-dashboard';
 import {getMotoLabCommercial} from '../../../../lib/motolab-commercial-db';
 import {calculateMotoLabQuote,checkoutOffers,parseMotoLabCheckout} from '../../../../lib/motolab-checkout';
 import {boundedAuthBody,trustedOrigin,tokenHash} from '../../../../lib/native-auth-security';
+import {motolabDraftsEnabled} from '../../../../lib/motolab-order-drafts';
 import {allowPublicRequest} from '../../../../lib/public-rate-limit';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -14,7 +15,7 @@ export async function GET(request:Request){
  try{
   const user=await accountFromRequest(request);if(!user)return reply({error:'Zaloguj się.'},401);
   const settings=await getMotoLabCommercial();
-  return reply({offers:checkoutOffers(settings),currency:'PLN',preview:true});
+  return reply({offers:checkoutOffers(settings),currency:'PLN',preview:true,draftPilot:motolabDraftsEnabled()});
  }catch{return reply({error:'Nie udało się odczytać cennika.'},503)}
 }
 export async function POST(request:Request){
