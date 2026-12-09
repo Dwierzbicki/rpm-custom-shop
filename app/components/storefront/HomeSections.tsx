@@ -1,7 +1,7 @@
 'use client';
 import {ArrowRight,Check,Hexagon,Package,Settings2,Wrench,Scissors,Gauge,Zap} from 'lucide-react';
 import {money,isRetiredDemoProductId,type Product} from '../../data';
-import {Fragment,useEffect,useState,type ReactNode} from 'react';
+import {Fragment,useEffect,useState,type ReactNode,type CSSProperties} from 'react';
 import {DEFAULT_HOMEPAGE,parseHomepage,type HomepageSettings,type HomepageSectionId} from '../../lib/homepage-settings';
 import {productPath} from '../../lib/product-path';
 import {categoryPath,manualCategoryAliases,manualCategoryPath} from '../../category-routing';
@@ -53,10 +53,12 @@ export default function HomeSections({lang,products,translate:t,homepage}:Props)
   return()=>controller.abort();
  },[showFeatured,settings.revision]);
 
+ const media=settings.media;
+ const heroStyle={'--rpm-hero-image':'url("'+media.hero.src+'")','--rpm-hero-desktop-position':media.hero.desktopX+'% '+media.hero.desktopY+'%','--rpm-hero-mobile-position':media.hero.mobileX+'% '+media.hero.mobileY+'%'} as CSSProperties;
  const hero=(
  <section className="drift-hero rpm-hp-hero" aria-labelledby="rpm-home-title">
-  <link rel="preload" as="image" href="/optimized/hero.webp" fetchPriority="high"/>
-  <div className="drift-hero-photo" aria-hidden="true"/>
+  <link rel="preload" as="image" href={media.hero.src} fetchPriority="high"/>
+  <div className="drift-hero-photo" style={heroStyle} aria-hidden="true"/>
   <div className="drift-hero-shade" aria-hidden="true"/>
   <div className="drift-hero-inner">
    <span className="rpm-home-kicker">PERFORMANCE / FABRICATION / ENGINEERING</span>
@@ -87,7 +89,7 @@ export default function HomeSections({lang,products,translate:t,homepage}:Props)
     <div className="rpm-home-production-facts"><span><Check size={16} aria-hidden="true"/> {en?'TIG welding':'Spawanie TIG'}</span><span><Check size={16} aria-hidden="true"/> {en?'Made to order':'Na zamówienie'}</span><span><Check size={16} aria-hidden="true"/> {en?'Individual configuration':'Indywidualna konfiguracja'}</span></div>
     <a className="primary" href="/konfigurator-kolektora">{en?'Configure your manifold':'Skonfiguruj kolektor'} <ArrowRight size={17} aria-hidden="true"/></a>
    </div>
-   <figure><img src="/manifold-workshop.webp" alt={en?'RPM Custom manifold fabrication workshop':'Warsztat i kolektor RPM Custom'} loading="lazy" decoding="async"/><figcaption>{en?'RPM Custom workshop':'Z warsztatu RPM Custom'}</figcaption></figure>
+   <figure><img src={media.workshop} onError={e=>{if(!e.currentTarget.src.endsWith('/manifold-workshop.webp'))e.currentTarget.src='/manifold-workshop.webp'}} alt={media.workshop==='/manifold-workshop.webp'?(en?'RPM Custom manifold fabrication workshop':'Warsztat i kolektor RPM Custom'):''} loading="lazy" decoding="async"/><figcaption>{media.workshop==='/manifold-workshop.webp'?(en?'RPM Custom workshop':'Z warsztatu RPM Custom'):'RPM Custom'}</figcaption></figure>
   </div>
   {manifolds.length>0?<div className="rpm-home-own-grid">{manifolds.map(p=><a key={p.sku} className="rpm-home-own-card" href={productPath(p.name,p.sku)}><div className="rpm-home-own-image"><ProductImage src={p.images?.[0]} alt={p.name}/></div><div><span className="rpm-home-kicker">RPM CUSTOM</span><h3>{p.name}</h3>{p.price>0&&<p>{en?'Base gross price':'Cena bazowa brutto'} <strong>{money(p.price)}</strong></p>}<span className="rpm-home-own-link">{en?'View product':'Zobacz produkt'} <ArrowRight size={15} aria-hidden="true"/></span></div></a>)}</div>:<p className="rpm-home-product-status">{en?'Explore available configurations in our manifold configurator.':'Sprawdź dostępne konfiguracje w konfiguratorze kolektorów.'}</p>}
   <a className="rpm-home-all-manifolds" href={categoryPath(manifoldCategory)}>{en?'All manifolds':'Wszystkie kolektory'} <ArrowRight size={16} aria-hidden="true"/></a>
@@ -107,7 +109,7 @@ export default function HomeSections({lang,products,translate:t,homepage}:Props)
    })}</div>
   </div>
   <div className="rpm-motolab-photo" aria-hidden="true">
-   <img src="/motolab/engine-bay-motorsport.webp" width={1080} height={720} alt="" loading="lazy" decoding="async"/>
+   <img src={media.motolab} onError={e=>{if(!e.currentTarget.src.endsWith('/motolab/engine-bay-motorsport.webp'))e.currentTarget.src='/motolab/engine-bay-motorsport.webp'}} width={1080} height={720} alt="" loading="lazy" decoding="async"/>
   </div>
  </section>
   ),

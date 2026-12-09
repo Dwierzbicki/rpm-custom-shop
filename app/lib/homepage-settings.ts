@@ -24,9 +24,28 @@ export const DEFAULT_HOMEPAGE_CATEGORIES:HomepageCategory[]=[
  {path:manualCategoryAliases.Paliwo,pl:'Układy paliwowe',en:'Fuel systems',image:'fuel'}
 ];
 export type HomepageFeatured={mode:'auto'|'manual';skus:string[]};
-export type HomepageSettings={revision:number;sections:HomepageSection[];categories:HomepageCategory[];featured:HomepageFeatured;hero:{titlePl:string;titleEn:string;descriptionPl:string;descriptionEn:string}};
+export const HOMEPAGE_BUILTIN_MEDIA=[
+ {src:'/optimized/hero.webp',label:'RPM – obecny baner'},
+ {src:'/manifold-workshop.webp',label:'Warsztat – kolektory'},
+ {src:'/manifold-workshop-upper.webp',label:'Kolektor – widok górny'},
+ {src:'/manifold-workshop-lower.webp',label:'Kolektor – widok dolny'},
+ {src:'/motolab/engine-bay-motorsport.webp',label:'MotoLab – komora silnika'},
+ {src:'/brands/cat-cams/walki.webp',label:'Cat Cams – wałki'},
+ ...HOMEPAGE_CATEGORY_IMAGES.map(image=>({src:'/category-photos/'+image+'.webp',label:'Kategoria: '+image}))
+] as const;
+export const MAX_HOMEPAGE_MEDIA=12;
+export type HomepageMedia={library:string[];hero:{src:string;desktopX:number;desktopY:number;mobileX:number;mobileY:number};workshop:string;motolab:string};
+export const DEFAULT_HOMEPAGE_MEDIA:HomepageMedia={
+ library:[],hero:{src:'/optimized/hero.webp',desktopX:50,desktopY:45,mobileX:63,mobileY:50},workshop:'/manifold-workshop.webp',motolab:'/motolab/engine-bay-motorsport.webp'
+};
+// No arbitrary URLs, transformations, query strings, credentials, SVG or CSS delimiters.
+export function validHomepageUploadUrl(value:unknown):value is string{
+ return typeof value==='string'&&value===value.trim()&&value.startsWith('https://res.cloudinary.com/')&&value.length<=240&&/^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]+\/image\/upload\/v[0-9]+\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/i.test(value);
+}
+export function homepageMediaRefs(media:HomepageMedia){return [media.hero.src,media.workshop,media.motolab]}
+export type HomepageSettings={revision:number;sections:HomepageSection[];categories:HomepageCategory[];featured:HomepageFeatured;media:HomepageMedia;hero:{titlePl:string;titleEn:string;descriptionPl:string;descriptionEn:string}};
 export const DEFAULT_HOMEPAGE:HomepageSettings={
- revision:0,sections:HOMEPAGE_SECTIONS.map(s=>({id:s.id,enabled:true})),categories:DEFAULT_HOMEPAGE_CATEGORIES,featured:{mode:'auto',skus:[]},
+ revision:0,sections:HOMEPAGE_SECTIONS.map(s=>({id:s.id,enabled:true})),categories:DEFAULT_HOMEPAGE_CATEGORIES,featured:{mode:'auto',skus:[]},media:DEFAULT_HOMEPAGE_MEDIA,
  hero:{titlePl:'Zbuduj więcej niż moc.',titleEn:'Build more than power.',descriptionPl:'Części do tuningu i motorsportu, własna produkcja kolektorów turbo oraz narzędzia inżynierskie. Zbuduj swój kolejny projekt z RPM Custom.',descriptionEn:'Performance parts, custom-built turbo manifolds and engineering tools. Build your next motorsport project with RPM Custom.'}
 };
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -56,5 +75,14 @@ export function parseHomepage(value:unknown):HomepageSettings|null{
  const skus:string[]=[];
  for(const sku of rawFeatured.skus){if(!plain(sku,120)||sku!==sku.trim()||skus.includes(sku))return null;skus.push(sku)}
  if(rawFeatured.mode==='manual'&&!skus.length)return null;
- return {revision:Number(value.revision),sections,categories,featured:{mode:rawFeatured.mode,skus},hero:{titlePl:titlePl.trim(),titleEn:titleEn.trim(),descriptionPl:descriptionPl.trim(),descriptionEn:descriptionEn.trim()}};
+ const rawMedia=value.media===undefined?DEFAULT_HOMEPAGE_MEDIA:value.media;
+ if(!object(rawMedia)||!Array.isArray(rawMedia.library)||rawMedia.library.length>MAX_HOMEPAGE_MEDIA||!object(rawMedia.hero))return null;
+ const library:string[]=[];
+ for(const url of rawMedia.library){if(!validHomepageUploadUrl(url)||library.includes(url))return null;library.push(url)}
+ const allowed=(url:unknown):url is string=>typeof url==='string'&&(HOMEPAGE_BUILTIN_MEDIA.some(asset=>asset.src===url)||library.includes(url));
+ const {src,desktopX,desktopY,mobileX,mobileY}=rawMedia.hero;
+ const position=(v:unknown):v is number=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=100;
+ if(!allowed(src)||!allowed(rawMedia.workshop)||!allowed(rawMedia.motolab)||!position(desktopX)||!position(desktopY)||!position(mobileX)||!position(mobileY))return null;
+ const media:HomepageMedia={library,hero:{src,desktopX,desktopY,mobileX,mobileY},workshop:rawMedia.workshop,motolab:rawMedia.motolab};
+ return {revision:Number(value.revision),sections,categories,featured:{mode:rawFeatured.mode,skus},media,hero:{titlePl:titlePl.trim(),titleEn:titleEn.trim(),descriptionPl:descriptionPl.trim(),descriptionEn:descriptionEn.trim()}};
 }

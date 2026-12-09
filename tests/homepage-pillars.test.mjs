@@ -13,7 +13,7 @@ test('own product section only uses live RPM inventory and retains the configura
  assert.match(home,/isRetiredDemoProductId\(product.id\)/);
  assert.match(home,/product.brand.trim\(\).toLowerCase\(\)!=='rpm custom'/);
  assert.match(home,/manifolds.length>0/);
- assert.match(home,/src="\/manifold-workshop.webp"/);
+ assert.match(home,/src=\{media.workshop\}/);
  assert.match(home,/href="\/konfigurator-kolektora"/);
  assert.match(home,/p.price>0/);
 });

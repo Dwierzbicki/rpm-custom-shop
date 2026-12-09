@@ -40,5 +40,5 @@ test('PDP critical image is prioritized, full-size image is conditional, categor
  assert.match(source,/setZoomOpen\(false\);zoom.current\?\.close\(\)/);
  const home=read('app/components/storefront/HomeSections.tsx');
  assert.match(home,/width=\{356\} height=\{215\} loading="lazy"/);
- assert.match(home,/rel="preload" as="image" href="\/optimized\/hero.webp" fetchPriority="high"/);
+ assert.match(home,/rel="preload" as="image" href=\{media.hero.src\} fetchPriority="high"/);
 });
