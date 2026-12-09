@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 const load=(path,deps={})=>{const code=ts.transpileModule(readFileSync(new URL('../'+path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const m={exports:{}};new Function('exports','module','require',code)(m.exports,m,n=>{if(!(n in deps))throw Error('Unexpected dependency '+n);return deps[n]});return m.exports};
-const model=load('app/lib/homepage-settings.ts');
+const routing=load('app/category-routing.ts',{'./fmic-categories':load('app/fmic-categories.ts')});
+const model=load('app/lib/homepage-settings.ts',{'../category-routing':routing});
 const {DEFAULT_HOMEPAGE,parseHomepage}=model;
 const fresh=()=>structuredClone(DEFAULT_HOMEPAGE);
 test('default homepage preserves current published layout and bilingual copy',()=>{

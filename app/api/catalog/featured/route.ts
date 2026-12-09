@@ -5,6 +5,8 @@ import {listingCategoryMembership,visibleCatalog} from '../../../lib/fmic-catego
 import {imageOrderSql,imageUsableSql} from '../../../lib/fmic-image-ranking';
 import {cachedSearch} from '../../../lib/fmic-search-performance';
 import {manualCategoryAliases} from '../../../category-routing';
+import {getPublicHomepageSettings} from '../../../lib/homepage-settings-db';
+import {curatedHomepageProducts} from '../../../lib/homepage-merchandise-db';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -14,8 +16,10 @@ type Item={sku:string;name:string;brand:string|null;image:string;proposed_gross:
 function shuffle<T>(rows:T[]):T[]{const result=[...rows];for(let i=result.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[result[i],result[j]]=[result[j],result[i]]}return result}
 
 export async function GET(){
- if(!isFmicCatalogEnabled())return NextResponse.json({items:[]},{headers:{'Cache-Control':'no-store'}});
  try{
+  const settings=await getPublicHomepageSettings();
+  if(settings.featured.mode==='manual')return NextResponse.json({items:await curatedHomepageProducts(settings.featured.skus)},{headers:{'Cache-Control':'no-store'}});
+  if(!isFmicCatalogEnabled())return NextResponse.json({items:[]},{headers:{'Cache-Control':'no-store'}});
   // Sample a bounded pool per category every five minutes; each visit draws from it.
   const pools=await cachedSearch('homepage-featured-pools-v2',300000,async()=>{
    const db=getDbPool();

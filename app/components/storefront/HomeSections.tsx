@@ -22,14 +22,6 @@ type Props={
  homepage?:HomepageSettings;
 };
 
-const categories=[
- {path:manualCategoryAliases.Turbo,pl:'Turbosprężarki',en:'Turbochargers',image:'turbo'},
- {path:manualCategoryAliases.Intercoolery,pl:'Intercoolery',en:'Intercoolers',image:'cooling'},
- {path:['Układ wydechowy'],pl:'Układy wydechowe',en:'Exhaust systems',image:'exhaust'},
- {path:['Układ dolotowy'],pl:'Układy dolotowe',en:'Intake systems',image:'intake'},
- {path:manualCategoryAliases.Kolektory,pl:'Kolektory wydechowe',en:'Exhaust manifolds',image:'exhaust'},
- {path:manualCategoryAliases.Paliwo,pl:'Układy paliwowe',en:'Fuel systems',image:'fuel'}
-];
 const manifoldCategory=manualCategoryAliases.Kolektory;
 function isRpmManifold(product:Product){
  if(isRetiredDemoProductId(product.id)||product.brand.trim().toLowerCase()!=='rpm custom')return false;
@@ -50,7 +42,7 @@ export default function HomeSections({lang,products,translate:t,homepage}:Props)
   return()=>controller.abort();
  },[homepage]);
  const manifolds=products.filter(isRpmManifold).slice(0,4);
- const [featured,setFeatured]=useState<{sku:string;name:string;brand:string|null;image:string;proposed_gross:string;category:string}[]|null>(null);
+ const [featured,setFeatured]=useState<{sku:string;name:string;brand:string|null;image:string|null;proposed_gross:string;category:string;configurable?:boolean}[]|null>(null);
  useEffect(()=>{
   if(!showFeatured)return;
   const controller=new AbortController();
@@ -59,7 +51,7 @@ export default function HomeSections({lang,products,translate:t,homepage}:Props)
    .then(data=>{if(!controller.signal.aborted)setFeatured(Array.isArray(data.items)?data.items:[])})
    .catch(()=>{if(!controller.signal.aborted)setFeatured([])});
   return()=>controller.abort();
- },[showFeatured]);
+ },[showFeatured,settings.revision]);
 
  const hero=(
  <section className="drift-hero rpm-hp-hero" aria-labelledby="rpm-home-title">
@@ -81,8 +73,8 @@ export default function HomeSections({lang,products,translate:t,homepage}:Props)
  <nav className="rpm-home-entry section drift-section" aria-labelledby="rpm-home-category-title">
   <div className="section-heading"><h2 id="rpm-home-category-title">{en?'Shop by category':'Przeglądaj kategorie'}</h2></div>
   <div className="rpm-home-category-links">
-   {categories.map(({path,image,...label})=><a key={categoryPath(path)} href={categoryPath(path)}>
-    <img src={path.length===2&&path[1]==='Kolektory wydechowe'?(manifolds[0]?.images?.[0]||'/category-photos/exhaust.webp'):'/category-photos/'+image+'.webp'} alt="" width={356} height={215} loading="lazy" decoding="async" onError={e=>{const fallback='/category-photos/'+image+'.webp';if(!e.currentTarget.src.endsWith(fallback))e.currentTarget.src=fallback}}/>
+   {settings.categories.map(({path,image,...label})=><a key={categoryPath(path)} href={categoryPath(path)}>
+    <img src={image==='exhaust'&&path.length===2&&path[1]==='Kolektory wydechowe'?(manifolds[0]?.images?.[0]||'/category-photos/exhaust.webp'):'/category-photos/'+image+'.webp'} alt="" width={356} height={215} loading="lazy" decoding="async" onError={e=>{const fallback='/category-photos/'+image+'.webp';if(!e.currentTarget.src.endsWith(fallback))e.currentTarget.src=fallback}}/>
     <span>{label[lang]}</span><ArrowRight size={18} aria-hidden="true"/>
    </a>)}
   </div>
@@ -128,7 +120,7 @@ export default function HomeSections({lang,products,translate:t,homepage}:Props)
   {featured===null?<p className="rpm-home-product-status" role="status">{en?'Loading products…':'Ładowanie produktów…'}</p>:featured.length>0?
    <div className="products-grid drift-products rpm-home-featured-grid">{featured.map(p=><a key={p.sku} className="product-card" href={productPath(p.name,p.sku)}>
     <div className="product-art"><ProductImage className="product-photo" src={p.image} alt={p.name}/><span className="art-label">{t(p.category)}</span></div>
-    <div className="product-info"><small>{p.brand?p.brand+' · ':''}{p.sku}</small><strong>{p.name}</strong><span className="price">{money(Number(p.proposed_gross))} <small>{t('brutto')}</small></span><span className="product-link">{t('Zobacz produkt')} <ArrowRight size={15} aria-hidden="true"/></span></div>
+    <div className="product-info"><small>{p.brand?p.brand+' · ':''}{p.sku}</small><strong>{p.name}</strong><span className="price">{p.configurable?(en?'From ':'Od '):''}{money(Number(p.proposed_gross))} <small>{t('brutto')}</small></span><span className="product-link">{t('Zobacz produkt')} <ArrowRight size={15} aria-hidden="true"/></span></div>
    </a>)}</div>:<p className="rpm-home-product-status">{en?'Browse the catalogue for more products.':'Sprawdź aktualne produkty w katalogu.'}</p>}
  </section>
   ),

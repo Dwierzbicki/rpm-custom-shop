@@ -36,6 +36,8 @@ test('featured catalogue selects forged rods instead of manifolds, including des
    '../../../lib/fmic-category-membership':load('app/lib/fmic-category-membership.ts'),
    '../../../lib/fmic-image-ranking':load('app/lib/fmic-image-ranking.ts'),
    '../../../lib/fmic-search-performance':{cachedSearch:(key,ttl,fn)=>{assert.equal(key,'homepage-featured-pools-v2');assert.equal(ttl,300000);return fn()}},
+   '../../../lib/homepage-settings-db':{getPublicHomepageSettings:async()=>({featured:{mode:'auto',skus:[]}})},
+   '../../../lib/homepage-merchandise-db':{curatedHomepageProducts:async()=>{throw Error('manual mode unexpected')}},
    '../../../category-routing':routing
   });
   const result=await GET();
