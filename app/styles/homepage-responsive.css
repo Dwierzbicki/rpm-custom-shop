@@ -70,7 +70,7 @@
 /* The first screen leads into the catalogue and to RPM's own products. */
 .rpm-hp-v2 .rpm-hp-hero h1{
  max-width:15ch;margin:0 0 16px;font-size:clamp(34px,4.35vw,76px);line-height:1.04;
- letter-spacing:-.045em;text-wrap:pretty;
+ letter-spacing:-.045em;text-wrap:wrap;overflow-wrap:break-word;
 }
 .rpm-hp-v2 .rpm-hp-hero p{max-width:45ch;color:#f0f2f6}
 .rpm-hp-v2 .hero-buttons>a,.rpm-home-merch-actions>a,.rpm-home-merch .section-heading>a{
@@ -239,3 +239,6 @@
 .rpm-home-own-link{display:inline-flex;align-items:center;gap:5px;color:#ff7184;font-size:12px;font-weight:750}
 @media(max-width:800px){.rpm-hp-v2 .rpm-home-pillars{grid-template-columns:1fr;gap:7px}.rpm-hp-v2 .rpm-home-pillars a{min-height:76px;padding:11px 13px}.rpm-home-production-intro{grid-template-columns:1fr;gap:0}.rpm-home-production-intro figure{min-height:0;aspect-ratio:16/9}.rpm-home-own-grid{grid-template-columns:1fr}}
 @media(max-width:420px){.rpm-home-own-card{grid-template-columns:minmax(0,.65fr) minmax(0,1fr)}.rpm-home-own-card>div:last-child{padding:11px}.rpm-home-own-image{min-height:128px}.rpm-home-own-image img{height:128px}}
+
+/* Keep the accessible landmark label out of the pillar grid. */
+.rpm-home-pillars>#rpm-home-pillars-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}

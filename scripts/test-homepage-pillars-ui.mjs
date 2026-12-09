@@ -49,6 +49,13 @@ try{
   await page.getByRole('navigation',{name:'Explore RPM Custom'}).waitFor();
   assert.equal(await page.getByRole('navigation',{name:'Explore RPM Custom'}).locator('a').count(),3);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'EN overflow '+width);
+  phase='return to Polish';
+  await page.getByRole('button',{name:'Polski',exact:true}).click();
+  await page.getByRole('heading',{name:'Zbuduj więcej niż moc.',exact:true}).waitFor();
+  await page.getByRole('navigation',{name:'Poznaj RPM Custom'}).waitFor();
+  assert.equal(await page.locator('#rpm-home-pillars-title').textContent(),'Poznaj RPM Custom');
+  assert.equal(await page.locator('.rpm-home-pillars a').count(),3);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'PL after switch overflow '+width);
   assert.deepEqual(errors,[]);
   await page.close();
   console.log('PASS homepage pillars '+engine+' '+width);

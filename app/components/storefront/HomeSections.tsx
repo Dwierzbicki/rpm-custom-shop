@@ -66,7 +66,8 @@ export default function HomeSections({lang,products,translate:t}:Props){
   </div>
  </section>
 
- <nav className="rpm-home-pillars" aria-label={en?'Explore RPM Custom':'Poznaj RPM Custom'}>
+ <nav className="rpm-home-pillars" aria-labelledby="rpm-home-pillars-title">
+  <span id="rpm-home-pillars-title" className="rpm-visually-hidden">{en?'Explore RPM Custom':'Poznaj RPM Custom'}</span>
   <a href="/sklep"><Package size={23} aria-hidden="true"/><div><small>01 / PERFORMANCE</small><strong>RPM Shop</strong><span>{en?'Tuning and motorsport parts':'Części tuningowe i motorsportowe'}</span></div><ArrowRight size={17} aria-hidden="true"/></a>
   <a href="#rpm-home-manifolds"><Wrench size={23} aria-hidden="true"/><div><small>02 / FABRICATION</small><strong>RPM Custom</strong><span>{en?'Custom turbo manifolds':'Własna produkcja kolektorów'}</span></div><ArrowRight size={17} aria-hidden="true"/></a>
   <a href="#rpm-motolab"><Settings2 size={23} aria-hidden="true"/><div><small>03 / ENGINEERING</small><strong>MotoLab</strong><span>{en?'Design and engineering tools':'Narzędzia inżynierskie i projektowe'}</span></div><ArrowRight size={17} aria-hidden="true"/></a>
@@ -143,10 +144,10 @@ export default function HomeSections({lang,products,translate:t}:Props){
    </div>
    <div className="rpm-hp-about-pillars" style={{gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',marginTop:28}}>
     {[
-     {Icon:Settings2,title:en?'Engine tuning':'Strojenie silników',description:en?'Engine management calibration tailored to your setup.':'Kalibracja sterownika silnika dopasowana do konfiguracji projektu.'},
-     {Icon:Gauge,title:en?'Dyno testing':'Hamownia',description:en?'Power and torque measurement and performance verification.':'Pomiar mocy i momentu obrotowego oraz weryfikacja osiągów.'},
-     {Icon:Zap,title:en?'Wiring harnesses':'Wiązki elektryczne',description:en?'Automotive wiring for engine and ECU projects.':'Wiązki elektryczne do projektów silnikowych i sterowników ECU.'}
-    ].map(({Icon,title,description})=><article className="rpm-about-pillar" key={title}><div className="rpm-about-pillar-head"><Icon size={23} aria-hidden="true"/></div><h3>{title}</h3><p>{description}</p></article>)}
+     {id:'tuning',Icon:Settings2,title:en?'Engine tuning':'Strojenie silników',description:en?'Engine management calibration tailored to your setup.':'Kalibracja sterownika silnika dopasowana do konfiguracji projektu.'},
+     {id:'dyno',Icon:Gauge,title:en?'Dyno testing':'Hamownia',description:en?'Power and torque measurement and performance verification.':'Pomiar mocy i momentu obrotowego oraz weryfikacja osiągów.'},
+     {id:'wiring',Icon:Zap,title:en?'Wiring harnesses':'Wiązki elektryczne',description:en?'Automotive wiring for engine and ECU projects.':'Wiązki elektryczne do projektów silnikowych i sterowników ECU.'}
+    ].map(({id,Icon,title,description})=><article className="rpm-about-pillar" key={id}><div className="rpm-about-pillar-head"><Icon size={23} aria-hidden="true"/></div><h3>{title}</h3><p>{description}</p></article>)}
    </div>
   </div>
  </section>

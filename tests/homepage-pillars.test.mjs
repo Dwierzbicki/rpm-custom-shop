@@ -17,3 +17,14 @@ test('own product section only uses live RPM inventory and retains the configura
  assert.match(home,/href="\/konfigurator-kolektora"/);
  assert.match(home,/p.price>0/);
 });
+
+test('homepage landmark and partnership cards keep stable DOM identity across language changes',()=>{
+ assert.match(home,/aria-labelledby="rpm-home-pillars-title"/);
+ assert.match(home,/id="rpm-home-pillars-title"/);
+ assert.match(home,/className="rpm-about-pillar" key=\{id\}/);
+ assert.doesNotMatch(home,/className="rpm-about-pillar" key=\{title\}/);
+ const carousel=readFileSync(new URL('../app/components/storefront/BrandCarousel.tsx',import.meta.url),'utf8');
+ assert.match(carousel,/const BrandLogo=memo/);
+ assert.match(carousel,/ref=\{imageRef\}/);
+ assert.match(carousel,/loading="lazy"/);
+});

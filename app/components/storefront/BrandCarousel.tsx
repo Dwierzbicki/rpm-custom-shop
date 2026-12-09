@@ -1,19 +1,22 @@
 'use client';
 
-import {useState} from 'react';
+import {memo,useCallback,useState} from 'react';
 import {brandAssets as brands,brandLogoSrc} from './brand-library';
 import './brand-carousel.css';
 
 
-function BrandLogo({brand}:{brand:(typeof brands)[number]}){
+const BrandLogo=memo(function BrandLogo({brand}:{brand:(typeof brands)[number]}){
  const [loaded,setLoaded]=useState(false);
  const [failed,setFailed]=useState(false);
  const src=brandLogoSrc(brand);
+ // Reuse the image ref across updates; do not schedule state changes on
+ // every parent render (including PL/EN transitions).
+ const imageRef=useCallback((node:HTMLImageElement|null)=>{if(node?.complete&&node.naturalWidth>0)setLoaded(true)},[]);
  return <span className={'rpm-brand-mark rpm-brand-'+brand.slug}>
-  {src&&!failed&&<img src={src} alt="" aria-hidden="true" width={140} height={55} decoding="async" className={loaded?'is-ready':''} onLoad={()=>setLoaded(true)} onError={()=>setFailed(true)} ref={node=>{if(node?.complete&&node.naturalWidth>0)setLoaded(true)}}/>}
+  {src&&!failed&&<img src={src} alt="" aria-hidden="true" width={140} height={55} loading="lazy" decoding="async" className={loaded?'is-ready':''} onLoad={()=>setLoaded(true)} onError={()=>setFailed(true)} ref={imageRef}/>}
   {(!src||failed||!loaded)&&<span className="rpm-brand-name">{brand.name}</span>}
  </span>;
-}
+});
 
 export default function BrandCarousel({lang}:{lang:'pl'|'en'}){
  const visible=brands.filter(brand=>Boolean(brandLogoSrc(brand)));
