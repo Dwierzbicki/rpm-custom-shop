@@ -1,6 +1,6 @@
 'use client';
 import {ArrowRight,Check,Hexagon,Package,Settings2,Wrench,Scissors,Gauge,Zap} from 'lucide-react';
-import {money,type Product} from '../../data';
+import {money,isRetiredDemoProductId,type Product} from '../../data';
 import {useEffect,useState} from 'react';
 import {productPath} from '../../lib/product-path';
 import {categoryPath,manualCategoryAliases,manualCategoryPath} from '../../category-routing';
@@ -30,7 +30,7 @@ const categories=[
 ];
 const manifoldCategory=manualCategoryAliases.Kolektory;
 function isRpmManifold(product:Product){
- if(product.brand.trim().toLowerCase()!=='rpm custom')return false;
+ if(isRetiredDemoProductId(product.id)||product.brand.trim().toLowerCase()!=='rpm custom')return false;
  const path=manualCategoryPath(product);
  return manifoldCategory.every((name,index)=>path[index]===name);
 }
@@ -56,8 +56,9 @@ export default function HomeSections({lang,products,translate:t}:Props){
   <div className="drift-hero-photo" aria-hidden="true"/>
   <div className="drift-hero-shade" aria-hidden="true"/>
   <div className="drift-hero-inner">
-   <h1 id="rpm-home-title">{en?'Parts for tuning and motorsport':'Części do tuningu i motorsportu'}</h1>
-   <p>{en?'Turbochargers, intercoolers and exhaust systems. We design and build turbo manifolds at RPM Custom.':'Turbosprężarki, intercoolery i układy wydechowe. Kolektory turbo projektujemy i wykonujemy w RPM Custom.'}</p>
+   <span className="rpm-home-kicker">PERFORMANCE / FABRICATION / ENGINEERING</span>
+   <h1 id="rpm-home-title">{en?'Build more than power.':'Zbuduj więcej niż moc.'}</h1>
+   <p>{en?'Performance parts, custom-built turbo manifolds and engineering tools. Build your next motorsport project with RPM Custom.':'Części do tuningu i motorsportu, własna produkcja kolektorów turbo oraz narzędzia inżynierskie. Zbuduj swój kolejny projekt z RPM Custom.'}</p>
    <div className="hero-buttons">
     <a className="primary" href="/sklep">{en?'Browse the catalogue':'Przeglądaj katalog'} <ArrowRight size={18} aria-hidden="true"/></a>
     <a className="outline" href="/konfigurator-kolektora" style={{textAlign:'center'}}><span style={{display:'block',lineHeight:1.3}}>{en?'Turbo Manifold Configurator':'Konfigurator Kolektorów Turbo'}<br/>RPM CUSTOM</span></a>
@@ -65,6 +66,12 @@ export default function HomeSections({lang,products,translate:t}:Props){
   </div>
  </section>
 
+ <nav className="rpm-home-pillars" aria-labelledby="rpm-home-pillars-title">
+  <span id="rpm-home-pillars-title" className="rpm-visually-hidden">{en?'Explore RPM Custom':'Poznaj RPM Custom'}</span>
+  <a href="/sklep"><Package size={23} aria-hidden="true"/><div><small>01 / PERFORMANCE</small><strong>RPM Shop</strong><span>{en?'Tuning and motorsport parts':'Części tuningowe i motorsportowe'}</span></div><ArrowRight size={17} aria-hidden="true"/></a>
+  <a href="#rpm-home-manifolds"><Wrench size={23} aria-hidden="true"/><div><small>02 / FABRICATION</small><strong>RPM Custom</strong><span>{en?'Custom turbo manifolds':'Własna produkcja kolektorów'}</span></div><ArrowRight size={17} aria-hidden="true"/></a>
+  <a href="#rpm-motolab"><Settings2 size={23} aria-hidden="true"/><div><small>03 / ENGINEERING</small><strong>MotoLab</strong><span>{en?'Design and engineering tools':'Narzędzia inżynierskie i projektowe'}</span></div><ArrowRight size={17} aria-hidden="true"/></a>
+ </nav>
  <BrandCarousel lang={lang}/>
 
  <nav className="rpm-home-entry section drift-section" aria-labelledby="rpm-home-category-title">
@@ -76,6 +83,34 @@ export default function HomeSections({lang,products,translate:t}:Props){
    </a>)}
   </div>
  </nav>
+
+ <section id="rpm-motolab" className="rpm-motolab" aria-labelledby="motolab-title">
+  <div className="rpm-motolab-glow" aria-hidden="true"/>
+  <div className="rpm-motolab-content">
+   <span className="rpm-motolab-kicker">RPM CUSTOM / ENGINEERING</span>
+   <h2 id="motolab-title">MotoLab</h2>
+   <p>{en?'Plan an engine build, calculate compression or design a part.':'Zaplanuj modyfikacje silnika, oblicz stopień sprężania lub zaprojektuj element.'}</p>
+   <p className="rpm-home-lab-access">{en?'Sign in to My RPM to use the tools.':'Zaloguj się do My RPM, aby korzystać z narzędzi.'}</p>
+   <div className="rpm-motolab-tools">{MOTOLAB_TOOLS.map(tool=>{
+    const Icon=toolIcons[tool.id];
+    return <a key={tool.id} href={tool.href} className={tool.id==='power'?'rpm-motolab-primary-tool':undefined}><Icon size={23} aria-hidden="true"/><strong>{tool.name}</strong><small>{tool[lang]}</small><ArrowRight className="rpm-motolab-tool-arrow" size={15} aria-hidden="true"/></a>
+   })}</div>
+  </div>
+  <div className="rpm-motolab-photo" aria-hidden="true">
+   <img src="/motolab/engine-bay-motorsport.webp" width={1080} height={720} alt="" loading="lazy" decoding="async"/>
+  </div>
+ </section>
+ <section id="rpm-home-manifolds" className="rpm-home-production section drift-section" aria-labelledby="rpm-home-production-title">
+  <div className="rpm-home-production-intro">
+   <div><span className="rpm-home-kicker">RPM CUSTOM / MADE TO ORDER</span><h2 id="rpm-home-production-title">{en?'Built by RPM Custom':'Kolektory turbo RPM Custom'}</h2><p>{en?'Designed and fabricated for your engine and project. Choose the turbo flange, wastegate and EGT configuration; we confirm fitment before fabrication.':'Projektujemy i wykonujemy kolektory pod konkretny silnik i projekt. Wybierz flanszę turbo, wastegate i króćce EGT — dopasowanie potwierdzamy przed wykonaniem.'}</p>
+    <div className="rpm-home-production-facts"><span><Check size={16} aria-hidden="true"/> {en?'TIG welding':'Spawanie TIG'}</span><span><Check size={16} aria-hidden="true"/> {en?'Made to order':'Na zamówienie'}</span><span><Check size={16} aria-hidden="true"/> {en?'Individual configuration':'Indywidualna konfiguracja'}</span></div>
+    <a className="primary" href="/konfigurator-kolektora">{en?'Configure your manifold':'Skonfiguruj kolektor'} <ArrowRight size={17} aria-hidden="true"/></a>
+   </div>
+   <figure><img src="/manifold-workshop.webp" alt={en?'RPM Custom manifold fabrication workshop':'Warsztat i kolektor RPM Custom'} loading="lazy" decoding="async"/><figcaption>{en?'RPM Custom workshop':'Z warsztatu RPM Custom'}</figcaption></figure>
+  </div>
+  {manifolds.length>0?<div className="rpm-home-own-grid">{manifolds.map(p=><a key={p.sku} className="rpm-home-own-card" href={productPath(p.name,p.sku)}><div className="rpm-home-own-image"><ProductImage src={p.images?.[0]} alt={p.name}/></div><div><span className="rpm-home-kicker">RPM CUSTOM</span><h3>{p.name}</h3>{p.price>0&&<p>{en?'Base gross price':'Cena bazowa brutto'} <strong>{money(p.price)}</strong></p>}<span className="rpm-home-own-link">{en?'View product':'Zobacz produkt'} <ArrowRight size={15} aria-hidden="true"/></span></div></a>)}</div>:<p className="rpm-home-product-status">{en?'Explore available configurations in our manifold configurator.':'Sprawdź dostępne konfiguracje w konfiguratorze kolektorów.'}</p>}
+  <a className="rpm-home-all-manifolds" href={categoryPath(manifoldCategory)}>{en?'All manifolds':'Wszystkie kolektory'} <ArrowRight size={16} aria-hidden="true"/></a>
+ </section>
 
  <section className="rpm-home-merch section drift-section" aria-labelledby="rpm-home-featured-title">
   <div className="section-heading">
@@ -90,20 +125,8 @@ export default function HomeSections({lang,products,translate:t}:Props){
  </section>
 
  <HomeCatCams lang={lang}/>
- <section id="rpm-motolab" className="rpm-motolab" aria-labelledby="motolab-title">
-  <div className="rpm-motolab-glow" aria-hidden="true"/>
-  <div className="rpm-motolab-content">
-   <h2 id="motolab-title">MotoLab</h2>
-   <p>{en?'Plan an engine build, calculate compression or design a part.':'Zaplanuj modyfikacje silnika, oblicz stopień sprężania lub zaprojektuj element.'}</p>
-   <div className="rpm-motolab-tools">{MOTOLAB_TOOLS.map(tool=>{
-    const Icon=toolIcons[tool.id];
-    return <a key={tool.id} href={tool.href} className={tool.id==='power'?'rpm-motolab-primary-tool':undefined}><Icon size={23} aria-hidden="true"/><strong>{tool.name}</strong><small>{tool[lang]}</small><ArrowRight className="rpm-motolab-tool-arrow" size={15} aria-hidden="true"/></a>
-   })}</div>
-  </div>
-  <div className="rpm-motolab-photo" aria-hidden="true">
-   <img src="/motolab/engine-bay-motorsport.webp" width={1080} height={720} alt="" loading="lazy" decoding="async"/>
-  </div>
- </section>
+
+ <section className="rpm-hp-custom" id="rpm-custom-home"><CustomProjectPhoto lang={lang}/><div className="rpm-hp-custom-copy"><span className="eyebrow">RPM CUSTOM / CUSTOM FABRICATION</span><h2>{lang==='en'?'CUSTOM SOLUTIONS FOR DEMANDING BUILDS':'INDYWIDUALNE ROZWIĄZANIA DLA WYMAGAJĄCYCH'}</h2><p>{lang==='en'?'We design and fabricate turbo manifolds, exhaust components and custom solutions tailored to your build.':'Projektujemy i wykonujemy kolektory turbo, elementy układów wydechowych i komponenty dopasowane do Twojego projektu.'}</p><div className="rpm-hp-custom-features"><span><Wrench size={18}/> TIG</span><span><Settings2 size={18}/> CUSTOM</span><span><Check size={18}/> PERFORMANCE</span></div><MessengerLink className="primary">{lang==='en'?'Ask on Messenger':'Zapytaj na Messengerze'} <ArrowRight size={16} aria-hidden="true"/></MessengerLink></div></section>
  <section className="rpm-hp-about" id="turbo-familia" aria-labelledby="turbo-familia-title">
   <div className="rpm-hp-about-panel">
    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,340px),1fr))',gap:'clamp(22px,4vw,60px)',alignItems:'center'}}>
@@ -121,15 +144,15 @@ export default function HomeSections({lang,products,translate:t}:Props){
    </div>
    <div className="rpm-hp-about-pillars" style={{gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',marginTop:28}}>
     {[
-     {Icon:Settings2,title:en?'Engine tuning':'Strojenie silników',description:en?'Engine management calibration tailored to your setup.':'Kalibracja sterownika silnika dopasowana do konfiguracji projektu.'},
-     {Icon:Gauge,title:en?'Dyno testing':'Hamownia',description:en?'Power and torque measurement and performance verification.':'Pomiar mocy i momentu obrotowego oraz weryfikacja osiągów.'},
-     {Icon:Zap,title:en?'Wiring harnesses':'Wiązki elektryczne',description:en?'Automotive wiring for engine and ECU projects.':'Wiązki elektryczne do projektów silnikowych i sterowników ECU.'}
-    ].map(({Icon,title,description})=><article className="rpm-about-pillar" key={title}><div className="rpm-about-pillar-head"><Icon size={23} aria-hidden="true"/></div><h3>{title}</h3><p>{description}</p></article>)}
+     {id:'tuning',Icon:Settings2,title:en?'Engine tuning':'Strojenie silników',description:en?'Engine management calibration tailored to your setup.':'Kalibracja sterownika silnika dopasowana do konfiguracji projektu.'},
+     {id:'dyno',Icon:Gauge,title:en?'Dyno testing':'Hamownia',description:en?'Power and torque measurement and performance verification.':'Pomiar mocy i momentu obrotowego oraz weryfikacja osiągów.'},
+     {id:'wiring',Icon:Zap,title:en?'Wiring harnesses':'Wiązki elektryczne',description:en?'Automotive wiring for engine and ECU projects.':'Wiązki elektryczne do projektów silnikowych i sterowników ECU.'}
+    ].map(({id,Icon,title,description})=><article className="rpm-about-pillar" key={id}><div className="rpm-about-pillar-head"><Icon size={23} aria-hidden="true"/></div><h3>{title}</h3><p>{description}</p></article>)}
    </div>
   </div>
  </section>
  <CommunitySection lang={lang}/>
- <section className="rpm-hp-custom" id="rpm-custom-home"><CustomProjectPhoto lang={lang}/><div className="rpm-hp-custom-copy"><span className="eyebrow">RPM CUSTOM / CUSTOM FABRICATION</span><h2>{lang==='en'?'CUSTOM SOLUTIONS FOR DEMANDING BUILDS':'INDYWIDUALNE ROZWIĄZANIA DLA WYMAGAJĄCYCH'}</h2><p>{lang==='en'?'We design and fabricate turbo manifolds, exhaust components and custom solutions tailored to your build.':'Projektujemy i wykonujemy kolektory turbo, elementy układów wydechowych i komponenty dopasowane do Twojego projektu.'}</p><div className="rpm-hp-custom-features"><span><Wrench size={18}/> TIG</span><span><Settings2 size={18}/> CUSTOM</span><span><Check size={18}/> PERFORMANCE</span></div><MessengerLink className="primary">{lang==='en'?'Ask on Messenger':'Zapytaj na Messengerze'} <ArrowRight size={16} aria-hidden="true"/></MessengerLink></div></section>
+
 
 
  </main>

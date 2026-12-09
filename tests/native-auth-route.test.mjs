@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import * as crypto from 'node:crypto';
 import ts from 'typescript';
 const load=(p,deps,env)=>{const exports={};new Function('exports','require','process',ts.transpileModule(readFileSync(new URL('../'+p,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exports,name=>{assert.ok(Object.hasOwn(deps,name),name);return deps[name]},{env});return exports};
+const tools=load('app/lib/motolab-tools.ts',{},{});
 const env={NODE_ENV:'production',CUSTOMER_ACCOUNTS_ENABLED:'1',APP_URL:'https://rpmcustom.pl'};
 const sec=load('app/lib/native-auth-security.ts',{'node:crypto':crypto},env);
 const req=(body,headers={})=>new Request('https://rpmcustom.pl/api/auth/native',{method:'POST',headers:{origin:'https://rpmcustom.pl',host:'rpmcustom.pl','content-type':'application/json',...headers},body:JSON.stringify(body)});
@@ -18,7 +19,7 @@ function fixture(overrides={}){
  const events=[],calls=[],cookies=[],notices=[],scheduled=[];
  const db={credential:async()=>null,createSession:async()=>null,issueLink:async()=>{calls.push('issue');return 'x'.repeat(43)},linkEmail:async()=>null,completeLinkResult:async()=>null,cleanNativeAuth:async()=>{},revokeSession:async()=>{},discardLink:async()=>{calls.push('discard')},...overrides.db};
  const response={json:(body,init)=>{const r=Response.json(body,init);r.cookies={set:(...args)=>cookies.push(args)};return r}};
- const route=load('app/api/auth/native/route.ts',{'../../../lib/account-terms':{ACCOUNT_TERMS_VERSION:'2026-12-07-v1'},'next/server':{NextResponse:response,after:fn=>scheduled.push(fn)},'../../../lib/public-rate-limit':{allowPublicRequest:async()=>overrides.limit!==false},'../../../lib/native-auth-security':{...sec,verifyPassword:async()=>overrides.validPassword===true,hashPassword:async()=> 'fixture-hash'},'../../../lib/native-customer-db':db,'../../../lib/customer-mail':{customerMailReady:()=>overrides.mail!==false,sendCustomerLink:async()=>{calls.push('send');if(overrides.failMail)throw Error('fixture')},sendCustomerNotice:async(...args)=>{notices.push(args);if(overrides.failNotice)throw Error('fixture')}},'../../../lib/customer-security-events':{eventAction:v=>v,recordSecurityEvent:async(_r,a,reason,email)=>events.push({a,reason,email})}}, {...env,...overrides.env});
+ const route=load('app/api/auth/native/route.ts',{'../../../lib/motolab-tools':tools,'../../../lib/account-terms':{ACCOUNT_TERMS_VERSION:'2026-12-07-v1'},'next/server':{NextResponse:response,after:fn=>scheduled.push(fn)},'../../../lib/public-rate-limit':{allowPublicRequest:async()=>overrides.limit!==false},'../../../lib/native-auth-security':{...sec,verifyPassword:async()=>overrides.validPassword===true,hashPassword:async()=> 'fixture-hash'},'../../../lib/native-customer-db':db,'../../../lib/customer-mail':{customerMailReady:()=>overrides.mail!==false,sendCustomerLink:async()=>{calls.push('send');if(overrides.failMail)throw Error('fixture')},sendCustomerNotice:async(...args)=>{notices.push(args);if(overrides.failNotice)throw Error('fixture')}},'../../../lib/customer-security-events':{eventAction:v=>v,recordSecurityEvent:async(_r,a,reason,email)=>events.push({a,reason,email})}}, {...env,...overrides.env});
  return {route,events,calls,cookies,notices,scheduled}
 }
 for(const [label,body,options,status,reason] of [
@@ -88,4 +89,12 @@ test('native auth requires exact JSON media type and object input',async()=>{
  assert.deepEqual(f.calls,[]);
  assert.equal((await f.route.POST(req({action:'link',email:'qa@example.test'},{'content-type':'Application/JSON; charset=utf-8'}))).status,200);
  assert.deepEqual(f.calls,['issue','send']);
+});
+
+test('successful native login returns only a validated MotoLab destination',async()=>{
+ for(const [next,expected] of [['/itb-designer?view=front','/itb-designer?view=front'],['/power-guides?engine=m54','/power-guides?engine=m54'],['//evil.example','/account'],['/itb-designer/%2e%2e/admin','/account'],[null,'/account']]){
+ const f=fixture({validPassword:true,db:{credential:async()=>({id:'42',password_hash:'fixture'}),createSession:async()=> 'x'.repeat(43)}});
+ const request=req({action:'login',email:'fixture@example.invalid',password:'fixture',next});request.cookies={get:()=>undefined};
+ const response=await f.route.POST(request);assert.equal(response.status,200);assert.deepEqual(await response.json(),{ok:true,next:expected});assert.equal(f.cookies.length,1);
+ }
 });

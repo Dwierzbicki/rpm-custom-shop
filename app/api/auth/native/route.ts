@@ -1,3 +1,4 @@
+import {authReturnPath} from '../../../lib/motolab-tools';
 import {ACCOUNT_TERMS_VERSION} from '../../../lib/account-terms';
 import {recordSecurityEvent,eventAction,type AuthAction,type AuthReason} from '../../../lib/customer-security-events';
 import {NextRequest,NextResponse,after} from 'next/server';
@@ -72,6 +73,6 @@ export async function POST(request:NextRequest){
   const token=await createSession(user.id,user.password_hash);if(!token)return fail('session_conflict','Nieprawidłowy e-mail lub hasło.',401);
   await revokeSession(request.cookies.get(SESSION_COOKIE)?.value);
   scheduleNotice(email,'login_notice',b.language==='en'?'en':'pl',user.id);
-  await log('completed');const response=reply({ok:true});response.cookies.set(SESSION_COOKIE,token,sessionCookie());return response;
+  await log('completed');const response=reply({ok:true,next:authReturnPath(b.next)??'/account'});response.cookies.set(SESSION_COOKIE,token,sessionCookie());return response;
  }catch(e){if(e instanceof HashBusy)return fail('busy','Logowanie chwilowo obciążone. Spróbuj ponownie.',503);console.error('[native-auth] operation failed');return fail('internal_error','Usługa kont chwilowo niedostępna.',503)}
 }
