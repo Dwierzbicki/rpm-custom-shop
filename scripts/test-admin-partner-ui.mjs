@@ -332,6 +332,52 @@ try{
    console.log('PASS Office recovery and persisted draft replay',engine,width);
   }finally{await officeContext.close()}
  }
+ // Real homepage settings publication on the isolated DB. Browser's HTTP
+ // loopback is not a production origin: adapt only the write request in this test.
+ const hpPath='/api/admin/settings/homepage';
+ const anonymous=await fetch(base+hpPath);assert.equal(anonymous.status,401);
+ const initialResponse=await api(hpPath),initialHomepage=initialResponse.homepage;
+ const hpContext=await browser.newContext({viewport:{width:1280,height:800}});
+ try{
+  await hpContext.addCookies([{name:'rpm_admin_session',value:cookie.split('=')[1],url:base,httpOnly:true,secure:false,sameSite:'Strict'}]);
+  const hp=await hpContext.newPage();hp.setDefaultTimeout(15000);
+  await hp.route('**'+hpPath,async route=>{
+   if(route.request().method()!=='PUT')return route.continue();
+   const r=await fetch(base+hpPath,{method:'PUT',headers:{cookie,origin,'sec-fetch-site':'same-origin','content-type':'application/json'},body:route.request().postData()});
+   return route.fulfill({status:r.status,contentType:'application/json',body:await r.text()});
+  });
+  await hp.goto(base+'/admin/settings/homepage');
+  const publish=hp.getByRole('button',{name:'Zapisz i opublikuj',exact:true});await publish.waitFor();
+  assert.equal(await publish.isDisabled(),true);
+  assert.equal(await hp.getByRole('button',{name:'Widoczność: MotoLab',exact:true}).isDisabled(),true);
+  const title=hp.locator('.rpm-homepage-fields input').first();const titleText='HP fixture '+engine;
+  await title.fill(titleText);
+  await hp.getByRole('button',{name:'Przenieś wyżej: Kolektory turbo RPM Custom',exact:true}).click();
+  const featured=hp.getByRole('button',{name:'Widoczność: Polecane produkty',exact:true});
+  if(await featured.getAttribute('aria-pressed')==='true')await featured.click();
+  const publicBefore=await (await fetch(base+'/api/homepage')).json();assert.deepEqual(publicBefore.homepage,initialHomepage,'draft is not published');
+  await checkBounds(hp,'.rpm-admin-workspace');await hp.screenshot({path:out+'/'+engine+'-homepage-admin.png'});
+  await publish.click();await hp.getByRole('status').filter({hasText:'Opublikowano.'}).waitFor();
+  const stored=(await api(hpPath)).homepage;assert.equal(stored.hero.titlePl,titleText);assert.equal(stored.revision,initialHomepage.revision+1);
+  assert.equal(stored.sections.find(s=>s.id==='featured').enabled,false);
+  const stale=await fetch(base+hpPath,{method:'PUT',headers:{cookie,origin,'sec-fetch-site':'same-origin','content-type':'application/json'},body:JSON.stringify({homepage:initialHomepage})});assert.equal(stale.status,409);
+  const badOrigin=await fetch(base+hpPath,{method:'PUT',headers:{cookie,origin:'https://evil.invalid','sec-fetch-site':'cross-site','content-type':'application/json'},body:JSON.stringify({homepage:stored})});assert.equal(badOrigin.status,403);
+  const guest=await browser.newPage({viewport:{width:1440,height:900}});
+  try{
+   await guest.goto(base+'/');await guest.getByRole('heading',{name:titleText,exact:true}).waitFor();
+   assert.equal(await guest.locator('.rpm-home-featured-grid,#rpm-home-featured-title').count(),0);
+   const actual=await guest.locator('main.rpm-hp-v2').evaluate(el=>Array.from(el.children).map(n=>n.id||n.className));
+   assert.ok(actual.indexOf('rpm-home-manifolds')<actual.findIndex(s=>String(s).includes('rpm-home-entry')));
+   await guest.getByRole('button',{name:'English',exact:true}).click();await guest.getByRole('heading',{name:stored.hero.titleEn,exact:true}).waitFor();
+  }finally{await guest.close()}
+  await hp.setViewportSize({width:390,height:844});await checkBounds(hp,'.rpm-admin-workspace');
+  await hp.screenshot({path:out+'/'+engine+'-390-homepage-admin.png'});
+  console.log('PASS homepage admin publication, public SSR and conflict guard',engine);
+ }finally{
+  await hpContext.close();
+  // Restore fixture baseline for the next browser, even on assertion failure.
+  await db.query("DELETE FROM rpm_shop_settings WHERE key='homepage-v1'");
+ }
  const logoutContext=await browser.newContext({viewport:{width:1280,height:800}});try{await logoutContext.addCookies([{name:'rpm_admin_session',value:cookie.split('=')[1],url:base,httpOnly:true,secure:false,sameSite:'Strict'}]);const logoutPage=await logoutContext.newPage();await logoutPage.goto(base+'/admin/partner-jobs');await logoutPage.route('**/api/admin/logout',route=>route.fulfill({status:503,json:{error:'fixture failure'}}));await logoutPage.getByRole('button',{name:'Wyloguj',exact:true}).click();await logoutPage.getByRole('alert').filter({hasText:'Nie udało się zakończyć sesji. Spróbuj ponownie.'}).waitFor();assert.match(logoutPage.url(),/\/admin\/partner-jobs/);assert.equal(await logoutPage.getByRole('button',{name:'Wyloguj',exact:true}).isEnabled(),true)}finally{await logoutContext.close()}
  const loggedOut=await call('/api/admin/logout',{});assert.equal(loggedOut.status,200);
  assert.equal((await call(jobsPath)).status,401,'revoked cookie must fail');
