@@ -60,19 +60,17 @@ try{
   });
   await grantPage.goto(base+'/admin/customers?id='+fixtureCustomer);
   await grantPage.locator('.rpm-customer-detail').getByRole('button',{name:'MotoLab',exact:true}).click();
-  await grantPage.getByLabel('Pakiet MotoLab',{exact:true}).selectOption('pro');
-  await grantPage.getByLabel('Ważność pakietu w dniach',{exact:true}).fill('30');
+  await grantPage.getByLabel('Liczba dni dostępu',{exact:true}).fill('30');
   grantPage.once('dialog',d=>d.accept());
-  await grantPage.getByRole('button',{name:'Zapisz pakiet MotoLab',exact:true}).click();
-  await grantPage.getByRole('status').filter({hasText:'Zapisano pakiet.'}).waitFor();
-  await grantPage.locator('.rpm-customer-data dd').first().filter({hasText:'PRO'}).waitFor();
+  await grantPage.getByRole('button',{name:'Przyznaj / przedłuż dostęp',exact:true}).click();
+  await grantPage.getByRole('status').filter({hasText:'Zapisano dostęp.'}).waitFor();
+  await grantPage.locator('.rpm-customer-data dd').first().filter({hasText:'Aktywny'}).waitFor();
   const granted=await api(membershipPath+'?id='+fixtureCustomer);
-  assert.equal(granted.membership.effectivePlan,'pro');assert.equal(granted.events.length,1);
+  assert.equal(granted.membership.status,'active');assert.equal(granted.events.length,1);
   await grantPage.setViewportSize({width:390,height:844});await checkBounds(grantPage,'.rpm-admin-workspace');
   await grantPage.screenshot({path:out+'/'+engine+'-motolab-membership.png'});
-  await grantPage.getByLabel('Pakiet MotoLab',{exact:true}).selectOption('free');
-  grantPage.once('dialog',d=>d.accept());await grantPage.getByRole('button',{name:'Zapisz pakiet MotoLab',exact:true}).click();
-  await grantPage.locator('.rpm-customer-data dd').first().filter({hasText:'Free'}).waitFor();
+  grantPage.once('dialog',d=>d.accept());await grantPage.getByRole('button',{name:'Cofnij dostęp',exact:true}).click();
+  await grantPage.locator('.rpm-customer-data dd').first().filter({hasText:'Cofnięty'}).waitFor();
   assert.equal((await api(membershipPath+'?id='+fixtureCustomer)).events.length,2);
   console.log('PASS MotoLab admin manual grant and revoke',engine);
  }finally{await grantContext.close()}

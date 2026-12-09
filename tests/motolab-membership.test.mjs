@@ -4,15 +4,12 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 const load=(path,deps={})=>{const exports={};new Function('exports','require',ts.transpileModule(readFileSync(new URL('../'+path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exports,name=>{assert.ok(Object.hasOwn(deps,name),name);return deps[name]});return exports};
 const model=load('app/lib/motolab-membership.ts');
-const valid={customerId:'42',plan:'pro',days:30,expectedVersion:null};
-test('MotoLab grants validate plans, bounded duration and exact version identifiers',()=>{
+const valid={customerId:'42',action:'extend',days:30,expectedVersion:null};
+test('MotoLab grants validate access actions, bounded duration and exact version identifiers',()=>{
  assert.deepEqual(model.parseMotoLabGrant({...valid,price:999}),valid);
- assert.deepEqual(model.parseMotoLabGrant({...valid,plan:'free',days:0}),{...valid,plan:'free',days:0});
- for(const patch of [{plan:'beta'},{days:0},{days:367},{days:1.5},{days:'30'},{plan:'free'},{customerId:'0'},{customerId:'9223372036854775808'},{customerId:'42\n'},{expectedVersion:'0'},{expectedVersion:undefined},{expectedVersion:1}])assert.equal(model.parseMotoLabGrant({...valid,...patch}),null,JSON.stringify(patch));
- const now=Date.parse('2026-12-10T00:00:00Z');
- assert.equal(model.effectiveMotoLabPlan('pro','2026-12-10T00:00:01Z',now),'pro');
- assert.equal(model.effectiveMotoLabPlan('business','2026-12-10T00:00:00Z',now),'free');
- assert.equal(model.effectiveMotoLabPlan('pro',null,now),'free');
+ assert.deepEqual(model.parseMotoLabGrant({...valid,action:'revoke',days:0}),{...valid,action:'revoke',days:0});
+ for(const patch of [{action:'pro'},{days:0},{days:367},{days:1.5},{days:'30'},{action:'revoke'},{customerId:'0'},{customerId:'9223372036854775808'},{customerId:'42\n'},{expectedVersion:'0'},{expectedVersion:undefined},{expectedVersion:1}])assert.equal(model.parseMotoLabGrant({...valid,...patch}),null,JSON.stringify(patch));
+ assert.deepEqual(model.MOTOLAB_ACCESS_OFFERS,[{days:30,grossMinor:3999},{days:365,grossMinor:29999}]);
 });
 test('admin grants require trusted origin, JSON, valid input and distinguish conflicts',async()=>{
  const calls=[];let result='saved';
@@ -29,7 +26,7 @@ test('admin grants require trusted origin, JSON, valid input and distinguish con
 });
 test('customer membership route reads only session owner and exposes no grant audit IDs',async()=>{
  let user={id:'42',email:'fixture@example.invalid',display_name:'Fixture'},calls=[];
- const route=load('app/api/account/motolab/route.ts',{'next/server':{NextResponse:{json:(body,init)=>Response.json(body,init)}},'../../../lib/customer-dashboard':{accountFromRequest:async()=>user},'../../../lib/motolab-membership-db':{readMotoLabMembership:async id=>{calls.push(id);return {plan:'pro',effectivePlan:'pro',expiresAt:'2027-01-01T00:00:00Z',expired:false,version:'999',changedAt:'secret-audit'}}}});
+ const route=load('app/api/account/motolab/route.ts',{'next/server':{NextResponse:{json:(body,init)=>Response.json(body,init)}},'../../../lib/customer-dashboard':{accountFromRequest:async()=>user},'../../../lib/motolab-membership-db':{readMotoLabMembership:async id=>{calls.push(id);return {status:'active',expiresAt:'2027-01-01T00:00:00Z',version:'999',changedAt:'secret-audit'}}}});
  const req=new Request('https://rpmcustom.pl/api/account/motolab?customerId=43');
  const r=await route.GET(req);assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'private, no-store');assert.deepEqual(calls,['42']);assert.deepEqual(await r.json(),{user:{email:user.email,display_name:user.display_name},membership:{plan:'pro',effectivePlan:'pro',expiresAt:'2027-01-01T00:00:00Z',expired:false},mode:'beta'});
  user=null;assert.equal((await route.GET(req)).status,401);assert.equal(calls.length,1);assert.equal(route.POST,undefined);assert.equal(route.PUT,undefined);

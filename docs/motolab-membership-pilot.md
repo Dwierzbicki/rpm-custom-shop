@@ -1,8 +1,8 @@
-# MotoLab membership pilot
+# MotoLab Access pilot
 
-Phase 1: manual, server-owned Free / PRO / Business assignments. Existing native account authentication and beta tool access are intentionally unchanged. No paid offer, charge, recurring billing, export quota, commercial terms or cloud project storage is enabled.
+One scope, two proposed prepaid periods: 30 days at PLN 39.99 gross and 365 days at PLN 299.99 gross. No subscription renewal, tiers or export quotas. These are configuration constants for the intended launch, not a live offer or purchase flow.
 
-- No record means Free. A paid-tier assignment expires after 1–366 days (24-hour periods from the database clock); the effective plan returns to Free at expiry. Manual grants replace the previous expiry rather than stacking it. Free is a manual revocation.
-- Append-only per-customer grant records serve as the audit trail and authoritative latest assignment. The customer row lock and expected-version check prevent stale concurrent administrator updates. Blocked accounts cannot receive a paid-tier assignment. Customer read APIs use the validated session, not a supplied account ID; customer APIs cannot mutate grants.
-- Grant events are included in the My RPM data export and administrative privacy inventory; FK cascade removes them if the owning account is eventually deleted according to the existing manual closure workflow. Admin UI shows the last 25 events; full account export includes all.
-- Actual launch requires approved plan benefits and prices, terms/privacy review, payment provider integration with verified and idempotent webhooks, cancellation/refund/expiry workflows, server-enforced entitlements, and end-to-end production acceptance. Browser-generated CAD exports cannot be reliably metered by a client-only counter.
+- Manual pilot grants are server-owned. Admin can grant 1–366 days, including 7, 30 and 365 day presets, extend remaining access without losing time, or revoke access. Expiry uses the database clock and 24-hour days.
+- Append-only events, FK cascade, customer row locking and optimistic version checks. Blocked accounts cannot receive access. Customer endpoint uses the session identity and exposes only status and expiry.
+- Existing beta authentication and tool access remain unchanged. No commercial paywall, payment, invoice, discount code or cloud project storage is enabled. Revocation affects the recorded future entitlement, not current beta access.
+- Before launch: actual price administration with versioned quotes, provider-confirmed idempotent purchases, terms and withdrawal/refund review, VAT handling, server-enforced entitlements, project storage with documented retention and ownership checks, and production acceptance. No client-only paywall.

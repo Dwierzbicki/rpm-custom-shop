@@ -9,6 +9,6 @@ export async function GET(request:Request){
  try{
   const user=await accountFromRequest(request);if(!user)return reply({error:'Zaloguj się.'},401);
   const membership=await readMotoLabMembership(user.id);if(!membership)return reply({error:'Sesja nieaktywna.'},401);
-  return reply({user:{email:user.email,display_name:user.display_name},membership:{plan:membership.plan,effectivePlan:membership.effectivePlan,expiresAt:membership.expiresAt,expired:membership.expired},mode:'beta'});
- }catch{return reply({error:'Nie udało się pobrać pakietu.'},503)}
+  return reply({user:{email:user.email,display_name:user.display_name},membership:{status:membership.status,expiresAt:membership.expiresAt},mode:'beta'});
+ }catch{return reply({error:'Nie udało się pobrać dostępu.'},503)}
 }
