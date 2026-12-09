@@ -336,6 +336,8 @@ try{
  // loopback is not a production origin: adapt only the write request in this test.
  const hpPath='/api/admin/settings/homepage';
  const anonymous=await fetch(base+hpPath);assert.equal(anonymous.status,401);
+ assert.equal((await fetch(base+hpPath+'/history')).status,401);
+ assert.equal((await call(hpPath+'/history?before=0')).status,400);
  const anonymousPreview=await fetch(base+'/admin-homepage-preview',{redirect:'manual'});
  assert.equal(anonymousPreview.status,307);assert.match(anonymousPreview.headers.get('location')??'',/\/admin\/login$/);
  assert.equal((await fetch(base+hpPath+'/preview-products?mode=auto')).status,401);
@@ -463,14 +465,36 @@ try{
    assert.ok(actual.indexOf('rpm-home-manifolds')<actual.findIndex(s=>String(s).includes('rpm-home-entry')));
    await guest.getByRole('button',{name:'English',exact:true}).click();await guest.getByRole('heading',{name:stored.hero.titleEn,exact:true}).waitFor();
   }finally{await guest.close()}
+  // A historical version must be archived with its original configuration, not the current draft.
+  await hp.getByRole('button',{name:'Pokaż wersję '+stored.revision,exact:true}).waitFor();
+  await title.fill('HP newer '+engine);
+  await publish.click();await hp.getByRole('status').filter({hasText:'Opublikowano.'}).waitFor();
+  const newer=(await api(hpPath)).homepage;assert.equal(newer.revision,stored.revision+1);
+  const history=await api(hpPath+'/history');
+  assert.deepEqual(history.entries.slice(0,2).map(e=>[e.homepage.revision,e.current]),[[newer.revision,true],[stored.revision,false]]);
+  assert.deepEqual(history.entries[1].homepage,stored);
+  await hp.getByRole('button',{name:'Pokaż wersję '+stored.revision,exact:true}).click();
+  await hp.getByRole('button',{name:'Podgląd wersji '+stored.revision,exact:true}).click();
+  const oldDialog=hp.getByRole('dialog',{name:'Podgląd całej strony głównej'});
+  await oldDialog.frameLocator('iframe').getByRole('heading',{name:titleText,exact:true}).waitFor();
+  await oldDialog.getByRole('button',{name:'Zamknij podgląd HP',exact:true}).click();await oldDialog.waitFor({state:'hidden'});
+  await hp.getByRole('button',{name:'Wczytaj wersję '+stored.revision+' jako szkic',exact:true}).click();
+  assert.equal(await title.inputValue(),titleText);
+  assert.equal((await api(hpPath)).homepage.hero.titlePl,'HP newer '+engine);
+  await publish.click();await hp.getByRole('status').filter({hasText:'Opublikowano.'}).waitFor();
+  const restored=(await api(hpPath)).homepage;
+  assert.deepEqual(restored,{...stored,revision:newer.revision+1});
+  assert.deepEqual((await api(hpPath+'/history')).entries.slice(0,3).map(e=>e.homepage.revision),[restored.revision,newer.revision,stored.revision]);
+  await hp.getByRole('button',{name:'Pokaż wersję '+restored.revision,exact:true}).waitFor();
   await hp.setViewportSize({width:390,height:844});await checkBounds(hp,'.rpm-admin-workspace');
   await hp.screenshot({path:out+'/'+engine+'-390-homepage-admin.png'});
+  console.log('PASS homepage publication history, private historical preview and restore to new revision',engine);
   console.log('PASS homepage admin publication, public SSR and conflict guard',engine);
   console.log('PASS homepage media library upload mock, draft isolation and responsive live crop',engine);
  }finally{
   await hpContext.close();
   // Restore fixture baseline for the next browser, even on assertion failure.
-  await db.query("DELETE FROM rpm_shop_settings WHERE key='homepage-v1'");
+  await db.query("DELETE FROM rpm_shop_settings WHERE key='homepage-v1' OR key LIKE 'homepage-history-v1:%'");
  }
  const logoutContext=await browser.newContext({viewport:{width:1280,height:800}});try{await logoutContext.addCookies([{name:'rpm_admin_session',value:cookie.split('=')[1],url:base,httpOnly:true,secure:false,sameSite:'Strict'}]);const logoutPage=await logoutContext.newPage();await logoutPage.goto(base+'/admin/partner-jobs');await logoutPage.route('**/api/admin/logout',route=>route.fulfill({status:503,json:{error:'fixture failure'}}));await logoutPage.getByRole('button',{name:'Wyloguj',exact:true}).click();await logoutPage.getByRole('alert').filter({hasText:'Nie udało się zakończyć sesji. Spróbuj ponownie.'}).waitFor();assert.match(logoutPage.url(),/\/admin\/partner-jobs/);assert.equal(await logoutPage.getByRole('button',{name:'Wyloguj',exact:true}).isEnabled(),true)}finally{await logoutContext.close()}
  const loggedOut=await call('/api/admin/logout',{});assert.equal(loggedOut.status,200);

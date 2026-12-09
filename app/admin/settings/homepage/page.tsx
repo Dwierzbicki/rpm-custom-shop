@@ -7,6 +7,8 @@ import {useUnsavedChanges} from '../power-guides/useUnsavedChanges';
 import HomepageMerchandise from './HomepageMerchandise';
 import HomepageMediaEditor from './HomepageMediaEditor';
 import HomepagePreview from './HomepagePreview';
+import HomepageHistory from './HomepageHistory';
+import {homepageRestoreDraft} from '../../../lib/homepage-history';
 import './homepage.css';
 const endpoint='/api/admin/settings/homepage';
 const fields=[['titlePl','Nagłówek PL',75],['titleEn','Nagłówek EN',75],['descriptionPl','Opis PL',260],['descriptionEn','Opis EN',260]] as const;
@@ -37,6 +39,7 @@ export default function HomepageAdmin(){
  <fieldset className="rpm-settings-card" disabled={saving}><legend>Tekst banera hero</legend><div className="rpm-homepage-fields">{fields.map(([key,label,max])=><label key={key}>{label}{max===75?<input required maxLength={max} value={draft.hero[key]} onChange={e=>{setDraft({...draft,hero:{...draft.hero,[key]:e.target.value}});setSuccess('')}}/>:<textarea required maxLength={max} rows={4} value={draft.hero[key]} onChange={e=>{setDraft({...draft,hero:{...draft.hero,[key]:e.target.value}});setSuccess('')}}/>}<small>{draft.hero[key].length}/{max}</small></label>)}</div><div className="rpm-homepage-copy-preview"><small>Podgląd tekstu PL</small><h2>{draft.hero.titlePl}</h2><p>{draft.hero.descriptionPl}</p></div></fieldset>
  <HomepageMediaEditor value={draft} disabled={saving} onBusy={setUploading} onChange={media=>{setDraft(current=>current?{...current,media}:current);setSuccess('')}}/>
  <HomepageMerchandise value={draft} disabled={saving} onChange={next=>{setDraft(next);setSuccess('')}}/>
+ <HomepageHistory revision={baseline?.revision??0} disabled={saving||uploading} onRestore={snapshot=>{if(!baseline||saving||uploading)return;const next=homepageRestoreDraft(snapshot,baseline.revision);if(!next)return;if(dirty&&!window.confirm('Zastąpić bieżące niezapisane zmiany wybraną wersją?'))return;setDraft(next);setError('');setSuccess('Wczytano wersję '+snapshot.revision+' jako szkic. Sprawdź podgląd i opublikuj, aby zastosować zmiany.')}}/>
  <div className="rpm-homepage-savebar"><HomepagePreview draft={draft} disabled={saving||uploading}/><span>{dirty?'Niezapisane zmiany':'Wszystkie zmiany zapisane'}</span><button type="button" className="outline" disabled={!dirty||saving||uploading} onClick={()=>{setDraft(baseline);setSuccess('');setError('')}}>Cofnij zmiany</button><button type="button" className="outline" disabled={saving||uploading} onClick={()=>{setDraft({...DEFAULT_HOMEPAGE,revision:draft.revision});setSuccess('')}}><RotateCcw size={16}/> Ustaw domyślne</button><button className="primary" disabled={!dirty||saving||uploading||!parseHomepage(draft)}>{saving?'Zapisywanie...':'Zapisz i opublikuj'}</button></div>
  </form>}
  </main>;
