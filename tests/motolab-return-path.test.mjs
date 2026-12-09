@@ -17,3 +17,10 @@ test('auth links preserve a single validated destination without nesting or open
  for(const tool of MOTOLAB_TOOLS){const target=tool.href+'?x=1&y=2';for(const route of ['/login','/register','/forgot-password']){const link=new URL(authPageHref(route,target),'https://rpm.invalid');assert.equal(link.pathname,route);assert.equal(link.searchParams.get('next'),target);}}
  for(const v of [undefined,null,123,['/itb-designer'],'//evil.example','/admin','/itb-designer/'+ 'x'.repeat(2048)]){assert.equal(authReturnPath(v),null);assert.equal(authPageHref('/login',v),'/login');}
 });
+
+test('checkout preview is a precise permitted login return path',()=>{
+ assert.equal(motoLabReturnPath('/motolab/access'),'/motolab/access');
+ assert.equal(motoLabReturnPath('/motolab/access?period=365'),'/motolab/access?period=365');
+ assert.equal(motoLabReturnPath('/motolab/access/other'),null);
+ assert.equal(motoLabReturnPath('/motolab/access/../admin'),null);
+});

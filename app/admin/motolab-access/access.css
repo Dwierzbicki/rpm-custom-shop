@@ -1,0 +1,17 @@
+.rpm-motolab-access-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px;align-items:start}
+.rpm-motolab-access-grid fieldset{min-width:0;margin:0;padding:16px}
+.rpm-motolab-access-grid legend{font-weight:750;padding:0 6px;font-size:17px}
+.rpm-motolab-access-grid label{display:grid;gap:6px;min-width:0;margin:8px 0}
+.rpm-motolab-access-grid :is(input:not([type=checkbox]),select){width:100%;min-width:0;box-sizing:border-box;padding:10px;border:1px solid var(--rpm-color-panel-border,#414550);border-radius:6px;background:var(--rpm-color-surface,#181b21);color:inherit;font:inherit}
+.rpm-motolab-access-prices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rpm-motolab-access-estimate{padding:14px;border:1px solid var(--rpm-color-panel-border,#414550);border-radius:8px;display:grid;gap:4px;margin:12px 0}
+.rpm-motolab-access-estimate strong{font-size:26px;font-variant-numeric:tabular-nums}
+.rpm-motolab-access-codes,.rpm-motolab-access-actions{grid-column:1/-1}
+.rpm-motolab-access-code{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.6fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) auto;gap:10px;align-items:end;border:1px solid var(--rpm-color-panel-border,#414550);padding:10px;border-radius:8px;margin:10px 0}
+.rpm-motolab-access-code .rpm-motolab-access-enabled{display:flex;align-items:center;font-size:13px}
+.rpm-motolab-access-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px}
+.rpm-motolab-access-actions>span{margin-right:auto}
+.rpm-motolab-access-grid button{min-height:44px}
+@media(max-width:1200px){.rpm-motolab-access-code{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:950px){.rpm-motolab-access-grid{grid-template-columns:1fr}}
+@media(max-width:480px){.rpm-motolab-access-prices,.rpm-motolab-access-code{grid-template-columns:1fr}.rpm-motolab-access-actions>span{width:100%}}

@@ -30,7 +30,7 @@ async function motoLabGate(request:NextRequest):Promise<NextResponse|null>{
 const privateHeaders={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
 function privateResponse(response:NextResponse){for(const [k,v] of Object.entries(privateHeaders))response.headers.set(k,v);return response;}
 function isPrivateStorePath(path:string){
- return ['/account','/login','/register','/forgot-password','/reset-password','/garage','/koszyk','/checkout','/site-access','/api/account','/api/auth'].some(prefix=>path===prefix||path.startsWith(prefix+'/'));
+ return ['/motolab/access','/account','/login','/register','/forgot-password','/reset-password','/garage','/koszyk','/checkout','/site-access','/api/account','/api/auth'].some(prefix=>path===prefix||path.startsWith(prefix+'/'));
 }
 export async function middleware(request:NextRequest){
  const path=request.nextUrl.pathname;

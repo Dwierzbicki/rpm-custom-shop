@@ -121,6 +121,7 @@ jobs:
           DATABASE_URL: postgres://rpm_test:test_password@127.0.0.1:5432/rpm_admin_ui_test
           DATABASE_SSL: disable
           CUSTOMER_ACCOUNTS_ENABLED: '1'
+          MOTOLAB_CHECKOUT_PREVIEW_ENABLED: '1'
           SITE_LOCK_ENABLED: '0'
           RPM_ITB_UI_FIXTURE: '1'
           RPM_BASE_URL: http://127.0.0.1:3004

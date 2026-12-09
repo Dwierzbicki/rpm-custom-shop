@@ -23,3 +23,9 @@ test('email preview is tied to selected order, pricing hub is informational, leg
  const p=read('app/admin/suppliers/pricing/page.tsx');assert.ok(p.includes('Symulacje — nie publikują cen'));assert.ok(!p.includes('fetch('));
  assert.ok(read('app/admin/settings/fmic-commercial/page.tsx').includes('if(!ready||'));
 });
+
+test('MotoLab Access has a dedicated workspace tab',()=>{
+ assert.equal(activeAdminGroup('/admin/motolab-access').id,'motolab');
+ assert.equal(adminPageLabel('/admin/motolab-access'),'MotoLab Access');
+ assert.ok(workspaceTabs(activeAdminGroup('/admin/motolab-access')).some(t=>t.href==='/admin/motolab-access'));
+});

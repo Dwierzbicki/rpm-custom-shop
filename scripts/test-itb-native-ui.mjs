@@ -34,6 +34,13 @@ try{
  assert.equal((await req('/itb-designer',token)).status,303);
  id=(await db.query("INSERT INTO rpm_native_customers(email,password_hash,display_name) VALUES($1,$2,'ITB Fixture') RETURNING id::text",[email,passwordHash])).rows[0].id;
  await db.query("INSERT INTO rpm_native_sessions(token_hash,customer_id,expires_at) VALUES($1,$2,NOW()+interval '10 minutes')",[hash,id]);
+ const quotePath='/api/account/motolab/checkout';
+ assert.equal((await req(quotePath)).status,401);
+ const anonymousCheckout=await req('/motolab/access');assert.equal(anonymousCheckout.status,307);assert.equal(new URL(anonymousCheckout.headers.get('location'),base).searchParams.get('next'),'/motolab/access');
+ await db.query('CREATE TABLE IF NOT EXISTS rpm_shop_settings (key TEXT PRIMARY KEY,data JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');
+ const commercial={revision:1,price30:3999,price365:29999,codes:[{code:'FIXTURE10',percent:10,scope:30,enabled:true,validThrough:null}]};
+ await db.query("INSERT INTO rpm_shop_settings(key,data) VALUES('motolab-commercial-v1',$1::jsonb) ON CONFLICT(key) DO UPDATE SET data=EXCLUDED.data",[JSON.stringify(commercial)]);
+ const prices=await req(quotePath,token);assert.equal(prices.status,200);privateHeaders(prices);assert.deepEqual(await prices.json(),{offers:[{period:30,grossMinor:3999},{period:365,grossMinor:29999}],currency:'PLN',preview:true});
  const allowed=await req('/itb-designer',token);assert.equal(allowed.status,200);privateHeaders(allowed);
  const html=await allowed.text();assert.match(html,/ITB Designer/);
  const asset=await req('/itb-designer/fusion/README.txt',token);assert.equal(asset.status,200);assert.match(await asset.text(),/Fusion/i);
@@ -44,7 +51,7 @@ try{
   // Fixture only: simulate the canonical public Origin for genuine same-origin
   // requests to the isolated local auth endpoint. No production trust changes.
   const headers={...incoming.headers,host:new URL(base).host,'x-forwarded-host':new URL(browserBase).host,'x-forwarded-proto':'https'};
-  if(incoming.url==='/api/auth/native'&&incoming.headers.origin===browserBase&&incoming.headers['sec-fetch-site']==='same-origin')headers.origin='https://rpmcustom.pl';
+  if(['/api/auth/native','/api/account/motolab/checkout'].includes(incoming.url)&&incoming.headers.origin===browserBase&&incoming.headers['sec-fetch-site']==='same-origin')headers.origin='https://rpmcustom.pl';
   const upstream=request(base+incoming.url,{method:incoming.method,headers},response=>{
    const headers={...response.headers};
    if(headers.location){
@@ -148,6 +155,21 @@ try{
     const edited=page.waitForEvent('download');await page.getByRole('button',{name:'↓ 3MF',exact:true}).click();assert.match((await edited).suggestedFilename(),/fixture-RPM\.3mf$/);
     await page.screenshot({path:'test-artifacts/itb-native/import-1440.png',fullPage:true});
    }
+   await page.goto(browserBase+'/motolab/access');
+   await page.getByRole('heading',{name:'MotoLab Access',exact:true}).waitFor();
+   const total=page.getByTestId('motolab-quote-total');await total.waitFor();assert.match(await total.innerText(),/39,99/);
+   await page.getByLabel('Kod rabatowy (opcjonalny)',{exact:true}).fill('fixture10');
+   await page.getByRole('button',{name:'Przelicz cenę',exact:true}).click();
+   await page.getByText('Kod uwzględniony w wycenie.',{exact:true}).waitFor();assert.match(await total.innerText(),/35,99/);
+   await page.locator('input[name=duration]').nth(1).check();assert.match(await total.innerText(),/299,99/);
+   await page.getByRole('button',{name:'Przelicz cenę',exact:true}).click();
+   await page.getByText('Kod niedostępny dla tego okresu.',{exact:true}).waitFor();assert.match(await total.innerText(),/299,99/);
+   assert.equal(await page.getByRole('button',{name:'Płatności jeszcze niedostępne',exact:true}).isDisabled(),true);
+   assert.ok(await page.locator('.rpm-access-preview').evaluate(e=>e.scrollWidth<=e.clientWidth+2));
+   assert.equal((await db.query('SELECT count(*)::int AS n FROM rpm_motolab_grants WHERE customer_id=$1',[id])).rows[0].n,0);
+   assert.equal((await db.query("SELECT count(*)::int AS n FROM rpm_orders WHERE customer->>'accountId'=$1",[id])).rows[0].n,0);
+   await page.screenshot({path:'test-artifacts/itb-native/motolab-checkout-'+width+'.png',fullPage:true});
+   console.log('PASS MotoLab checkout preview real session, server quote and no entitlement or order',width);
   }finally{await context.close()}
  }
  await db.query("UPDATE rpm_native_sessions SET expires_at=NOW()-interval '1 second' WHERE token_hash=$1",[hash]);
@@ -160,4 +182,4 @@ try{
  const revoked=await req('/itb-designer',token);assert.equal(revoked.status,303);privateHeaders(revoked);
  assert.equal((await req('/api/power-guides',token)).status,401);
  console.log('PASS native MotoLab authentication, revocation, protected asset, responsive ITB and PDF download');
-}finally{if(browser)await browser.close();if(tls)await new Promise(resolve=>tls.close(resolve));if(certDir)await rm(certDir,{recursive:true,force:true});if(id)await db.query('DELETE FROM rpm_native_customers WHERE id=$1',[id]);await db.end()}
+}finally{if(browser)await browser.close();if(tls)await new Promise(resolve=>tls.close(resolve));if(certDir)await rm(certDir,{recursive:true,force:true});if(id){await db.query('DELETE FROM rpm_native_customers WHERE id=$1',[id]);await db.query("DELETE FROM rpm_shop_settings WHERE key='motolab-commercial-v1'").catch(()=>{})}await db.end()}
