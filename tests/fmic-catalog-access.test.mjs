@@ -25,7 +25,7 @@ function load(path, deps = {}, env = {}) {
 const NextResponse = Object.assign(Response, {
   next: () => new Response(null),
   json: Response.json,
-  redirect: (url) => new Response(null, {status:307,headers:{Location:url.href}}),
+  redirect: (url, status=307) => new Response(null, {status,headers:{Location:url.href}}),
 });
 const siteLock = load('app/lib/site-lock.ts');
 const nativeSecurity=load('app/lib/native-auth-security.ts',{'node:crypto':nodeCrypto});
@@ -70,11 +70,12 @@ test('enabling the public catalog does not bypass the site or admin session chec
     './app/lib/native-auth-security':nativeSecurity,
     './app/lib/admin-session-security': {adminConfig:()=>credentials,adminCredentialKey:()=> 'fixture-key',ADMIN_COOKIE:'rpm_admin_session'},
     './app/lib/admin-session-db': {verifyAdminSession:async(token,key)=>token==='fixture-admin-token'&&key==='fixture-key'},
+    './app/lib/motolab-access': {resolveMotoLabAccess:async token=>token==='fixture-customer-token'?{allowed:true,customerId:'fixture-customer',plan:'beta'}:{allowed:false,reason:'authentication-required'}},
   }, {...credentials, SITE_LOCK_ENABLED: gate, FMIC_PUBLIC_CATALOG_ENABLED: '1'}).middleware;
-  function request(path, cookie, adminToken, method='GET', headers={}) {
+  function request(path, cookie, adminToken, method='GET', headers={}, customerToken) {
     const url = new URL(path, 'https://example.test');
     return {url: url.href, method, headers: new Headers(headers),
-      nextUrl: url, cookies: new Map([...(cookie?[[siteLock.SITE_COOKIE,{value:cookie}]]:[]),...(adminToken?[['rpm_admin_session',{value:adminToken}]]:[])])};
+      nextUrl: url, cookies: new Map([...(cookie?[[siteLock.SITE_COOKIE,{value:cookie}]]:[]),...(adminToken?[['rpm_admin_session',{value:adminToken}]]:[]),...(customerToken?[[nativeSecurity.SESSION_COOKIE,{value:customerToken}]]:[])])};
   }
   const locked = makeMiddleware('1');
   const open = makeMiddleware('0');
@@ -107,6 +108,22 @@ test('enabling the public catalog does not bypass the site or admin session chec
   const signature = await siteLock.signSiteSession(expires, credentials.ADMIN_SESSION_SECRET,
     credentials.ADMIN_USERNAME, credentials.ADMIN_PASSWORD);
   const cookie = expires + '.' + signature;
+  for(const path of ['/power-guides','/cr-calculator','/itb-designer','/engine-hardware','/tube-cut-designer','/cam-studio']){
+    for(const [middleware,siteCookie] of [[open,undefined],[locked,cookie]]){
+      const guest=await middleware(request(path+'?project=1',siteCookie,'fixture-admin-token'));
+      privateResponse(guest,303,path);
+      const destination=new URL(guest.headers.get('Location'));
+      assert.equal(destination.pathname,'/login');
+      assert.equal(destination.searchParams.get('next'),path+'?project=1');
+      privateResponse(await middleware(request(path,siteCookie,undefined,'GET',{},'fixture-customer-token')),200,path);
+      privateResponse(await middleware(request(path,siteCookie,undefined,'GET',{},'revoked')),303,path);
+    }
+  }
+  for(const path of ['/api/power-guides','/api/cr-reference-model','/api/motolab-dyno','/itb-designer/api/export']){
+    privateResponse(await open(request(path)),401,path);
+    privateResponse(await locked(request(path,cookie)),401,path);
+    privateResponse(await open(request(path,undefined,undefined,'GET',{},'fixture-customer-token')),200,path);
+  }
   for (const [suffix] of readRoutes) {
     const path = '/api/catalog/fmic' + suffix;
     assert.equal((await locked(request(path))).status, 401);
