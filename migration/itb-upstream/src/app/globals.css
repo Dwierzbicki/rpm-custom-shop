@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+/* RPM Custom Motorsport Dark — shared storefront identity. */
+:root {
+  color-scheme: dark;
+  --background: #090a0d;
+  --foreground: #f7f7f8;
+  --rpm-surface: #17191e;
+  --rpm-surface-raised: #22252c;
+  --rpm-border: #353941;
+  --rpm-muted: #b3b5ba;
+  --rpm-accent: #f12748;
+  --rpm-accent-hover: #ff4865;
+}
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-rpm-200: #ffc2cc;
+  --color-rpm-300: #ff8b9c;
+  --color-rpm-400: var(--rpm-accent-hover);
+  --color-rpm-500: var(--rpm-accent);
+  --color-rpm-600: #cb1937;
+}
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+::selection { background: var(--rpm-accent); color: white; }
+.rpm-header { background: #121317; border-bottom-color: var(--rpm-border); }
+.rpm-brand { display: inline-flex; align-items: center; flex-shrink: 0; }
+.rpm-brand img { width: 140px; height: 44px; object-fit: contain; object-position: left center; }
+@media (min-width: 640px) { .rpm-brand img { width: 168px; height: 44px; } }
+@media (min-width: 1280px) { .rpm-brand img { width: 180px; } }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--rpm-accent-hover); outline-offset: 2px; }
