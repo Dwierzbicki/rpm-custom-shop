@@ -63,7 +63,11 @@ jobs:
           result=0
           for engine in chromium firefox webkit; do
             echo "=== Storefront: $engine ==="
-            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-homepage-pillars-ui.mjs || result=1
+            if [ "$engine" = firefox ]; then
+              DEBUG=pw:browser RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-homepage-pillars-ui.mjs || result=1
+            else
+              RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-homepage-pillars-ui.mjs || result=1
+            fi
             RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-shopping-flow-ui.mjs || result=1
             RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-loader-ui.mjs || result=1
             RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-customer-auth-ui.mjs || result=1
