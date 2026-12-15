@@ -1,0 +1,255 @@
+name: RPM local validation pilot
+on:
+  push:
+    branches: [ci/rpm-local-validation]
+concurrency:
+  group: rpm-local-shop-validation
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: [self-hosted, Linux, X64, rpm-build, rpm-custom]
+    timeout-minutes: 30
+    services:
+      admin_fixture_db:
+        image: postgres:16
+        env:
+          POSTGRES_DB: rpm_admin_ui_test
+          POSTGRES_USER: rpm_test
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - '127.0.0.1:25432:5432'
+        options: >-
+          --health-cmd "pg_isready -U rpm_test -d rpm_admin_ui_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e8fcae479a31673856179e6768a1b7262239c600
+          persist-credentials: false
+      - name: Verify local test environment
+        shell: bash
+        run: |
+          test "$(id -un)" = rpmci
+          ! mountpoint -q /mnt/c
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        id: deps
+        run: npm install --prefer-offline --no-audit --no-fund
+      - name: Dependency advisory scan (production dependencies)
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm audit --omit=dev --audit-level=high
+      - name: Unit tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm test
+      - name: TypeScript check
+        id: typecheck
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run typecheck
+      - name: Production build
+        id: build
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.typecheck.outcome == 'success' }}
+        run: npm run build
+
+      - name: Install storefront browser
+        id: browsers
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npx playwright install chromium firefox webkit
+      - name: Storefront cart and checkout regression (mock APIs)
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 23000 > /tmp/rpm-shop.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:23000/koszyk >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:23000/api/health | grep -q '"status":"ok"'
+          RPM_BASE_URL=http://127.0.0.1:23000 node scripts/test-seo-http.mjs
+          result=0
+          for engine in chromium firefox webkit; do
+            echo "=== Storefront: $engine ==="
+            if [ "$engine" = firefox ]; then
+              DEBUG=pw:browser RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:23000 node scripts/test-homepage-pillars-ui.mjs || result=1
+            else
+              RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:23000 node scripts/test-homepage-pillars-ui.mjs || result=1
+            fi
+            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:23000 node scripts/test-shopping-flow-ui.mjs || result=1
+            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:23000 node scripts/test-loader-ui.mjs || result=1
+            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:23000 node scripts/test-customer-auth-ui.mjs || result=1
+            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:23000 node scripts/test-header-search-ui.mjs || result=1
+          done
+          if [ "$result" != 0 ]; then cat /tmp/rpm-shop.log; exit 1; fi
+
+      - name: Homepage layout evidence
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: homepage-pillars-regression
+          path: test-artifacts/homepage/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Header search evidence
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: header-search-regression
+          path: test-artifacts/header-search/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Authenticated admin partner and PDF regression (isolated PostgreSQL)
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        env:
+          DATABASE_URL: postgres://rpm_test:test_password@127.0.0.1:25432/rpm_admin_ui_test
+          DATABASE_SSL: disable
+          ADMIN_USERNAME: fixture-admin
+          ADMIN_PASSWORD: fixture-password
+          ADMIN_SESSION_SECRET: fixture-only-ci-secret-not-for-production-123456789
+          RPM_ADMIN_UI_FIXTURE: '1'
+          RPM_BASE_URL: http://127.0.0.1:23003
+        run: |
+          command -v pdftotext >/dev/null && command -v pdftoppm >/dev/null
+          npm run start -- --hostname 127.0.0.1 --port 23003 > /tmp/rpm-admin-ui.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:23003/api/health >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:23003/api/health | grep -q '"status":"ok"'
+          result=0
+          for engine in chromium firefox webkit; do
+            RPM_UI_BROWSER="$engine" node scripts/test-admin-partner-ui.mjs || result=1
+          done
+          if [ "$result" != 0 ]; then cat /tmp/rpm-admin-ui.log; exit 1; fi
+      - name: MotoLab native authentication and ITB workspace (isolated PostgreSQL)
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        env:
+          DATABASE_URL: postgres://rpm_test:test_password@127.0.0.1:5432/rpm_admin_ui_test
+          DATABASE_SSL: disable
+          CUSTOMER_ACCOUNTS_ENABLED: '1'
+          MOTOLAB_CHECKOUT_PREVIEW_ENABLED: '1'
+          SITE_LOCK_ENABLED: '0'
+          RPM_ITB_UI_FIXTURE: '1'
+          RPM_BASE_URL: http://127.0.0.1:23004
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 23004 > /tmp/rpm-itb-ui.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:23004/api/health >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:23004/api/health | grep -q '"status":"ok"'
+          node scripts/test-itb-native-ui.mjs || { cat /tmp/rpm-itb-ui.log; exit 1; }
+      - name: ITB workspace evidence
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: itb-native-regression
+          path: test-artifacts/itb-native/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Admin visual and PDF test evidence
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-partner-regression-evidence
+          path: test-artifacts/admin-partner/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Protected store SEO and access HTTP regression
+        if: ${{ !cancelled() && steps.typecheck.outcome == 'success' }}
+        env:
+          SITE_LOCK_ENABLED: '1'
+          SEO_INDEXING_ENABLED: '1'
+          ADMIN_USERNAME: fixture-admin
+          ADMIN_PASSWORD: fixture-password
+          ADMIN_SESSION_SECRET: fixture-only-ci-secret-not-for-production-123456789
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 23002 > /tmp/rpm-locked.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:23002/api/health >/dev/null && break; sleep 1; done
+          RPM_BASE_URL=http://127.0.0.1:23002 node scripts/test-seo-locked-http.mjs || { cat /tmp/rpm-locked.log; exit 1; }
+
+  postgres_integration:
+    name: Procurement PostgreSQL integration
+    runs-on: [self-hosted, Linux, X64, rpm-build, rpm-custom]
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: rpm_test
+          POSTGRES_USER: rpm_test
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - '127.0.0.1:25433:5432'
+        options: >-
+          --health-cmd "pg_isready -U rpm_test -d rpm_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://rpm_test:test_password@127.0.0.1:25433/rpm_test
+      DATABASE_SSL: disable
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e8fcae479a31673856179e6768a1b7262239c600
+          persist-credentials: false
+      - name: Verify local test environment
+        shell: bash
+        run: |
+          test "$(id -un)" = rpmci
+          ! mountpoint -q /mnt/c
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --prefer-offline --no-audit --no-fund
+      - name: PostgreSQL procurement integration tests
+        run: node --test --test-concurrency=1 tests/integration/*.test.mjs
+      - name: Backup and restore drill (synthetic fixture only)
+        env:
+          RPM_TEST_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash scripts/test-postgres-backup-restore.sh
+
+  b2b_playwright_fixture:
+    name: B2B Playwright offline-only proof
+    runs-on: [self-hosted, Linux, X64, rpm-build, rpm-custom]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e8fcae479a31673856179e6768a1b7262239c600
+          persist-credentials: false
+      - name: Verify local test environment
+        shell: bash
+        run: |
+          test "$(id -un)" = rpmci
+          ! mountpoint -q /mnt/c
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated Playwright runner
+        working-directory: tools/b2b-playwright
+        run: npm install --prefer-offline --no-audit --no-fund
+      - name: Install test Chromium
+        working-directory: tools/b2b-playwright
+        run: npx playwright install chromium
+      - name: Validate B2B jobs
+        working-directory: tools/b2b-playwright
+        run: npm test
+      - name: Simulate SKU and quantities in local browser fixture
+        working-directory: tools/b2b-playwright
+        run: npm run demo
