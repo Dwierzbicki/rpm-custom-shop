@@ -11,6 +11,8 @@ permissions:
 
 jobs:
   test:
+    needs: postgres_integration
+    if: ${{ !cancelled() }}
     runs-on: [self-hosted, Linux, X64, rpm-build, rpm-custom]
     timeout-minutes: 30
     services:
@@ -21,7 +23,7 @@ jobs:
           POSTGRES_USER: rpm_test
           POSTGRES_PASSWORD: test_password
         ports:
-          - '127.0.0.1:25432:5432'
+          - '127.0.0.1:5432:5432'
         options: >-
           --health-cmd "pg_isready -U rpm_test -d rpm_admin_ui_test"
           --health-interval 5s
@@ -65,24 +67,24 @@ jobs:
       - name: Storefront cart and checkout regression (mock APIs)
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
         run: |
-          npm run start -- --hostname 127.0.0.1 --port 23000 > /tmp/rpm-shop.log 2>&1 &
+          npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/rpm-shop.log 2>&1 &
           PID=$!
           trap 'kill "$PID" 2>/dev/null || true' EXIT
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:23000/koszyk >/dev/null && break; sleep 1; done
-          curl -fsS http://127.0.0.1:23000/api/health | grep -q '"status":"ok"'
-          RPM_BASE_URL=http://127.0.0.1:23000 node scripts/test-seo-http.mjs
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3000/koszyk >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3000/api/health | grep -q '"status":"ok"'
+          RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-seo-http.mjs
           result=0
           for engine in chromium firefox webkit; do
             echo "=== Storefront: $engine ==="
             if [ "$engine" = firefox ]; then
-              DEBUG=pw:browser RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:23000 node scripts/test-homepage-pillars-ui.mjs || result=1
+              DEBUG=pw:browser RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-homepage-pillars-ui.mjs || result=1
             else
-              RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:23000 node scripts/test-homepage-pillars-ui.mjs || result=1
+              RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-homepage-pillars-ui.mjs || result=1
             fi
-            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:23000 node scripts/test-shopping-flow-ui.mjs || result=1
-            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:23000 node scripts/test-loader-ui.mjs || result=1
-            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:23000 node scripts/test-customer-auth-ui.mjs || result=1
-            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:23000 node scripts/test-header-search-ui.mjs || result=1
+            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-shopping-flow-ui.mjs || result=1
+            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-loader-ui.mjs || result=1
+            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-customer-auth-ui.mjs || result=1
+            RPM_UI_BROWSER="$engine" RPM_BASE_URL=http://127.0.0.1:3000 node scripts/test-header-search-ui.mjs || result=1
           done
           if [ "$result" != 0 ]; then cat /tmp/rpm-shop.log; exit 1; fi
 
@@ -109,20 +111,20 @@ jobs:
       - name: Authenticated admin partner and PDF regression (isolated PostgreSQL)
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
         env:
-          DATABASE_URL: postgres://rpm_test:test_password@127.0.0.1:25432/rpm_admin_ui_test
+          DATABASE_URL: postgres://rpm_test:test_password@127.0.0.1:5432/rpm_admin_ui_test
           DATABASE_SSL: disable
           ADMIN_USERNAME: fixture-admin
           ADMIN_PASSWORD: fixture-password
           ADMIN_SESSION_SECRET: fixture-only-ci-secret-not-for-production-123456789
           RPM_ADMIN_UI_FIXTURE: '1'
-          RPM_BASE_URL: http://127.0.0.1:23003
+          RPM_BASE_URL: http://127.0.0.1:3003
         run: |
           command -v pdftotext >/dev/null && command -v pdftoppm >/dev/null
-          npm run start -- --hostname 127.0.0.1 --port 23003 > /tmp/rpm-admin-ui.log 2>&1 &
+          npm run start -- --hostname 127.0.0.1 --port 3003 > /tmp/rpm-admin-ui.log 2>&1 &
           PID=$!
           trap 'kill "$PID" 2>/dev/null || true' EXIT
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:23003/api/health >/dev/null && break; sleep 1; done
-          curl -fsS http://127.0.0.1:23003/api/health | grep -q '"status":"ok"'
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3003/api/health >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3003/api/health | grep -q '"status":"ok"'
           result=0
           for engine in chromium firefox webkit; do
             RPM_UI_BROWSER="$engine" node scripts/test-admin-partner-ui.mjs || result=1
@@ -137,13 +139,13 @@ jobs:
           MOTOLAB_CHECKOUT_PREVIEW_ENABLED: '1'
           SITE_LOCK_ENABLED: '0'
           RPM_ITB_UI_FIXTURE: '1'
-          RPM_BASE_URL: http://127.0.0.1:23004
+          RPM_BASE_URL: http://127.0.0.1:3004
         run: |
-          npm run start -- --hostname 127.0.0.1 --port 23004 > /tmp/rpm-itb-ui.log 2>&1 &
+          npm run start -- --hostname 127.0.0.1 --port 3004 > /tmp/rpm-itb-ui.log 2>&1 &
           PID=$!
           trap 'kill "$PID" 2>/dev/null || true' EXIT
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:23004/api/health >/dev/null && break; sleep 1; done
-          curl -fsS http://127.0.0.1:23004/api/health | grep -q '"status":"ok"'
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3004/api/health >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3004/api/health | grep -q '"status":"ok"'
           node scripts/test-itb-native-ui.mjs || { cat /tmp/rpm-itb-ui.log; exit 1; }
       - name: ITB workspace evidence
         if: ${{ always() }}
@@ -174,11 +176,11 @@ jobs:
           ADMIN_PASSWORD: fixture-password
           ADMIN_SESSION_SECRET: fixture-only-ci-secret-not-for-production-123456789
         run: |
-          npm run start -- --hostname 127.0.0.1 --port 23002 > /tmp/rpm-locked.log 2>&1 &
+          npm run start -- --hostname 127.0.0.1 --port 3002 > /tmp/rpm-locked.log 2>&1 &
           PID=$!
           trap 'kill "$PID" 2>/dev/null || true' EXIT
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:23002/api/health >/dev/null && break; sleep 1; done
-          RPM_BASE_URL=http://127.0.0.1:23002 node scripts/test-seo-locked-http.mjs || { cat /tmp/rpm-locked.log; exit 1; }
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3002/api/health >/dev/null && break; sleep 1; done
+          RPM_BASE_URL=http://127.0.0.1:3002 node scripts/test-seo-locked-http.mjs || { cat /tmp/rpm-locked.log; exit 1; }
 
   postgres_integration:
     name: Procurement PostgreSQL integration
@@ -192,14 +194,14 @@ jobs:
           POSTGRES_USER: rpm_test
           POSTGRES_PASSWORD: test_password
         ports:
-          - '127.0.0.1:25433:5432'
+          - '127.0.0.1:5432:5432'
         options: >-
           --health-cmd "pg_isready -U rpm_test -d rpm_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
     env:
-      DATABASE_URL: postgres://rpm_test:test_password@127.0.0.1:25433/rpm_test
+      DATABASE_URL: postgres://rpm_test:test_password@127.0.0.1:5432/rpm_test
       DATABASE_SSL: disable
       NODE_ENV: test
     steps:
