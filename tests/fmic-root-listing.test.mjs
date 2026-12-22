@@ -30,7 +30,7 @@ const {GET}=load('app/api/admin/fmic-preview/route.ts',{
  '../../../lib/operational-metrics':{recordOperation:()=>{}},
  '../../../lib/listing-variants':load('app/lib/listing-variants.ts'),
  '../../../lib/fmic-facets':load('app/lib/fmic-facets.ts'),
- '../../../lib/fmic-category-membership':{visibleCatalog:'TRUE',categoryExpansion:'',listingCategoryMembership:()=> 'cardinality($1::text[])>=0',alternateSourcePaths:()=>[]},
+ '../../../lib/fmic-category-membership':load('app/lib/fmic-category-membership.ts'),
  '../../../lib/catalog-db':{getCatalog:async()=>[manual]},
  '../../../lib/header-search':{matchesSearch:()=>true},
  'node:crypto':await import('node:crypto'),
