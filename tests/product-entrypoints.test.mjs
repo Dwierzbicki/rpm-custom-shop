@@ -74,7 +74,7 @@ test('product route redirects legacy identities without losing options and index
   '../../../lib/read-product':{readProduct:async sku=>sku===product.sku?{product}:null},
   '../../../lib/product-path':{productPath,productRouteSku,isCanonicalProductRoute,productRedirectPath},
   '../../../lib/social-metadata':{productSocialMetadata:(p,canonical)=>({alternates:{canonical}})},
-  '../../../lib/seo-content':{ownProductEligible:()=>true},
+  '../../../lib/seo-content':{ownProductEligible:()=>true,supplierMetadataInput:p=>p},
   '../../../lib/seo-policy':{...policy,seoRobots:eligible=>policy.seoRobots(eligible,approved)},
   '../../../lib/manifold-configurator':{},
   '../../ProductPageClient':{},

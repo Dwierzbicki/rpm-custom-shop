@@ -3,7 +3,7 @@ import {useState} from 'react';
 const base='/api/admin/suppliers/fmic/';
 type Summary={total:number;missing:number;recovered:number;unpublished:number;lengths:number;no_code:number;pages:number;size:number};
 type Watch={url:string;sku:string;checked:string;cents:number|null;rpm:number|null;reason:string};
-type Picked={sku:string;name:string;source:string;urls:string[]};
+type Picked={sku:string;name:string;source:string;mpn:string|null;ean:string|null;urls:string[]};
 const money=(n:number)=>(n/100).toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
 const control={minHeight:44,maxWidth:'100%'};
 export default function CatalogReview(){
@@ -35,7 +35,7 @@ export default function CatalogReview(){
  function approve(url:string){
   if(!picked||!window.confirm('Potwierdzasz prawa do zdjęcia i zgodność wariantu '+picked.sku+'? Zdjęcie będzie widoczne w sklepie.'))return;
   void run(async()=>{
-   const saved=await request('photo',{sku:picked.sku,name:picked.name,url,approve:true});
+   const saved=await request('photo',{sku:picked.sku,name:picked.name,mpn:picked.mpn,ean:picked.ean,source:picked.source,url,approve:true});
    setPicked(undefined);setMessage('Zapisano zdjęcie dla '+saved.saved);await refresh();
   });
  }

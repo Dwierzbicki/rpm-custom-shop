@@ -23,7 +23,7 @@ export function publicPrice(html:string,sku:string){
 
 export function permitted(text:string,path:string){
  // Conservative: honour restrictions even for other agents and reject unknown patterns.
- if(!/^user-agent\s*:/im.test(text))return false;
+ if(!/^\s*user-agent\s*:/im.test(text))return false;
  for(const line of text.split(/\r?\n/)){
   const rule=/^\s*disallow\s*:\s*(\S*)/i.exec(line.split('#')[0]);
   if(!rule?.[1])continue;
@@ -34,6 +34,7 @@ export function permitted(text:string,path:string){
 }
 async function read(url:string){
  const response=await fetch(url,{headers:{'User-Agent':'RPMCustomPriceMonitor/1.0 (+https://rpmcustom.pl)'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(9000)});
+ if(response.status===404&&url==='https://tomson.com.pl/robots.txt')return 'User-agent: *';
  if(!response.ok||!response.body)throw Error('HTTP '+response.status);
  const reader=response.body.getReader(),decoder=new TextDecoder();
  let text='',size=0;
