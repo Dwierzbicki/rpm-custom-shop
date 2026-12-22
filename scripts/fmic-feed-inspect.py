@@ -6,7 +6,7 @@ import re
 import sys
 import zipfile
 from collections import Counter
-from decimal import Decimal, InvalidOperation, ROUND_CEILING
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from contextlib import contextmanager
@@ -59,15 +59,16 @@ def money(value):
     return str(amount.quantize(Decimal("0.01")))
 
 def proposed_gross(source_price, discount=Decimal("5")):
-    """Provisional gross selling price in whole PLN; never silently publish zero."""
+    """Provisional gross selling price in PLN, rounded to the nearest grosz with a one-grosz minimum."""
     amount = Decimal(source_price)
     discount = Decimal(str(discount))
     if not amount.is_finite() or amount <= 0:
         raise ValueError("invalid reference price")
     if not discount.is_finite() or not 0 <= discount < 100:
         raise ValueError("discount must be between 0 and 100 percent (exclusive)")
-    rounded = (amount * (100 - discount) / 100).to_integral_value(rounding=ROUND_CEILING)
-    return str(rounded.quantize(Decimal("0.01"))) if rounded >= 1 else None
+    cent = Decimal("0.01")
+    rounded = (amount * (100 - discount) / 100).quantize(cent, rounding=ROUND_HALF_UP)
+    return str(max(cent, rounded))
 
 def https_url(value):
     try:
@@ -142,7 +143,7 @@ def inspect(path, discount=Decimal('5'), on_row=None):
         raise ValueError("No product items found")
     return {"counts":dict(counts), "categories":len(categories), "errors":dict(errors),
             "price_kind":"unknown", "discount_percent":str(discount),
-            "rounding":"ceil_whole_pln", "published":0}
+            "rounding":"half_up_0.01_pln", "published":0}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

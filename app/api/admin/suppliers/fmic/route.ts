@@ -36,7 +36,7 @@ export async function PUT(request:Request){
  if(!trustedOrigin(request))return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403});
  if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return NextResponse.json({error:'Wymagany JSON'},{status:415});
  const raw=await boundedAuthBody(request,1024);if(raw===null)return NextResponse.json({error:'Zbyt duże żądanie'},{status:413});
- let discount:unknown;try{discount=JSON.parse(raw)?.discount}catch{return NextResponse.json({error:'Niepoprawne dane'},{status:400})}
+ let discount:unknown,expected:unknown;try{const input=JSON.parse(raw);discount=input?.discount;expected=input?.expectedDiscount}catch{return NextResponse.json({error:'Niepoprawne dane'},{status:400})}
  if(typeof discount!=='number'||!Number.isFinite(discount)||discount<0||discount>99.99||Math.abs(discount*100-Math.round(discount*100))>1e-7)return NextResponse.json({error:'Podaj procent od 0 do 99,99 (maks. dwa miejsca po przecinku)'},{status:400});
  try{
   await setupFmicCatalog();
@@ -45,8 +45,20 @@ export async function PUT(request:Request){
    await client.query('BEGIN');
    const lock=await client.query('SELECT pg_try_advisory_xact_lock(27391,1) AS acquired');
    if(!lock.rows[0].acquired){await client.query('ROLLBACK');return NextResponse.json({error:'Trwa import FMIC. Spróbuj ponownie później.'},{status:409})}
-   await client.query('UPDATE rpm_fmic_settings SET discount=$1 WHERE id=1',[discount]);
-   const result=await client.query('UPDATE rpm_fmic_catalog SET proposed_gross=ceil(source_price*(100-$1::numeric)/100) WHERE proposed_gross<>ceil(source_price*(100-$1::numeric)/100)',[discount]);
+   const current=await client.query('SELECT discount FROM rpm_fmic_settings WHERE id=1 FOR UPDATE');
+   if(!current.rows.length||expected!==undefined&&expected!==Number(current.rows[0].discount)){
+    await client.query('ROLLBACK');
+    return NextResponse.json({error:'Odśwież ustawienia rabatu przed przeliczeniem.'},{status:409});
+   }
+   if(Number(current.rows[0].discount)!==discount)await client.query('UPDATE rpm_fmic_settings SET discount=$1 WHERE id=1',[discount]);
+   const result=await client.query(`WITH prices AS (
+    SELECT sku,greatest(0.01,round(source_price*(100-$1::numeric)/100,2))::numeric(12,2) AS price
+    FROM rpm_fmic_catalog
+   )
+   UPDATE rpm_fmic_catalog c SET proposed_gross=p.price,
+    data=jsonb_set(c.data,'{proposed_gross}',to_jsonb(p.price::text))
+   FROM prices p WHERE c.sku=p.sku AND
+    (c.proposed_gross<>p.price OR c.data->>'proposed_gross' IS DISTINCT FROM p.price::text)`,[discount]);
    await client.query('COMMIT');
   invalidateFmicSearchCache();
    return NextResponse.json({discount,updated:result.rowCount??0});

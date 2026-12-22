@@ -13,6 +13,7 @@ test('preview distinguishes price, availability, missing and new products',()=>{
 });
 test('preview rejects duplicate SKU, bad price and unknown availability',()=>{
  const preview=compareCatalog([]);
- preview.accept(item('A'));
- for(const invalid of [item('A'),item('B','0.00'),item('C','8.40'),item('D','90.00','unknown'),item('')])assert.throws(()=>preview.accept(invalid));
+ preview.accept(item('A','8.40'));
+ preview.accept(item('SMALL','0.48'));
+ for(const invalid of [item('A'),item('B','0.00'),item('C','8.401'),item('D','90.00','unknown'),item('')])assert.throws(()=>preview.accept(invalid));
 });

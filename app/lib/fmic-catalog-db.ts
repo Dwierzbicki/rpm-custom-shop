@@ -44,11 +44,14 @@ export async function stageFmicBatch(rows:FmicRow[], db:Pick<ReturnType<typeof g
  if(!rows.length)return 0;
  if(rows.length>1000)throw new Error('Maximum batch size 1000');
  const payload=rows.map(row=>{
-  if(!row.sku||!row.name||row.currency!=='PLN'||row.price_kind!=='unknown'||!['in stock','out of stock'].includes(row.availability)||!/^\d+\.\d{2}$/.test(row.source_price)||!/^\d+\.00$/.test(row.proposed_gross))throw new Error('Invalid FMIC row');
+  if(!row.sku||!row.name||row.currency!=='PLN'||row.price_kind!=='unknown'||!['in stock','out of stock'].includes(row.availability)||!/^\d+\.\d{2}$/.test(row.source_price)||!/^\d+\.\d{2}$/.test(row.proposed_gross)||Number(row.proposed_gross)<=0)throw new Error('Invalid FMIC row');
   const match=mapFmicProductCategory(row.category_path,row.name,row.sku);
   return {...row,target_category:match.targetPath,mapping_status:match.status};
  });
- const result=await db.query(`WITH incoming AS (SELECT value AS x FROM jsonb_array_elements($1::jsonb)),
+ const result=await db.query(`WITH incoming AS (
+  SELECT value AS x,greatest(0.01,round((value->>'source_price')::numeric*(100-s.discount)/100,2)) AS price
+  FROM jsonb_array_elements($1::jsonb) CROSS JOIN rpm_fmic_settings s WHERE s.id=1
+ ),
  recorded AS (
   INSERT INTO rpm_fmic_price_changes(sku,old_price,new_price)
   SELECT c.sku,c.source_price,(x->>'source_price')::numeric
@@ -56,7 +59,7 @@ export async function stageFmicBatch(rows:FmicRow[], db:Pick<ReturnType<typeof g
   WHERE c.source_price<>(x->>'source_price')::numeric
  )
  INSERT INTO rpm_fmic_catalog(sku,name,source_price,proposed_gross,available,source_category,target_category,mapping_status,data)
- SELECT x->>'sku',x->>'name',(x->>'source_price')::numeric,ceil((x->>'source_price')::numeric*(100-(SELECT discount FROM rpm_fmic_settings WHERE id=1))/100),x->>'availability'='in stock',x->>'category_path',COALESCE(o.target_category,ARRAY(SELECT jsonb_array_elements_text(x->'target_category'))),CASE WHEN o.source_category IS NOT NULL THEN 'manual' ELSE x->>'mapping_status' END,x
+ SELECT x->>'sku',x->>'name',(x->>'source_price')::numeric,price,x->>'availability'='in stock',x->>'category_path',COALESCE(o.target_category,ARRAY(SELECT jsonb_array_elements_text(x->'target_category'))),CASE WHEN o.source_category IS NOT NULL THEN 'manual' ELSE x->>'mapping_status' END,jsonb_set(x,'{proposed_gross}',to_jsonb(price::numeric(12,2)::text))
  FROM incoming
  LEFT JOIN rpm_fmic_category_overrides o ON o.source_category=x->>'category_path'
  WHERE TRUE

@@ -13,7 +13,7 @@ function compareCatalog(rows){
  return {
   accept(row){
    if(!row.sku||seen.has(row.sku)||!['in stock','out of stock'].includes(row.availability)||
-    !/^\d+\.00$/.test(row.proposed_gross)||Number(row.proposed_gross)<=0||Number(row.proposed_gross)>=1e10)throw Error('Invalid or duplicate SKU/price');
+    !/^\d+\.\d{2}$/.test(row.proposed_gross)||Number(row.proposed_gross)<=0||Number(row.proposed_gross)>=1e10)throw Error('Invalid or duplicate SKU/price');
    seen.add(row.sku);
    const stock=row.availability==='in stock',old=remaining.get(row.sku);
    after.total++;if(stock)after.available++;
