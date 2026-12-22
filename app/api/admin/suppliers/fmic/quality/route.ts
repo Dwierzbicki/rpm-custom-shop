@@ -5,7 +5,7 @@ import {visibleCatalog} from '../../../../../lib/fmic-category-membership';
 import {storefrontName,reviewedCopy} from '../../../../../lib/fmic-display';
 import {productPath} from '../../../../../lib/product-path';
 import {origin,plainText,realImages} from '../../../../../lib/seo-content';
-import {draftChecks,draftXml,descriptionStatus,issues,type Draft} from '../../../../../lib/fmic-merchant';
+import {merchantBrand,draftChecks,draftXml,descriptionStatus,issues,type Draft} from '../../../../../lib/fmic-merchant';
 
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'};
@@ -34,7 +34,7 @@ export async function GET(req:Request){
   }
   const manual=new Set((await getCatalog()).map(p=>p.sku));
   const prefilter=mode==='xml'?` AND (data->>'ean') ~ '^[0-9]{8,14}$'
-   AND EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.sku=rpm_fmic_catalog.sku AND d.published AND (trim(d.brand)<>'' OR coalesce(trim(data->>'brand'),'')<>''))
+   AND EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.sku=rpm_fmic_catalog.sku AND d.published AND (trim(d.brand)<>'' OR coalesce(trim(data->>'brand'),'')<>'' OR rpm_fmic_catalog.sku LIKE 'FP-FILTER-%' OR rpm_fmic_catalog.sku LIKE 'TS-%' OR rpm_fmic_catalog.sku LIKE '%-BOS'))
    AND EXISTS(SELECT 1 FROM jsonb_array_elements_text(data->'images') i(url) JOIN rpm_fmic_image_audit a ON a.url=i.url AND a.status='ok')`:'';
   const result=await db.query(`WITH batch AS MATERIALIZED (
     SELECT * FROM rpm_fmic_catalog WHERE ${active}${prefilter} ORDER BY sku LIMIT $1 OFFSET $2
@@ -48,7 +48,7 @@ export async function GET(req:Request){
   if(result.rows.length>5000)return NextResponse.json({error:"Ponad 5000 kandydatów. Wymagany podział XML."},{status:409,headers});
   const rows:Draft[]=result.rows.map(r=>{
    const name=storefrontName(r.sku,r.name);
-   return {sku:r.sku,name,price:r.price,ean:(r.ean||'').trim(),brand:r.brand,category:r.category||'',
+   return {sku:r.sku,name,price:r.price,ean:(r.ean||'').trim(),brand:merchantBrand(r.brand,r.sku,r.name),category:r.category||'',
     image:realImages(r.image?[r.image]:[])[0]||'',description:plainText(reviewedCopy(r.sku,name,r.description||'')),
     link:new URL(productPath(name,r.sku),origin).href,collision:manual.has(r.sku)};
   });

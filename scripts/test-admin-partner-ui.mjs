@@ -609,11 +609,14 @@ async function checkDescriptionPack(){
    const xml=await fetch(base+checkPath+'?mode=xml',{headers:{cookie}});
    assert.equal(xml.status,200);
    assert.match(await xml.text(),/<rss version="2.0"/);
-   await page.route('**/api/admin/suppliers/fmic/watch',route=>route.fulfill({json:[{shop:'Inter-Rally',sku:'TS-0203-1041',url:'https://inter-rally.pl/',checked:'2026-12-22T12:00:00Z',rpm:10000,cents:null,reason:'Brak potwierdzenia zasad odczytu'},{shop:'TOMSON',sku:'TS-0203-1041',url:'https://tomson.com.pl/',checked:'2026-12-22T12:00:00Z',rpm:10000,cents:10003,reason:''}]}));
+   await page.route('**/api/admin/suppliers/fmic/watch',route=>route.fulfill({json:[{shop:'Inter-Rally',sku:'TS-0203-1041',url:'https://inter-rally.pl/',checked:'2026-12-22T12:00:00Z',rpm:10000,cents:null,reason:'Brak potwierdzenia zasad odczytu'},{shop:'TOMSON',sku:'TS-0203-1041',url:'https://tomson.com.pl/',checked:'2026-12-22T12:00:00Z',rpm:10000,cents:10003,reason:''},{shop:'4Turbo',sku:'TS-0205-1131',url:'https://www.4turbo.pl/',checked:'2026-12-22T12:00:00Z',rpm:10000,cents:9999,reason:''}]}));
    await review.getByRole('button',{name:'Porównaj ceny sklepów'}).click();
    await review.getByRole('link',{name:/Inter-Rally · TS-0203-1041/}).waitFor();
    await review.getByRole('link',{name:/TOMSON · TS-0203-1041/}).waitFor();
    await review.getByText(/RPM taniej o 0,03/).waitFor();
+   await review.getByRole('button',{name:'Taniej u konkurencji · 1'}).click();
+   await review.getByText(/RPM drożej o 0,01/).waitFor();
+   await review.getByRole('link',{name:/TOMSON · TS-0203-1041/}).waitFor({state:'hidden'});
    const monitor=page.locator('section').filter({hasText:'Monitor cen FMIC'}).last();
    await monitor.getByRole('button',{name:'Sprawdź katalog i historię'}).click();
    await monitor.getByText(/Cały katalog ·/).waitFor();

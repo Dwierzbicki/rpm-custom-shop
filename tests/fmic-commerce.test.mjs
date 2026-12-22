@@ -1,13 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validGtin,draftChecks,variantImage,descriptionStatus,issues,draftXml} from '../app/lib/fmic-merchant.ts';
-import {publicPrice,permitted,policyDelay,watchList,watchPrices} from '../app/lib/fmic-watch.ts';
+import {revision} from '../app/lib/fmic-draft-batch.ts';
+import {merchantBrand,validGtin,draftChecks,variantImage,descriptionStatus,issues,draftXml} from '../app/lib/fmic-merchant.ts';
+import {publicPrice,permitted,policyDelay,watchList,watchPrices,watchSnapshot} from '../app/lib/fmic-watch.ts';
 import {accessoryRules,reviewedCopy} from '../app/lib/fmic-display.ts';
 
 test('same diameter and product family, no nominal matches by code alone',()=>{
  const target_category=['Układ wydechowy','Kolanka i rury nierdzewne'];
  const pipe={sku:'KWR1M076',name:'Rura nierdzewna 76mm',target_category};
  const elbow={sku:'KW90076',name:'Kolanko nierdzewne 76mm 90 stopni',target_category};
+ for(const d of ['89','102']){
+  const code=d.padStart(3,'0');
+  assert.ok(accessoryRules({...pipe,sku:'KWR1M'+code,name:'Rura nierdzewna '+d+'mm'}).get('KW90'+code)({...elbow,name:'Kolanko nierdzewne '+d+'mm 90 stopni'}));
+ }
  assert.ok(accessoryRules(pipe).get(elbow.sku)(elbow));
  assert.ok(accessoryRules(elbow).get(pipe.sku)(pipe));
  assert.equal(accessoryRules(pipe).get(elbow.sku)({...elbow,name:'Kolanko nierdzewne 76,2mm 90 stopni'}),false);
@@ -58,20 +63,22 @@ test('TOMSON groups, wildcards, delays and blocked paths',()=>{
 });
 test('monitor reads only the reviewed pages, caches and verifies codes',async t=>{
  const seen=[];
+ t.mock.method(globalThis,'setTimeout',fn=>queueMicrotask(fn));
  t.mock.method(globalThis,'fetch',async url=>{
   seen.push(url);
   return new Response(url.endsWith('/robots.txt')?robots:'Kod produktu TUR TS-0203-1041 Nasza cena: 99,99 PLN / 1szt. / brutto');
  });
+ assert.ok(watchSnapshot().every(r=>!r.checked&&r.cents===null));
  const [one,two]=await Promise.all([watchPrices(),watchPrices()]);
- assert.equal(new Set(watchList.map(r=>r.sku)).size,6);
- assert.equal(new Set(watchList.map(r=>r.url)).size,9);
+ assert.ok(new Set(watchList.map(r=>r.sku)).size>=100);
+ assert.equal(new Set(watchList.map(r=>r.url)).size,watchList.length);
  assert.deepEqual(one.map(r=>r.cents),watchList.map(r=>r.url.includes('tomson.com.pl')&&r.sku==='TS-0203-1041'?9999:null));
  assert.deepEqual(two,one);
  assert.deepEqual(await watchPrices(),one);
  for(const site of ['https://tomson.com.pl','https://inter-rally.pl','https://www.4turbo.pl']){
   assert.deepEqual(seen.filter(url=>url.startsWith(site+'/')),[site+'/robots.txt',...watchList.filter(r=>r.url.startsWith(site+'/')).map(r=>r.url)]);
  }
- assert.equal(seen.length,12);
+ assert.equal(seen.length,watchList.length+3);
 });
 test('report distinguishes drafts from missing descriptions without exporting draft text',()=>{
  assert.equal(descriptionStatus('',true),'szkic');
@@ -107,4 +114,22 @@ test('4Turbo uses the labelled part number, not installation references or net a
  const read=s=>publicPrice(s,'TS-0205-1131','4Turbo');
  assert.equal(read(html),138316);
  for(const bad of [html+html,html.replace('1131','1132'),html.replace('brutto 1','netto 1'),html.replace('1131','1131-Z')])assert.equal(read(bad),null);
+});
+
+test('editorial batch has 46 unique draft revisions and preserves exact part codes',()=>{
+ assert.equal(revision.length,46);
+ assert.equal(new Set(revision.map(r=>r.sku)).size,46);
+ for(const r of revision){
+  assert.notEqual(r.previous,r.body);
+  assert.ok(r.body.endsWith('Kod produktu: '+r.sku));
+  assert.ok(r.body.length>=120&&r.body.length<=5000);
+ }
+});
+test('brand requires a corroborating title and part family',()=>{
+ assert.equal(merchantBrand('','FP-FILTER-125-70-R','Filtr FMIC.Pro czerwony'),'FMIC.Pro');
+ assert.equal(merchantBrand('','TS-0203-1041','Turbosmart BOV'),'Turbosmart');
+ assert.equal(merchantBrand('','0221504800-BOS','Cewka BOSCH'),'Bosch');
+ assert.equal(merchantBrand('','FP-FILTER-125-70-R','Filtr czerwony'),'');
+ assert.equal(merchantBrand('','other','Zamiennik Bosch'),'');
+ assert.equal(merchantBrand('OEM','0221504800-BOS','Cewka BOSCH'),'OEM');
 });

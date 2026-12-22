@@ -61,3 +61,11 @@ export function draftChecks(rows:ReviewRow[]){
   return notes;
  });
 }
+
+export function merchantBrand(brand:string,sku:string,title:string){
+ if(brand.trim())return brand.trim();
+ if(/^FP-FILTER-/.test(sku)&&/\bFMIC\.Pro\b/i.test(title))return 'FMIC.Pro';
+ if(/^TS-\d{4}-\d{4}$/.test(sku)&&/\bTurbosmart\b/i.test(title))return 'Turbosmart';
+ if(/^\d{10}-BOS$/.test(sku)&&/\bBosch\b/i.test(title))return 'Bosch';
+ return '';
+}

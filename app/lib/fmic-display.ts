@@ -29,7 +29,7 @@ export function shouldShowHelChart(title:string,src?:string|null){
 
 // The suffix is not a measurement: KW90048 is 48.3 mm while KWR1M048 is 48 mm.
 type Part={sku:string;name:string;target_category?:string[]};
-const pipeSizes:Record<string,string>={'034':'34','038':'38','042':'42,4','044':'44,5','051':'51','054':'54','057':'57','060':'60','063':'63','070':'70','076':'76'};
+const pipeSizes:Record<string,string>={'034':'34','038':'38','042':'42,4','044':'44,5','051':'51','054':'54','057':'57','060':'60','063':'63','070':'70','076':'76','089':'89','102':'102'};
 const detailing=[
  ['FRE-5903282159914',/quick detailer|wosk/i,/FRESSO Aurora Ultra Soft .*mikrofibry.*wosk/i],
  ['FRE-5903282159945',/płyn do (?:mycia|czyszczenia) szyb|glass cleaner/i,/FRESSO Winston Waffle Towel .*szyb/i],

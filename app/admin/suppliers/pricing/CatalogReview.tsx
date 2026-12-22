@@ -10,6 +10,9 @@ export default function CatalogReview(){
  const [stats,setStats]=useState<Summary>(),[prices,setPrices]=useState<Watch[]>(),[page,setPage]=useState(1);
  const [sku,setSku]=useState(''),[picked,setPicked]=useState<Picked>(),[photos,setPhotos]=useState<{sku:string;name:string}[]>([]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
+ const [alertsOnly,setAlertsOnly]=useState(false),[limit,setLimit]=useState(12);
+ const alerts=prices?.filter(r=>r.cents!==null&&r.rpm!==null&&r.cents<r.rpm)??[];
+ const shown=alertsOnly?alerts:prices??[];
  const [photoPage,setPhotoPage]=useState(1);
  async function run(task:()=>Promise<void>){
   setBusy(true);setError('');setMessage('');
@@ -32,6 +35,13 @@ export default function CatalogReview(){
   setSku(code);setPicked(undefined);
   void run(async()=>setPicked(await request('photo',{sku:code.trim()})));
  }
+ async function revise(){
+  const {matched,total}=await request('revision',{action:'preview'});
+  if(matched!==46||total!==46){setMessage('Zgodne szkice · '+matched+' z '+total+'. Paczka już zapisana lub dane zmienione.');return}
+  if(!window.confirm('Zastąpić treść 46 szkiców wersją z raportu RPM-FMIC-46-szkicow? Opisy pozostaną nieopublikowane.'))return;
+  const {saved}=await request('revision',{action:'save-46-v1'});
+  setMessage('Zapisano szkice · '+saved+'. Bez publikacji.');
+ }
  function approve(url:string){
   if(!picked||!window.confirm('Potwierdzasz prawa do zdjęcia i zgodność wariantu '+picked.sku+'? Zdjęcie będzie widoczne w sklepie.'))return;
   void run(async()=>{
@@ -49,13 +59,20 @@ export default function CatalogReview(){
   {prices&&<><h3>Monitoring cen · Turbosmart</h3>
    <p>Odczyt raz na dobę na instancję. Ceny brutto za sztukę bez dostawy. Sprawdź dostępność u sprzedawcy. Ceny RPM pozostają bez zmian.</p>
    {!prices.length&&<p>Monitoring jest wyłączony.</p>}
-   {prices.map(r=><p key={r.url}><a href={r.url} target="_blank" rel="noopener noreferrer">{r.shop} · {r.sku} ↗</a> · {new Date(r.checked).toLocaleString('pl-PL')} · {r.rpm===null?'Brak dostępnej oferty RPM':'RPM '+money(r.rpm)} · {r.cents===null?r.reason:'Cena sklepu '+money(r.cents)}
+   {prices.length>0&&<>
+    <p role="status">Produkty · {new Set(prices.map(r=>r.sku)).size} · Potwierdzone ceny · {prices.filter(r=>r.cents!==null).length}/{prices.length} · W kolejce · {prices.filter(r=>!r.checked).length}</p>
+    {prices.some(r=>!r.checked)&&<p>Odczyt trwa w tle. Kliknij ponownie „Porównaj ceny sklepów”, aby odświeżyć wyniki.</p>}
+    <button className="outline" style={control} aria-pressed={alertsOnly} onClick={()=>{setAlertsOnly(!alertsOnly);setLimit(12)}}>{alertsOnly?'Pokaż wszystkie oferty':'Taniej u konkurencji · '+alerts.length}</button>
+   </>}
+   {shown.slice(0,limit).map(r=><p key={r.url}><a href={r.url} target="_blank" rel="noopener noreferrer">{r.shop} · {r.sku} ↗</a> · {r.checked&&new Date(r.checked).toLocaleString('pl-PL')+' · '} {r.rpm===null?'Brak dostępnej oferty RPM':'RPM '+money(r.rpm)} · {r.cents===null?r.reason:'Cena sklepu '+money(r.cents)}
     {r.cents!==null&&r.rpm!==null&&<strong> · {r.cents===r.rpm?'Tyle samo':(r.rpm>r.cents?'RPM drożej o ':'RPM taniej o ')+money(Math.abs(r.rpm-r.cents))}</strong>}</p>)}
+   {shown.length>limit&&<button style={control} className="outline" onClick={()=>setLimit(limit+25)}>Pokaż kolejne oferty ({shown.length-limit})</button>}
   </>}
   {stats&&<>
    <h3>Dostępne produkty · {stats.total}</h3>
    <p>Bez zdjęć: {stats.missing} · Przywrócone zdjęcia: {stats.recovered} · Bez opisu: {stats.unpublished}</p>
    <p>Opisy źródłowe poza zakresem 120–5000 znaków: {stats.lengths} · Bez dokładnego SKU w tekście: {stats.no_code}</p>
+   <button style={control} className="outline" disabled={busy} onClick={()=>void run(revise)}>Sprawdź zgodność 46 szkiców przed zapisem</button>
    <h3>Google Merchant Center · podgląd</h3>
    <p>Oferta FMIC wymaga wyceny. Plik do sprawdzenia pomija braki danych i wyklucza reklamy oraz bezpłatne wyniki. Sklep nie wysyła go do Google.</p>
    <div className="admin-toolbar"><a className="outline" href={base+'quality?mode=xml'}>Pobierz próbny XML</a>
@@ -73,6 +90,7 @@ export default function CatalogReview(){
     <button className="outline" disabled={busy||photoPage*25>=stats.missing} onClick={()=>void run(()=>list(photoPage+1))}>Następne</button>
    </div>
    <label className="rpm-settings-field">SKU do sprawdzenia<input disabled={busy} maxLength={120} style={control} value={sku} onChange={e=>{setSku(e.target.value);setPicked(undefined)}}/></label>
+   {['0258007353-BOS','0580464038-BOS'].includes(sku.trim())&&<p><a target="_blank" rel="noopener noreferrer" href={'https://ap-ecat.boschaftermarket.com/SG/en_SG/products/'+sku.trim().slice(0,10)}>Sprawdź zdjęcia w katalogu Bosch · {sku.trim()} ↗</a></p>}
    <button style={control} className="outline" disabled={busy||!sku.trim()} onClick={()=>prepare(sku)}>Sprawdź zdjęcia FMIC</button>
    {picked&&<><p><a href={picked.source} target="_blank" rel="noopener noreferrer">{picked.sku} · {picked.name} ↗</a></p>
     {!picked.urls.length&&<p>Brak zdjęcia spełniającego kryteria.</p>}

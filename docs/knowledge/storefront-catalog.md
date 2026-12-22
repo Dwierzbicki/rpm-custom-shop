@@ -49,3 +49,9 @@ Lokalne testy Node 12/12 i izolacja szkiców PostgreSQL 18 PASS. Po deployu spra
 Po wdrożeniu #206 (f6ea80a) potwierdzono 6 odczytów TOMSON i odrzucenie wspólnej grafiki ALF-4-147-G. Rozszerzenie do weryfikacji dodaje Inter-Rally (TS-0203-1041, TS-0205-1272) oraz 4Turbo (TS-0205-1131). Stałe adresy w app/lib/fmic-watch.ts. Każdy sklep ma osobne reguły robots.txt, odczyt sekwencyjny wewnątrz domeny, ścisły kod i cenę brutto PLN. Brak wyniku przy niejednoznaczności. Dostępność i transport wymagają sprawdzenia. Cena katalogowa RPM bez zmian.
 
 Testy lokalne 14/14, w tym różne formaty brutto i odrzucenie innych wariantów. Test panelu w scripts/test-admin-partner-ui.mjs rozróżnia ten sam SKU u dwóch sprzedawców. Na produkcji sprawdzić w Ceny i marże → Porównaj ceny sklepów. Bez migracji.
+
+
+### Rozszerzenie kontroli FMIC
+W Ceny i marże → Porównaj ceny sklepów kolejka obejmuje 121 adresów (118 kodów). Odczyty dzienne, sekwencyjne na domenę. Ponowne kliknięcie pobiera stan kolejki. Filtr „Taniej u konkurencji” wymaga potwierdzonej ceny i dostępnej oferty RPM. Brak automatycznej zmiany cen.
+W Sprawdź dane produktów → Sprawdź zgodność 46 szkiców kontrola porównuje pierwotny tekst, kod, nazwę, MPN i EAN. Zapis po potwierdzeniu wycofuje całą transakcję przy niezgodności. Nie publikuje treści. Poprzednia wersja w app/lib/fmic-draft-batch.ts. Karty Bosch służą wyłącznie do porównania zdjęć.
+Roboczy XML uzupełnia brakującą markę tylko przy zgodnej nazwie i rodzinie kodu (FP-FILTER, TS, BOS). Pozostałe warunki jakości i wykluczenia emisji pozostają. Sprawdzić wyszukiwanie TS02031041 i 0221504800BOS oraz pary rur i kolanek 89 i 102 mm. Bez migracji. Testy regresji w tests/fmic-commerce.test.mjs i scripts/test-admin-partner-ui.mjs.

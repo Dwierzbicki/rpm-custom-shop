@@ -7,6 +7,10 @@ export function searchConditions(patterns:string[],start:number){
  return patterns.map((pattern,i)=>{
   const param='$'+(start+i);
   const words=searchExpression+' LIKE '+param;
+  if(/^%ts[0-9]{8}%$/.test(pattern))
+   return "("+words+" OR sku='TS-'||substr("+param+"::text,4,4)||'-'||substr("+param+"::text,8,4))";
+  if(/^%[0-9]{10}(bos)?%$/.test(pattern))
+   return "("+words+" OR sku=substr("+param+"::text,2,10)||'-BOS')";
   // HEL codes have a 2–4 letter prefix, a 1–2 digit count and a three-digit
   // model. Keep the original text match and add an exact, indexable SKU lookup.
   // Only the bound parameter is transformed, never the SKU column.
