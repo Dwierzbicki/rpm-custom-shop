@@ -5,7 +5,7 @@ import {visibleCatalog} from '../../../../../lib/fmic-category-membership';
 import {storefrontName,reviewedCopy} from '../../../../../lib/fmic-display';
 import {productPath} from '../../../../../lib/product-path';
 import {origin,plainText,realImages} from '../../../../../lib/seo-content';
-import {draftXml,issues,type Draft} from '../../../../../lib/fmic-merchant';
+import {draftXml,descriptionStatus,issues,type Draft} from '../../../../../lib/fmic-merchant';
 
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'};
@@ -41,6 +41,7 @@ export async function GET(req:Request){
    ) SELECT c.sku,c.name,c.proposed_gross::text price,c.data->>'ean' ean,
    COALESCE(NULLIF(trim(c.data->>'brand'),''),NULLIF(trim(d.brand),''),'') brand,
    array_to_string(c.target_category,' > ') category,d.description,
+   EXISTS (SELECT 1 FROM rpm_fmic_product_descriptions s WHERE s.sku=c.sku AND NOT coalesce(s.published,false) AND length(trim(s.description))>0) has_draft,
    (SELECT img.url FROM jsonb_array_elements_text(c.data->'images') WITH ORDINALITY img(url,pos)
     JOIN rpm_fmic_image_audit a ON a.url=img.url AND a.status='ok' ORDER BY img.pos LIMIT 1) image
    FROM batch c LEFT JOIN rpm_fmic_product_descriptions d ON d.sku=c.sku AND d.published ORDER BY c.sku`,mode==='xml'?[5001,0]:[size,(page-1)*size]);
@@ -52,7 +53,7 @@ export async function GET(req:Request){
     link:new URL(productPath(name,r.sku),origin).href,collision:manual.has(r.sku)};
   });
   const xml=mode==='xml';
-  const content=xml?draftXml(rows):JSON.stringify(rows.map(r=>({sku:r.sku,name:r.name,issues:issues(r)})),null,2);
+  const content=xml?draftXml(rows):JSON.stringify(rows.map((r,i)=>({sku:r.sku,name:r.name,descriptionStatus:descriptionStatus(r.description,result.rows[i].has_draft),issues:issues(r)})),null,2);
   return new Response(content,{headers:{...headers,'Content-Type':xml?'application/xml; charset=utf-8':'application/json; charset=utf-8',
    'Content-Disposition':'attachment; filename="fmic-review-'+page+(xml?'.xml':'.json')+'"'}});
  }catch{return NextResponse.json({error:'Odczyt katalogu nie powiódł się.'},{status:503,headers})}

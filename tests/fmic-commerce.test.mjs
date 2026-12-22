@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validGtin,issues,draftXml} from '../app/lib/fmic-merchant.ts';
-import {publicPrice,permitted} from '../app/lib/fmic-watch.ts';
+import {validGtin,descriptionStatus,issues,draftXml} from '../app/lib/fmic-merchant.ts';
+import {publicPrice,permitted,policyDelay,watchList,watchPrices} from '../app/lib/fmic-watch.ts';
 import {accessoryRules,reviewedCopy} from '../app/lib/fmic-display.ts';
 
 test('same diameter and product family, no nominal matches by code alone',()=>{
@@ -37,4 +37,39 @@ test('draft excludes incomplete products, duplicate GTINs and unsafe output',()=
  const xml=draftXml([row]);assert.match(xml,/P&amp;1/);assert.match(xml,/94.05 PLN/);assert.match(xml,/Free_listings/);
  for(const bad of [{ean:''},{image:''},{brand:''},{collision:true},{price:'0.00'},{description:'x'}])assert.doesNotMatch(draftXml([{...row,...bad}]),/<item>/);
  assert.doesNotMatch(draftXml([row,{...row,sku:'P2'}]),/<item>/);
+});
+
+const robots=[
+ 'User-agent: *','Disallow: /*?rec=*','Disallow: /*&rec=*',
+ 'User-agent: Unrelated','User-agent: OtherBot','Disallow: /',
+ 'User-agent: *','Crawl-delay: 1','Disallow: /basketedit.php',
+].join('\n');
+
+test('TOMSON groups, wildcards, delays and blocked paths',()=>{
+ const path=new URL(watchList[0].url).pathname;
+ assert.equal(policyDelay(robots,path),1000);
+ for(const target of [path+'?rec=1',path+'?a=2&rec=x','/basketedit.php'])assert.equal(permitted(robots,target),false);
+ const specific=robots+'\nUser-agent: RPMCustomPriceMonitor\n';
+ for(const rule of ['/','/product*3414*','/*html$','/%70roduct','/*','/product-pol-3414'])
+  assert.equal(permitted(specific+'Disallow: '+rule,path),false);
+ assert.equal(policyDelay(specific+'Disallow: /product$\nCrawl-delay: 2.5 # seconds',path),2500);
+ for(const policy of ['<html>','User-agent: Other\nDisallow: /',specific+'Crawl-delay: 99',specific+'Crawl-delay: x',robots+'\nDisallow: /'])
+  assert.equal(permitted(policy,path),false);
+});
+test('monitor reads only the two reviewed pages, caches and verifies codes',async t=>{
+ const seen=[];
+ t.mock.method(globalThis,'fetch',async url=>{
+  seen.push(url);
+  return new Response(url.endsWith('/robots.txt')?robots:'Kod produktu TUR TS-0203-1041 Nasza cena: 99,99 PLN / 1szt. / brutto');
+ });
+ const [one,two]=await Promise.all([watchPrices(),watchPrices()]);
+ assert.deepEqual(one.map(r=>r.cents),[9999,null]);
+ assert.deepEqual(two,one);
+ assert.deepEqual(await watchPrices(),one);
+ assert.deepEqual(seen,['https://tomson.com.pl/robots.txt',...watchList.map(r=>r.url)]);
+});
+test('report distinguishes drafts from missing descriptions without exporting draft text',()=>{
+ assert.equal(descriptionStatus('',true),'szkic');
+ assert.equal(descriptionStatus('  ',false),'brak');
+ assert.equal(descriptionStatus('Opublikowany opis',false),'opublikowany');
 });
