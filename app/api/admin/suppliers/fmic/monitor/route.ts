@@ -12,7 +12,7 @@ export async function GET(request:NextRequest){
  try{
   const db=getDbPool();
   const result=await db.query(`WITH audit AS (
-    SELECT sku,source_price,proposed_gross,discount,ceil(source_price*(100-discount)/100) expected
+    SELECT sku,source_price,proposed_gross,discount,greatest(0.01,round(source_price*(100-discount)/100,2)) expected
     FROM rpm_fmic_catalog CROSS JOIN rpm_fmic_settings WHERE id=1
    ) SELECT (SELECT discount FROM rpm_fmic_settings WHERE id=1) discount,
    count(*)::int total,count(*) FILTER(WHERE proposed_gross<>expected)::int errors,

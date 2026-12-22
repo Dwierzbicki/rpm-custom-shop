@@ -628,6 +628,29 @@ async function checkDescriptionPack(){
     assert.ok(await monitor.evaluate(el=>el.clientWidth>0&&el.scrollWidth<=el.clientWidth+2),'price monitor overflow '+width);
     await monitor.screenshot({path:out+'/'+engine+'-price-monitor-'+width+'.png'});
    }
+   // Isolated fixture only. Keep the 5% rule and reprice twice.
+   const pricingPath='/api/admin/suppliers/fmic';
+   await db.query("UPDATE rpm_fmic_catalog SET source_price=CASE sku WHEN $1 THEN 0.50 WHEN $2 THEN 99 ELSE 1099.01 END WHERE sku=ANY($3)",[keys[0],keys[1],keys.slice(0,3)]);
+   await page.route(base+pricingPath,async route=>{
+    const req=route.request();
+    assert.equal(req.method(),'PUT');
+    assert.deepEqual(req.postDataJSON(),{discount:5,expectedDiscount:5});
+    const result=await fetch(base+pricingPath,{method:'PUT',body:req.postData(),
+     headers:{cookie,origin,'sec-fetch-site':'same-origin','content-type':'application/json'}});
+    assert.equal(result.status,200);
+    await route.fulfill({json:await result.json()});
+   });
+   const reprice=page.getByRole('button',{name:'Przelicz ceny FMIC',exact:true});
+   page.once('dialog',dialog=>dialog.accept());
+   await reprice.click();
+   await page.getByText(/Przeliczono [1-9][0-9]* cen\./).waitFor();
+   const priced=await db.query("SELECT proposed_gross::text AS price,data->>'proposed_gross' AS value FROM rpm_fmic_catalog WHERE sku=ANY($1) ORDER BY sku",[keys.slice(0,3)]);
+   assert.deepEqual(priced.rows,['0.48','94.05','1044.06'].map(price=>({price,value:price})));
+   page.once('dialog',dialog=>dialog.accept());
+   await reprice.click();
+   await page.getByText('Przeliczono 0 cen.',{exact:true}).waitFor();
+   await monitor.getByRole('button',{name:'Sprawdź katalog i historię'}).click();
+   await monitor.getByText(/Niezgodne z regułą: 0 /).waitFor();
    await page.goto(base+'/admin/product-descriptions');
    const pack=page.locator('details').filter({hasText:'Paczki opisów do ChatGPT'}).first();
    await pack.locator('summary').first().click();

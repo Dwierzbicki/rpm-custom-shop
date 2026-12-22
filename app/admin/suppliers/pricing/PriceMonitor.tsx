@@ -31,7 +31,7 @@ export default function PriceMonitor(){
  }
  return <section className="rpm-settings-card" style={{minWidth:0,overflowWrap:'anywhere'}}>
   <h2>Monitor cen FMIC</h2>
-  <p>Detal brutto z XML po obniżce, zaokrąglony w górę do pełnej złotówki. Standard RPM to 5%. Odczyt nie zmienia cen.</p>
+  <p>Detal brutto z XML po obniżce, zaokrąglony do najbliższego grosza (pół grosza w górę). Standard RPM to 5%. Odczyt nie zmienia cen.</p>
   <form onSubmit={e=>{e.preventDefault();void read()}}>
    <label className="rpm-settings-field">Historia zmian · dokładny SKU lub puste pole dla wszystkich
     <input style={field} maxLength={120} disabled={busy} value={sku} onChange={e=>{setSku(e.target.value);setAudit(undefined)}}/>
@@ -43,7 +43,7 @@ export default function PriceMonitor(){
   {audit&&<>
    <h3>Cały katalog · {audit.total} SKU</h3>
    <p>Obniżka {Number(audit.discount)}% {Number(audit.discount)!==5&&<strong>· inna niż standard RPM</strong>}</p>
-   <p>Niezgodne z regułą: {audit.errors} · Rabat mniejszy od ustawionego: {audit.reduced} · Bez oszczędności: {audit.no_saving}</p>
+   <p>Niezgodne z regułą: {audit.errors} · Cena powyżej dokładnego wyniku przed zaokrągleniem: {audit.reduced} · Bez oszczędności: {audit.no_saving}</p>
    {!!audit.errors&&<details><summary>Pokaż do 20 niezgodności</summary>{audit.sample?.map(r=><p key={r.sku}>{r.sku} · FMIC {money(r.source_price)} · RPM {money(r.proposed_gross)} · oczekiwano {money(r.expected)}</p>)}</details>}
    <h3>Ostatnie zmiany ceny źródłowej · maks. 50</h3>
    {!audit.history.length&&<p>Brak zmian dla tego filtra. Historia obejmuje kolejne importy od uruchomienia monitora.</p>}
