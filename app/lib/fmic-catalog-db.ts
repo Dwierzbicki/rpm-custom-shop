@@ -16,6 +16,15 @@ export async function setupFmicCatalog(){
  data JSONB NOT NULL,
  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
  );
+ CREATE TABLE IF NOT EXISTS rpm_fmic_price_changes (
+ id BIGSERIAL PRIMARY KEY,
+ sku TEXT NOT NULL,
+ old_price NUMERIC(12,2) NOT NULL,
+ new_price NUMERIC(12,2) NOT NULL,
+ changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ CHECK(old_price<>new_price)
+ );
+ CREATE INDEX IF NOT EXISTS rpm_fmic_price_changes_sku_idx ON rpm_fmic_price_changes(sku,id DESC);
  CREATE TABLE IF NOT EXISTS rpm_fmic_settings (
  id INTEGER PRIMARY KEY CHECK(id=1),
  discount NUMERIC(5,2) NOT NULL CHECK(discount>=0 AND discount<100)
@@ -39,9 +48,16 @@ export async function stageFmicBatch(rows:FmicRow[], db:Pick<ReturnType<typeof g
   const match=mapFmicProductCategory(row.category_path,row.name,row.sku);
   return {...row,target_category:match.targetPath,mapping_status:match.status};
  });
- const result=await db.query(`INSERT INTO rpm_fmic_catalog(sku,name,source_price,proposed_gross,available,source_category,target_category,mapping_status,data)
+ const result=await db.query(`WITH incoming AS (SELECT value AS x FROM jsonb_array_elements($1::jsonb)),
+ recorded AS (
+  INSERT INTO rpm_fmic_price_changes(sku,old_price,new_price)
+  SELECT c.sku,c.source_price,(x->>'source_price')::numeric
+  FROM incoming JOIN rpm_fmic_catalog c ON c.sku=x->>'sku'
+  WHERE c.source_price<>(x->>'source_price')::numeric
+ )
+ INSERT INTO rpm_fmic_catalog(sku,name,source_price,proposed_gross,available,source_category,target_category,mapping_status,data)
  SELECT x->>'sku',x->>'name',(x->>'source_price')::numeric,ceil((x->>'source_price')::numeric*(100-(SELECT discount FROM rpm_fmic_settings WHERE id=1))/100),x->>'availability'='in stock',x->>'category_path',COALESCE(o.target_category,ARRAY(SELECT jsonb_array_elements_text(x->'target_category'))),CASE WHEN o.source_category IS NOT NULL THEN 'manual' ELSE x->>'mapping_status' END,x
- FROM jsonb_array_elements($1::jsonb) AS x
+ FROM incoming
  LEFT JOIN rpm_fmic_category_overrides o ON o.source_category=x->>'category_path'
  WHERE TRUE
  ON CONFLICT(sku) DO UPDATE SET name=EXCLUDED.name,source_price=EXCLUDED.source_price,proposed_gross=EXCLUDED.proposed_gross,available=EXCLUDED.available,source_category=EXCLUDED.source_category,target_category=EXCLUDED.target_category,mapping_status=EXCLUDED.mapping_status,data=EXCLUDED.data,updated_at=NOW()`,[JSON.stringify(payload)]);

@@ -43,3 +43,10 @@ W KODZIE: szablony 2JZ GE i BMW M50/M52/M54. BMW: obowiązkowy pojedynczy wybór
 ### 2026-12-22 | W KODZIE | Filtr koloru HEL
 W kategorii Przewody hamulcowe HEL filtr korzysta z koloru zatwierdzonego i zweryfikowanego wariantu. Dla niezgrupowanych pozycji FMIC rozpoznaje 13 wykończeń bezpośrednio przed „przewody hamulcowe”. Wariant przezroczysty pozostaje odrębny. SKU, dopasowanie auta i zdjęcia pozostają niezależne. Wartości zapytania pozostają polskie w obu językach. Źródła: app/lib/fmic-facets.ts, app/api/admin/fmic-preview/route.ts, tests/integration/hel-finish.test.mjs.
 Odczyt porównawczy SELECT 2026-12-22 dla dostępnych pozycji: 41 455 → 77 262 z 77 265 z przypisanym kolorem. 77 223 zatwierdzone warianty bez rozbieżności. Do weryfikacji: HEL-CUST (custom), CCK159-W (przewód sprzęgła), PEU-4-078-G (niepełna nazwa). Bez zapisu zmian katalogu.
+
+### FMIC XML · monitor cen · 2026-12-22
+W KODZIE. Właściciel potwierdził detal brutto PLN i standardową obniżkę 5%. Koszt zakupu zależy od umowy. Import i ręczne przeliczenie liczą od źródła z zaokrągleniem w górę do pełnego PLN. Aktywna reguła może się różnić od domyślnej. Monitor w /admin/suppliers/pricing czyta cały katalog, także niedostępne pozycje. Porównanie pomija SKU oznaczone jako brakujące w XML. Oferty zewnętrzne wpisuje administrator po weryfikacji wariantu i jednostki. Bez pobierania stron, zapisu ofert i automatycznych zmian ceny.
+
+Źródła: app/lib/fmic-catalog-db.ts, app/api/admin/suppliers/fmic/monitor/route.ts i tests/fmic-price-monitor.test.mjs. Inicjalizacja katalogu dodaje rpm_fmic_price_changes i indeks. Tylko zmiany source_price po uruchomieniu, bez odtwarzania historii. Przed produkcją potwierdź backup i zgodę na DDL. Powrót do poprzedniego kodu pozostawia tabelę. Sprawdź wzrost tabeli po kilku pełnych importach.
+
+QA lokalne Node 26 i PostgreSQL 18 PASS dla porównania, 99 → 95 PLN, ponownego importu, zmiany 99 → 100 i wycofania 200. Do weryfikacji po wdrożeniu testowym: anonimowy odczyt 401, administrator widzi bieżącą regułę, filtr SKU i różnice po wklejeniu ofert. Sprawdź także błędną kwotę, pustą historię, długi SKU i wszystkie profile z responsive-testing.md.
