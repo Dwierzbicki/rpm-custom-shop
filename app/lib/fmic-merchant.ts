@@ -9,7 +9,7 @@ export function issues(p:Draft){
  if(!p.sku.trim()||p.sku.length>50)reasons.push('identyfikator');
  if(!p.name.trim()||p.name.length>150)reasons.push('tytuł');
  if(p.description.length<120||p.description.length>5000||p.description===p.name)reasons.push('opis');
- if(!/^https:\/\/fmic\.pl\/media\/catalog\/product\//i.test(p.image)||/placeholder|HEL_Brakeline-1\./i.test(p.image))reasons.push('brak sprawdzonego zdjęcia');
+ if(!/^https:\/\/fmic\.pl\/media\/catalog\/product\//i.test(p.image)||!variantImage(p.image))reasons.push('brak sprawdzonego zdjęcia');
  if(!p.brand.trim())reasons.push('brak marki');
  if(!validGtin(p.ean))reasons.push('brak potwierdzonego GTIN');
  if(!p.category)reasons.push('kategoria');
@@ -32,4 +32,32 @@ export function draftXml(rows:Draft[]){
 export function descriptionStatus(published:string,draft:boolean){
  if(published.trim())return 'opublikowany';
  return draft?'szkic':'brak';
+}
+
+// FMIC serves the same illustration across multiple HEL colour variants.
+export function variantImage(url:string){
+ return !/placeholder|no.image|HEL_Brakeline(?:[-_]\d+)?\./i.test(url);
+}
+
+type ReviewRow={sku:string;draft:string|null;mpn:string|null};
+export function draftChecks(rows:ReviewRow[]){
+ const counts=new Map<string,number>();
+ const keys=rows.map(({sku,draft,mpn})=>{
+  if(!draft?.trim())return '';
+  let key=draft.trim().toLowerCase().replaceAll(sku.toLowerCase(),'#');
+  for(const code of [mpn,sku.replace(/-BOS$/i,'')]){
+   if(code&&code.trim().length>=5)key=key.replaceAll(code.trim().toLowerCase(),'#');
+  }
+  key=key.replace(/\s+/g,' ');
+  counts.set(key,(counts.get(key)??0)+1);
+  return key;
+ });
+ return rows.map(({sku,draft},i)=>{
+  if(!draft?.trim())return undefined;
+  const notes:string[]=[];
+  if(!draft.includes(sku))notes.push('sprawdź SKU');
+  if(draft.trim().length<120||draft.trim().length>5000)notes.push('sprawdź długość');
+  if((counts.get(keys[i])??0)>1)notes.push('powtarzalny tekst w paczce po pominięciu numerów części');
+  return notes;
+ });
 }
