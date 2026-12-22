@@ -1,5 +1,7 @@
 /** Polish -> English UI labels; retained verbatim during refactor. */
 export const en:Record<string,string>={
+"Zapytanie obejmuje tylko produkty dostawcy. Produkty RPM Custom pozostaną w koszyku do osobnego zamówienia.":"This enquiry covers supplier items only. RPM Custom items will remain in your cart for a separate order.",
+"Wartość produktów dostawcy":"Supplier subtotal",
 "Twój garaż":"Your garage",
 "Tutaj znajdziesz części zapisane w tej przeglądarce.":"Find parts saved in this browser.",
 "Garaż został wyczyszczony":"Garage cleared",
