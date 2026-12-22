@@ -601,6 +601,17 @@ async function checkDescriptionPack(){
    const page=await context.newPage();
    page.setDefaultTimeout(12000);
    await page.goto(base+'/admin/suppliers/pricing');
+   const review=page.locator('section').filter({hasText:'Kontrola katalogu FMIC'}).last();
+   const checkPath='/api/admin/suppliers/fmic/quality';
+   assert.equal((await fetch(base+checkPath+'?mode=xml')).status,401);
+   await review.getByRole('button',{name:'Sprawdź dane produktów'}).click();
+   await review.getByText('Pobierz próbny XML').waitFor();
+   const xml=await fetch(base+checkPath+'?mode=xml',{headers:{cookie}});
+   assert.equal(xml.status,200);
+   assert.match(await xml.text(),/<rss version="2.0"/);
+   await page.route('**/api/admin/suppliers/fmic/watch',route=>route.fulfill({json:[{sku:'TS-0203-1041',url:'https://tomson.com.pl/',checked:'2026-12-22T12:00:00Z',rpm:10000,cents:10003,reason:''}]}));
+   await review.getByRole('button',{name:'Ceny TOMSON'}).click();
+   await review.getByText(/RPM taniej o 0,03/).waitFor();
    const monitor=page.locator('section').filter({hasText:'Monitor cen FMIC'}).last();
    await monitor.getByRole('button',{name:'Sprawdź katalog i historię'}).click();
    await monitor.getByText(/Cały katalog ·/).waitFor();
@@ -627,6 +638,9 @@ async function checkDescriptionPack(){
     await monitor.getByText(/Taniej o 1,00/).waitFor();
     assert.ok(await monitor.evaluate(el=>el.clientWidth>0&&el.scrollWidth<=el.clientWidth+2),'price monitor overflow '+width);
     await monitor.screenshot({path:out+'/'+engine+'-price-monitor-'+width+'.png'});
+    await review.getByRole('link',{name:'Pobierz próbny XML'}).waitFor();
+    assert.ok(await review.evaluate(el=>el.clientWidth>0&&el.scrollWidth<=el.clientWidth+2),'catalogue controls overflow '+width);
+    await review.screenshot({path:out+'/'+engine+'-catalogue-review-'+width+'.png'});
    }
    // Isolated fixture only. Keep the 5% rule and reprice twice.
    const pricingPath='/api/admin/suppliers/fmic';

@@ -63,6 +63,14 @@ export async function stageFmicBatch(rows:FmicRow[], db:Pick<ReturnType<typeof g
  FROM incoming
  LEFT JOIN rpm_fmic_category_overrides o ON o.source_category=x->>'category_path'
  WHERE TRUE
- ON CONFLICT(sku) DO UPDATE SET name=EXCLUDED.name,source_price=EXCLUDED.source_price,proposed_gross=EXCLUDED.proposed_gross,available=EXCLUDED.available,source_category=EXCLUDED.source_category,target_category=EXCLUDED.target_category,mapping_status=EXCLUDED.mapping_status,data=EXCLUDED.data,updated_at=NOW()`,[JSON.stringify(payload)]);
+ ON CONFLICT(sku) DO UPDATE SET name=EXCLUDED.name,source_price=EXCLUDED.source_price,proposed_gross=EXCLUDED.proposed_gross,available=EXCLUDED.available,source_category=EXCLUDED.source_category,target_category=EXCLUDED.target_category,mapping_status=EXCLUDED.mapping_status,data=CASE
+  WHEN rpm_fmic_catalog.data->>'rpm_photo_approved'='true'
+   AND rpm_fmic_catalog.name=EXCLUDED.name
+   AND rpm_fmic_catalog.data->>'url'=EXCLUDED.data->>'url'
+   AND rpm_fmic_catalog.data->>'mpn' IS NOT DISTINCT FROM EXCLUDED.data->>'mpn'
+   AND rpm_fmic_catalog.data->>'ean' IS NOT DISTINCT FROM EXCLUDED.data->>'ean'
+   AND EXCLUDED.data->'images'='[]'::jsonb
+  THEN EXCLUDED.data||jsonb_build_object('images',rpm_fmic_catalog.data->'images','rpm_photo_approved',true)
+  ELSE EXCLUDED.data END,updated_at=NOW()`,[JSON.stringify(payload)]);
  return result.rowCount??0;
 }

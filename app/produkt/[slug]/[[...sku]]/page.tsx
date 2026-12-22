@@ -3,7 +3,7 @@ import {notFound,redirect} from 'next/navigation';
 import {readProduct} from '../../../lib/read-product';
 import {productPath,productRouteSku,isCanonicalProductRoute,productRedirectPath} from '../../../lib/product-path';
 import {productSocialMetadata} from '../../../lib/social-metadata';
-import {ownProductEligible,productJsonLd,safeJsonLd} from '../../../lib/seo-content';
+import {ownProductEligible,productJsonLd,safeJsonLd,supplierMetadataInput} from '../../../lib/seo-content';
 import {seoEnabled,seoRobots,productParamsIndexable} from '../../../lib/seo-policy';
 import {isRpmManifold,manifoldParam,manifoldSelection} from '../../../lib/manifold-configurator';
 import ProductPageClient from '../../ProductPageClient';
@@ -15,7 +15,7 @@ export async function generateMetadata({params,searchParams}:Props):Promise<Meta
  const data=sku?await readProduct(sku):null;
  if(!data)return {title:'Nie znaleziono produktu',robots:{index:false,follow:false}};
  const p=data.product;
- return {...productSocialMetadata(p,productPath(p.name,p.sku)),robots:seoRobots(isCanonicalProductRoute(p.name,p.sku,slug,parts)&&ownProductEligible(p)&&productParamsIndexable(query,!parts?.length))};
+ return {...productSocialMetadata(supplierMetadataInput(p),productPath(p.name,p.sku)),robots:seoRobots(isCanonicalProductRoute(p.name,p.sku,slug,parts)&&ownProductEligible(p)&&productParamsIndexable(query,!parts?.length))};
 }
 export default async function Page({params,searchParams}:Props){
  const [{slug,sku:parts},query]=await Promise.all([params,searchParams]);
@@ -34,6 +34,6 @@ export default async function Page({params,searchParams}:Props){
   }
  }
  const initialOptions=manifoldSelection(p.optionGroups??[],handoff).options;
- const schema=seoEnabled()&&productParamsIndexable(query,!parts?.length)?productJsonLd(p):null;
+ const schema=seoEnabled()&&productParamsIndexable(query,!parts?.length)?productJsonLd(p,!p.manual_id):null;
  return <>{schema&&<script type="application/ld+json" dangerouslySetInnerHTML={{__html:safeJsonLd(schema)}}/>}<ProductPageClient data={data} initialOptions={initialOptions}/></>;
 }

@@ -1,4 +1,4 @@
-import {displayRow} from '../../../../lib/fmic-display';
+import {displayRow,accessoryRules,reviewedCopy} from '../../../../lib/fmic-display';
 import {imageOrderSql,imagePrioritySql} from '../../../../lib/fmic-image-ranking';
 import {NextResponse} from 'next/server';
 import {isFmicCatalogEnabled} from '../../../../lib/fmic-catalog-access';
@@ -41,7 +41,7 @@ export async function GET(request:Request){
  if(!product)return NextResponse.json({error:'Nie znaleziono produktu'},{status:404,headers});
  await setupEnrichment();
  const description=await db.query('SELECT description,brand,technical FROM rpm_fmic_product_descriptions WHERE sku=$1 AND published=true',[sku]);
- if(description.rows[0]){const row=description.rows[0];product.description=row.description;if(!product.brand&&row.brand)product.brand=row.brand;product.technical=parseProductTechnical(product.name,row.description,product.target_category??[],sku);}
+ if(description.rows[0]){const row=description.rows[0];product.description=reviewedCopy(sku,product.name,row.description);if(!product.brand&&row.brand)product.brand=row.brand;product.technical=parseProductTechnical(product.name,product.description,product.target_category??[],sku);}
  const defs=fmicSearchFacets(product.target_category??[]).filter(f=>f.key!=='producer');
  const parameters=defs.length?(await db.query('SELECT '+defs.map(f=>f.expression+' AS '+f.key).join(',')+' FROM rpm_fmic_catalog WHERE sku=$1',[sku])).rows[0]:{};
  product.technical=mergeTechnicalFields(product.technical??parseProductTechnical(product.name,'',product.target_category??[],sku),defs.map(f=>({key:f.key,label:f.label,value:String(parameters?.[f.key]??'')})));
@@ -58,7 +58,10 @@ export async function GET(request:Request){
   product.spec_sources=[...(product.spec_sources??[]),...web.sources];
  }
  const related=await db.query("SELECT sku,name,proposed_gross,available,(SELECT img.url FROM jsonb_array_elements_text(data->'images') WITH ORDINALITY AS img(url,pos) LEFT JOIN rpm_fmic_image_audit a ON a.url=img.url WHERE COALESCE(a.status,'pending') NOT IN ('blank','missing') ORDER BY "+imageOrderSql+" LIMIT 1) AS image FROM rpm_fmic_catalog WHERE "+categoryMembership('$1')+" AND sku<>$2 AND "+visibleCatalog+" ORDER BY available DESC,sku LIMIT 4",[product.target_category,sku]);
+ const rules=accessoryRules(product);
+ const accessories=rules.size?await db.query("SELECT sku,name,target_category,proposed_gross,available,(SELECT img.url FROM jsonb_array_elements_text(data->'images') WITH ORDINALITY AS img(url,pos) LEFT JOIN rpm_fmic_image_audit a ON a.url=img.url WHERE COALESCE(a.status,'pending') NOT IN ('blank','missing') ORDER BY "+imageOrderSql+" LIMIT 1) AS image FROM rpm_fmic_catalog WHERE sku=ANY($1::text[]) AND available AND proposed_gross>0 AND COALESCE(data->>'feed_missing','false')<>'true' AND "+visibleCatalog+" ORDER BY sku",[[...rules.keys()]]):{rows:[]};
+ const complements=accessories.rows.filter(r=>rules.get(r.sku)?.(r));
  const variantFamily=new URL(request.url).pathname==='/api/catalog/fmic/product'?await readStorefrontVariants(sku):null;
- return NextResponse.json({product,related:related.rows.map(row=>displayRow(row)),variantFamily:variantFamily?{...variantFamily,variants:variantFamily.variants.map(displayRow)}:null},{headers});
+ return NextResponse.json({product,...(complements.length?{complements}:{}),related:related.rows.filter(row=>!complements.some(item=>item.sku===row.sku)).map(row=>displayRow(row)),variantFamily:variantFamily?{...variantFamily,variants:variantFamily.variants.map(displayRow)}:null},{headers});
  }catch(e){console.error('FMIC product preview failed',e);return NextResponse.json({error:'Nie udało się pobrać produktu'},{status:500,headers})}
 }

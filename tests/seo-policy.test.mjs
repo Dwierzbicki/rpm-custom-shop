@@ -80,3 +80,14 @@ test('conflicting visible names for one SKU do not produce ambiguous sitemap URL
  assert.equal(content.initialSitemap([product,{...conflict,visible:false}]).length,3);
  assert.equal(content.initialSitemap([product,{...product}]).length,3);
 });
+
+test('FMIC metadata separates the variant and exposes no binding offer',()=>{
+ const part={sku:'GT-42',name:'Zawór regulacyjny',brand:'Test',available:true,description:'Zawór regulacyjny. Przed zakupem sprawdź średnicę przyłącza i rodzaj mocowania. Kod produktu: GT-42',images:['https://fmic.pl/media/catalog/product/z/a.jpg']};
+ const title=content.supplierMetadataInput(part);
+ assert.match(title.name,/GT-42/);
+ assert.equal(title.description,'Przed zakupem sprawdź średnicę przyłącza i rodzaj mocowania.');
+ assert.equal(content.ownProductEligible(part),false);
+ const product=content.productJsonLd(part,true)['@graph'][0];
+ assert.equal(product.sku,part.sku);assert.equal(product.offers,undefined);
+ assert.equal(content.productJsonLd({...part,images:[]},true),null);
+});
