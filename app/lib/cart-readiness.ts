@@ -6,5 +6,6 @@ export function cartReadiness(lines:CartLine[],products:Product[],catalogState:C
  const mode:CartMode=manual.length&&supplier.length?'mixed':manual.length?'manual':supplier.length?'supplier':'empty';
  const missing=manual.filter(l=>{const p=products.find(p=>p.id===l.productId) as (Product&{visible?:boolean;stockStatus?:string})|undefined;return !p||p.visible===false||p.stockStatus==='unavailable'});
  const supplierUnavailable=supplier.filter(l=>l.fmicAvailable!==true||!Number.isFinite(l.unitPrice)||Number(l.unitPrice)<=0);
- return {mode,manual,supplier,missing,supplierUnavailable,canCheckout:mode==='manual'&&catalogState==='ready'&&!missing.length,canQuote:mode==='supplier'&&quoteState==='ready'&&!supplierUnavailable.length};
+ const canQuoteSupplierGroup=supplier.length>0&&supplier.length<=30&&new Set(supplier.map(l=>l.fmicSku)).size===supplier.length&&quoteState==='ready'&&!supplierUnavailable.length&&supplier.every(l=>typeof l.fmicSku==='string'&&l.fmicSku.length<=120&&Number.isSafeInteger(l.qty)&&l.qty>=1&&l.qty<=50&&(l.fmicPreviousPrice===undefined||l.fmicPreviousPrice===l.unitPrice));
+ return {canQuoteSupplierGroup,mode,manual,supplier,missing,supplierUnavailable,canCheckout:mode==='manual'&&catalogState==='ready'&&!missing.length,canQuote:mode==='supplier'&&quoteState==='ready'&&!supplierUnavailable.length};
 }
