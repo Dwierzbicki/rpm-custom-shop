@@ -45,6 +45,10 @@ export default function HomeSections({lang,products,translate:t,homepage,preview
   return()=>controller.abort();
  },[homepage]);
  const manifolds=products.filter(isRpmManifold).slice(0,4);
+ const manifoldThumbnail=manifolds[0]?.images?.[0]?.replace(
+  /^https:\/\/res\.cloudinary\.com\/if1bnaya\/image\/upload\/(?=v\d+\/)/,
+  '$&f_auto,q_auto,c_limit,w_640/'
+ );
  const [liveFeatured,setFeatured]=useState<FeaturedItem[]|null>(null);
  const preview=previewFeatured!==undefined;
  const featured=preview?previewFeatured.items:liveFeatured;
@@ -81,7 +85,7 @@ export default function HomeSections({lang,products,translate:t,homepage,preview
   <div className="section-heading"><h2 id="rpm-home-category-title">{en?'Shop by category':'Przeglądaj kategorie'}</h2></div>
   <div className="rpm-home-category-links">
    {settings.categories.map(({path,image,...label})=><a key={categoryPath(path)} href={categoryPath(path)}>
-    <img src={image==='exhaust'&&path.length===2&&path[1]==='Kolektory wydechowe'?(manifolds[0]?.images?.[0]||'/category-photos/exhaust.webp'):'/category-photos/'+image+'.webp'} alt="" width={356} height={215} loading="lazy" decoding="async" onError={e=>{const fallback='/category-photos/'+image+'.webp';if(!e.currentTarget.src.endsWith(fallback))e.currentTarget.src=fallback}}/>
+    <img src={image==='exhaust'&&path.length===2&&path[1]==='Kolektory wydechowe'?(manifoldThumbnail||'/category-photos/exhaust.webp'):'/category-photos/'+image+'.webp'} alt="" width={356} height={215} loading="lazy" decoding="async" onError={e=>{const fallback='/category-photos/'+image+'.webp';if(!e.currentTarget.src.endsWith(fallback))e.currentTarget.src=fallback}}/>
     <span>{label[lang]}</span><ArrowRight size={18} aria-hidden="true"/>
    </a>)}
   </div>
