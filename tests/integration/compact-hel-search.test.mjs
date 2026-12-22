@@ -19,7 +19,7 @@ test('compact HEL reference adds an exact lookup and retains text and wildcard s
    const result=await client.query("SELECT "+lib.searchConditions(args,3)+" AS found FROM (SELECT $1::text AS sku,$2::text AS name,'{}'::jsonb AS data) sample",[sku,name,...args]);
    return result.rows[0].found;
   };
-  for(const sku of ['BMW-4-122-RTR','VW-6-472-Y','FER-11-020-INJ-B','BMWM-4-009-B']){
+  for(const sku of ['BMW-4-122-RTR','VW-6-472-Y','FER-11-020-INJ-B','BMWM-4-009-B','HON-4-134-R-TR','HON-4-134-RTR','VW-4-035-CTR-1','ISU-4-005-X-N']){
    assert.ok(await match(sku.replaceAll('-','').toLowerCase(),sku));
    assert.ok(await match(sku,sku));
   }

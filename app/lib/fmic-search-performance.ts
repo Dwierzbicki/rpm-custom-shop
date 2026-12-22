@@ -10,11 +10,19 @@ export function searchConditions(patterns:string[],start:number){
   // HEL codes have a 2–4 letter prefix, a 1–2 digit count and a three-digit
   // model. Keep the original text match and add an exact, indexable SKU lookup.
   // Only the bound parameter is transformed, never the SKU column.
-  const compact=/^%[a-z]{2,4}[0-9]{4,5}(inj)?(?:b|r|n|w|tr|rtr|ctr|ntr|ftr|g|y|p|pi)%$/.exec(pattern);
+  const compact=/^%[a-z]{2,4}[0-9]{4,5}(?:inj|r|x)?(?:b|r|n|w|tr|rtr|ctr|ntr|ftr|g|y|p|pi)1?%$/.test(pattern);
   if(!compact)return words;
-  const replacement=compact[1]?'\\1-\\2-\\3-\\4-\\5':'\\1-\\2-\\3-\\5';
-  const alias="upper(regexp_replace("+param+"::text,'^%([a-z]{2,4})([0-9]{1,2})([0-9]{3})(inj)?([a-z]{1,3})%$','"+replacement+"'))";
-  return '('+words+' OR sku='+alias+')';
+  // Try both parses: HON4134RTR can denote HON-4-134-RTR or HON-4-134-R-TR.
+  // Regexes and replacements are fixed; a non-matching expression yields NULL.
+  const base='^%([a-z]{2,4})([0-9]{1,2})([0-9]{3})';
+  const finish='(b|r|n|w|tr|rtr|ctr|ntr|ftr|g|y|p|pi)';
+  const suffix=pattern.endsWith('1%')?'1%$':'%$';
+  const alias=(extra:boolean)=>{
+   const re=base+(extra?'(inj|r|x)':'')+finish+suffix;
+   const replacement='\\1-\\2-\\3-\\4'+(extra?'-\\5':'')+(pattern.endsWith('1%')?'-1':'');
+   return "upper(NULLIF(regexp_replace("+param+"::text,'"+re+"','"+replacement+"'),"+param+"::text))";
+  };
+  return '('+words+' OR sku IN ('+alias(false)+','+alias(true)+'))';
  }).join(' AND ')||'TRUE';
 }
 type Entry={expires:number;value:unknown;bytes:number};
