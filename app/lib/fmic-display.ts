@@ -31,6 +31,10 @@ export function shouldShowHelChart(title:string,src?:string|null){
 type Part={sku:string;name:string;target_category?:string[]};
 const pipeSizes:Record<string,string>={'034':'34','038':'38','042':'42,4','044':'44,5','051':'51','054':'54','057':'57','060':'60','063':'63','070':'70','076':'76','089':'89','102':'102'};
 const detailing=[
+ ['CP-DSTB',/dressing(?:u)? do opon|tyre dressing/i,/CAR PRO DarkSide Tyre Brush/i],
+ ['FRE-0000000003',/\bAPC\b|all purpose cleaner/i,/FRESSO Zestaw 3 pędzelków/i],
+ ['FR-ADT',/szampon (?:samochodowy|do mycia)/i,/FRESSO Ashton Drying Towel/i],
+ ['FMICPRO-TOWEL-001',/szampon (?:samochodowy|do mycia)/i,/Ręcznik z mikrofibry do osuszania lakieru FMIC\.Pro 60x90 cm 840GSM/i],
  ['FRE-5903282159914',/quick detailer|wosk/i,/FRESSO Aurora Ultra Soft .*mikrofibry.*wosk/i],
  ['FRE-5903282159945',/płyn do (?:mycia|czyszczenia) szyb|glass cleaner/i,/FRESSO Winston Waffle Towel .*szyb/i],
  ['CP-HWMF',/szampon (?:samochodowy|do mycia)/i,/CAR PRO Hand Wash Microfiber .*mycia/i],
@@ -46,6 +50,9 @@ export function accessoryRules(p:Part){
   const fromPipe=match[1]==='KWR1M';
   if(p.name===(fromPipe?pipe:bend))rules.set((fromPipe?'KW90':'KWR1M')+match[2],r=>
    r.name===(fromPipe?bend:pipe)&&r.target_category?.[1]===category[1]);
+ }
+ if(category[0]==='Detailing'&&category[1]==='Akcesoria'&&/^FMICPRO-(SPONGE|WM)-00[1-5]$/.test(p.sku)&&/do mycia auta/i.test(p.name)){
+  rules.set('FMICPRO-TOWEL-002',r=>r.target_category?.[0]==='Detailing'&&r.target_category[1]==='Akcesoria'&&r.name==='Ręcznik z mikrofibry do osuszania lakieru FMIC.Pro 70x90 cm 620GSM');
  }
  if(category[0]==='Detailing'&&category[1]!=='Akcesoria'){
   for(const [sku,trigger,label] of detailing)if(trigger.test(p.name)&&sku!==p.sku)

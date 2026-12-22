@@ -1,3 +1,4 @@
+import {suggestion,suggestions} from '../../../../../lib/fmic-editorial';
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../../../../lib/db';
 import {getCatalog} from '../../../../../lib/catalog-db';
@@ -14,7 +15,7 @@ const active="available AND COALESCE(data->>'feed_missing','false')<>'true' AND 
 export async function GET(req:Request){
  const params=new URL(req.url).searchParams;
  const page=Number(params.get('page')||1),mode=params.get('mode')||'summary';
- if(!Number.isInteger(page)||page<1||page>10000||!['summary','xml','report','photos'].includes(mode))
+ if(!Number.isInteger(page)||page<1||page>10000||!['summary','xml','report','photos','editorial'].includes(mode))
   return NextResponse.json({error:'Sprawdź zakres.'},{status:400,headers});
  const db=getDbPool();
  try{
@@ -28,13 +29,20 @@ export async function GET(req:Request){
     FROM (SELECT * FROM rpm_fmic_catalog WHERE ${active}) c LEFT JOIN rpm_fmic_product_descriptions d USING(sku)`)).rows[0];
    return NextResponse.json({...stats,size,pages:Math.ceil(stats.total/size)},{headers});
   }
+  if(mode==='editorial'){
+   const result=await db.query(`SELECT sku,name FROM rpm_fmic_catalog WHERE ${active} AND sku=ANY($1::text[]) ORDER BY sku`,[suggestions.map(r=>r.sku)]);
+   return NextResponse.json(result.rows.flatMap(r=>{
+    const draft=suggestion(r.sku,r.name);
+    return draft?[{sku:r.sku,name:r.name,...draft}]:[];
+   }),{headers});
+  }
   if(mode==='photos'){
    const rows=await db.query(`SELECT sku,name FROM rpm_fmic_catalog WHERE ${active} AND jsonb_array_length(data->'images')=0 ORDER BY (name ILIKE '%przewody hamulcowe HEL%'),sku LIMIT 25 OFFSET $1`,[(page-1)*25]);
    return NextResponse.json(rows.rows,{headers});
   }
   const manual=new Set((await getCatalog()).map(p=>p.sku));
   const prefilter=mode==='xml'?` AND (data->>'ean') ~ '^[0-9]{8,14}$'
-   AND EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.sku=rpm_fmic_catalog.sku AND d.published AND (trim(d.brand)<>'' OR coalesce(trim(data->>'brand'),'')<>'' OR rpm_fmic_catalog.sku LIKE 'FP-FILTER-%' OR rpm_fmic_catalog.sku LIKE 'TS-%' OR rpm_fmic_catalog.sku LIKE '%-BOS'))
+   AND EXISTS(SELECT 1 FROM rpm_fmic_product_descriptions d WHERE d.sku=rpm_fmic_catalog.sku AND d.published AND (trim(d.brand)<>'' OR coalesce(trim(data->>'brand'),'')<>'' OR rpm_fmic_catalog.sku LIKE 'FP-%' OR rpm_fmic_catalog.sku LIKE 'FMICPRO-%' OR rpm_fmic_catalog.sku LIKE 'ECU-SET%' OR rpm_fmic_catalog.name ILIKE 'MENZERNA %' OR rpm_fmic_catalog.sku LIKE 'TS-%' OR rpm_fmic_catalog.sku LIKE '%-BOS'))
    AND EXISTS(SELECT 1 FROM jsonb_array_elements_text(data->'images') i(url) JOIN rpm_fmic_image_audit a ON a.url=i.url AND a.status='ok')`:'';
   const result=await db.query(`WITH batch AS MATERIALIZED (
     SELECT * FROM rpm_fmic_catalog WHERE ${active}${prefilter} ORDER BY sku LIMIT $1 OFFSET $2

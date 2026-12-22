@@ -3,6 +3,49 @@ import {useState} from 'react';
 const base='/api/admin/suppliers/fmic/';
 type Summary={total:number;missing:number;recovered:number;unpublished:number;lengths:number;no_code:number;pages:number;size:number};
 type Watch={shop:string;url:string;sku:string;checked:string;cents:number|null;rpm:number|null;reason:string};
+type Sample={day:string;cents:number;rpm:number};
+const photoSources:Record<string,[string,string]>={
+ "TS-0550-3022": [
+  "https://eu.turbosmart.com/products/wg38-40-sensor-cap-black",
+  "https://eu.turbosmart.com/cdn/shop/files/media_04ed858e-16b6-4ebd-8f06-e8de1c5b5292.jpg?v=1797970110&width=1200"
+ ],
+ "TS-0550-3024": [
+  "https://eu.turbosmart.com/products/wg45-50-sensor-cap-black",
+  "https://eu.turbosmart.com/cdn/shop/files/media_6d135d6d-cd29-41c7-bbde-6b952c6c137f.jpg?v=1797970110&width=1200"
+ ],
+ "TS-0550-3121": [
+  "https://eu.turbosmart.com/products/genv-egate-sensor-replacement",
+  "https://eu.turbosmart.com/cdn/shop/files/media_1ff329e6-e68c-4478-b9d3-029c1d6b4bdd.jpg?v=1797970115&width=1200"
+ ],
+ "TS-0550-3066": [
+  "https://eu.turbosmart.com/products/wg60-cg-sensor-cap-black",
+  "https://eu.turbosmart.com/cdn/shop/files/media_b17db44e-8765-4a93-9686-1977eb7e5e03.jpg?v=1797970111&width=1200"
+ ],
+ "TS-0600-2011": [
+  "https://eu.turbosmart.com/products/ts-0600-2011",
+  "https://eu.turbosmart.com/cdn/shop/files/media_683c87bb-2a5b-46b0-aceb-75d1f96f7aee.jpg?v=1786374573&width=1200"
+ ],
+ "TS-0628-1171": [
+  "https://eu.turbosmart.com/products/iwg75-wastegate-actuator-suit-landrover-td5-17psi",
+  "https://eu.turbosmart.com/cdn/shop/files/media_2421afcd-cecf-461a-a747-2326339dbccd.jpg?v=1797970052&width=1200"
+ ],
+ "TS-0610-1182": [
+  "https://eu.turbosmart.com/products/iwg75-mazda-mps-7-psi-black_3",
+  "https://eu.turbosmart.com/cdn/shop/files/media_a65cba3a-ef71-4659-a20e-cf71b31ebfb9.jpg?v=1797970039&width=1200"
+ ],
+ "TS-0610-1222": [
+  "https://eu.turbosmart.com/products/iwg75-mazda-mps-7-psi-black_4",
+  "https://eu.turbosmart.com/cdn/shop/files/media_26d70bff-cc9c-4198-8661-65dd26c64ee8.jpg?v=1786216055&width=4096"
+ ],
+ "TS-0681-4102": [
+  "https://eu.turbosmart.com/products/iwg75-universal-actuator-m6-140mm-10psi",
+  "https://eu.turbosmart.com/cdn/shop/files/media_18f34c7d-ff0b-4c48-ad86-4d677f1596ff.jpg?v=1797970099&width=4096"
+ ],
+ "TS-0645-3052": [
+  "https://eu.turbosmart.com/products/iwg75-wastegate-actuator-suit-k03-golf-a3-leon-octavia-5psi-black",
+  "https://eu.turbosmart.com/cdn/shop/files/media_a681e0a1-4f10-466f-89b1-396e80da325e.jpg?v=1797970050&width=4096"
+ ]
+};
 type Picked={sku:string;name:string;source:string;mpn:string|null;ean:string|null;urls:string[]};
 const money=(n:number)=>(n/100).toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
 const control={minHeight:44,maxWidth:'100%'};
@@ -11,8 +54,13 @@ export default function CatalogReview(){
  const [sku,setSku]=useState(''),[picked,setPicked]=useState<Picked>(),[photos,setPhotos]=useState<{sku:string;name:string}[]>([]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const [alertsOnly,setAlertsOnly]=useState(false),[limit,setLimit]=useState(12);
- const alerts=prices?.filter(r=>r.cents!==null&&r.rpm!==null&&r.cents<r.rpm)??[];
- const shown=alertsOnly?alerts:prices??[];
+ const [ideas,setIdeas]=useState<{sku:string;name:string;pl:string;en:string}[]>();
+ const [history,setHistory]=useState<{url:string;rows:Sample[]}>();
+ const [filter,setFilter]=useState('');
+ const filtered=prices?.filter(r=>(r.sku+' '+r.shop).toLowerCase().includes(filter.trim().toLowerCase()))??[];
+ const alerts=filtered.filter(r=>r.cents!==null&&r.rpm!==null&&r.cents<r.rpm)
+  .sort((a,b)=>(b.rpm!-b.cents!)-(a.rpm!-a.cents!));
+ const shown=alertsOnly?alerts:filtered;
  const [photoPage,setPhotoPage]=useState(1);
  async function run(task:()=>Promise<void>){
   setBusy(true);setError('');setMessage('');
@@ -56,16 +104,22 @@ export default function CatalogReview(){
    <button style={control} className="outline" disabled={busy} onClick={()=>void run(async()=>setPrices(await request('watch')))}>Porównaj ceny sklepów</button>
   </div>
   {busy&&<p role="status">Pobieranie danych…</p>}{error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
-  {prices&&<><h3>Monitoring cen · Turbosmart</h3>
+  {prices&&<><h3>Monitoring cen · Turbosmart i zawieszenie</h3>
    <p>Odczyt raz na dobę na instancję. Ceny brutto za sztukę bez dostawy. Sprawdź dostępność u sprzedawcy. Ceny RPM pozostają bez zmian.</p>
    {!prices.length&&<p>Monitoring jest wyłączony.</p>}
    {prices.length>0&&<>
     <p role="status">Produkty · {new Set(prices.map(r=>r.sku)).size} · Potwierdzone ceny · {prices.filter(r=>r.cents!==null).length}/{prices.length} · W kolejce · {prices.filter(r=>!r.checked).length}</p>
     {prices.some(r=>!r.checked)&&<p>Odczyt trwa w tle. Kliknij ponownie „Porównaj ceny sklepów”, aby odświeżyć wyniki.</p>}
+    <label className="rpm-settings-field">Filtr ofert<input style={control} placeholder="SKU lub sklep" value={filter} onChange={e=>{setFilter(e.target.value);setLimit(12)}}/></label>
     <button className="outline" style={control} aria-pressed={alertsOnly} onClick={()=>{setAlertsOnly(!alertsOnly);setLimit(12)}}>{alertsOnly?'Pokaż wszystkie oferty':'Taniej u konkurencji · '+alerts.length}</button>
    </>}
-   {shown.slice(0,limit).map(r=><p key={r.url}><a href={r.url} target="_blank" rel="noopener noreferrer">{r.shop} · {r.sku} ↗</a> · {r.checked&&new Date(r.checked).toLocaleString('pl-PL')+' · '} {r.rpm===null?'Brak dostępnej oferty RPM':'RPM '+money(r.rpm)} · {r.cents===null?r.reason:'Cena sklepu '+money(r.cents)}
-    {r.cents!==null&&r.rpm!==null&&<strong> · {r.cents===r.rpm?'Tyle samo':(r.rpm>r.cents?'RPM drożej o ':'RPM taniej o ')+money(Math.abs(r.rpm-r.cents))}</strong>}</p>)}
+   {shown.slice(0,limit).map(r=><article key={r.url} style={{paddingBlock:10,borderBottom:"1px solid #444"}}><p><a href={r.url} target="_blank" rel="noopener noreferrer">{r.shop} · {r.sku} ↗</a> · {r.checked&&new Date(r.checked).toLocaleString('pl-PL')+' · '} {r.rpm===null?'Brak dostępnej oferty RPM':'RPM '+money(r.rpm)} · {r.cents===null?r.reason:'Cena sklepu '+money(r.cents)}
+    {r.cents!==null&&r.rpm!==null&&<strong> · {r.cents===r.rpm?'Tyle samo':(r.rpm>r.cents?'RPM drożej o ':'RPM taniej o ')+money(Math.abs(r.rpm-r.cents))}</strong>}</p>
+    <button className="outline" style={control} disabled={busy} aria-expanded={history?.url===r.url}
+     onClick={()=>history?.url===r.url?setHistory(undefined):void run(async()=>setHistory({url:r.url,rows:await request('watch?'+new URLSearchParams({sku:r.sku,host:new URL(r.url).hostname}))}))}>
+     {history?.url===r.url?'Zwiń historię':'Historia · 30 dni'}</button>
+    {history?.url===r.url&&<Trend rows={history.rows}/>}
+   </article>)}
    {shown.length>limit&&<button style={control} className="outline" onClick={()=>setLimit(limit+25)}>Pokaż kolejne oferty ({shown.length-limit})</button>}
   </>}
   {stats&&<>
@@ -73,6 +127,9 @@ export default function CatalogReview(){
    <p>Bez zdjęć: {stats.missing} · Przywrócone zdjęcia: {stats.recovered} · Bez opisu: {stats.unpublished}</p>
    <p>Opisy źródłowe poza zakresem 120–5000 znaków: {stats.lengths} · Bez dokładnego SKU w tekście: {stats.no_code}</p>
    <button style={control} className="outline" disabled={busy} onClick={()=>void run(revise)}>Sprawdź zgodność 46 szkiców przed zapisem</button>
+   <button style={control} className="outline" disabled={busy} onClick={()=>void run(async()=>setIdeas(await request('quality?mode=editorial')))}>Podgląd nowych opisów PL i EN</button>
+   {ideas&&<><h3>Propozycje do oceny · {ideas.length}</h3>
+    {ideas.map(item=><details key={item.sku}><summary style={control}>{item.sku} · {item.name}</summary><p lang="pl">{item.pl}</p><p lang="en">{item.en}</p></details>)}</>}
    <h3>Google Merchant Center · podgląd</h3>
    <p>Oferta FMIC wymaga wyceny. Plik do sprawdzenia pomija braki danych i wyklucza reklamy oraz bezpłatne wyniki. Sklep nie wysyła go do Google.</p>
    <div className="admin-toolbar"><a className="outline" href={base+'quality?mode=xml'}>Pobierz próbny XML</a>
@@ -80,6 +137,12 @@ export default function CatalogReview(){
     <select style={control} value={page} onChange={e=>setPage(Number(e.target.value))}>{Array.from({length:stats.pages},(_,i)=><option key={i} value={i+1}>{i+1} z {stats.pages}</option>)}</select></label>
     {!!stats.pages&&<a className="outline" href={base+'quality?mode=report&page='+page}>Pobierz raport JSON</a>}</div>
    <h3>Zdjęcia dostawcy</h3>
+   <details><summary style={control}>Zdjęcia Turbosmart do weryfikacji · {Object.keys(photoSources).length}</summary>
+    <p>Porównaj wariant i potwierdź prawa do wykorzystania przed publikacją. Podgląd pochodzi ze strony producenta.</p>
+    <div className="rpm-admin-price-map">{Object.entries(photoSources).map(([code,[url,img]])=><article key={code}>
+     <a href={url} target="_blank" rel="noopener noreferrer"><img src={img} loading="lazy" referrerPolicy="no-referrer" alt={'Zdjęcie producenta '+code} style={{objectFit:'contain',width:'100%',height:140}}/>{code} ↗</a>
+    </article>)}</div>
+   </details>
    <p>Wybierz produkt bez zdjęcia. Porównaj część, kolor i końcówki z kartą źródłową. Pomiń palety barw i grafiki zastępcze.</p>
    <label className="rpm-settings-field">Pozycje bez zdjęcia · strona {photoPage}
     <select style={{...control,minWidth:0,width:'100%'}} disabled={busy} value={photos.some(r=>r.sku===sku)?sku:''} onChange={e=>{setSku(e.target.value);setPicked(undefined)}}>
@@ -100,4 +163,23 @@ export default function CatalogReview(){
     </article>)}</div></>}
   </>}
  </section>
+}
+
+function Trend({rows}:{rows:Sample[]}){
+ if(!rows.length)return <p role="status">Brak zapisanych cen z ostatnich 30 dni. Pomiary trafiają do historii po zakończeniu odczytu sklepu.</p>;
+ const values=rows.flatMap(r=>[r.cents,r.rpm]);
+ const low=Math.min(...values),range=Math.max(1,Math.max(...values)-low);
+ const elapsed=(day:string)=>(Date.parse(day)-Date.parse(rows[0].day))/86400000;
+ const x=(day:string)=>6+288*elapsed(day)/Math.max(1,elapsed(rows[rows.length-1].day));
+ const y=(n:number)=>84-74*(n-low)/range;
+ return <div>
+  <p>Sklep · pomarańczowy / RPM · niebieski. Kwoty brutto w PLN. Brak kontroli dostępności u konkurencji.</p>
+  {rows.length>1?<svg viewBox="0 0 300 94" style={{width:'100%',maxWidth:540}} role="img" aria-label="Historia cen brutto">
+   {(['cents','rpm'] as const).map(key=><g key={key} stroke={key==='rpm'?'#38bdf8':'#fb923c'} fill="none">
+    <polyline strokeWidth="2" strokeDasharray={key==='rpm'?'5 3':undefined} points={rows.map(r=>x(r.day)+','+y(r[key])).join(' ')}/>
+    {rows.map(r=><circle key={r.day} cx={x(r.day)} cy={y(r[key])} r={2}/>)}
+   </g>)}
+  </svg>:<p>Pierwszy pomiar. Wykres pojawi się po kolejnym dniu z odczytem.</p>}
+  {rows.slice().reverse().map(r=><div key={r.day}>{r.day} · Sklep {money(r.cents)} · RPM {money(r.rpm)}</div>)}
+ </div>
 }

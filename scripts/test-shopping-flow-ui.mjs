@@ -75,9 +75,13 @@ try {
   await checkout.getByRole('radio',{name:width===1280?'Przelew tradycyjny':'Płatność przy odbiorze osobistym',exact:true}).check();
   assert.equal((await summary.locator('.rpm-checkout-grand-total strong').innerText()).replace(/\s/g,''),`${currentPrice*2},00zł`);
   assert.ok(await submit.isEnabled());
+  for(const button of [submit]){
+   const box=await button.boundingBox();
+   assert.ok(box&&box.width>=40&&box.height>=36&&box.x>=-1&&box.x+box.width<=width+1,'checkout CTA outside viewport '+width);
+  }
   assert.equal(orders.length,0);
 
-  if(width===390||width===1280){
+  if(width===360||width===390||width===1280){
    const fields={name:'Test Kupujący',email:'qa@example.invalid',phone:'500600700',address:'Testowa 1',postalCode:'00-001',city:'Warszawa'};
    for(const [name,value] of Object.entries(fields))await checkout.locator('input[name='+name+']').fill(value);
    await submit.click();
@@ -121,7 +125,7 @@ try {
    assert.ok(await fits(page),'receipt fits viewport');
    assert.equal(await checkout.getByRole('button',{name:'Wróć do koszyka',exact:true}).count(),0);
    assert.equal(await checkout.locator('.rpm-receipt-copy input').count(),0);assert.ok(await checkout.getByText(/Nie dokonuj jeszcze płatności/).isVisible());
-   assert.equal(orders.length,2);
+   assert.equal(orders.length,width===360?1:2);
    if(width===1280){assert.equal(requestKeys[0],requestKeys[1],'retry must reuse the exact idempotency key');assert.deepEqual(orders[0],orders[1],'retry must preserve checkout payload')}
    if(width===390)assert.notEqual(requestKeys[0],requestKeys[1],'accepted price change is a new request identity');
    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('rpm-cart')??'[]').length===0);
