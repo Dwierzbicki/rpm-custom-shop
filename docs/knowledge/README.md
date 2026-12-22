@@ -15,3 +15,7 @@ Start: 2026-11-26. Baza wiedzy RPM Custom Shop / MotoLab / Power Builder. Czytaj
 | [Lessons Learned](lessons-learned.md) | Przyczyny i zapobieganie regresji |
 
 Statusy: POTWIERDZONE (w podanym zakresie), W KODZIE, PLAN, DO WERYFIKACJI, ZASTĄPIONE. PASS / FAIL / NOT RUN / BLOCKED wyłącznie dla rzeczywiście ocenionych testów. Stan początkowy: HEAD 83000d99c283eac2d372115f33df35ad4d970b66, decyzje projektowe i odczyt Render 2026-11-26. Nie zastępuje weryfikacji bieżącego HEAD ani produkcji.
+
+### Miniatura kolektorów na stronie głównej · 2026-12-22
+
+W KODZIE. HomeSections korzysta z wariantu Cloudinary ograniczonego do 640 px, tak jak ProductImage. Dotyczy wyłącznie wersjonowanych oryginałów z konta sklepu. Warianty przetworzone i adresy innych dostawców pozostają bez zmian. Przy braku lub błędzie zdjęcia sprawdź lokalną grafikę kategorii. Regresja w tests/home-category-size.test.mjs. Po wdrożeniu porównaj adres obrazu kafla i karty produktu oraz transfer mobilny w PageSpeed Insights.
