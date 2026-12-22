@@ -3,3 +3,16 @@
 .fmic-plp .fplp-image img{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:100%;max-height:100%;min-width:0;min-height:0;box-sizing:border-box;object-fit:contain;object-position:center;transform:none}
 .fmic-plp .fplp-image:hover img{transform:none}
 .fmic-plp .fplp-image>span{position:absolute;inset:0;display:grid;align-content:center;justify-items:center}
+
+.fmic-plp .hel-maker{font-size:12px;letter-spacing:.08em;font-weight:800;color:#dfe4ec}
+.fmic-plp .fplp-image>.hel-sample{
+ container-type:size;box-sizing:border-box;padding:5px;text-align:center;gap:4px;
+ background:linear-gradient(145deg,#fafbfc,#e5e9ef);color:#18202a;line-height:1.15;
+}
+.hel-sample .hel-sample-dot{
+ width:clamp(16px,min(32cqw,34cqh),80px);aspect-ratio:1;border-radius:50%;
+ border:1px solid #77808c;box-shadow:0 0 0 3px #fff,0 3px 7px #1a243a30;margin-bottom:3px
+}
+.fmic-plp .hel-sample strong{font-size:clamp(11px,7cqw,17px);overflow-wrap:anywhere}
+.fmic-plp .hel-sample small{font-size:clamp(10px,5cqw,12px);color:#435165}
+@container (height < 110px){.hel-sample .hel-sample-dot{display:none}}

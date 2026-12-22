@@ -45,10 +45,32 @@ try{
   await page.screenshot({path:out+'/'+engine+'-'+width+'.png'});
   await input.press('Escape');await list.waitFor({state:'detached'});assert.equal(await input.getAttribute('aria-activedescendant'),null);
   await input.fill('fixture2');await list.getByRole('option').nth(13).waitFor();await input.press('ArrowDown');
+  // Keep the search navigation interception separate from the catalog fixture.
   // Capture navigation without loading a real catalogue.
   await page.route('**/sklep**',r=>r.request().isNavigationRequest()?r.fulfill({contentType:'text/html',body:'<h1>Fixture navigation</h1>'}):r.continue());
   await input.press('Enter');await page.waitForURL(u=>u.pathname.startsWith('/sklep'));
   assert.ok(new URL(page.url()).searchParams.has('q'));assert.deepEqual(errors,[]);
   console.log('PASS header search',engine,width,height);await page.close();
+  const catalog=await browser.newPage({viewport:{width,height},hasTouch:width<=1024});
+  const variants=['Czerwony przezroczysty','Czarny'].map((color,i)=>({
+   color,sku:i?'BMW-4-122-B':'BMW-4-122-RTR',name:'BMW E36 '+(i?'czarne':'czerwone przezroczyste')+' przewody hamulcowe HEL',
+   proposed_gross:'503.00',available:true,image:null
+  }));
+  await catalog.route('**/api/catalog/fmic?*',r=>r.fulfill({json:{items:[{...variants[0],variant_family_id:'fixture',variant_count:2,variants}],total:1,size:24,page:1,facets:[],categories:[],includesManual:true}}));
+  await catalog.goto(base+'/sklep/hamulce-i-kola/przewody-hamulcowe-hel',{waitUntil:'domcontentloaded'});
+  const sample=catalog.locator('.hel-sample');
+  await sample.waitFor({timeout:10000});
+  assert.equal(await sample.locator('strong').innerText(),'Czerwony przezroczysty');
+  assert.equal(await catalog.locator('.hel-maker').textContent(),'HEL');
+  assert.ok(await sample.evaluate(el=>el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1));
+  assert.ok(await catalog.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+  await catalog.locator('[data-variant-sku="BMW-4-122-B"]').click();
+  assert.equal(await sample.locator('strong').innerText(),'Czarny');
+  assert.match(await catalog.locator('.fplp-image').getAttribute('href'),/BMW-4-122-B$/);
+  await catalog.getByRole('button',{name:'English',exact:true}).click();
+  await sample.getByText('Black',{exact:true}).waitFor();
+  assert.match(await sample.innerText(),/No photo/i);
+  await catalog.close();
+  console.log('PASS HEL colour sample',engine,width,height);
  }
 }finally{await browser.close()}
