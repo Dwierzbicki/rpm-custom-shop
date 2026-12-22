@@ -26,6 +26,7 @@ try{
  const auth=await call('/api/admin/login',login);assert.equal(auth.status,200,await auth.clone().text());
  const raw=auth.headers.get('set-cookie')??'';assert.match(raw,/HttpOnly/i);assert.match(raw,/Secure/i);assert.match(raw,/SameSite=Strict/i);
  cookie=raw.split(';')[0];assert.match(cookie,/^rpm_admin_session=[A-Za-z0-9_-]{43}$/);
+ await checkDescriptionPack();
  // Central admin origin check must precede all legacy write handlers even with a valid session.
  assert.equal((await call('/api/admin/products',{}, {origin:'https://evil.example'})).status,403);
  assert.equal((await call('/api/admin/products',{}, {origin:'null'})).status,403);
@@ -552,3 +553,44 @@ try{
  const loggedOut=await call('/api/admin/logout',{});assert.equal(loggedOut.status,200);
  assert.equal((await call(jobsPath)).status,401,'revoked cookie must fail');
 }finally{try{if(paginationIds.length)await db.query('DELETE FROM rpm_orders WHERE id=ANY($1::bigint[])',[paginationIds]);if(fixtureOrder){await db.query('DELETE FROM rpm_order_notifications WHERE order_id=$1',[fixtureOrder]);await db.query('DELETE FROM rpm_orders WHERE id=$1',[fixtureOrder])}if(fixtureRequest)await db.query('DELETE FROM rpm_customer_privacy_requests WHERE id=$1',[fixtureRequest]);if(fixtureCustomer)await db.query('DELETE FROM rpm_native_customers WHERE id=$1',[fixtureCustomer])}finally{await db.end();await browser.close()}}
+
+async function checkDescriptionPack(){
+ const path='/api/admin/suppliers/fmic/description-pack';
+ const prefix='PACK-'+randomUUID();
+ const keys=[prefix+'-A',prefix+'-B',prefix+'-C'];
+ await api(path+'?q='+prefix);
+ try{
+  await db.query(`INSERT INTO rpm_fmic_catalog(sku,name,source_price,proposed_gross,available,source_category,mapping_status,data)
+    SELECT k,k,10,20,true,'test','test','{}'::jsonb FROM unnest($1::text[]) k`,[keys]);
+  const {products}=await api(path+'?q='+prefix);
+  assert.deepEqual(products.map(p=>p.sku),keys);
+  assert.ok(products.every(p=>!('source_price' in p)));
+  const drafts=products.map(({sku,name,version})=>({sku,name,version,description:'Opis testowy części.'}));
+  assert.equal((await call(path,{drafts:[{...drafts[0],published:true}]})).status,400);
+  await db.query("UPDATE rpm_fmic_catalog SET data=jsonb_build_object('mpn','changed') WHERE sku=$1",[keys[1]]);
+  await db.query("INSERT INTO rpm_fmic_product_descriptions(sku,description,published) VALUES($1,'original',true)",[keys[2]]);
+  assert.deepEqual((await api(path,{drafts})).saved,[keys[0]]);
+  assert.deepEqual((await api(path,{drafts})).saved,[]);
+  const rows=(await db.query('SELECT description,published FROM rpm_fmic_product_descriptions WHERE sku=ANY($1) ORDER BY sku',[keys])).rows;
+  assert.deepEqual(rows,[{description:drafts[0].description,published:false},{description:'original',published:true}]);
+  const context=await browser.newContext();
+  try{
+   await context.addCookies([{name:'rpm_admin_session',value:cookie.split('=')[1],url:base,httpOnly:true,sameSite:'Strict'}]);
+   const page=await context.newPage();
+   page.setDefaultTimeout(12000);
+   await page.goto(base+'/admin/product-descriptions');
+   const pack=page.locator('details').filter({hasText:'Paczki opisów do ChatGPT'}).first();
+   await pack.locator('summary').first().click();
+   await page.getByLabel('Plik odpowiedzi ChatGPT').setInputFiles({name:'drafts.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({drafts}))});
+   await page.getByRole('button',{name:'Zapisz szkice (3)'}).waitFor();
+   for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1280,800],[1920,1080]]){
+    await page.setViewportSize({width,height});
+    await pack.getByText(keys[0]+' · '+keys[0],{exact:true}).click();
+    await pack.getByText(drafts[0].description,{exact:true}).first().waitFor();
+    assert.ok(await pack.evaluate(el=>el.clientWidth>0&&el.scrollWidth<=el.clientWidth+2),'pack overflow '+width);
+    await pack.screenshot({path:out+'/'+engine+'-pack-'+width+'.png'});
+    await pack.getByText(keys[0]+' · '+keys[0],{exact:true}).click();
+   }
+  }finally{await context.close()}
+ }finally{await db.query('DELETE FROM rpm_fmic_catalog WHERE sku=ANY($1)',[keys])}
+}
