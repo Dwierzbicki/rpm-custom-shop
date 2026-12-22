@@ -7,7 +7,11 @@ export const watchList=[
  {
   "sku": "TS-0203-1061",
   "url": "https://tomson.com.pl/product-pol-3892-Zawor-upustowy-Turbosmart-TS-0203-1061-BOV-Kompact-Shortie-Dual-Port-Ford-Focus-Mk1-RS-Mk2-ST-RS-Mk3-ST-Porsche-911-Turbo-GT2-997-Volvo-C30-C70-S40-S60-V50-V70-T5-czarny.html"
- }
+ },
+ {"sku":"TS-0205-1131","url":"https://tomson.com.pl/product-pol-2569-Zawor-upustowy-Turbosmart-BOV-Vee-Port-Pro-38-mm-czarny.html"},
+ {"sku":"TS-0205-1271","url":"https://tomson.com.pl/product-pol-2577-Zawor-upustowy-Turbosmart-DV-Plumb-Back-Uni-38mm-Niebieski.html"},
+ {"sku":"TS-0205-1272","url":"https://tomson.com.pl/product-pol-2578-Zawor-upustowy-Turbosmart-DV-Plumb-Back-Uni-38mm-Czarny.html"},
+ {"sku":"TS-0203-1221","url":"https://tomson.com.pl/product-pol-2566-Zawor-upustowy-Turbosmart-DV-Kompact-Plumb-Back-20mm.html"}
 ] as const;
 
 export function publicPrice(html:string,sku:string){

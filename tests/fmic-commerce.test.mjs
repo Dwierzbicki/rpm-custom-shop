@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validGtin,descriptionStatus,issues,draftXml} from '../app/lib/fmic-merchant.ts';
+import {validGtin,draftChecks,variantImage,descriptionStatus,issues,draftXml} from '../app/lib/fmic-merchant.ts';
 import {publicPrice,permitted,policyDelay,watchList,watchPrices} from '../app/lib/fmic-watch.ts';
 import {accessoryRules,reviewedCopy} from '../app/lib/fmic-display.ts';
 
@@ -56,14 +56,16 @@ test('TOMSON groups, wildcards, delays and blocked paths',()=>{
  for(const policy of ['<html>','User-agent: Other\nDisallow: /',specific+'Crawl-delay: 99',specific+'Crawl-delay: x',robots+'\nDisallow: /'])
   assert.equal(permitted(policy,path),false);
 });
-test('monitor reads only the two reviewed pages, caches and verifies codes',async t=>{
+test('monitor reads only the reviewed pages, caches and verifies codes',async t=>{
  const seen=[];
  t.mock.method(globalThis,'fetch',async url=>{
   seen.push(url);
   return new Response(url.endsWith('/robots.txt')?robots:'Kod produktu TUR TS-0203-1041 Nasza cena: 99,99 PLN / 1szt. / brutto');
  });
  const [one,two]=await Promise.all([watchPrices(),watchPrices()]);
- assert.deepEqual(one.map(r=>r.cents),[9999,null]);
+ assert.equal(new Set(watchList.map(r=>r.sku)).size,6);
+ assert.equal(new Set(watchList.map(r=>r.url)).size,6);
+ assert.deepEqual(one.map(r=>r.cents),watchList.map(r=>r.sku==='TS-0203-1041'?9999:null));
  assert.deepEqual(two,one);
  assert.deepEqual(await watchPrices(),one);
  assert.deepEqual(seen,['https://tomson.com.pl/robots.txt',...watchList.map(r=>r.url)]);
@@ -72,4 +74,21 @@ test('report distinguishes drafts from missing descriptions without exporting dr
  assert.equal(descriptionStatus('',true),'szkic');
  assert.equal(descriptionStatus('  ',false),'brak');
  assert.equal(descriptionStatus('Opublikowany opis',false),'opublikowany');
+});
+
+test('shared HEL graphics are not variant photos',()=>{
+ for(const file of ['HEL_Brakeline.jpg','HEL_Brakeline-1.jpg','HEL_Brakeline_2.webp','placeholder.jpg']){
+  const image='https://fmic.pl/media/catalog/product/cache/123/H/E/'+file;
+  assert.equal(variantImage(image),false);
+ }
+ assert.equal(variantImage('https://fmic.pl/media/catalog/product/a/a.jpg'),true);
+});
+test('draft review detects repeated text without returning unpublished content',()=>{
+ const rows=['0221601006','0221604008'].map(mpn=>({sku:mpn+'-BOS',mpn,draft:'Cewka '+mpn+'. '+ 'Kontrola. '.repeat(15)+'Kod produktu: '+mpn+'-BOS'}));
+ const warnings=draftChecks([...rows,{sku:'A',draft:null,mpn:null},{sku:'XYZ',draft:'Test',mpn:null}]);
+ assert.match(warnings[0][0],/powtarzalny/);
+ assert.deepEqual(warnings[0],warnings[1]);
+ assert.equal(warnings[2],undefined);
+ assert.equal(warnings[3].length,2);
+ assert.doesNotMatch(JSON.stringify(warnings),/Cewka|Kontrola/);
 });

@@ -33,3 +33,13 @@ QA lokalne PASS dla reguł i PostgreSQL 18 (zachowanie zdjęcia, usunięcie po z
 Po #204 monitor odrzucał oba adresy, ponieważ stosował także zakazy innych robotów i skracał wzorce do pierwszej gwiazdki. Zmiana do weryfikacji na produkcji w app/lib/fmic-watch.ts rozdziela grupy RPMCustomPriceMonitor i domyślne, sprawdza wzorce razem z parametrami i respektuje Crawl-delay (minimum sekunda, ponad 30 sekund wstrzymuje odczyt). Nie stosuje wyjątków Allow. Brak potwierdzenia reguł lub dopasowania SKU i ceny nie daje wyceny. Bez zmian cen i listy adresów.
 
 Odczyt bazy po #204 wykazał 46 nieopublikowanych opisów, wszystkie miały tekst i SKU. Raport JSON dodaje descriptionStatus (szkic, brak, opublikowany) bez treści szkicu. XML nadal używa tylko opublikowanych opisów. Testy regresji w tests/fmic-commerce.test.mjs. Po wdrożeniu sprawdź obie pozycje TOMSON i raport pierwszej strony. Bez migracji.
+
+## 2026-12-22 – rozszerzenie kontroli FMIC po #205
+
+#205 działał na produkcji (f81ee11). Nowa zmiana do weryfikacji rozszerza listę TOMSON o TS-0205-1131, TS-0205-1271, TS-0205-1272 i TS-0203-1221. Kody sprawdzone w panelu porównania RPM i na kartach TOMSON. TS-0205-1300 pominięty z powodu braku w XML. Tylko odczyt. Pierwsze otwarcie może czekać na sześć kolejnych odczytów.
+
+Kontrola w panelu opisów: 46 nieopublikowanych pozycji zawierało SKU. Po zastąpieniu kodu i numeru części 25 tekstów tworzyło 7 grup powtórzeń (6 cewek, 2 świece, 4 sondy, 4 czujniki wału, 4 i 3 czujniki ciśnienia, 2 pompy). Prywatny raport JSON dodaje draftWarnings dla szkiców w granicach każdej paczki. To wskazówki redakcyjne, bez potwierdzania zgodności z pojazdem. Przed publikacją odróżnić 026154401F-Z od 026154401F i sprawdzić średnice dla 026210A. Nie publikowano szkiców.
+
+Podgląd FMIC dla ALF-4-147-B, -FTR i -G pokazał wspólny HEL_Brakeline.jpg. Blokada w podglądzie, zapisie i kwalifikacji do XML obejmuje także ten plik. Lista zdjęć przesuwa przewody HEL na koniec. 15 innych sprawdzonych kart z początku listy nie zwróciło kandydatów. Nie uzupełniać zdjęć z sąsiednich SKU.
+
+Lokalne testy Node 12/12 i izolacja szkiców PostgreSQL 18 PASS. Po deployu sprawdź sześć cen, paczkę JSON nr 5 oraz ALF-4-147-G bez zapisu. Bez migracji.

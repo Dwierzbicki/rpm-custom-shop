@@ -4,7 +4,7 @@ import {inspectProduct} from '../../../../../lib/fmic-enrichment';
 import {inspectImage} from '../../../../../lib/fmic-image-quality';
 import {boundedAuthBody,trustedOrigin} from '../../../../../lib/native-auth-security';
 import {invalidateFmicSearchCache} from '../../../../../lib/fmic-search-performance';
-import {helChart} from '../../../../../lib/fmic-display';
+import {variantImage} from '../../../../../lib/fmic-merchant';
 
 const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 export async function POST(request:Request){
@@ -25,7 +25,7 @@ export async function POST(request:Request){
   if(remote.source_url!==row.url||row.name.trim()!==data.name.trim()||(data.mpn&&row.mpn&&data.mpn!==row.mpn))
    return reply({error:'Rozbieżność nazwy lub numeru części. Wymagana weryfikacja.'},409);
   const urls=data.images.filter(s=>!s.includes('..')&&!/%2e|%2f/i.test(s)&&/^https:\/\/fmic\.pl\/media\/catalog\/product\/[\w./%-]+\.(?:jpg|jpeg|png|webp)$/i.test(s)
-   &&s!==helChart&&!/placeholder|no.image|HEL_Brakeline-1\./i.test(s)).slice(0,4);
+   &&variantImage(s)).slice(0,4);
   if(!input.approve)return reply({sku,name:row.name,source:row.url,mpn:row.mpn,ean:row.ean,urls:[...new Set(urls)]});
   if(input.approve!==true||input.name!==row.name||input.source!==row.url||input.ean!==row.ean||input.mpn!==row.mpn||!urls.includes(input.url))
    return reply({error:'Ponów podgląd wariantu.'},409);

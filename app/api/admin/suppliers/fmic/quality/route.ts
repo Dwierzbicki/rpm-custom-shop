@@ -5,7 +5,7 @@ import {visibleCatalog} from '../../../../../lib/fmic-category-membership';
 import {storefrontName,reviewedCopy} from '../../../../../lib/fmic-display';
 import {productPath} from '../../../../../lib/product-path';
 import {origin,plainText,realImages} from '../../../../../lib/seo-content';
-import {draftXml,descriptionStatus,issues,type Draft} from '../../../../../lib/fmic-merchant';
+import {draftChecks,draftXml,descriptionStatus,issues,type Draft} from '../../../../../lib/fmic-merchant';
 
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'};
@@ -29,7 +29,7 @@ export async function GET(req:Request){
    return NextResponse.json({...stats,size,pages:Math.ceil(stats.total/size)},{headers});
   }
   if(mode==='photos'){
-   const rows=await db.query(`SELECT sku,name FROM rpm_fmic_catalog WHERE ${active} AND jsonb_array_length(data->'images')=0 ORDER BY sku LIMIT 25 OFFSET $1`,[(page-1)*25]);
+   const rows=await db.query(`SELECT sku,name FROM rpm_fmic_catalog WHERE ${active} AND jsonb_array_length(data->'images')=0 ORDER BY (name ILIKE '%przewody hamulcowe HEL%'),sku LIMIT 25 OFFSET $1`,[(page-1)*25]);
    return NextResponse.json(rows.rows,{headers});
   }
   const manual=new Set((await getCatalog()).map(p=>p.sku));
@@ -40,11 +40,11 @@ export async function GET(req:Request){
     SELECT * FROM rpm_fmic_catalog WHERE ${active}${prefilter} ORDER BY sku LIMIT $1 OFFSET $2
    ) SELECT c.sku,c.name,c.proposed_gross::text price,c.data->>'ean' ean,
    COALESCE(NULLIF(trim(c.data->>'brand'),''),NULLIF(trim(d.brand),''),'') brand,
-   array_to_string(c.target_category,' > ') category,d.description,
-   EXISTS (SELECT 1 FROM rpm_fmic_product_descriptions s WHERE s.sku=c.sku AND NOT coalesce(s.published,false) AND length(trim(s.description))>0) has_draft,
+   array_to_string(c.target_category,' > ') category,CASE WHEN d.published THEN d.description END description,
+   CASE WHEN $3::boolean AND NOT coalesce(d.published,false) THEN d.description END draft,c.data->>'mpn' mpn,
    (SELECT img.url FROM jsonb_array_elements_text(c.data->'images') WITH ORDINALITY img(url,pos)
     JOIN rpm_fmic_image_audit a ON a.url=img.url AND a.status='ok' ORDER BY img.pos LIMIT 1) image
-   FROM batch c LEFT JOIN rpm_fmic_product_descriptions d ON d.sku=c.sku AND d.published ORDER BY c.sku`,mode==='xml'?[5001,0]:[size,(page-1)*size]);
+   FROM batch c LEFT JOIN rpm_fmic_product_descriptions d ON d.sku=c.sku ORDER BY c.sku`,mode==='xml'?[5001,0,false]:[size,(page-1)*size,true]);
   if(result.rows.length>5000)return NextResponse.json({error:"Ponad 5000 kandydatów. Wymagany podział XML."},{status:409,headers});
   const rows:Draft[]=result.rows.map(r=>{
    const name=storefrontName(r.sku,r.name);
@@ -53,7 +53,8 @@ export async function GET(req:Request){
     link:new URL(productPath(name,r.sku),origin).href,collision:manual.has(r.sku)};
   });
   const xml=mode==='xml';
-  const content=xml?draftXml(rows):JSON.stringify(rows.map((r,i)=>({sku:r.sku,name:r.name,descriptionStatus:descriptionStatus(r.description,result.rows[i].has_draft),issues:issues(r)})),null,2);
+  const checks=xml?[]:draftChecks(result.rows);
+  const content=xml?draftXml(rows):JSON.stringify(rows.map((r,i)=>({sku:r.sku,name:r.name,descriptionStatus:descriptionStatus(r.description,checks[i]!==undefined),draftWarnings:checks[i],issues:issues(r)})),null,2);
   return new Response(content,{headers:{...headers,'Content-Type':xml?'application/xml; charset=utf-8':'application/json; charset=utf-8',
    'Content-Disposition':'attachment; filename="fmic-review-'+page+(xml?'.xml':'.json')+'"'}});
  }catch{return NextResponse.json({error:'Odczyt katalogu nie powiódł się.'},{status:503,headers})}
