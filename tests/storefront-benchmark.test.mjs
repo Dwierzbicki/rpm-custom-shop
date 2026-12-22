@@ -5,8 +5,9 @@ test('benchmark restricts destinations and read-only scenarios',()=>{
  assert.equal(approvedOrigin('https://rpmcustom.pl/'),'https://rpmcustom.pl');
  assert.equal(approvedOrigin('http://127.0.0.1:3000'),'http://127.0.0.1:3000');
  for(const url of ['https://evil.invalid','https://rpmcustom.pl.evil.invalid','https://x:y@rpmcustom.pl','https://rpmcustom.pl/admin','https://rpmcustom.pl/?token=x'])assert.throws(()=>approvedOrigin(url));
- assert.deepEqual(scenarios.map(s=>s.path),['/','/sklep','/koszyk']);
+ assert.deepEqual(scenarios.map(s=>s.path),['/','/sklep','/sklep?q=E46','/koszyk']);
  assert.equal(profiles.length,2);
+ assert.ok(scenarios.filter(s=>['catalog','search'].includes(s.name)).every(s=>s.ready==='.fplp-grid'));
 });
 test('CLS uses maximum session window and excludes recent input',()=>{
  assert.equal(clsSessionMax([]),0);
