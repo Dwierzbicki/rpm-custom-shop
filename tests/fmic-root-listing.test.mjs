@@ -27,7 +27,7 @@ const {GET}=load('app/api/admin/fmic-preview/route.ts',{
  '../../../lib/catalog-query-budget':{catalogQuery:db.query,catalogTemporaryFailure:()=>false},
  '../../../lib/operational-metrics':{recordOperation:()=>{}},
  '../../../lib/listing-variants':load('app/lib/listing-variants.ts'),
- '../../../lib/fmic-facets':{explicitProducerFilter:()=>false,fmicSearchFacets:()=>[{key:'producer',label:'Producent',expression:"data->>'brand'"}]},
+ '../../../lib/fmic-facets':load('app/lib/fmic-facets.ts'),
  '../../../lib/fmic-category-membership':{visibleCatalog:'TRUE',categoryExpansion:'',listingCategoryMembership:()=> 'cardinality($1::text[])>=0',alternateSourcePaths:()=>[]},
  '../../../lib/catalog-db':{getCatalog:async()=>[manual]},
  '../../../lib/header-search':{matchesSearch:()=>true},
@@ -56,4 +56,15 @@ test('public root page two and manufacturer filter are sent to shared SQL',async
  assert.equal(response.status,200);assert.equal((await response.json()).page,2);
  const items=calls.find(x=>x.sql.includes('page_rows AS MATERIALIZED'));
  assert.match(items.sql,/WHERE producer=\$\d+/);assert.deepEqual(items.args.slice(-3),['RPM Custom',24,24]);
+});
+
+test('HEL filter passes the full transparent finish to the shared catalog query',async()=>{
+ calls.length=0;
+ const params=new URLSearchParams({category:'/sklep/hamulce-i-kola/przewody-hamulcowe-hel',color:'Czerwony przezroczysty'});
+ const response=await GET(new Request('https://rpmcustom.pl/api/catalog/fmic?'+params));
+ assert.equal(response.status,200);
+ const items=calls.find(x=>x.sql.includes('page_rows AS MATERIALIZED'));
+ assert.match(items.sql,/WHERE color=\$\d+/);
+ assert.ok(items.sql.includes('karbonowe przezroczyste'));
+ assert.deepEqual(items.args.slice(-3),['Czerwony przezroczysty',24,0]);
 });
