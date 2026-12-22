@@ -573,6 +573,28 @@ async function checkDescriptionPack(){
   assert.deepEqual((await api(path,{drafts})).saved,[]);
   const rows=(await db.query('SELECT description,published FROM rpm_fmic_product_descriptions WHERE sku=ANY($1) ORDER BY sku',[keys])).rows;
   assert.deepEqual(rows,[{description:drafts[0].description,published:false},{description:'original',published:true}]);
+  const more=Array.from({length:105},(_,i)=>prefix+'-P'+String(i).padStart(3,'0'));
+  keys.push(...more);
+  await db.query(`INSERT INTO rpm_fmic_catalog(sku,name,source_price,proposed_gross,available,source_category,mapping_status,data)
+    SELECT k,k,10,20,true,'test','exact','{}'::jsonb FROM unnest($1::text[]) k`,[more]);
+  const large=await api(path+'?limit=1000&q='+prefix+'-P');
+  assert.equal(large.products.length,105);
+  const first=await api(path+'?limit=100&q='+prefix+'-P');
+  assert.equal(first.products.length,100);
+  assert.equal((await api(path+'?limit=5000&q='+prefix+'-P&after='+encodeURIComponent(first.next))).products.length,5);
+  const send=async(items,confirmed)=>fetch(base+path,{method:'PUT',body:JSON.stringify({drafts:items}),
+    headers:{cookie,origin,'sec-fetch-site':'same-origin','content-type':'application/json',...(confirmed?{'x-rpm-action':'publish-reviewed'}:{})}});
+  const batch=large.products.map(({sku,name,version})=>({sku,name,version,description:'Opis testowy mocowania. Porównaj kształt i punkty mocowania z częścią w samochodzie.'}));
+  assert.equal((await send(batch.slice(0,1),false)).status,400);
+  const subset=batch.slice(0,4);
+  subset[1]={...subset[1],description:subset[1].description+' Średnica 999 mm.'};
+  subset[2]={...subset[2],version:'0'.repeat(64)};
+  subset[3]={...subset[3],description:'KONFLIKT_NIEROZSTRZYGNIETY '+subset[3].description};
+  const result=await (await send(subset,true)).json();
+  assert.deepEqual(result.saved,[more[0]]);
+  assert.equal(Object.keys(result.held).length,3);
+  assert.deepEqual((await (await send(subset,true)).json()).saved,[]);
+  assert.deepEqual((await db.query('SELECT sku,published FROM rpm_fmic_product_descriptions WHERE sku=ANY($1)',[more])).rows,[{sku:more[0],published:true}]);
   const context=await browser.newContext();
   try{
    await context.addCookies([{name:'rpm_admin_session',value:cookie.split('=')[1],url:base,httpOnly:true,sameSite:'Strict'}]);
@@ -591,6 +613,33 @@ async function checkDescriptionPack(){
     await pack.screenshot({path:out+'/'+engine+'-pack-'+width+'.png'});
     await pack.getByText(keys[0]+' · '+keys[0],{exact:true}).click();
    }
+   await page.reload();
+   await pack.waitFor();
+   if(!(await pack.evaluate(el=>el.open)))await pack.locator('summary').first().click();
+   await page.getByLabel('Plik odpowiedzi ChatGPT').setInputFiles({name:'large.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({drafts:batch}))});
+   const requests=[];
+   let release;
+   const gate=new Promise(resolve=>{release=resolve});
+   await page.route('**/api/admin/suppliers/fmic/description-pack',async route=>{
+    const req=route.request();
+    assert.equal(req.method(),'PUT');
+    assert.equal(req.headers()['x-rpm-action'],'publish-reviewed');
+    const saved=req.postDataJSON().drafts.map(d=>d.sku);
+    requests.push(saved.length);
+    if(requests.length===1)await gate;
+    await route.fulfill({json:{saved,held:{},published:true}});
+   });
+   page.on('dialog',dialog=>dialog.accept());
+   await page.getByRole('button',{name:'Opublikuj sprawdzone (105)'}).click();
+   await page.getByRole('button',{name:'Wstrzymaj po serii'}).click();
+   release();
+   await page.getByRole('button',{name:'Wznów publikację (55)'}).click();
+   await page.getByText('Sprawdzono 105 z 105',{exact:false}).waitFor();
+   assert.deepEqual(requests,[50,50,5]);
+   await page.reload();
+   await pack.waitFor();
+   if(!(await pack.evaluate(el=>el.open)))await pack.locator('summary').first().click();
+   await page.getByText('Historia w tej przeglądarce (1)').waitFor();
   }finally{await context.close()}
  }finally{await db.query('DELETE FROM rpm_fmic_catalog WHERE sku=ANY($1)',[keys])}
 }
