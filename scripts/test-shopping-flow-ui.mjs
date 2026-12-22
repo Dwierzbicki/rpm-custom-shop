@@ -145,6 +145,23 @@ try {
  await empty.getByRole('heading',{name:'Koszyk jest pusty'}).waitFor();
  assert.ok(await empty.getByRole('button',{name:'Przeglądaj produkty'}).isVisible());
  console.log('PASS empty cart',engine);
+ for(const [width,height] of profiles){
+  const fallback=await browser.newPage({viewport:{width,height},hasTouch:width<=1024});
+  await fallback.addInitScript(()=>localStorage.setItem('rpm-cart',JSON.stringify([{key:'pickup-fixture',productId:32,qty:1,unitPrice:2499}])));
+  await fallback.route('**/api/catalog',route=>route.fulfill({json:{products:[{id:32,sku:'RPM-00032',name:'Kolektor testowy',price:2499,visible:true,stockStatus:'order',brand:'RPM Custom',category:'Kolektory',engine:'BMW',description:'Fixture'}]}}));
+  await fallback.route('**/api/settings',route=>route.fulfill({json:{shipping,payments:{...payments,bankTransferEnabled:false}}}));
+  await fallback.route('**/api/orders',route=>route.abort());
+  await fallback.goto(base+'/koszyk',{waitUntil:'domcontentloaded'});
+  await fallback.getByRole('button',{name:'Przejdź do zamówienia',exact:true}).click();
+  await fallback.getByText(/Dostawa kurierem jest chwilowo niedostępna/).waitFor();
+  assert.ok(await fallback.locator('input[name=shippingMethod][value=courier]').isDisabled());
+  assert.ok(await fallback.locator('input[name=shippingMethod][value=pickup]').isChecked());
+  assert.ok(await fallback.locator('input[name=paymentMethod][value=pay_on_pickup]').isChecked());
+  assert.ok(await fits(fallback),'pickup message fits '+width);
+  if(screenshots)await fallback.screenshot({...snapshot,fullPage:true,path:screenshots+'/pickup-'+engine+'-'+width+'.png'});
+  await fallback.close();
+  console.log('PASS pickup fallback',engine,width,height);
+ }
 }finally{
  await browser.close();
 }
