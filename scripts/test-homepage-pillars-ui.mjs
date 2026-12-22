@@ -37,6 +37,10 @@ try{
   assert.equal(await page.locator('h1').count(),1);
   assert.equal(await page.locator('.rpm-hp-hero .hero-buttons,.rpm-home-pillars').count(),0);
   assert.equal(await page.locator('.rpm-hp-v2 > .rpm-hp-hero + .rpm-brand-carousel').count(),1);
+  const finder=page.getByRole('search',{name:'Znajdź część'});
+  assert.equal(await finder.getAttribute('action'),'/sklep');
+  assert.equal(await finder.getByRole('searchbox').getAttribute('name'),'q');
+  assert.ok(await finder.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.querySelector('button').getBoundingClientRect().height>=44));
   const categories=page.locator('.rpm-home-entry');
   assert.equal(await categories.locator('a').count(),6);
   assert.equal(await categories.locator('a[href="/sklep/uklad-wydechowy/kolektory-wydechowe"]').count(),1);
@@ -86,6 +90,7 @@ try{
   assert.equal(await categories.locator('h2').textContent(),'Shop by category');
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
   await assertDesktopFold(page,width,height,'en');
+  assert.equal(await page.getByRole('search',{name:'Find a part'}).getByRole('button',{name:'Search catalogue'}).count(),1);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+2),'EN overflow '+width);
   phase='return to Polish';
   await page.getByRole('button',{name:'Polski',exact:true}).click();

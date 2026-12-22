@@ -193,5 +193,5 @@ export default function HomeSections({lang,products,translate:t,homepage,preview
  <CommunitySection lang={lang}/>
   )
  };
- return <main className="drift-home rpm-hp-v2">{hero}<PartsFinder en={en}/><RecentParts en={en}/>{settings.sections.filter(section=>section.enabled).map(section=><Fragment key={section.id}>{blocks[section.id]}</Fragment>)}</main>;
+ return <main className="drift-home rpm-hp-v2">{hero}{settings.sections.filter(section=>section.enabled).map(section=><Fragment key={section.id}>{blocks[section.id]}{section.id==='motolab'&&<><PartsFinder en={en}/><RecentParts en={en}/></>}</Fragment>)}</main>;
 }
