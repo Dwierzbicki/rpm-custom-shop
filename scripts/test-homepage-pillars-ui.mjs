@@ -26,9 +26,11 @@ async function assertDesktopFold(page,width,height,lang){
 }
 await mkdir(target,{recursive:true});
 try{
- for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1366,768],[1440,900],[1920,1080]]){
+ for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1280,800],[1366,768],[1440,900],[1920,1080]]){
   const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
   const errors=[];let phase='initial load';page.on('pageerror',e=>errors.push(e.message));page.on('crash',()=>console.error('Homepage browser crash',engine,width,phase));
+  const makePart=(id,name,stockStatus)=>({id,name,sku:'RPM-000'+id,brand:'RPM Custom',category:'Kolektory',engine:name,description:'Fixture',price:3500,stockStatus,visible:true,configurable:true,images:[],optionGroups:['rpm-flange','rpm-wg-diameter'].map(id=>({id,name:id,required:true,options:[{id:'one',label:'One',price:0}]}))});
+  await page.route('**/api/catalog',route=>route.fulfill({json:{products:[makePart(32,'BMW','order'),makePart(33,'Toyota 2JZ GE','order'),makePart(34,'Unavailable','unavailable')]}}));
   await page.route('**/api/catalog/featured',route=>route.fulfill({json:{items:[]}}));
   await page.goto(base,{waitUntil:'domcontentloaded'});
   await page.getByRole('heading',{name:'Zbuduj więcej niż moc.',exact:true}).waitFor();
@@ -49,6 +51,12 @@ try{
   const own=page.locator('#rpm-home-manifolds');
   assert.equal(await own.getByRole('link',{name:'Skonfiguruj kolektor'}).getAttribute('href'),'/konfigurator-kolektora');
   assert.equal(await own.getByRole('link',{name:'Wszystkie kolektory'}).count(),1);
+  const configure=own.locator('.rpm-own-configure');
+  await configure.nth(1).waitFor();
+  assert.deepEqual(await configure.evaluateAll(links=>links.map(a=>a.getAttribute('href'))),['/konfigurator-kolektora?produkt=RPM-00032','/konfigurator-kolektora?produkt=RPM-00033']);
+  assert.equal(await own.locator('.rpm-own-signature strong').nth(1).innerText(),'RPM-00033');
+  assert.match(await own.locator('.rpm-home-own-link').nth(1).getAttribute('href'),/RPM-00033$/);
+  assert.ok(await own.locator('.rpm-own-actions a').evaluateAll(nodes=>nodes.every(a=>a.getBoundingClientRect().height>=44&&a.scrollWidth<=a.clientWidth+1)));
   await own.locator('figure img').scrollIntoViewIfNeeded();
   // WebKit can cancel decode during lazy-load source selection. Assert the
   // actual image is loaded with intrinsic dimensions, not decode timing.
@@ -73,6 +81,7 @@ try{
   await page.getByRole('button',{name:'English',exact:true}).click();
   await page.getByRole('heading',{name:'Build more than power.',exact:true}).waitFor();
   phase='English layout';
+  assert.equal(await configure.nth(1).getAttribute('aria-label'),'Configure – Toyota 2JZ GE');
   assert.equal(await page.locator('.rpm-hp-hero .hero-buttons,.rpm-home-pillars').count(),0);
   assert.equal(await categories.locator('h2').textContent(),'Shop by category');
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
