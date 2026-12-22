@@ -70,3 +70,8 @@ W KODZIE. Filtr wg sklepu, oddzielne odczyty bez ceny, kalkulator dla jednej ofe
 DO WERYFIKACJI. W sześciu profilach sprawdzić panel, numery na karcie, zdjęcia powiązane, checkout i powrót do koszyka. Próby wyszukiwania OE: 030 906 262 G, SKU: TS–0551–1011, BKR6E-11-NGK. XML tylko do kontroli, adresy spoza kart RPM odrzucane. Bez migracji.
 
 Odczyt uzupełniający: MPN równy SKU we wszystkich 133469 wierszach. 56 niepustych EAN poza formatem 8, 12–14 cyfr (bez weryfikacji sumy). Po zastąpieniu dokładnego SKU i MPN znakiem # oraz normalizacji spacji i wielkości liter 39700 opisów źródłowych w 17006 powtarzalnych grupach. To sygnał do przeglądu wariantów. Raport JSON publishedWarnings porównuje tylko paczkę, także skrócony kod Bosch. Trzy krótkie opisy mają już poprawki prezentacyjne Sparco, długi ECU-EMU-BLACK wymaga oceny przed XML.
+
+## Supplier review · 2026-12-22
+- Admin pricing → Kontrola katalogu FMIC → Wczytaj kolejkę. Private GET quality?mode=review reads up to 1000 active missing-image rows outside HEL, with source links prioritised locally. No image licence inferred. Check exact variant and rights separately.
+- 36 candidate PL/EN texts require matching names and SKU plus matching EAN for Bosch/NGK. Strongflex diameter comes from supplier SKU only. No write or public fallback. Similarity counts (39,700 products, 17,006 groups) and top 50 sample pairs are a dated snapshot, not an automatic duplicate verdict. Compare published bodies after SKU/MPN substitution, whitespace folding and lowercase.
+- Five additional Inter-Rally comparisons for existing codes. Retain per-store robots and unit checks. Two reciprocal detailing matches use exact names and category. Variant SEO prefixes are restricted to 271148A/B sizes.

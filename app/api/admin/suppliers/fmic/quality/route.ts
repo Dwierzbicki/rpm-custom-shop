@@ -1,3 +1,4 @@
+import {proposal,proposals,templateSample} from '../../../../../lib/fmic-review';
 import {suggestion,suggestions} from '../../../../../lib/fmic-editorial';
 import {NextResponse} from 'next/server';
 import {getDbPool} from '../../../../../lib/db';
@@ -15,10 +16,18 @@ const active="available AND COALESCE(data->>'feed_missing','false')<>'true' AND 
 export async function GET(req:Request){
  const params=new URL(req.url).searchParams;
  const page=Number(params.get('page')||1),mode=params.get('mode')||'summary';
- if(!Number.isInteger(page)||page<1||page>10000||!['summary','xml','report','photos','editorial'].includes(mode))
+ if(!Number.isInteger(page)||page<1||page>10000||!['summary','xml','report','photos','editorial','review'].includes(mode))
   return NextResponse.json({error:'Sprawdź zakres.'},{status:400,headers});
  const db=getDbPool();
  try{
+  if(mode==='review'){
+   const drafts=await db.query(`SELECT sku,name,data->>'ean' AS ean FROM rpm_fmic_catalog WHERE ${active} AND sku=ANY($1::text[]) ORDER BY sku`,[proposals.map(p=>p.sku)]);
+   const queue=await db.query(`SELECT sku,name,target_category[1] AS category FROM rpm_fmic_catalog WHERE ${active}
+    AND coalesce(jsonb_array_length(data->'images'),0)=0 AND name NOT ILIKE '%przewody hamulcowe HEL%'
+    ORDER BY sku LIMIT 1001`);
+   return NextResponse.json({drafts:drafts.rows.map(r=>proposal(r.sku,r.name,r.ean)).filter(Boolean),
+    groups:templateSample,rows:queue.rows.slice(0,1000),more:queue.rows.length>1000},{headers});
+  }
   if(mode==='summary'){
    const stats=(await db.query(`SELECT count(*)::int total,
     count(*) FILTER(WHERE coalesce(jsonb_array_length(c.data->'images'),0)=0)::int missing,

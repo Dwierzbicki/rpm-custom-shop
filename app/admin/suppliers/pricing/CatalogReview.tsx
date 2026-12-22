@@ -51,6 +51,14 @@ type Picked={sku:string;name:string;source:string;mpn:string|null;ean:string|nul
 const money=(n:number)=>(n/100).toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
 const control={minHeight:44,maxWidth:'100%'};
 export default function CatalogReview(){
+ type Item={sku:string;name:string;category:string|null};
+ type Draft={sku:string;title:string;pl:string;en:string;source:string};
+ const [review,setReview]=useState<{rows:Item[];more:boolean;drafts:Draft[];groups:{first:string;last:string;products:number}[]}>();
+ const [query,setQuery]=useState(''),[count,setCount]=useState(10);
+ const sourceFor=(sku:string)=>Object.hasOwn(photoSources,sku)?photoSources[sku][0]:review?.drafts.find(d=>d.sku===sku)?.source;
+ const matches=(value:string)=>value.toLowerCase().includes(query.trim().toLowerCase());
+ const queue=(review?.rows??[]).filter(r=>matches([r.sku,r.name,r.category].join(' ')))
+  .sort((a,b)=>Number(!!sourceFor(b.sku))-Number(!!sourceFor(a.sku)));
  const [stats,setStats]=useState<Summary>(),[prices,setPrices]=useState<Watch[]>(),[page,setPage]=useState(1);
  const [sku,setSku]=useState(''),[picked,setPicked]=useState<Picked>(),[photos,setPhotos]=useState<{sku:string;name:string}[]>([]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
@@ -121,7 +129,8 @@ export default function CatalogReview(){
     <label className="rpm-settings-field">Filtr ofert<input style={control} placeholder="SKU lub sklep" value={filter} onChange={e=>{setFilter(e.target.value);setLimit(12)}}/></label>
     <button className="outline" style={control} aria-pressed={alertsOnly} onClick={()=>{setUnknown(false);setAlertsOnly(!alertsOnly);setLimit(12)}}>{alertsOnly?'Pokaż wszystkie oferty':'Taniej u konkurencji · '+alerts.length}</button>
    </>}
-   {!!prices.length&&!shown.length&&<p role="status">Brak ofert dla tych filtrów.</p>}\n   {shown.slice(0,limit).map(r=><article key={r.url} style={{paddingBlock:10,borderBottom:"1px solid #444"}}><p><a href={r.url} target="_blank" rel="noopener noreferrer">{r.shop} · {r.sku} ↗</a> · {r.checked&&new Date(r.checked).toLocaleString('pl-PL')+' · '} {r.rpm===null?'Brak dostępnej oferty RPM':'RPM '+money(r.rpm)} · {r.cents===null?r.reason:'Cena sklepu '+money(r.cents)}
+   {!!prices.length&&!shown.length&&<p role="status">Brak ofert dla tych filtrów.</p>}
+   {shown.slice(0,limit).map(r=><article key={r.url} style={{paddingBlock:10,borderBottom:"1px solid #444"}}><p><a href={r.url} target="_blank" rel="noopener noreferrer">{r.shop} · {r.sku} ↗</a> · {r.checked&&new Date(r.checked).toLocaleString('pl-PL')+' · '} {r.rpm===null?'Brak dostępnej oferty RPM':'RPM '+money(r.rpm)} · {r.cents===null?r.reason:'Cena sklepu '+money(r.cents)}
     {r.cents!==null&&r.rpm!==null&&<strong> · {r.cents===r.rpm?'Tyle samo':(r.rpm>r.cents?'RPM drożej o ':'RPM taniej o ')+money(Math.abs(r.rpm-r.cents))}</strong>}</p>
     {r.rpm!==null&&r.cents!==null&&<Scenario rpm={r.rpm} competitor={r.cents}/>}
     <button className="outline" style={control} disabled={busy} aria-expanded={history?.url===r.url}
@@ -147,6 +156,32 @@ export default function CatalogReview(){
     <label className="rpm-settings-field">Raport braków · paczka po {stats.size} SKU
     <select style={control} value={page} onChange={e=>setPage(Number(e.target.value))}>{Array.from({length:stats.pages},(_,i)=><option key={i} value={i+1}>{i+1} z {stats.pages}</option>)}</select></label>
     {!!stats.pages&&<a className="outline" href={base+'quality?mode=report&page='+page}>Pobierz raport JSON</a>}</div>
+   <h3>Kolejka poprawek</h3>
+   <button type="button" disabled={busy} onClick={()=>run(async()=>setReview(await request('quality?mode=review')))}>Wczytaj kolejkę</button>
+   {review&&<div style={{overflowWrap:'anywhere'}}>
+    <p>Najpierw części ze źródłem producenta. Link nie potwierdza praw do zdjęcia. Przed użyciem sprawdź wariant i licencję.</p>
+    <label className="rpm-settings-field">Filtr zdjęć i szkiców
+     <input style={control} value={query} onChange={e=>{setQuery(e.target.value);setCount(10)}} placeholder="SKU, nazwa lub kategoria"/>
+    </label>
+    <details><summary style={control}>Szkice techniczne PL / EN · {review.drafts.length}</summary>
+     <p>Do sprawdzenia. Rozmiary tulei pochodzą z kodów dostawcy.</p>
+     {review.drafts.filter(d=>matches(d.sku+' '+d.title)).map(d=><article key={d.sku}>
+      <strong>{d.sku} · {d.title}</strong><p>{d.pl}</p><p lang="en">{d.en}</p>
+      <a href={d.source} target="_blank" rel="noreferrer">Katalog producenta · {d.sku}</a>
+     </article>)}
+    </details>
+    <details><summary style={control}>Podobne opisy · analiza z 22.12.2026</summary>
+     <p>39 700 pozycji w 17 006 grupach po zastąpieniu SKU i MPN. Poniżej dwa przykłady z każdej z 50 największych grup. Warianty mogą zasadnie dzielić opis.</p>
+     {review.groups.map(g=><p key={g.first}>{g.products} pozycji · {g.first} / {g.last}</p>)}
+    </details>
+    <p role="status">Braki zdjęć poza HEL · {queue.length}{review.more?' w pierwszym tysiącu':''}</p>
+    {queue.slice(0,count).map(r=><article key={r.sku}>
+     <strong>{r.sku} · {r.category}</strong><p>{r.name}</p>
+     {sourceFor(r.sku)&&<a href={sourceFor(r.sku)} target="_blank" rel="noreferrer">Źródło producenta · {r.sku}</a>}
+     <div><button type="button" disabled={busy} onClick={()=>prepare(r.sku)}>Sprawdź zdjęcie · {r.sku}</button></div>
+    </article>)}
+    {queue.length>count&&<button type="button" onClick={()=>setCount(count+10)}>Pokaż kolejne 10</button>}
+   </div>}
    <h3>Zdjęcia dostawcy</h3>
    <details><summary style={control}>Zdjęcia Turbosmart do weryfikacji · {Object.keys(photoSources).length}</summary>
     <p>Porównaj wariant i potwierdź prawa do wykorzystania przed publikacją. Podgląd pochodzi ze strony producenta.</p>

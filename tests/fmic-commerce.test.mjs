@@ -187,3 +187,24 @@ test('reviewing published variants leaves other batches independent and never ex
  assert.ok(!JSON.stringify(result).includes('Wariant kontrolny'));
  assert.ok(!draftChecks(rows.slice(0,1))[0].some(note=>note.includes('powtarzalny')));
 });
+
+import {proposal,proposals,templateSample} from '../app/lib/fmic-review.ts';
+test('technical suggestions require current supplier identifiers',()=>{
+ assert.equal(new Set(proposals.map(d=>d.sku)).size,36);
+ assert.equal(templateSample.length,50);
+ for(const d of proposals){
+  assert.equal(proposal(d.sku,d.name,d.ean),d);
+  assert.equal(proposal(d.sku,d.name+'!',d.ean),undefined);
+  if(d.ean)assert.equal(proposal(d.sku,d.name,null),undefined);
+  else assert.ok(d.pl.includes(d.sku.split('_')[1].replace('mm',' mm')));
+ }
+});
+test('thin spaces in gross prices and reverse accessory matching',()=>{
+ for(const space of ['&thinsp;','&#8239;','&#x202F;'])
+  assert.equal(publicPrice('Kod produktu: TS-0203-1041 1'+space+'399,00 zł brutto / 1 szt','TS-0203-1041','Inter-Rally'),139900);
+ const rules=accessoryRules({"sku":"FMICPRO-TOWEL-002","name":"Ręcznik z mikrofibry do osuszania lakieru FMIC.Pro 70x90 cm 620GSM","target_category":["Detailing","Akcesoria"]});
+ for(const r of [{"name":"Super miękka rękawica do mycia auta z siateczką FMIC.Pro 27x20 cm","sku":"FMICPRO-WM-001","target_category":["Detailing","Akcesoria","Rękawice i gąbki"]},{"name":"Pad do mycia auta z mikrofibry XL FMIC.Pro 24x24 cm","sku":"FMICPRO-SPONGE-001","target_category":["Detailing","Akcesoria","Rękawice i gąbki"]}]){
+  assert.ok(rules.get(r.sku)?.(r));
+  assert.equal(rules.get(r.sku)?.({...r,name:'3x '+r.name}),false);
+ }
+});
