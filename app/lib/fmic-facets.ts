@@ -36,6 +36,32 @@ const color="CASE WHEN name ~* '\\m(czarn[yae]|black)\\M' THEN 'Czarny' WHEN nam
 const normalizedNumber=(expressions:string[])=>"trim_scale(COALESCE("+expressions.join(",")+")::numeric)::text";
 const pistonBore="CASE WHEN name ~* '(tłok|piston)' AND name !~* '^Rod Set' THEN "+normalizedNumber(["\\m([0-9]{2,3}(?:[.,][0-9]{1,3})?)[ ]*mm[ ]*(?:bor|bore)\\M","\\([ ]*([0-9]{2,3}(?:[.,][0-9]{1,3})?)[ ]*mm[ ]*\\)","(?:średnica|srednica|bore)[ ]*[:=]?[ ]*([0-9]{2,3}(?:[.,][0-9]{1,3})?)[ ]*mm\\M","(?<![0-9.,+/-])([0-9]{2,3}(?:[.,][0-9]{1,3})?)[ ]*mm\\M"].map(match))+" END";
 const pistonCR=normalizedNumber(["\\mCR[ ]*[:=]?[ ]*([0-9]{1,2}(?:[.,][0-9]+)?)(?:[ ]*:[ ]*1)?","compression ratio[ ]*[:=]?[ ]*([0-9]{1,2}(?:[.,][0-9]+)?)","\\m([0-9]{1,2}(?:[.,][0-9]+)?)[ ]*:[ ]*1\\M","\\m([0-9]{1,2}(?:[.,][0-9]+)?)[ ]+CR\\M"].map(match));
+// Keep the storefront filter consistent with the reviewed HEL swatches.
+// For ungrouped rows match the finish immediately before the product type.
+// Never derive a finish from a SKU suffix or a word in the vehicle name.
+const helFinishes=[
+ ['czarne','Czarny'],
+ ['czerwone','Czerwony'],
+ ['niebieskie','Niebieski'],
+ ['różowe','Różowy'],
+ ['białe','Biały'],
+ ['zielone','Zielony'],
+ ['żółte','Żółty'],
+ ['pomarańczowe','Pomarańczowy'],
+ ['fioletowe przezroczyste','Fioletowy przezroczysty'],
+ ['czerwone przezroczyste','Czerwony przezroczysty'],
+ ['niebieskie przezroczyste','Niebieski przezroczysty'],
+ ['karbonowe przezroczyste','Karbon przezroczysty'],
+ ['przezroczyste','Przezroczysty'],
+] as const;
+const helFinish="CASE substring(lower(name) from '\\m("+helFinishes.map(([word])=>word).join('|')+") przewody hamulcowe\\M') "+
+ helFinishes.map(([word,label])=>"WHEN '"+word+"' THEN '"+label+"'").join(' ')+" END";
+
+export function listingFacetExpression(facet:Facet,path:string[],grouped:boolean){
+ if(facet.key!=='color'||!path.includes('Przewody hamulcowe HEL'))return facet.expression;
+ const finish=grouped?"COALESCE(variant_color,"+helFinish+")":helFinish;
+ return "CASE WHEN "+inCategory('Przewody hamulcowe HEL')+" THEN "+finish+" END";
+}
 const rules:Rule[]=[
  ...turboDefs.filter(f=>f.key!=='producer').map(f=>({categories:['Turbosprężarki tuningowe'],facet:f})),
  rule(['Wtryskiwacze'],'flow','Wydajność wtryskiwacza (cc/min)',match('\\m([0-9]{3,4})[ ]*(?:cc|cm3)')),

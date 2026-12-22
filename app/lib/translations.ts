@@ -276,3 +276,21 @@ Object.assign(en, {
  "Metoda płatności":"Payment method",
  "Informacje dodatkowe":"Additional information"
 });
+
+Object.assign(en,{
+ "Kolor":"Colour",
+ "Czarny":"Black",
+ "Czerwony":"Red",
+ "Niebieski":"Blue",
+ "Różowy":"Pink",
+ "Biały":"White",
+ "Zielony":"Green",
+ "Żółty":"Yellow",
+ "Pomarańczowy":"Orange",
+ "Fioletowy przezroczysty":"Transparent purple",
+ "Czerwony przezroczysty":"Transparent red",
+ "Niebieski przezroczysty":"Transparent blue",
+ "Karbon przezroczysty":"Transparent carbon",
+ "Przezroczysty":"Transparent",
+ "Srebrny":"Silver"
+});
