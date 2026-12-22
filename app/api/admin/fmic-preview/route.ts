@@ -129,15 +129,32 @@ async function readListing(request:Request){
  ) ORDER BY fr.variant_color,v.sku)
  FROM filtered_rows fr JOIN rpm_fmic_catalog v ON v.sku=fr.sku LEFT JOIN rpm_fmic_enrichment ve ON ve.sku=v.sku
  WHERE p.family_id IS NOT NULL AND fr.family_id=p.family_id) AS variants`:'';
+ // Opt-in split on the public root. The default response stays complete for other clients.
+ const part=includeManual&&!path.length&&!q?params.get('part'):null;
+ const filtersOnly=part==='filters';
+ const readItems=async(withTotal:boolean)=>{
+  // Count representatives after filtering and grouping but before LIMIT, in the same snapshot.
+  const sql=pageSource+", page_rows AS MATERIALIZED (SELECT "+pageColumns+(withTotal?",count(*) OVER()::int AS listing_total":"")+pageFrom+' ORDER BY '+order+' LIMIT $'+(all.args.length+1)+' OFFSET $'+(all.args.length+2)+") SELECT p.sku,"+(withTotal?"p.listing_total,":"")+(mixed?'COALESCE(m.name,c.name)':'c.name')+" AS name,p.proposed_gross,p.available,"+(grouped?"p.family_id AS variant_family_id,p.variant_count,":"")+(mixed?"p.manual_id,m.manual_stock_status,COALESCE(m.data->>'brand',":"")+"COALESCE(NULLIF(trim(c.data->>'brand'),''),CASE WHEN e.source_url=c.data->>'url' AND e.data->>'sku'=c.sku AND e.data->>'name'=c.name THEN NULLIF(trim(e.data->>'brand'),'') END)"+(mixed?')':'')+" AS brand,"+(mixed?"COALESCE(m.data->'images'->>0,":"")+"(SELECT img.url FROM jsonb_array_elements_text(c.data->'images') WITH ORDINALITY AS img(url,pos) LEFT JOIN rpm_fmic_image_audit a ON a.url=img.url WHERE COALESCE(a.status,'pending') NOT IN ('blank','missing') ORDER BY "+imageOrderSql+" LIMIT 1)"+(mixed?')':'')+" AS image"+variantDetails+" FROM page_rows p "+(mixed?"LEFT JOIN rpm_fmic_catalog c ON c.sku=p.sku AND p.manual_id IS NULL LEFT JOIN manual_rows m ON m.manual_id=p.manual_id":"JOIN rpm_fmic_catalog c ON c.sku=p.sku")+" LEFT JOIN rpm_fmic_enrichment e ON e.sku=c.sku ORDER BY "+order.replace(/\b(sku|available|proposed_gross|manual_id)\b/g,'p.$1');
+  return (await db.query(sql,[...all.args,size,(page-1)*size])).rows;
+ };
+ if(part==='cards'){
+  const rows=await cachedSearch(listingKey(keys.items)+':cards',15000,()=>readItems(true));
+  // An empty deep page still needs the real total for pagination recovery.
+  const total=rows.length?Number(rows[0].listing_total):page===1?0:
+   (await cachedSearch(listingKey(keys.count),15000,async()=> (await db.query(source+'SELECT '+countSql+' AS total FROM catalog'+all.sql,all.args)).rows))[0].total;
+  const items=rows.map(({listing_total,...item}:{listing_total:number;sku:string;name:string})=>displayListing(item));
+  return NextResponse.json({items,total,page,size,path,includesManual:includeManual,filtersPending:true},{headers:{'Cache-Control':'private, no-store'}});
+ }
  const [count,items,facetRows,categories]=await Promise.all([
- cachedSearch(listingKey(keys.count),15000,async()=> (await db.query(source+'SELECT '+countSql+' AS total FROM catalog'+all.sql,all.args)).rows),
- cachedSearch(listingKey(keys.items),15000,async()=> (await db.query(pageSource+", page_rows AS MATERIALIZED (SELECT "+pageColumns+pageFrom+' ORDER BY '+order+' LIMIT $'+(all.args.length+1)+' OFFSET $'+(all.args.length+2)+") SELECT p.sku,"+(mixed?'COALESCE(m.name,c.name)':'c.name')+" AS name,p.proposed_gross,p.available,"+(grouped?"p.family_id AS variant_family_id,p.variant_count,":"")+(mixed?"p.manual_id,m.manual_stock_status,COALESCE(m.data->>'brand',":"")+"COALESCE(NULLIF(trim(c.data->>'brand'),''),CASE WHEN e.source_url=c.data->>'url' AND e.data->>'sku'=c.sku AND e.data->>'name'=c.name THEN NULLIF(trim(e.data->>'brand'),'') END)"+(mixed?')':'')+" AS brand,"+(mixed?"COALESCE(m.data->'images'->>0,":"")+"(SELECT img.url FROM jsonb_array_elements_text(c.data->'images') WITH ORDINALITY AS img(url,pos) LEFT JOIN rpm_fmic_image_audit a ON a.url=img.url WHERE COALESCE(a.status,'pending') NOT IN ('blank','missing') ORDER BY "+imageOrderSql+" LIMIT 1)"+(mixed?')':'')+" AS image"+variantDetails+" FROM page_rows p "+(mixed?"LEFT JOIN rpm_fmic_catalog c ON c.sku=p.sku AND p.manual_id IS NULL LEFT JOIN manual_rows m ON m.manual_id=p.manual_id":"JOIN rpm_fmic_catalog c ON c.sku=p.sku")+" LEFT JOIN rpm_fmic_enrichment e ON e.sku=c.sku ORDER BY "+order.replace(/\b(sku|available|proposed_gross|manual_id)\b/g,'p.$1'),[...all.args,size,(page-1)*size])).rows),
+ filtersOnly?Promise.resolve([]):cachedSearch(listingKey(keys.count),15000,async()=> (await db.query(source+'SELECT '+countSql+' AS total FROM catalog'+all.sql,all.args)).rows),
+ filtersOnly?Promise.resolve([]):cachedSearch(listingKey(keys.items),15000,()=>readItems(false)),
  branches.length?cachedSearch(listingKey(keys.facets),15000,async()=> (await db.query(facetSource+branches.join(' UNION ALL '),facetArgs)).rows):Promise.resolve([]),
  showCategories?cachedSearch(keys.categories+':v7:'+String(indexed)+':groups:'+String(grouped),15000,async()=> (await db.query((grouped?"WITH "+membershipCtes+" ":"")+"SELECT memberships.path AS path,"+countSql+" AS count FROM rpm_fmic_catalog "+(grouped?variantListingJoin:"")+categoryExpansion+" WHERE "+visibleCatalog+" AND cardinality(memberships.path)>0 AND "+conditions(4)+" AND ($1='all' OR ($1='available' AND available) OR ($1='unavailable' AND NOT available)) AND ($2::numeric IS NULL OR proposed_gross >= $2) AND ($3::numeric IS NULL OR proposed_gross <= $3) GROUP BY memberships.path",[stock,price(min),price(max),...patterns])).rows):Promise.resolve([])
  ]);
  const facets=defs.map(d=>({key:d.key,label:d.label,options:facetRows.filter(row=>row.facet===d.key).map(row=>({value:row.value,count:row.count})).sort(compareOptions)})).filter((d,i)=>d.options.length>1||!!selected[i]||(d.key==='producer'&&d.options.some(o=>o.value==='RPM Custom')));
  const categoryCounts=new Map<string,{path:string[];count:number}>(categories.map(row=>[JSON.stringify(row.path),{path:row.path,count:Number(row.count)}]));
  if(showCategories)for(const p of manualGlobal){const key=JSON.stringify(p.target_category),current=categoryCounts.get(key);categoryCounts.set(key,{path:p.target_category,count:(current?.count??0)+1})}
+ if(filtersOnly)return NextResponse.json({facets,categories:[...categoryCounts.values()]},{headers:{'Cache-Control':'private, no-store'}});
  const payload={items:items.map(item=>displayListing(item)),total:count[0].total,page,size,path,facets,categories:[...categoryCounts.values()],includesManual:includeManual};
  return NextResponse.json(payload,{headers:{'Cache-Control':'private, no-store'}});
 
