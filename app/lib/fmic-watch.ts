@@ -510,11 +510,17 @@ export const watchList:readonly {sku:string;url:string}[]=[
  {"sku":"211846A","url":"https://sidovski.com/product-pol-120877-Tuleja-wahacza-tylnego-wzdluznego-przednia-SPORT-Chaser-Cresta-Crown-Mark-2.html"},
  {"sku":"211849B","url":"https://sidovski.com/product-pol-120874-Tuleja-tylnego-wozka-przednia-Chaser-Cresta-Crown-Mark-2.html"},
  {"sku":"TS-0551-1011","url":"https://tomson.com.pl/product-pol-4765-Zawor-upustowy-spalin-wastegate-Turbosmart-TS-0551-1011-Ultra-Gate-38-mm-GenV-WG38-14-psi-niebieski.html"}
+,
+ {"url":"https://inter-rally.pl/product-pol-225508-Zawor-upustowy-Blow-Off-Turbosmart-BOV-Kompact-VAG-2-0T-V2-Plumb-Back.html","sku":"TS-0203-1241"},
+ {"url":"https://inter-rally.pl/product-pol-225543-Podwojny-zawor-upustowy-Blow-Off-Turbosmart-BOV-Kompact-Dual-Port-KIA-Stinger-Genesis-G80-3-3L-V6.html","sku":"TS-0203-1025"},
+ {"url":"https://inter-rally.pl/product-pol-225523-Zawor-upustowy-Blow-Off-Turbosmart-BOV-Kompact-Dual-Port-Suzuki-Swift.html","sku":"TS-0203-1071"},
+ {"url":"https://inter-rally.pl/product-pol-225539-Zawor-upustowy-Blow-Off-Turbosmart-Kompact-Dual-Port-Plumb-Back-Blow-Off-Valve-Suit-Hyundai-I20-N.html","sku":"TS-0203-1033"},
+ {"url":"https://inter-rally.pl/product-pol-225497-Zestaw-zawor-upustowy-Blow-Off-Turbosmart-BOV-Kompact-Plumb-Back-Suzuki-Swift.html","sku":"TS-0203-1271"}
 ];
 
 export function publicPrice(html:string,sku:string,shop='TOMSON'){
  const visible=html.replace(/<!--[\s\S]*?-->/g,' ').replace(/<select\b[^>]*>[\s\S]*?<\/select\s*>/gi,' ').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,' ')
-  .replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;|&#xA0;/gi,' ').replace(/\s+/g,' ');
+  .replace(/<[^>]*>/g,' ').replace(/&nbsp;|&thinsp;|&#(?:160|8239|8201);|&#x(?:A0|202F|2009);/gi,' ').replace(/\s+/g,' ');
  if(shop==='Sidovski'){
   const codes=[...visible.matchAll(/Symbol produktu\s*:?\s*(\S+)\s+ID produktu\b/gi)];
   if(!/^\d{6}[AB]$/.test(sku)||codes.length!==1||codes[0][1]!==sku)return null;

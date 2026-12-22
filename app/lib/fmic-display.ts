@@ -54,6 +54,10 @@ export function accessoryRules(p:Part){
  if(category[0]==='Detailing'&&category[1]==='Akcesoria'&&/^FMICPRO-(SPONGE|WM)-00[1-5]$/.test(p.sku)&&/do mycia auta/i.test(p.name)){
   rules.set('FMICPRO-TOWEL-002',r=>r.target_category?.[0]==='Detailing'&&r.target_category[1]==='Akcesoria'&&r.name==='Ręcznik z mikrofibry do osuszania lakieru FMIC.Pro 70x90 cm 620GSM');
  }
+ if(category[0]==='Detailing'&&category[1]==='Akcesoria'&&p.sku==='FMICPRO-TOWEL-002'&&p.name==='Ręcznik z mikrofibry do osuszania lakieru FMIC.Pro 70x90 cm 620GSM'){
+  rules.set('FMICPRO-WM-001',r=>r.target_category?.[0]==='Detailing'&&r.target_category[1]==='Akcesoria'&&r.name==='Super miękka rękawica do mycia auta z siateczką FMIC.Pro 27x20 cm');
+  rules.set('FMICPRO-SPONGE-001',r=>r.target_category?.[0]==='Detailing'&&r.target_category[1]==='Akcesoria'&&r.name==='Pad do mycia auta z mikrofibry XL FMIC.Pro 24x24 cm');
+ }
  if(category[0]==='Detailing'&&category[1]!=='Akcesoria'){
   for(const [sku,trigger,label] of detailing)if(trigger.test(p.name)&&sku!==p.sku)
    rules.set(sku,r=>r.target_category?.[0]==='Detailing'&&r.target_category[1]==='Akcesoria'&&label.test(r.name));

@@ -47,5 +47,5 @@ export function supplierMetadataInput<T extends SeoProduct & {technical?:{intro?
   const clean=value.replace(/\s+Kod produktu:\s*.*$/i,'');
   return clean.startsWith(title+'. ')?clean.slice(title.length+2):clean;
  }).find(v=>v.length>20&&v!==title&&v!==title+'.');
- return {...p,name:short+suffix,technical:undefined,description:intro||[title,p.sku,'Sprawdź dane części i poproś o wycenę.'].join(' · ')};
+ return {...p,name:short+suffix,technical:undefined,description:(intro&&/^271148[AB]_(?:1[3-9]|2\d)mm$/.test(p.sku)&&!intro.includes(p.sku)?p.sku+' · '+intro:intro)||[title,p.sku,'Sprawdź dane części i poproś o wycenę.'].join(' · ')};
 }
