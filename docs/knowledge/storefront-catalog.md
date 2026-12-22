@@ -43,3 +43,9 @@ Kontrola w panelu opisów: 46 nieopublikowanych pozycji zawierało SKU. Po zast�
 Podgląd FMIC dla ALF-4-147-B, -FTR i -G pokazał wspólny HEL_Brakeline.jpg. Blokada w podglądzie, zapisie i kwalifikacji do XML obejmuje także ten plik. Lista zdjęć przesuwa przewody HEL na koniec. 15 innych sprawdzonych kart z początku listy nie zwróciło kandydatów. Nie uzupełniać zdjęć z sąsiednich SKU.
 
 Lokalne testy Node 12/12 i izolacja szkiców PostgreSQL 18 PASS. Po deployu sprawdź sześć cen, paczkę JSON nr 5 oraz ALF-4-147-G bez zapisu. Bez migracji.
+
+## 2026-12-22 – porównanie trzech sklepów
+
+Po wdrożeniu #206 (f6ea80a) potwierdzono 6 odczytów TOMSON i odrzucenie wspólnej grafiki ALF-4-147-G. Rozszerzenie do weryfikacji dodaje Inter-Rally (TS-0203-1041, TS-0205-1272) oraz 4Turbo (TS-0205-1131). Stałe adresy w app/lib/fmic-watch.ts. Każdy sklep ma osobne reguły robots.txt, odczyt sekwencyjny wewnątrz domeny, ścisły kod i cenę brutto PLN. Brak wyniku przy niejednoznaczności. Dostępność i transport wymagają sprawdzenia. Cena katalogowa RPM bez zmian.
+
+Testy lokalne 14/14, w tym różne formaty brutto i odrzucenie innych wariantów. Test panelu w scripts/test-admin-partner-ui.mjs rozróżnia ten sam SKU u dwóch sprzedawców. Na produkcji sprawdzić w Ceny i marże → Porównaj ceny sklepów. Bez migracji.

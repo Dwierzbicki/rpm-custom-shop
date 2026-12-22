@@ -64,11 +64,14 @@ test('monitor reads only the reviewed pages, caches and verifies codes',async t=
  });
  const [one,two]=await Promise.all([watchPrices(),watchPrices()]);
  assert.equal(new Set(watchList.map(r=>r.sku)).size,6);
- assert.equal(new Set(watchList.map(r=>r.url)).size,6);
- assert.deepEqual(one.map(r=>r.cents),watchList.map(r=>r.sku==='TS-0203-1041'?9999:null));
+ assert.equal(new Set(watchList.map(r=>r.url)).size,9);
+ assert.deepEqual(one.map(r=>r.cents),watchList.map(r=>r.url.includes('tomson.com.pl')&&r.sku==='TS-0203-1041'?9999:null));
  assert.deepEqual(two,one);
  assert.deepEqual(await watchPrices(),one);
- assert.deepEqual(seen,['https://tomson.com.pl/robots.txt',...watchList.map(r=>r.url)]);
+ for(const site of ['https://tomson.com.pl','https://inter-rally.pl','https://www.4turbo.pl']){
+  assert.deepEqual(seen.filter(url=>url.startsWith(site+'/')),[site+'/robots.txt',...watchList.filter(r=>r.url.startsWith(site+'/')).map(r=>r.url)]);
+ }
+ assert.equal(seen.length,12);
 });
 test('report distinguishes drafts from missing descriptions without exporting draft text',()=>{
  assert.equal(descriptionStatus('',true),'szkic');
@@ -91,4 +94,17 @@ test('draft review detects repeated text without returning unpublished content',
  assert.equal(warnings[2],undefined);
  assert.equal(warnings[3].length,2);
  assert.doesNotMatch(JSON.stringify(warnings),/Cewka|Kontrola/);
+});
+
+test('Inter-Rally verifies the SKU before the one-piece gross price',()=>{
+ const html='Kod produktu: TS-0203-1041 SKU: Rozmiar <select><option>1</option></select> 1&nbsp;488,03 zł (Zniżka ) brutto / 1 szt. Cena regularna 1550,00 zł';
+ const read=s=>publicPrice(s,'TS-0203-1041','Inter-Rally');
+ assert.equal(read(html),148803);
+ for(const bad of [html+html,html.replace('1041','1042'),html.replace('brutto','netto'),html.replace('1 szt','2 szt'),html.replace('1041','1041-A')])assert.equal(read(bad),null);
+});
+test('4Turbo uses the labelled part number, not installation references or net amounts',()=>{
+ const html='1 383,16 PLN Cena brutto Numer części: TS-0205-1131 Cena netto 1 124,52 PLN Cena brutto 1 383,16 PLN adapter TS-0205-2012';
+ const read=s=>publicPrice(s,'TS-0205-1131','4Turbo');
+ assert.equal(read(html),138316);
+ for(const bad of [html+html,html.replace('1131','1132'),html.replace('brutto 1','netto 1'),html.replace('1131','1131-Z')])assert.equal(read(bad),null);
 });

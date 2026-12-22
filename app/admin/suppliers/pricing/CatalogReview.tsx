@@ -2,7 +2,7 @@
 import {useState} from 'react';
 const base='/api/admin/suppliers/fmic/';
 type Summary={total:number;missing:number;recovered:number;unpublished:number;lengths:number;no_code:number;pages:number;size:number};
-type Watch={url:string;sku:string;checked:string;cents:number|null;rpm:number|null;reason:string};
+type Watch={shop:string;url:string;sku:string;checked:string;cents:number|null;rpm:number|null;reason:string};
 type Picked={sku:string;name:string;source:string;mpn:string|null;ean:string|null;urls:string[]};
 const money=(n:number)=>(n/100).toLocaleString('pl-PL',{style:'currency',currency:'PLN'});
 const control={minHeight:44,maxWidth:'100%'};
@@ -43,13 +43,13 @@ export default function CatalogReview(){
   <h2>Kontrola katalogu FMIC</h2>
   <div className="admin-toolbar">
    <button style={control} className="primary" disabled={busy} onClick={()=>void run(refresh)}>Sprawdź dane produktów</button>
-   <button style={control} className="outline" disabled={busy} onClick={()=>void run(async()=>setPrices(await request('watch')))}>Ceny TOMSON</button>
+   <button style={control} className="outline" disabled={busy} onClick={()=>void run(async()=>setPrices(await request('watch')))}>Porównaj ceny sklepów</button>
   </div>
   {busy&&<p role="status">Pobieranie danych…</p>}{error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
-  {prices&&<><h3>Monitoring TOMSON · Turbosmart</h3>
+  {prices&&<><h3>Monitoring cen · Turbosmart</h3>
    <p>Odczyt raz na dobę na instancję. Ceny brutto za sztukę bez dostawy. Sprawdź dostępność u sprzedawcy. Ceny RPM pozostają bez zmian.</p>
    {!prices.length&&<p>Monitoring jest wyłączony.</p>}
-   {prices.map(r=><p key={r.sku}><a href={r.url} target="_blank" rel="noopener noreferrer">{r.sku} ↗</a> · {new Date(r.checked).toLocaleString('pl-PL')} · {r.rpm===null?'Brak dostępnej oferty RPM':'RPM '+money(r.rpm)} · {r.cents===null?r.reason:'TOMSON '+money(r.cents)}
+   {prices.map(r=><p key={r.url}><a href={r.url} target="_blank" rel="noopener noreferrer">{r.shop} · {r.sku} ↗</a> · {new Date(r.checked).toLocaleString('pl-PL')} · {r.rpm===null?'Brak dostępnej oferty RPM':'RPM '+money(r.rpm)} · {r.cents===null?r.reason:'Cena sklepu '+money(r.cents)}
     {r.cents!==null&&r.rpm!==null&&<strong> · {r.cents===r.rpm?'Tyle samo':(r.rpm>r.cents?'RPM drożej o ':'RPM taniej o ')+money(Math.abs(r.rpm-r.cents))}</strong>}</p>)}
   </>}
   {stats&&<>
