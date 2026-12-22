@@ -32,3 +32,14 @@ export function paymentSettingsIssue(value:PaymentSettings):string{
 export function publicPaymentSettings(value:PaymentSettings):PaymentSettings{
  return {...value,bankTransferEnabled:value.bankTransferEnabled&&!paymentSettingsIssue(value),bankAccount:'',transferRecipient:'',transferInstructions:''};
 }
+
+type Delivery='courier'|'pickup';
+export function selectDelivery(preferred:Delivery,shipping:{courierEnabled:boolean;pickupEnabled:boolean},payments:PaymentSettings):Delivery{
+ const enabled=(method:Delivery)=>method==='courier'?shipping.courierEnabled:shipping.pickupEnabled;
+ const alternative=preferred==='courier'?'pickup':'courier';
+ for(const method of [preferred,alternative] as const){
+  if(enabled(method)&&availablePaymentMethods(payments,method).length)return method;
+ }
+ // Keep the no-method error visible and submission disabled if neither works.
+ return enabled(preferred)?preferred:alternative;
+}
