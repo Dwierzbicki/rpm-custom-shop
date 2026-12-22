@@ -9,6 +9,7 @@ import {categoryPath,manualCategoryAliases,manualCategoryPath} from '../../categ
 import type {CatalogState} from '../../lib/cart-readiness';
 import {MOTOLAB_TOOLS} from '../../lib/motolab-tools';
 import ProductImage from './ProductImage';
+import {isManifoldCategory} from '../../lib/manifold-options';
 import CommunitySection from './CommunitySection';
 import BrandCarousel from './BrandCarousel';
 import HomeCatCams from './HomeCatCams';
@@ -95,7 +96,28 @@ export default function HomeSections({lang,products,translate:t,homepage,preview
    </div>
    <figure><img src={media.workshop} onError={e=>{if(!e.currentTarget.src.endsWith('/manifold-workshop.webp'))e.currentTarget.src='/manifold-workshop.webp'}} alt={media.workshop==='/manifold-workshop.webp'?(en?'RPM Custom manifold fabrication workshop':'Warsztat i kolektor RPM Custom'):''} loading="lazy" decoding="async"/><figcaption>{media.workshop==='/manifold-workshop.webp'?(en?'RPM Custom workshop':'Z warsztatu RPM Custom'):'RPM Custom'}</figcaption></figure>
   </div>
-  {manifolds.length>0?<div className="rpm-home-own-grid">{manifolds.map(p=><a key={p.sku} className="rpm-home-own-card" href={productPath(p.name,p.sku)}><div className="rpm-home-own-image"><ProductImage src={p.images?.[0]} alt={p.name}/></div><div><span className="rpm-home-kicker">RPM CUSTOM</span><h3>{p.name}</h3>{p.price>0&&<p>{en?'Base gross price':'Cena bazowa brutto'} <strong>{money(p.price)}</strong></p>}<span className="rpm-home-own-link">{en?'View product':'Zobacz produkt'} <ArrowRight size={15} aria-hidden="true"/></span></div></a>)}</div>:<p className="rpm-home-product-status">{en?'Explore available configurations in our manifold configurator.':'Sprawdź dostępne konfiguracje w konfiguratorze kolektorów.'}</p>}
+  {manifolds.length>0?<div className="rpm-home-own-grid">{manifolds.map(p=>{
+   const productUrl=productPath(p.name,p.sku);
+   const item=p as Product&{visible?:boolean;stockStatus?:string};
+   const configurable=item.visible===true&&item.stockStatus!=='unavailable'&&p.configurable&&isManifoldCategory(p.category)
+    &&['rpm-flange','rpm-wg-diameter'].every(id=>p.optionGroups?.some(group=>group.id===id&&group.options.length>0));
+   return <article key={p.sku} className="rpm-home-own-card">
+    <a className="rpm-home-own-image" href={productUrl} aria-label={p.name}>
+     {p.images?.[0]?<ProductImage src={p.images[0]} alt={p.name}/>:<div className="rpm-own-signature">
+      <img src="/optimized/logo.webp" alt="" width={1024} height={350}/>
+      <strong>{p.sku}</strong><small>{en?'Photo coming soon':'Zdjęcie w przygotowaniu'}</small>
+     </div>}
+    </a>
+    <div><span className="rpm-home-kicker">RPM CUSTOM</span>
+     <h3><a href={productUrl}>{p.name}</a></h3>
+     {p.price>0&&<p>{en?'Base gross price':'Cena bazowa brutto'} <strong>{money(p.price)}</strong></p>}
+     <div className="rpm-own-actions">
+      {configurable&&<a href={'/konfigurator-kolektora?produkt='+encodeURIComponent(p.sku)} className="rpm-own-configure" aria-label={(en?'Configure – ':'Skonfiguruj – ')+p.name}>{en?'Configure':'Skonfiguruj'} <ArrowRight size={15} aria-hidden="true"/></a>}
+      <a className="rpm-home-own-link" href={productUrl} aria-label={(en?'Details – ':'Szczegóły – ')+p.name}>{en?'Details':'Szczegóły'}</a>
+     </div>
+    </div>
+   </article>;
+  })}</div>:<p className="rpm-home-product-status">{en?'Explore available configurations in our manifold configurator.':'Sprawdź dostępne konfiguracje w konfiguratorze kolektorów.'}</p>}
   <a className="rpm-home-all-manifolds" href={categoryPath(manifoldCategory)}>{en?'All manifolds':'Wszystkie kolektory'} <ArrowRight size={16} aria-hidden="true"/></a>
  </section>
   ),
