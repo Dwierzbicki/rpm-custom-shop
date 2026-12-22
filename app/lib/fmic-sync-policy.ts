@@ -1,3 +1,14 @@
+export class ScheduledFeedDateError extends Error {
+ constructor(){super('Import automatyczny wstrzymany. Sprawdź datę Last-Modified pliku FMIC (limit 48 h) i historię importu.');this.name='ScheduledFeedDateError'}
+}
+export function scheduledFeedDateValid(value:string|null,previous:string|null,now=Date.now()){
+ if(!value||feedAge(value,now)!=='fresh')return false;
+ const timestamp=Date.parse(value);
+ // Require the standard HTTP date, not a permissively parsed string such as "12".
+ if(new Date(timestamp).toUTCString()!==value)return false;
+ return !previous||timestamp>=Date.parse(previous);
+}
+
 /** Conservative feed policy. A suspicious snapshot must not replace the last known good catalogue. */
 export const FMIC_SYNC_INTERVAL_HOURS=24;
 export const FMIC_STALE_HOURS=48;

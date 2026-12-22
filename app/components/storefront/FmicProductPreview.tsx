@@ -1,4 +1,5 @@
 'use client';
+import {RememberParts} from './RecentParts';
 import RpmLoader from '../shared/RpmLoader';
 import {type ProductTechnical} from '../../lib/fmic-technical';
 import {isManifoldCategory} from '../../lib/manifold-options';
@@ -114,7 +115,7 @@ export default function FmicProductPreview({sku,onBack,onOpen,initialData,initia
  return <section className={"fmic-pdp rpm-pdp-premium"+(hasTechnical?" has-technical":"")} data-product-profile={presentation.profile} data-product-density={presentation.density}><button className="back fmic-pdp-back" onClick={onBack}>{t("← Wróć do katalogu")}</button>
  {error?<div role="alert" className="rpm-pdp-load-error"><p>{t(error)}</p><button type="button" className="outline" onClick={()=>setRetry(v=>v+1)}>{t("Spróbuj ponownie")}</button></div>:!p?<RpmLoader lang={lang} title={lang==='en'?'Loading product':'Ładowanie produktu'} skeleton/>:<>
  <nav aria-label={t("Ścieżka kategorii")} className="fmic-pdp-crumbs"><a href="/sklep">{t("Sklep")}</a>{p.target_category.map((name,i)=><span key={i}> / <a href={categoryPath(p.target_category.slice(0,i+1))} >{t(name)}</a></span>)}</nav>
- <div className={"fmic-pdp-grid"+(isConfiguredProduct?" rpm-pdp-configured-grid":"")}><header className="rpm-pdp-title"><h1>{p.name}</h1><div className="rpm-pdp-brandline">{p.brand&&<a className="rpm-pdp-brand" href={'/sklep?'+new URLSearchParams({q:p.brand})}><small>{t("Producent")}</small>{p.brand} <ChevronRight size={15}/></a>}<div className="rpm-product-sku"><span>{t("Kod produktu (SKU)")}</span><strong>{p.sku}</strong></div></div></header>
+ <div className={"fmic-pdp-grid"+(isConfiguredProduct?" rpm-pdp-configured-grid":"")}><header className="rpm-pdp-title"><h1>{p.name}</h1><div className="rpm-pdp-brandline">{p.brand&&<a className="rpm-pdp-brand" href={'/sklep?'+new URLSearchParams({q:p.brand})}><small>{t("Producent")}</small>{p.brand} <ChevronRight size={15}/></a>}<div className="rpm-product-sku"><span>{t("Kod produktu (SKU)")}</span><strong>{p.sku}</strong></div></div>{p.sku===sku&&<RememberParts sku={p.sku} name={p.name} en={lang==='en'}/>}</header>
  <div className="rpm-pdp-offer">
  <div className="rpm-pdp-price-block" ref={priceRef}><div className="price-large" aria-live="polite"><span className="rpm-pdp-price-value">{centralManifold?(lang==='en'?'From ':'Od '):''}{fmicMoney(String(unitPrice))}</span><small className="rpm-pdp-gross-label">{t("Cena brutto")}</small></div>
  {isConfiguredProduct&&<div className="rpm-pdp-price-breakdown"><span>{t("Cena bazowa")}: <strong>{fmicMoney(String(summary.base))}</strong></span><span>{t("Dopłaty za konfigurację")}: <strong>{fmicMoney(String(summary.extra))}</strong></span></div>}</div>
