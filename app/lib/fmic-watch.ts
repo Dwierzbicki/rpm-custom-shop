@@ -508,7 +508,8 @@ export const watchList:readonly {sku:string;url:string}[]=[
  {"sku":"211847A","url":"https://sidovski.com/product-pol-120876-Tuleja-wahacza-tylnego-wzdluznego-tylna-SPORT-Chaser-Cresta-Crown-Mark-2.html"},
  {"sku":"211845B","url":"https://sidovski.com/product-pol-120878-Tuleja-tylnego-drazka-Chaser-Cresta-Crown-Mark-2.html"},
  {"sku":"211846A","url":"https://sidovski.com/product-pol-120877-Tuleja-wahacza-tylnego-wzdluznego-przednia-SPORT-Chaser-Cresta-Crown-Mark-2.html"},
- {"sku":"211849B","url":"https://sidovski.com/product-pol-120874-Tuleja-tylnego-wozka-przednia-Chaser-Cresta-Crown-Mark-2.html"}
+ {"sku":"211849B","url":"https://sidovski.com/product-pol-120874-Tuleja-tylnego-wozka-przednia-Chaser-Cresta-Crown-Mark-2.html"},
+ {"sku":"TS-0551-1011","url":"https://tomson.com.pl/product-pol-4765-Zawor-upustowy-spalin-wastegate-Turbosmart-TS-0551-1011-Ultra-Gate-38-mm-GenV-WG38-14-psi-niebieski.html"}
 ];
 
 export function publicPrice(html:string,sku:string,shop='TOMSON'){

@@ -617,6 +617,11 @@ async function checkDescriptionPack(){
    await review.getByText(/RPM taniej o 0,03/).waitFor();
    await review.getByRole('button',{name:'Taniej u konkurencji · 1'}).click();
    await review.getByText(/RPM drożej o 0,01/).waitFor();
+   await review.getByText('Symulacja marży',{exact:true}).click();
+   await review.getByLabel('Łączny koszt brutto (zł)').fill('80,00');
+   await review.getByLabel('Minimalna marża (%)').fill('20');
+   await review.getByText(/Propozycja 100,00/).waitFor();
+   await review.getByText('Symulacja marży',{exact:true}).click();
    await review.getByRole('button',{name:'Historia · 30 dni'}).click();
    await review.getByRole('img',{name:'Historia cen brutto'}).waitFor();
    await review.getByText(/2026-12-22 · Sklep 99,99/).waitFor();

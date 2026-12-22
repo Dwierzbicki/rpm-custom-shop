@@ -21,7 +21,10 @@ export async function GET(req:Request){
  try{
   if(mode==='summary'){
    const stats=(await db.query(`SELECT count(*)::int total,
-    count(*) FILTER(WHERE jsonb_array_length(c.data->'images')=0)::int missing,
+    count(*) FILTER(WHERE coalesce(jsonb_array_length(c.data->'images'),0)=0)::int missing,
+    count(*) FILTER(WHERE coalesce(jsonb_array_length(c.data->'images'),0)=0 AND c.name ILIKE '%przewody hamulcowe HEL%')::int hel_missing,
+    count(*) FILTER(WHERE coalesce(trim(c.data->>'mpn'),'')='')::int no_mpn,
+    count(*) FILTER(WHERE coalesce(trim(c.data->>'ean'),'')='')::int no_ean,
     count(*) FILTER(WHERE c.data->>'rpm_photo_approved'='true')::int recovered,
     count(*) FILTER(WHERE NOT coalesce(d.published,false) OR trim(d.description)='')::int unpublished,
     count(*) FILTER(WHERE d.published AND length(trim(d.description)) NOT BETWEEN 120 AND 5000)::int lengths,
@@ -37,7 +40,7 @@ export async function GET(req:Request){
    }),{headers});
   }
   if(mode==='photos'){
-   const rows=await db.query(`SELECT sku,name FROM rpm_fmic_catalog WHERE ${active} AND jsonb_array_length(data->'images')=0 ORDER BY (name ILIKE '%przewody hamulcowe HEL%'),sku LIMIT 25 OFFSET $1`,[(page-1)*25]);
+   const rows=await db.query(`SELECT sku,name FROM rpm_fmic_catalog WHERE ${active} AND coalesce(jsonb_array_length(data->'images'),0)=0 ORDER BY (name ILIKE '%przewody hamulcowe HEL%'),sku LIMIT 25 OFFSET $1`,[(page-1)*25]);
    return NextResponse.json(rows.rows,{headers});
   }
   const manual=new Set((await getCatalog()).map(p=>p.sku));

@@ -19,7 +19,9 @@ const plugCodes=new Map(Object.entries({
  "BCPR5ES11": "BCPR5ES-11-NGK"
 }));
 export function searchPatterns(q:string){
- const key=q.toUpperCase().replace(/[ .-]/g,'');
+ const compact=q.trim().toUpperCase().replace(/[\s.\u2010-\u2015/-]/g,'');
+ const unlabelled=compact.replace(/^(?:OE|OEM|NR|SKU|MPN):/, '');
+ const key=unlabelled.endsWith('NGK')&&plugCodes.has(unlabelled.slice(0,-3))?unlabelled.slice(0,-3):unlabelled;
  const tokens=oeCodes.has(key)||plugCodes.has(key)||/^TS[0-9]{8}$/.test(key)||/^[0-9]{10}(BOS)?$/.test(key)?[key.toLowerCase()]:searchTokens(q);
  return tokens.map(t=>'%'+t.replace(/[\\%_]/g,c=>'\\'+c)+'%')}
 export function searchConditions(patterns:string[],start:number){
