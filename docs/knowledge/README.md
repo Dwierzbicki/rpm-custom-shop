@@ -3,6 +3,7 @@ Start: 2026-11-26. Baza wiedzy RPM Custom Shop / MotoLab / Power Builder. Czytaj
 
 | Dokument | Zakres |
 |---|---|
+| [Prezentacja FMIC](fmic-display.md) | Korekty tytułów i paleta kolorów HEL |
 | [Architecture](architecture.md) | Stos, kod, dane, integracje |
 | [Business Rules](business-rules.md) | Ceny, dostępność, zamówienia |
 | [Design System](design-system.md) | Zaakceptowane wzorce UI |

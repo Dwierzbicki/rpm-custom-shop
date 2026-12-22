@@ -1,3 +1,4 @@
+import * as display from '../app/lib/fmic-display.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -9,6 +10,7 @@ test('ProductImage only prioritizes explicitly critical images and preserves fal
  let failed=null;
  const jsx=(type,props)=>({type,props});
  new Function('exports','require',ts.transpileModule(read('app/components/storefront/ProductImage.tsx'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(exports,name=>{
+  if(name==='../../lib/fmic-display')return display;
   if(name==='react/jsx-runtime')return {jsx,jsxs:jsx};
   if(name==='react')return {useState:()=>[failed,v=>{failed=v}]};
   if(name==='lucide-react')return {PackageOpen:'icon'};
@@ -16,6 +18,12 @@ test('ProductImage only prioritizes explicitly critical images and preserves fal
   throw Error('Unexpected dependency '+name);
  });
  const render=exports.default;
+ const alt='Brera czarne przewody hamulcowe HEL teflonowe w stalowym oplocie';
+ const guide=render({alt});
+ assert.match(guide.props['aria-label'],/poglądowe/);
+ assert.equal(guide.props.children[0].props.src,display.helChart);
+ guide.props.children[0].props.onError();
+ assert.equal(render({alt}).props.className,'rpm-product-placeholder');
  const src='https://res.cloudinary.com/if1bnaya/image/upload/v123/example.jpg';
  const list=render({src,alt:'Fixture'});
  assert.equal(list.props.loading,'lazy');

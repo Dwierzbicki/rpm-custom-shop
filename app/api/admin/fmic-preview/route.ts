@@ -1,3 +1,4 @@
+import {displayListing} from '../../../lib/fmic-display';
 import {imageOrderSql} from '../../../lib/fmic-image-ranking';
 import {NextResponse} from 'next/server';
 import {brandSearchNames} from '../../../lib/brand-search';
@@ -137,7 +138,7 @@ async function readListing(request:Request){
  const facets=defs.map(d=>({key:d.key,label:d.label,options:facetRows.filter(row=>row.facet===d.key).map(row=>({value:row.value,count:row.count})).sort(compareOptions)})).filter((d,i)=>d.options.length>1||!!selected[i]||(d.key==='producer'&&d.options.some(o=>o.value==='RPM Custom')));
  const categoryCounts=new Map<string,{path:string[];count:number}>(categories.map(row=>[JSON.stringify(row.path),{path:row.path,count:Number(row.count)}]));
  if(showCategories)for(const p of manualGlobal){const key=JSON.stringify(p.target_category),current=categoryCounts.get(key);categoryCounts.set(key,{path:p.target_category,count:(current?.count??0)+1})}
- const payload={items,total:count[0].total,page,size,path,facets,categories:[...categoryCounts.values()],includesManual:includeManual};
+ const payload={items:items.map(item=>displayListing(item)),total:count[0].total,page,size,path,facets,categories:[...categoryCounts.values()],includesManual:includeManual};
  return NextResponse.json(payload,{headers:{'Cache-Control':'private, no-store'}});
 
  }catch(e){const busy=catalogTemporaryFailure(e);console.warn('[catalog] listing failed',{temporary:busy,code:(e as {code?:string})?.code??'unknown'});return NextResponse.json({error:busy?'Katalog chwilowo obciążony. Spróbuj ponownie.':'Nie udało się pobrać podglądu'},{status:busy?503:500,headers:{'Cache-Control':'no-store',...(busy?{'Retry-After':'3'}:{})}})}

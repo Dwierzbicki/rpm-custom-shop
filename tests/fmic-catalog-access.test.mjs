@@ -1,3 +1,4 @@
+import * as display from '../app/lib/fmic-display.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -168,6 +169,7 @@ test('manual product reads skip supplier SQL when FMIC is disabled and preserve 
   let poolReads=0;
   const GET=load(routePath,{
    'next/server':{NextResponse},
+   '../../../../lib/fmic-display':display,
    '../../../../lib/fmic-image-ranking':{imageOrderSql:'sku',imagePrioritySql:'0'},
    '../../../../lib/fmic-catalog-access':{isFmicCatalogEnabled:()=>enabled},
    '../../../../lib/catalog-db':{getCatalog:async()=>[manual,related,hidden]},

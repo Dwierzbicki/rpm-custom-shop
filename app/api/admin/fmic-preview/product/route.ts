@@ -1,3 +1,4 @@
+import {displayRow} from '../../../../lib/fmic-display';
 import {imageOrderSql,imagePrioritySql} from '../../../../lib/fmic-image-ranking';
 import {NextResponse} from 'next/server';
 import {isFmicCatalogEnabled} from '../../../../lib/fmic-catalog-access';
@@ -30,13 +31,13 @@ export async function GET(request:Request){
    const product={sku:manual.sku,name:manual.name,proposed_gross:String(manual.price),available:manual.stockStatus!=='unavailable',images:manual.images??[],target_category,ean:manual.attributes?.EAN??'',mpn:manual.attributes?.['Numer katalogowy']??'',brand:manual.brand,shipping_weight:'',description:manual.description,technical:{intro:manual.description,fields,warranty:''},manual_id:manual.id,manual_stock_status:manual.stockStatus,leadTime:manual.leadTime,configurable:!!manual.configurable,optionGroups:manual.optionGroups??[]};
    const relatedManual=catalog.filter(p=>p.id!==manual.id&&target_category.length>0&&target_category.every((name,i)=>manualCategoryPath(p)[i]===name)).slice(0,4).map(p=>({sku:p.sku,name:p.name,proposed_gross:String(p.price),available:p.stockStatus!=='unavailable',image:p.images?.[0]??null}));
    const related=supplierEnabled&&target_category.length&&relatedManual.length<4?await getDbPool().query("SELECT sku,name,proposed_gross,available,(SELECT img.url FROM jsonb_array_elements_text(data->'images') WITH ORDINALITY AS img(url,pos) LEFT JOIN rpm_fmic_image_audit a ON a.url=img.url WHERE COALESCE(a.status,'pending') NOT IN ('blank','missing') ORDER BY "+imageOrderSql+" LIMIT 1) AS image FROM rpm_fmic_catalog WHERE "+categoryMembership('$1')+" AND "+visibleCatalog+" ORDER BY available DESC,sku LIMIT $2",[target_category,4-relatedManual.length]):{rows:[]};
-   return NextResponse.json({product,related:[...relatedManual,...related.rows]},{headers});
+   return NextResponse.json({product,related:[...relatedManual,...related.rows.map(row=>displayRow(row))]},{headers});
   }
   if(!supplierEnabled)return NextResponse.json({error:'Nie znaleziono produktu'},{status:404,headers});
  }
  const db=getDbPool();
  const result=await db.query("SELECT sku,name,proposed_gross,available,"+primaryCategory+" AS target_category,COALESCE((SELECT jsonb_agg(url ORDER BY priority,pos) FROM (SELECT DISTINCT ON (COALESCE(a.hash,img.url)) img.url,img.pos,"+imagePrioritySql+" AS priority FROM jsonb_array_elements_text(data->'images') WITH ORDINALITY AS img(url,pos) LEFT JOIN rpm_fmic_image_audit a ON a.url=img.url WHERE COALESCE(a.status,'pending') NOT IN ('blank','missing') ORDER BY COALESCE(a.hash,img.url),"+imageOrderSql+") cleaned),'[]'::jsonb) AS images,data->>'ean' AS ean,data->>'mpn' AS mpn,("+fmicProducerExpression+") AS brand,data->>'shipping_weight_raw' AS shipping_weight FROM rpm_fmic_catalog WHERE sku=$1 AND "+visibleCatalog,[sku]);
- const product=result.rows[0];
+ const product=result.rows[0]&&displayRow(result.rows[0]);
  if(!product)return NextResponse.json({error:'Nie znaleziono produktu'},{status:404,headers});
  await setupEnrichment();
  const description=await db.query('SELECT description,brand,technical FROM rpm_fmic_product_descriptions WHERE sku=$1 AND published=true',[sku]);
@@ -58,6 +59,6 @@ export async function GET(request:Request){
  }
  const related=await db.query("SELECT sku,name,proposed_gross,available,(SELECT img.url FROM jsonb_array_elements_text(data->'images') WITH ORDINALITY AS img(url,pos) LEFT JOIN rpm_fmic_image_audit a ON a.url=img.url WHERE COALESCE(a.status,'pending') NOT IN ('blank','missing') ORDER BY "+imageOrderSql+" LIMIT 1) AS image FROM rpm_fmic_catalog WHERE "+categoryMembership('$1')+" AND sku<>$2 AND "+visibleCatalog+" ORDER BY available DESC,sku LIMIT 4",[product.target_category,sku]);
  const variantFamily=new URL(request.url).pathname==='/api/catalog/fmic/product'?await readStorefrontVariants(sku):null;
- return NextResponse.json({product,related:related.rows,variantFamily},{headers});
+ return NextResponse.json({product,related:related.rows.map(row=>displayRow(row)),variantFamily:variantFamily?{...variantFamily,variants:variantFamily.variants.map(displayRow)}:null},{headers});
  }catch(e){console.error('FMIC product preview failed',e);return NextResponse.json({error:'Nie udało się pobrać produktu'},{status:500,headers})}
 }
