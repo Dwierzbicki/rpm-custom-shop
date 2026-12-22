@@ -11,12 +11,28 @@ export const watchList=[
  {"sku":"TS-0205-1131","url":"https://tomson.com.pl/product-pol-2569-Zawor-upustowy-Turbosmart-BOV-Vee-Port-Pro-38-mm-czarny.html"},
  {"sku":"TS-0205-1271","url":"https://tomson.com.pl/product-pol-2577-Zawor-upustowy-Turbosmart-DV-Plumb-Back-Uni-38mm-Niebieski.html"},
  {"sku":"TS-0205-1272","url":"https://tomson.com.pl/product-pol-2578-Zawor-upustowy-Turbosmart-DV-Plumb-Back-Uni-38mm-Czarny.html"},
- {"sku":"TS-0203-1221","url":"https://tomson.com.pl/product-pol-2566-Zawor-upustowy-Turbosmart-DV-Kompact-Plumb-Back-20mm.html"}
+ {"sku":"TS-0203-1221","url":"https://tomson.com.pl/product-pol-2566-Zawor-upustowy-Turbosmart-DV-Kompact-Plumb-Back-20mm.html"},
+ {"sku":"TS-0203-1041","url":"https://inter-rally.pl/product-pol-225536-Zawor-upustowy-Blow-Off-Turbosmart-BOV-Kompact-Dual-Port-2-0T-VAG-V2.html"},
+ {"sku":"TS-0205-1272","url":"https://inter-rally.pl/product-pol-225395-Zawor-upustowy-Blow-Off-Turbosmart-BOV-Plumb-Back-Uni-38mm-Black.html"},
+ {"sku":"TS-0205-1131","url":"https://www.4turbo.pl/pl/zawor-upustowy-turbosmart-veeport-uniwersalny-c%2C3%2C51526%2C15881"}
 ] as const;
 
-export function publicPrice(html:string,sku:string){
- const visible=html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,' ')
+export function publicPrice(html:string,sku:string,shop='TOMSON'){
+ const visible=html.replace(/<!--[\s\S]*?-->/g,' ').replace(/<select\b[^>]*>[\s\S]*?<\/select\s*>/gi,' ').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,' ')
   .replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;|&#xA0;/gi,' ').replace(/\s+/g,' ');
+ if(shop!=='TOMSON'){
+  const rally=shop==='Inter-Rally';
+  if(!rally&&shop!=='4Turbo')return null;
+  const codes=rally?[...visible.matchAll(/Kod produktu\s*:\s*(TS-\d{4}-\d{4})(?=\s|$)/gi)]:[...visible.matchAll(/Numer części\s*:\s*(TS-\d{4}-\d{4})(?=\s|$)/gi)];
+  if(!codes.length||codes.some(c=>c[1]!==sku))return null;
+  const pattern=rally
+   ? /Kod produktu\s*:\s*TS-\d{4}-\d{4}\s+(?:SKU:\s*)?(?:Rozmiar\s*)?(\d{1,3}(?: \d{3})*|\d+)[,.](\d{2})\s*zł\s*(?:\(Zniżka[^)]{0,30}\)\s*)?brutto\s*\/\s*1\s*szt\b/gi
+   : /Cena brutto\s*:?\s*(\d{1,3}(?: \d{3})*|\d+)[,.](\d{2})\s*PLN\b/gi;
+  const matches=[...(rally?visible:visible.slice(codes[0].index)).matchAll(pattern)];
+  if(matches.length!==1)return null;
+  const cents=Number(matches[0][1].replace(/ /g,'')+matches[0][2]);
+  return Number.isSafeInteger(cents)&&cents>0?cents:null;
+ }
  const codes=[...visible.matchAll(/Kod produktu\s*:?\s*TUR\s+(TS-\d{4}-\d{4})(?=\s|$)/gi)];
  if(!codes.length||codes.some(c=>c[1]!==sku))return null;
  const prices=[...visible.matchAll(/Nasza cena\s*:\s*([\d ]{1,14}[,.]\d{2})\s*PLN\s*\/\s*1\s*szt\.?\s*\/\s*brutto/gi)];
@@ -28,7 +44,7 @@ export function publicPrice(html:string,sku:string){
 const agent='RPMCustomPriceMonitor';
 type Group={agents:string[];denied:string[];delay:number;invalid:boolean};
 
-// Only the two fixed ASCII product URLs are fetched. Ignore Allow exceptions
+// Only the fixed ASCII product URLs are fetched. Ignore Allow exceptions
 // conservatively. Never treat a wildcard query restriction as a site-wide ban.
 function matches(pattern:string,path:string){
  const anchored=pattern.endsWith('$');
@@ -102,24 +118,34 @@ async function read(url:string){
   return text+decoder.decode();
  }finally{await reader.cancel().catch(()=>{})}
 }
-type Snapshot={sku:string;url:string;cents:number|null;checked:string;reason:string};
+type Snapshot={shop:string;sku:string;url:string;cents:number|null;checked:string;reason:string};
 const state=globalThis as typeof globalThis & {rpmWatch?:Snapshot[];rpmWatchJob?:Promise<Snapshot[]>;rpmWatchTimer?:ReturnType<typeof setInterval>};
-async function scan(){
+const stores=[
+ {shop:'TOMSON',origin:'https://tomson.com.pl'},
+ {shop:'Inter-Rally',origin:'https://inter-rally.pl'},
+ {shop:'4Turbo',origin:'https://www.4turbo.pl'}
+] as const;
+async function scanStore({shop,origin}:typeof stores[number]){
  const rows:Snapshot[]=[];
- const policy=await read('https://tomson.com.pl/robots.txt').catch(()=>'');
+ const policy=await read(origin+'/robots.txt').catch(()=>'');
  for(const {sku,url} of watchList){
-  let cents:number|null=null,reason='Brak potwierdzenia zasad odczytu';
   const target=new URL(url);
+  if(target.origin!==origin)continue;
+  let cents:number|null=null,reason='Brak potwierdzenia zasad odczytu';
   const delay=policyDelay(policy,target.pathname+target.search);
   if(delay!==null){
    await new Promise(resolve=>setTimeout(resolve,delay));
    try{
     const body=await read(url);
-    cents=publicPrice(body,sku);reason=cents?'':'Nie potwierdzono SKU i ceny brutto za sztukę';
+    cents=publicPrice(body,sku,shop);reason=cents?'':'Nie potwierdzono SKU i ceny brutto za sztukę';
    }catch{reason='Brak odpowiedzi sklepu'}
   }
-  rows.push({sku,url,cents,checked:new Date().toISOString(),reason});
+  rows.push({shop,sku,url,cents,checked:new Date().toISOString(),reason});
  }
+ return rows;
+}
+async function scan(){
+ const rows=(await Promise.all(stores.map(scanStore))).flat();
  state.rpmWatch=rows;
  return rows;
 }
