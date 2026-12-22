@@ -28,3 +28,8 @@ export function draftXml(rows:Draft[]){
  ].map(([k,v])=>tag(k,v)).join('')+'</item>');
  return '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>RPM Custom · kontrola FMIC</title><link>https://rpmcustom.pl/</link><description>Wersja do kontroli. Wyłącznie wycena.</description>\n'+items.join('\n')+'\n</channel></rss>';
 }
+
+export function descriptionStatus(published:string,draft:boolean){
+ if(published.trim())return 'opublikowany';
+ return draft?'szkic':'brak';
+}

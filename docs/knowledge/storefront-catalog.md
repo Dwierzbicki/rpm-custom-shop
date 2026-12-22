@@ -27,3 +27,9 @@ W /admin/suppliers/pricing kontrola katalogu obejmuje dostępne pozycje z widocz
 5. Reguły uzupełniające w app/lib/fmic-display.ts obejmują detailing i pary rura–kolanko z kontrolą nazwy i średnicy. Dla 48 i 48,3 mm sugerowanie jest wyłączone. Brak deklaracji dopasowania do auta.
 
 QA lokalne PASS dla reguł i PostgreSQL 18 (zachowanie zdjęcia, usunięcie po zmianie MPN). Testy w tests/fmic-commerce.test.mjs, tests/seo-policy.test.mjs, scripts/test-admin-partner-ui.mjs. Po wdrożeniu sprawdź KWR1M076, KWR1M048, 01090R3.B, podgląd zdjęcia bez zapisu, monitoring i pobranie XML w panelu. Cofnięcie kodu nie cofa ręcznie zatwierdzonych zdjęć. Bez migracji.
+
+## 2026-12-22 – TOMSON i szkice FMIC
+
+Po #204 monitor odrzucał oba adresy, ponieważ stosował także zakazy innych robotów i skracał wzorce do pierwszej gwiazdki. Zmiana do weryfikacji na produkcji w app/lib/fmic-watch.ts rozdziela grupy RPMCustomPriceMonitor i domyślne, sprawdza wzorce razem z parametrami i respektuje Crawl-delay (minimum sekunda, ponad 30 sekund wstrzymuje odczyt). Nie stosuje wyjątków Allow. Brak potwierdzenia reguł lub dopasowania SKU i ceny nie daje wyceny. Bez zmian cen i listy adresów.
+
+Odczyt bazy po #204 wykazał 46 nieopublikowanych opisów, wszystkie miały tekst i SKU. Raport JSON dodaje descriptionStatus (szkic, brak, opublikowany) bez treści szkicu. XML nadal używa tylko opublikowanych opisów. Testy regresji w tests/fmic-commerce.test.mjs. Po wdrożeniu sprawdź obie pozycje TOMSON i raport pierwszej strony. Bez migracji.

@@ -21,19 +21,70 @@ export function publicPrice(html:string,sku:string){
  return Number.isSafeInteger(cents)&&cents>0?cents:null;
 }
 
-export function permitted(text:string,path:string){
- // Conservative: honour restrictions even for other agents and reject unknown patterns.
- if(!/^\s*user-agent\s*:/im.test(text))return false;
- for(const line of text.split(/\r?\n/)){
-  const rule=/^\s*disallow\s*:\s*(\S*)/i.exec(line.split('#')[0]);
-  if(!rule?.[1])continue;
-  const prefix=rule[1].split('*')[0].replace(/\$$/,'');
-  if(path.startsWith(prefix))return false;
+const agent='RPMCustomPriceMonitor';
+type Group={agents:string[];denied:string[];delay:number;invalid:boolean};
+
+// Only the two fixed ASCII product URLs are fetched. Ignore Allow exceptions
+// conservatively. Never treat a wildcard query restriction as a site-wide ban.
+function matches(pattern:string,path:string){
+ const anchored=pattern.endsWith('$');
+ const parts=(anchored?pattern.slice(0,-1):pattern).split('*');
+ const first=parts.shift()!;
+ if(!path.startsWith(first))return false;
+ let pos=first.length;
+ if(!parts.length)return !anchored||path.length===pos;
+ const last=anchored?parts.pop()!:'';
+ for(const part of parts){
+  const next=path.indexOf(part,pos);
+  if(next<0)return false;
+  pos=next+part.length;
  }
- return true;
+ return path.endsWith(last)&&pos<=path.length-last.length;
+}
+
+export function policyDelay(text:string,path:string):number|null{
+ const groups:Group[]=[];
+ let current:Group|undefined,started=false;
+ for(const raw of text.split(/\r\n?|\n/)){
+  const line=raw.split('#')[0].trim();
+  if(!line)continue;
+  const sep=line.indexOf(':');
+  if(sep<1)return null;
+  const key=line.slice(0,sep).trim().toLowerCase(),value=line.slice(sep+1).trim();
+  if(key==='user-agent'){
+   if(!value)return null;
+   if(!current||started){
+    current={agents:[],denied:[],delay:0,invalid:false};
+    groups.push(current);
+    started=false;
+   }
+   current.agents.push(value.toLowerCase());
+   continue;
+  }
+  if(!current)continue;
+  started=true;
+  if(key==='disallow'&&value){
+   if(!/^[/\*]/.test(value)||/\s|%(?![0-9a-f]{2})/i.test(value))current.invalid=true;
+   current.denied.push(value.replace(/%([0-9a-f]{2})/gi,(v,h)=>{
+    const c=String.fromCharCode(parseInt(h,16));
+    return /[a-z0-9._~-]/i.test(c)?c:v;
+   }));
+  }
+  if(key==='crawl-delay'){
+   if(!/^\d+(\.\d+)?$/.test(value)||Number(value)>30)current.invalid=true;
+   else current.delay=Math.max(current.delay,Math.ceil(Number(value)*1000));
+  }
+ }
+ const exact=groups.filter(g=>g.agents.includes(agent.toLowerCase()));
+ const selected=exact.length?exact:groups.filter(g=>g.agents.includes('*'));
+ if(!selected.length||selected.some(g=>g.invalid||g.denied.some(rule=>matches(rule,path))))return null;
+ return selected.reduce((delay,g)=>Math.max(delay,g.delay),1000);
+}
+export function permitted(text:string,path:string){
+ return policyDelay(text,path)!==null;
 }
 async function read(url:string){
- const response=await fetch(url,{headers:{'User-Agent':'RPMCustomPriceMonitor/1.0 (+https://rpmcustom.pl)'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(9000)});
+ const response=await fetch(url,{headers:{'User-Agent':agent+'/1.0 (+https://rpmcustom.pl)'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(9000)});
  if(response.status===404&&url==='https://tomson.com.pl/robots.txt')return 'User-agent: *';
  if(!response.ok||!response.body)throw Error('HTTP '+response.status);
  const reader=response.body.getReader(),decoder=new TextDecoder();
@@ -54,7 +105,10 @@ async function scan(){
  const policy=await read('https://tomson.com.pl/robots.txt').catch(()=>'');
  for(const {sku,url} of watchList){
   let cents:number|null=null,reason='Brak potwierdzenia zasad odczytu';
-  if(permitted(policy,new URL(url).pathname)){
+  const target=new URL(url);
+  const delay=policyDelay(policy,target.pathname+target.search);
+  if(delay!==null){
+   await new Promise(resolve=>setTimeout(resolve,delay));
    try{
     const body=await read(url);
     cents=publicPrice(body,sku);reason=cents?'':'Nie potwierdzono SKU i ceny brutto za sztukę';
