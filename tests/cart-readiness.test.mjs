@@ -35,3 +35,9 @@ test('mixed cart allows a separately scoped supplier enquiry without a combined 
  }
  assert.equal(cartReadiness([manual],products,'ready','ready').canQuoteSupplierGroup,false);
 });
+
+test('supplier group respects request limits and unique SKUs',()=>{
+ for(const group of [[supplier,supplier],[{...supplier,fmicSku:'x'.repeat(121)}],Array.from({length:31},(_,i)=>({...supplier,fmicSku:String(i)}))]){
+  assert.equal(cartReadiness([manual,...group],products,'ready','ready').canQuoteSupplierGroup,false);
+ }
+});
