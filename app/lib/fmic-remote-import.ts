@@ -1,4 +1,4 @@
-import {feedImportIssue,feedSizeIssue} from './fmic-sync-policy';
+import {scheduledFeedDateValid,ScheduledFeedDateError,feedImportIssue,feedSizeIssue} from './fmic-sync-policy';
 import {invalidateFmicSearchCache} from './fmic-search-performance';
 import {createHash} from 'node:crypto';
 import {configuredFeedUrl,setupFeedHistory,feedHeaders} from './fmic-feed-history';
@@ -11,7 +11,7 @@ import {seedAuditQueue} from './fmic-audit-worker';
 import {setupFmicCatalog,stageFmicBatch,type FmicRow} from './fmic-catalog-db';
 
 export type ImportProgress={phase:'download'|'processing'|'commit';count:number;percent:number|null;bytes:number};
-export async function importFmicRemote(report:(p:ImportProgress)=>void=()=>{}){
+export async function importFmicRemote(report:(p:ImportProgress)=>void=()=>{},mode:'manual'|'scheduled'='manual'){
  const url=configuredFeedUrl();
  await setupFeedHistory();
  await setupFmicCatalog();
@@ -34,6 +34,13 @@ export async function importFmicRemote(report:(p:ImportProgress)=>void=()=>{}){
   proc.stdin!.on('error',()=>proc.kill());
   const response=await fetch(url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10*60*1000)});
   if(!response.ok||!response.body)throw new Error('FMIC feed HTTP '+response.status);
+  if(mode==='scheduled'){
+   const previous=await client.query('SELECT last_modified FROM rpm_fmic_feed_history WHERE id=1');
+   if(response.status!==200||!scheduledFeedDateValid(response.headers.get('last-modified'),previous.rows[0]?.last_modified??null)){
+    await response.body.cancel().catch(()=>{});
+    throw new ScheduledFeedDateError();
+   }
+  }
   const declared=response.headers.get('content-length');
   const encoded=response.headers.get('content-encoding');
   const total=declared!==null&&(!encoded||encoded==='identity')?Number(declared):null;

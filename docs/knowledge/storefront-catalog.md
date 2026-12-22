@@ -12,3 +12,6 @@ Skrót dostępności korzysta z istniejącego stanu magazynowego. Wariant decydu
 
 ## Kierunek sprzedaży · PLAN
 Docelowo standardowe części klient kupi bezpośrednio w sklepie. Przed aktywacją potrzebne są potwierdzenie konkretnego SKU i dostępności przy finalizacji, ponowne przeliczenie ceny, koszt i termin dostawy, bezpieczna obsługa powtórzeń zamówienia i testy płatności w środowisku testowym. Osobno ustalić zasady dla wyrobów na zamówienie. Brak zmian w sprzedaży i indeksowaniu w tym etapie.
+
+## 2026-12-22 · W KODZIE · Wyszukiwanie i historia
+Formularz strony głównej kieruje do /sklep?q= (120 znaków). Karta produktu pozwala włączyć historię dla bieżącej karty przeglądarki. Na stronie głównej i pod wynikami widoczne są ostatnie cztery unikalne SKU i nazwy. Wyczyszczenie wyłącza zapis. Ceny i dostępność pobieramy ponownie po otwarciu produktu. Sprawdzić PL/EN, brak zgody, niedostępne sessionStorage, powrót w historii i wyczyszczenie. Testy logiki w tests/recent-parts.test.mjs.

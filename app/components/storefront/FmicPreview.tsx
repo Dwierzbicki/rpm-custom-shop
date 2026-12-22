@@ -1,5 +1,6 @@
 'use client';
 import {useStorefrontLanguage} from './hooks/useStorefrontLanguage';
+import {RecentParts} from './RecentParts';
 import FmicListingCard from './FmicListingCard';
 import RpmLoader from '../shared/RpmLoader';
 import type {ListingProduct} from '../../lib/listing-card-variants';
@@ -172,5 +173,5 @@ export default function FmicPreview({pathname,lang,sort,globalQuery='',onCategor
  {data&&<><div className={'fplp-grid '+(layout==='list'?'fplp-list':'')}>{data.items.map(p=><FmicListingCard key={p.variant_family_id??p.sku} product={p} lang={lang} chosen={p.variant_family_id?choices[p.variant_family_id]:undefined} onChoose={next=>{if(p.variant_family_id){const id=p.variant_family_id;setChoices(old=>Object.fromEntries([...Object.entries(old).filter(([key])=>key!==id),[id,next]].slice(-200)))}}} onOpen={openProduct}/>)}</div>
  {!data.items.length&&<div className="fplp-empty"><Package size={32}/><h2>{t("Brak produktów")}</h2><p>{t("Zmień kryteria wyszukiwania.")}</p><button className="outline" onClick={reset}>{t("Wyczyść filtry")}</button></div>}
  {pages>1&&<nav className="fplp-pagination" aria-label={t("Paginacja")}><button aria-label={t("Poprzednia strona")} disabled={page<=1||busy} onClick={()=>go(page-1)}><ChevronLeft size={18}/></button>{pageNumbers.map((n,i)=><span key={n}>{i>0&&n-pageNumbers[i-1]>1&&<small>…</small>}<button aria-current={n===page?'page':undefined} disabled={busy} onClick={()=>go(n)}>{n}</button></span>)}<button aria-label={t("Następna strona")} disabled={page>=pages||busy} onClick={()=>go(page+1)}><ChevronRight size={18}/></button></nav>}</>}
- </div></div></section>
+ <RecentParts en={lang==='en'}/></div></div></section>
 }
