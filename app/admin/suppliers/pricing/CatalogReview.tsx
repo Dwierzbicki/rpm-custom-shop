@@ -2,7 +2,7 @@
 import {priceScenario,shopStats} from '../../../lib/fmic-scenario';
 import {useState} from 'react';
 const base='/api/admin/suppliers/fmic/';
-type Summary={hel_missing?:number;no_mpn?:number;no_ean?:number;total:number;missing:number;recovered:number;unpublished:number;lengths:number;no_code:number;pages:number;size:number};
+type Summary={hel_missing?:number;no_mpn?:number;no_ean?:number;same_mpn?:number;malformed_ean?:number;total:number;missing:number;recovered:number;unpublished:number;lengths:number;no_code:number;pages:number;size:number};
 type Watch={shop:string;url:string;sku:string;checked:string;cents:number|null;rpm:number|null;reason:string};
 type Sample={day:string;cents:number;rpm:number};
 const photoSources:Record<string,[string,string]>={
@@ -134,12 +134,13 @@ export default function CatalogReview(){
   {stats&&<>
    <h3>Dostępne produkty · {stats.total}</h3>
    <p>Bez zdjęć: {stats.missing} · Przywrócone zdjęcia: {stats.recovered} · Bez opisu: {stats.unpublished}</p>
-   {stats.hel_missing!==undefined&&<p>Braki zdjęć przewodów HEL · {stats.hel_missing} · Pozostałe · {stats.missing-stats.hel_missing}<br/>Bez MPN · {stats.no_mpn} · Bez EAN · {stats.no_ean}</p>}
+   {stats.hel_missing!==undefined&&<p>Braki zdjęć przewodów HEL · {stats.hel_missing} · Pozostałe · {stats.missing-stats.hel_missing}<br/>Bez MPN · {stats.no_mpn} · MPN identyczny z SKU · {stats.same_mpn}<br/>Bez EAN · {stats.no_ean} · Nietypowy format EAN · {stats.malformed_ean}</p>}
    <p>Opisy źródłowe poza zakresem 120–5000 znaków: {stats.lengths} · Bez dokładnego SKU w tekście: {stats.no_code}</p>
    <button style={control} className="outline" disabled={busy} onClick={()=>void run(revise)}>Sprawdź zgodność 46 szkiców przed zapisem</button>
    <button style={control} className="outline" disabled={busy} onClick={()=>void run(async()=>setIdeas(await request('quality?mode=editorial')))}>Podgląd nowych opisów PL i EN</button>
    {ideas&&<><h3>Propozycje do oceny · {ideas.length}</h3>
     {ideas.map(item=><details key={item.sku}><summary style={control}>{item.sku} · {item.name}</summary><p lang="pl">{item.pl}</p><p lang="en">{item.en}</p></details>)}</>}
+   <p>Raport JSON wskazuje podobne opisy w obrębie jednej paczki po pominięciu kodów. Sprawdź, czy dotyczą różnych wariantów.</p>
    <h3>Google Merchant Center · podgląd</h3>
    <p>Oferta FMIC wymaga wyceny. Plik do sprawdzenia pomija braki danych i wyklucza reklamy oraz bezpłatne wyniki. Sklep nie wysyła go do Google.</p>
    <div className="admin-toolbar"><a className="outline" href={base+'quality?mode=xml'}>Pobierz próbny XML</a>

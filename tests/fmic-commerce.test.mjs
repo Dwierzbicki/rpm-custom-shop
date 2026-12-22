@@ -179,3 +179,11 @@ test('pending and unreadable offers never count as a lower price',()=>{
 test('each monitored SKU has only one URL per shop',()=>{
  assert.equal(new Set(watchList.map(r=>new URL(r.url).host+' '+r.sku)).size,watchList.length);
 });
+
+test('reviewing published variants leaves other batches independent and never exports source text',()=>{
+ const rows=['ABC-001','ABC-002'].map(sku=>({sku,mpn:sku,draft:'Wariant kontrolny '+sku}));
+ const result=draftChecks(rows);
+ assert.ok(result.every(notes=>notes.some(note=>note.includes('powtarzalny'))));
+ assert.ok(!JSON.stringify(result).includes('Wariant kontrolny'));
+ assert.ok(!draftChecks(rows.slice(0,1))[0].some(note=>note.includes('powtarzalny')));
+});
