@@ -11,3 +11,7 @@
 .rpm-related-media{aspect-ratio:1;background:white;overflow:hidden}
 .rpm-related-media>img{display:block;width:100%;height:100%;object-fit:contain}
 .product-art>.rpm-product-placeholder{position:absolute;inset:0}
+
+.rpm-hel-chart{position:relative;width:100%;height:100%;overflow:hidden;background:white;container-type:size}
+.rpm-hel-chart>img,.fmic-plp .fplp-image .rpm-hel-chart>img{position:absolute!important;inset:0;width:100%!important;height:100%!important;object-fit:contain!important;padding:0!important}
+.rpm-hel-chart>span{position:absolute;inset:auto 0 0;background:#171b22ed;color:white;text-align:center;padding:4px;font:600 clamp(10px,5cqw,14px)/1.2 system-ui;white-space:normal}
