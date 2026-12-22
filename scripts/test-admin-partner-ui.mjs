@@ -605,6 +605,17 @@ async function checkDescriptionPack(){
    await monitor.getByRole('button',{name:'Sprawdź katalog i historię'}).click();
    await monitor.getByText(/Cały katalog ·/).waitFor();
    const input=monitor.locator('textarea');
+   // As with the homepage test, only the loopback fixture needs an allowed origin.
+   const monitorPath='/api/admin/suppliers/fmic/monitor';
+   assert.equal((await fetch(base+monitorPath)).status,401);
+   await page.route(base+monitorPath,async route=>{
+    const req=route.request();
+    assert.equal(req.method(),'POST');
+    const result=await fetch(base+monitorPath,{method:'POST',body:req.postData(),
+     headers:{cookie,origin,'sec-fetch-site':'same-origin','content-type':'text/plain;charset=UTF-8'}});
+    assert.equal(result.status,200);
+    await route.fulfill({json:await result.json()});
+   });
    await input.fill(keys[0]+';Test;19,99\n'+keys[0]+';Test2;21,00');
    await monitor.getByRole('button',{name:'Porównaj ceny'}).click();
    await monitor.getByText(/Drożej o 0,01/).waitFor();
