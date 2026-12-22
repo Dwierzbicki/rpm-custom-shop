@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
+import {workshopSheet} from '../../lib/workshop-sheet';
 import ProcurementPanel from './ProcurementPanel';
 import {hasUnsavedChanges} from '../settings/power-guides/useUnsavedChanges';
 import {RefreshCw,Package,Search,CheckCircle2,Truck,CreditCard,Clock} from 'lucide-react';
@@ -28,6 +29,7 @@ export default function OrdersAdmin(){
  {selected?<section className="rpm-settings-card"><div className="rpm-power-section-heading"><h2>{selected.customer.name}</h2>{typeof selected.customer.accountId==='string'&&<Link className="outline" href={'/admin/customers?id='+encodeURIComponent(selected.customer.accountId)}>Konto My RPM</Link>}<strong>{money(selected.total)}</strong><span>{labels[selected.status]??selected.status}</span></div><nav className="rpm-admin-card-tabs">{[['summary','Podsumowanie'],['items','Produkty'],['procurement','Zaopatrzenie'],['communication','Komunikacja'],['history','Historia']].map(([key,label])=><button type="button" className="outline" key={key} aria-pressed={detailTab===key} onClick={()=>{setDetailTab(key);if(key==='procurement')setProcurementOpened(true)}}>{label}</button>)}</nav>
  {detailTab==='summary'&&<OrderWorkflow key={selected.id} order={selected} busy={!!saving||conflict} save={action=>changeStatus(selected,action)}/>}
  {detailTab==='history'&&<div className="rpm-order-history"><h3>Historia zmian</h3><div className="rpm-order-event"><Clock size={17}/><div><strong>Utworzenie rekordu zamówienia</strong><small>{new Date(selected.created_at).toLocaleString('pl-PL')}</small></div></div>{workflowState(selected.customer).history.map((event,i)=><div className="rpm-order-event" key={i}><CheckCircle2 size={17}/><div><strong>{event.action==='payment'?'Płatność':'Realizacja'}: {event.action==='payment'?paymentLabels[event.from as keyof typeof paymentLabels]??event.from:labels[event.from]??event.from} → {event.action==='payment'?paymentLabels[event.to as keyof typeof paymentLabels]??event.to:labels[event.to]??event.to}</strong><small>{new Date(event.at).toLocaleString('pl-PL')} · Administrator</small>{event.note&&<p>{event.note}</p>}</div></div>)}{!workflowState(selected.customer).history.length&&<p className="muted">Brak zapisanych zmian od momentu wdrożenia historii. Starsze operacje nie są odtwarzane.</p>}</div>}
+ {detailTab==='items'&&<WorkshopPrint key={selected.id} order={selected} blocked={!!saving||conflict}/>}
  {detailTab==='items'&&<div className="rpm-admin-table"><table><thead><tr><th>Produkt</th><th>Ilość</th><th>Cena jednostkowa</th></tr></thead><tbody>{selected.items.map((i,n)=><tr key={n}><td><strong>{i.name}</strong><small>{i.sku}</small>{Object.entries(i.options??{}).map(([k,v])=><small key={k}>{k}: {v}</small>)}</td><td>{i.qty}</td><td>{money(i.unitPrice)}</td></tr>)}</tbody></table></div>}
  {procurementOpened&&<div hidden={detailTab!=='procurement'}><ProcurementPanel key={selected.id} orderId={selected.id} orderStatus={selected.status}/></div>}
  {detailTab==='communication'&&<><OrderNotifications key={selected.id} orderId={selected.id}/><p>Podgląd ręcznej wiadomości nie uruchamia wysyłki.</p><Link className="outline" href={'/admin/emails?orderId='+encodeURIComponent(selected.id)}>Przygotuj wiadomość</Link></>}
@@ -63,4 +65,41 @@ function OrderWorkflow({order,busy,save}:{order:Order;busy:boolean;save:(action:
    <div className="rpm-order-action-buttons"><button type="submit" className="primary" disabled={busy}>{busy?'Zapisywanie…':'Zapisz operację'}</button><button type="button" className="outline" disabled={busy} onClick={()=>select('')}>Wróć</button></div>
   </form>}</div>
  </div>
+}
+
+function WorkshopPrint({order,blocked}:{order:Order;blocked:boolean}){
+ const {acceptedAt,revision}=workflowState(order.customer);
+ const sheets=workshopSheet({id:order.id,status:order.status,acceptedAt,revision,items:order.items});
+ const [message,setMessage]=useState('');
+ if(!sheets)return null;
+ function print(){
+  if(!sheets||blocked)return;
+  const popup=window.open('','_blank');
+  if(!popup){setMessage('Zezwól na otwarcie okna wydruku i spróbuj ponownie.');return}
+  popup.opener=null;
+  setMessage('');
+  const doc=popup.document;
+  doc.documentElement.lang='pl';
+  doc.title='RPM Custom – karta warsztatowa';
+  const style=doc.createElement('style');
+  style.textContent='@page{size:A4;margin:16mm}body{font:16px/1.45 Arial,sans-serif;color:#111;overflow-wrap:anywhere}article{max-width:680px;margin:20px auto}article+article{break-before:page;border-top:2px solid;padding-top:20px}p{border-bottom:1px solid #ccc;padding-bottom:8px;break-inside:avoid}h2{font-size:18px;margin-top:24px}@media print{button{display:none}}';
+  doc.head.append(style);
+  const button=doc.createElement('button');button.textContent='Drukuj / zapisz PDF';button.onclick=()=>popup.print();doc.body.append(button);
+  for(const sheet of sheets){
+   const page=doc.createElement('article');doc.body.append(page);
+   const add=(tag:string,text:string)=>{const el=doc.createElement(tag);el.textContent=text;page.append(el)};
+   add('strong','RPM CUSTOM  /  KARTA WARSZTATOWA  /  '+sheet.reference);
+   add('h1',sheet.title);add('p',sheet.sku+' · '+sheet.qty+' szt.');
+   for(const [label,value] of sheet.options)add('p',label+' — '+value);
+   add('h2','Kontrola przed wykonaniem');
+   add('p','□ Aktualna rewizja i zgoda na wykonanie sprawdzone w panelu');
+   add('p','□ Silnik i nadwozie    □ Położenie turbo    □ Flansza i wastegate');
+   add('p','□ Notatki EGT    □ Izolacja    □ Uzgodnienia indywidualne');
+   add('h2','Odbiór warsztatowy');
+   add('p','□ Kontrola jakości    □ Kompletność zestawu');
+   add('p','Wykonał ____________________    Sprawdził ____________________');
+   add('small','Wydruk nie potwierdza płatności ani nie zmienia statusu zamówienia.');
+  }
+ }
+ return <div><button type="button" className="outline" disabled={blocked} onClick={print}>Karta warsztatowa kolektora</button>{message&&<p role="status">{message}</p>}</div>;
 }
