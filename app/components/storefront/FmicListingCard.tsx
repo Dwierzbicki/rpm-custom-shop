@@ -6,22 +6,29 @@ import ProductImage from './ProductImage';
 import {useStorefrontLanguage} from './hooks/useStorefrontLanguage';
 import {productPath} from '../../lib/product-path';
 import {variantColor} from '../../lib/storefront-variants';
-import {listingCardChoices,selectedListingProduct,type ListingProduct} from '../../lib/listing-card-variants';
+import {isHelHose,listingCardChoices,selectedListingProduct,type ListingProduct} from '../../lib/listing-card-variants';
 
 export default function FmicListingCard({product,lang,chosen,onChoose,onOpen}:{product:ListingProduct;lang:string;chosen?:string;onChoose:(sku:string)=>void;onOpen:(sku:string,name?:string)=>void}){
  const {t}=useStorefrontLanguage();
  const [expanded,setExpanded]=useState(false);
  const options=listingCardChoices(product),p=selectedListingProduct(product,chosen);
  const selected=options.find(v=>v.sku===p.sku);
+ const hel=isHelHose(p);
+ const sample=hel&&!p.image&&selected?variantColor(selected.color,lang==='en'):null;
  const visible=expanded?options:options.length<=6?options:options.some((v,i)=>i<6&&v.sku===p.sku)?options.slice(0,6):[...options.slice(0,5),...options.filter(v=>v.sku===p.sku)];
  const href=productPath(p.name,p.sku);
  const open=(e:MouseEvent<HTMLAnchorElement>)=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();onOpen(p.sku,p.name)};
  const stock=p.available?'available':p.manual_stock_status==='order'?'order':'unavailable';
  const label=lang==='en'?'Colour':'Kolor';
  return <article className="fplp-card" data-listing-sku={p.sku} data-variant-family={product.variant_family_id??undefined}>
-  <a href={href} className="fplp-image" onClick={open}><ProductImage key={p.sku} src={p.image} alt={p.name}/></a>
+  <a href={href} className="fplp-image" onClick={open}>{sample?.swatch?
+   <span className="hel-sample" role="img" aria-label={p.name+' · '+(lang==='en'?'Approximate colour, photo unavailable':'Kolor poglądowy, brak zdjęcia')}>
+    <span className="hel-sample-dot" style={{backgroundColor:sample.swatch}} aria-hidden="true"/>
+    <strong>{sample.label}</strong>
+    <small>{lang==='en'?'Approximate colour · No photo':'Kolor poglądowy · Brak zdjęcia'}</small>
+   </span>:<ProductImage key={p.sku} src={p.image} alt={p.name}/>} </a>
   <div className="fplp-card-info">
-   <div className="fplp-card-meta"><small className="fplp-sku">{p.sku}</small><ProductBrandLogo brand={p.brand} name={p.name}/></div>
+   <div className="fplp-card-meta"><small className="fplp-sku">{p.sku}</small>{hel?<span className="hel-maker">HEL</span>:<ProductBrandLogo brand={p.brand} name={p.name}/>}</div>
    <a className="fplp-name" href={href} title={p.name} onClick={open}>{p.name}</a>
    {options.length>0&&selected?<div className="fplp-variant-picker">
     <div className="fplp-variant-caption"><span>{label}: <strong>{variantColor(selected.color,lang==='en').label}</strong></span><small>{product.variant_count??options.length}</small></div>

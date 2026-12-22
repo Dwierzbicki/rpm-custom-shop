@@ -10,3 +10,10 @@ export function selectedListingProduct(product:ListingProduct,sku:string|undefin
  const selected=listingCardChoices(product).find(v=>v.sku===sku);
  return selected?{...product,...selected}:product;
 }
+
+/** A reviewed colour identifies a finish, never a photo or a fitment. */
+export function isHelHose(p:ListingProduct){
+ const brand=p.brand?.trim().toLowerCase();
+ return !p.manual_id&&(!brand||brand==='hel'||brand==='hel performance')&&
+  /\bprzewody hamulcowe (?:tylne \d+mm )?hel\b/iu.test(p.name);
+}

@@ -19,3 +19,14 @@ test('keep filter matches and reject ambiguous or manual variants',()=>{
  assert.equal(listingCardChoices({...product,variants:[green,green]}).length,0);
  assert.equal(listingCardChoices({...product,variants:[black]}).length,0);
 });
+
+test('HEL listing badge requires a brake hose name and respects conflicting manufacturer data',()=>{
+ const {isHelHose}=m.exports;
+ const hose={...product,name:'BMW czerwone przezroczyste przewody hamulcowe HEL teflonowe'};
+ assert.ok(isHelHose(hose));
+ assert.ok(isHelHose({...hose,name:'Fiat przewody hamulcowe tylne 210mm HEL teflonowe'}));
+ for(const name of ['Przewody hamulcowe HELIX','Adapter do HEL','HEL-CUST','Przewód sprzęgła HEL'])
+  assert.equal(isHelHose({...hose,name}),false);
+ assert.equal(isHelHose({...hose,brand:'Other'}),false);
+ assert.equal(isHelHose({...hose,manual_id:32}),false);
+});

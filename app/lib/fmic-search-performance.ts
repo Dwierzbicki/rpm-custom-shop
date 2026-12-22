@@ -3,7 +3,20 @@ import {searchTokens} from './header-search';
 // Immutable expression, identical in query and index. Preserve concat_ws null semantics.
 export const searchExpression="lower(name || ' ' || sku || CASE WHEN data->>'ean' IS NULL THEN '' ELSE ' ' || (data->>'ean') END || CASE WHEN data->>'mpn' IS NULL THEN '' ELSE ' ' || (data->>'mpn') END)";
 export function searchPatterns(q:string){return searchTokens(q).map(t=>'%'+t.replace(/[\\%_]/g,c=>'\\'+c)+'%')}
-export function searchConditions(patterns:string[],start:number){return patterns.map((_,i)=>searchExpression+' LIKE $'+(start+i)).join(' AND ')||'TRUE'}
+export function searchConditions(patterns:string[],start:number){
+ return patterns.map((pattern,i)=>{
+  const param='$'+(start+i);
+  const words=searchExpression+' LIKE '+param;
+  // HEL codes have a 2–4 letter prefix, a 1–2 digit count and a three-digit
+  // model. Keep the original text match and add an exact, indexable SKU lookup.
+  // Only the bound parameter is transformed, never the SKU column.
+  const compact=/^%[a-z]{2,4}[0-9]{4,5}(inj)?(?:b|r|n|w|tr|rtr|ctr|ntr|ftr|g|y|p|pi)%$/.exec(pattern);
+  if(!compact)return words;
+  const replacement=compact[1]?'\\1-\\2-\\3-\\4-\\5':'\\1-\\2-\\3-\\5';
+  const alias="upper(regexp_replace("+param+"::text,'^%([a-z]{2,4})([0-9]{1,2})([0-9]{3})(inj)?([a-z]{1,3})%$','"+replacement+"'))";
+  return '('+words+' OR sku='+alias+')';
+ }).join(' AND ')||'TRUE';
+}
 type Entry={expires:number;value:unknown;bytes:number};
 /** Bounded process-local LRU. Byte limits estimate serialized payload size, not heap usage. */
 export function createSearchCache({maxEntries=200,maxBytes=8*1024*1024,maxEntryBytes=256*1024,maxPending=32,now=Date.now}={}){
