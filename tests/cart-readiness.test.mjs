@@ -24,3 +24,14 @@ test('mixed and empty carts cannot submit via either current flow',()=>{
  }
  assert.equal(cartReadiness([manual,supplier],products,'ready','ready').mode,'mixed');
 });
+
+test('mixed cart allows a separately scoped supplier enquiry without a combined submission',()=>{
+ const state=cartReadiness([manual,supplier],products,'ready','ready');
+ assert.deepEqual(state.supplier,[supplier]);assert.deepEqual(state.manual,[manual]);
+ assert.equal(state.canQuoteSupplierGroup,true);assert.equal(state.canQuote,false);assert.equal(state.canCheckout,false);
+ for(const quote of ['idle','loading','error'])assert.equal(cartReadiness([manual,supplier],products,'ready',quote).canQuoteSupplierGroup,false);
+ for(const patch of [{qty:0},{qty:51},{qty:1.5},{unitPrice:NaN},{fmicAvailable:false},{fmicPreviousPrice:10}]){
+  assert.equal(cartReadiness([manual,{...supplier,...patch}],products,'ready','ready').canQuoteSupplierGroup,false);
+ }
+ assert.equal(cartReadiness([manual],products,'ready','ready').canQuoteSupplierGroup,false);
+});
