@@ -74,6 +74,9 @@ export default function HomeSections({lang,products,translate:t,homepage,preview
    <span className="rpm-home-kicker">PERFORMANCE / FABRICATION / ENGINEERING</span>
    <h1 id="rpm-home-title">{en?settings.hero.titleEn:settings.hero.titlePl}</h1>
    <p>{en?settings.hero.descriptionEn:settings.hero.descriptionPl}</p>
+   {settings.sections.some(s=>s.id==='manifolds'&&s.enabled)&&<a className="rpm-hero-configure" href="/konfigurator-kolektora" style={{display:'inline-flex',alignItems:'center',minHeight:44,padding:'6px 16px',marginTop:12,borderRadius:8,background:'#b3263c',color:'#fff',fontSize:15,fontWeight:700,textDecoration:'none',pointerEvents:'auto'}}>
+    {en?'Configure a turbo manifold':'Skonfiguruj kolektor turbo'}
+   </a>}
   </div>
  </section>
  );

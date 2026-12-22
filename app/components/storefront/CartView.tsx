@@ -1,4 +1,5 @@
 'use client';
+import {useStorefrontLanguage} from './hooks/useStorefrontLanguage';
 import {ArrowLeft,ArrowRight,ShoppingCart,AlertCircle,RefreshCw,ShieldCheck} from 'lucide-react';
 import type {Product,CartLine} from '../../data';
 import {money} from '../../data';
@@ -27,6 +28,7 @@ type Props={
 };
 export default function CartView({cart,products,count,total,t,onBrowseCatalog,quoteState='idle',catalogState,
  onCheckout,onQuantityChange,onRemove,onRetryQuote,onRetryCatalog,manualReview,checkoutNotice,onAcceptPrices}:Props){
+ const {lang}=useStorefrontLanguage();
  const state=cartReadiness(cart,products,catalogState,quoteState);
  const priceReview=manualReview.filter(r=>!r.error),invalidReview=manualReview.filter(r=>r.error);
  const fmicPriceChanged=state.supplier.some(l=>l.fmicPreviousPrice!==undefined&&l.fmicPreviousPrice!==l.unitPrice);
@@ -35,7 +37,7 @@ export default function CartView({cart,products,count,total,t,onBrowseCatalog,qu
  const manualPending=state.manual.length>0&&catalogState!=='ready';
  const manualMissing=catalogState==='ready'&&state.missing.length>0;
  const group=(lines:CartLine[])=> <CartLineList lines={lines} editable products={products} onQuantityChange={onQuantityChange} onRemove={onRemove}/>;
- return <main className="page rpm-cart-page rpm-purchase-page"><button type="button" className="rpm-purchase-back" onClick={onBrowseCatalog}><ArrowLeft size={17} aria-hidden="true"/>{t('Kontynuuj zakupy')}</button><header className="page-heading rpm-purchase-heading"><h1>{t('Twój koszyk')} <small>({count}{t(' szt.')})</small></h1></header>
+ return <main className="page rpm-cart-page rpm-purchase-page"><button type="button" className="rpm-purchase-back" onClick={onBrowseCatalog}><ArrowLeft size={17} aria-hidden="true"/>{t('Kontynuuj zakupy')}</button><header className="page-heading rpm-purchase-heading"><h1>{state.mode==='supplier'?(lang==='en'?'Cart · Quote request':'Koszyk · Wycena'):t('Twój koszyk')} <small>({count}{t(' szt.')})</small></h1></header>
  {cart.length?<div className="rpm-cart-layout"><div className="rpm-cart-content">
  {manualPending&&<div className="rpm-cart-notice" role="status"><AlertCircle size={20}/><div>{catalogState==='error'?t('Nie udało się pobrać produktów.'):t('Sprawdzanie produktów w koszyku…')}{catalogState==='error'&&<button className="outline" onClick={onRetryCatalog}><RefreshCw size={16}/>{t('Spróbuj ponownie')}</button>}</div></div>}
  {checkoutNotice&&<div role="alert" className="rpm-cart-notice"><AlertCircle size={20}/><div>{t('Cena lub dostępność uległa zmianie. Sprawdź koszyk i ponownie wybierz dostawę przed wysłaniem zgłoszenia.')}</div></div>}

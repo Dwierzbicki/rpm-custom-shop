@@ -1,4 +1,5 @@
 'use client';
+import {intercoolerSpec} from '../../lib/intercooler-spec';
 import {useState,type MouseEvent} from 'react';
 import {ArrowRight,Check} from 'lucide-react';
 import ProductBrandLogo from './ProductBrandLogo';
@@ -16,6 +17,7 @@ export default function FmicListingCard({product,lang,chosen,onChoose,onOpen}:{p
  const hel=isHelHose(p);
  const sample=hel&&!p.image&&selected?variantColor(selected.color,lang==='en'):null;
  const visible=expanded?options:options.length<=6?options:options.some((v,i)=>i<6&&v.sku===p.sku)?options.slice(0,6):[...options.slice(0,5),...options.filter(v=>v.sku===p.sku)];
+ const spec=intercoolerSpec(p.name);
  const href=productPath(p.name,p.sku);
  const open=(e:MouseEvent<HTMLAnchorElement>)=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();onOpen(p.sku,p.name)};
  const stock=p.available?'available':p.manual_stock_status==='order'?'order':'unavailable';
@@ -30,6 +32,10 @@ export default function FmicListingCard({product,lang,chosen,onChoose,onOpen}:{p
   <div className="fplp-card-info">
    <div className="fplp-card-meta"><small className="fplp-sku">{p.sku}</small>{hel?<span className="hel-maker">HEL</span>:<ProductBrandLogo brand={p.brand} name={p.name}/>}</div>
    <a className="fplp-name" href={href} title={p.name} onClick={open}>{p.name}</a>
+   {spec&&<div className="rpm-core-spec" style={{fontSize:13,lineHeight:1.45,color:'#eef2f8',overflowWrap:'anywhere'}}>
+    <strong>{spec.dimensions}</strong>
+    {spec.ports&&<div>{lang==='en'?'In/out':'Wlot/wylot'} Ø{spec.ports} mm</div>}
+   </div>}
    {options.length>0&&selected?<div className="fplp-variant-picker">
     <div className="fplp-variant-caption"><span>{label}: <strong>{variantColor(selected.color,lang==='en').label}</strong></span><small>{product.variant_count??options.length}</small></div>
     <div className="fplp-variant-swatches" role="group" aria-label={label}>
@@ -42,7 +48,7 @@ export default function FmicListingCard({product,lang,chosen,onChoose,onOpen}:{p
     </div>
     {(product.variant_count??0)>options.length&&<small className="fplp-variant-hint">{lang==='en'?'More colours on the product page':'Więcej kolorów na karcie produktu'}</small>}
    </div>:(product.variant_count??0)>1?<span className="fplp-variant-count">{product.variant_count} {lang==='en'?'colour variants':'warianty kolorystyczne'}</span>:null}
-   <span className={'fplp-stock is-'+stock}><i aria-hidden="true"/>{stock==='available'?t('Dostępny'):stock==='order'?t('Na zamówienie'):t('Niedostępny')}</span>
+   <span className={'fplp-stock is-'+(p.available&&!p.manual_id?'order':stock)}><i aria-hidden="true"/>{stock==='available'?(p.manual_id?t('Dostępny'):lang==='en'?'To confirm':'Do potwierdzenia'):stock==='order'?t('Na zamówienie'):t('Niedostępny')}</span>
    <div className="fplp-card-bottom"><div><strong>{Number(p.proposed_gross).toLocaleString('pl-PL',{style:'currency',currency:'PLN'})}</strong><small>{t('brutto')}</small></div><button type="button" onClick={()=>onOpen(p.sku,p.name)} aria-label={t('Zobacz ')+p.name}><span>{t('Zobacz produkt')}</span><ArrowRight size={17}/></button></div>
   </div>
  </article>;

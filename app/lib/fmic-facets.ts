@@ -80,7 +80,7 @@ const rules:Rule[]=[
  rule(['Kute korbowody'],'rod_length','Długość korbowodu (mm)',match('\\m'+mm+'[ ]*mm\\M')),
  rule(['Kute korbowody'],'rod_type','Profil korbowodu',"CASE WHEN name ~* '\\mH[- ]?Beam\\M' THEN 'H-Beam' WHEN name ~* '\\mI[- ]?Beam\\M' THEN 'I-Beam' WHEN name ~* '\\mX[- ]?Beam\\M' THEN 'X-Beam' END"),
  rule(['Uszczelki głowicy i silnika'],'gasket_type','Typ uszczelki',"CASE WHEN name ~* 'Cut Ring' THEN 'Cut Ring' WHEN name ~* '\\mMLS\\M' THEN 'MLS' END"),
- rule(['Intercooler'],'core_dimensions','Wymiary (mm)',match('\\m([0-9]{2,4}[ ]*[x×][ ]*[0-9]{2,4}[ ]*[x×][ ]*[0-9]{1,3})[ ]*mm\\M')),
+ rule(['Intercooler','Intercoolery'],'core_dimensions','Wymiary (mm)',match('\\m([0-9]{2,4}[ ]*[x×][ ]*[0-9]{2,4}[ ]*[x×][ ]*[0-9]{1,3})[ ]*mm\\M')),
  rule(['Chłodnice oleju'],'oil_rows','Liczba rzędów',match('\\m([0-9]{1,2})[- ]*(?:rzęd|row)')),
  rule(['Nyple olejowe','Pompy paliwa','Listwy paliwowe','Regulatory ciśnienia paliwa'],'an_size','Przyłącze AN',match('\\m([0-9]{1,2})[ ]*AN\\M')),
  rule(['Aktuatory','Regulatory ciśnienia paliwa'],'pressure_psi','Ciśnienie (PSI)',match('\\m'+mm+'[ ]*PSI\\M')),
