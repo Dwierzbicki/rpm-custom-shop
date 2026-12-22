@@ -1,3 +1,4 @@
+import * as display from '../app/lib/fmic-display.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -21,7 +22,8 @@ const db={query:async(sql,args)=>{
  throw Error('Unexpected SQL '+sql);
 }};
 const {GET}=load('app/api/admin/fmic-preview/route.ts',{
- '../../../lib/fmic-image-ranking':{imageOrderSql:'img.pos'},
+ '../../../lib/fmic-display':display,
+   '../../../lib/fmic-image-ranking':{imageOrderSql:'img.pos'},
  'next/server':{NextResponse:{json:(data,init)=>Response.json(data,init)}},
  '../../../lib/brand-search':{brandSearchNames:()=>[]},
  '../../../lib/catalog-query-budget':{catalogQuery:db.query,catalogTemporaryFailure:()=>false},
