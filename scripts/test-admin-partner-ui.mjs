@@ -600,6 +600,23 @@ async function checkDescriptionPack(){
    await context.addCookies([{name:'rpm_admin_session',value:cookie.split('=')[1],url:base,httpOnly:true,sameSite:'Strict'}]);
    const page=await context.newPage();
    page.setDefaultTimeout(12000);
+   await page.goto(base+'/admin/suppliers/pricing');
+   const monitor=page.locator('section').filter({hasText:'Monitor cen FMIC'}).last();
+   await monitor.getByRole('button',{name:'Sprawdź katalog i historię'}).click();
+   await monitor.getByText(/Cały katalog ·/).waitFor();
+   const input=monitor.locator('textarea');
+   await input.fill(keys[0]+';Test;19,99\n'+keys[0]+';Test2;21,00');
+   await monitor.getByRole('button',{name:'Porównaj ceny'}).click();
+   await monitor.getByText(/Drożej o 0,01/).waitFor();
+   for(const [width,height] of [[360,800],[390,844],[768,1024],[1024,768],[1280,800],[1920,1080]]){
+    await page.setViewportSize({width,height});
+    await monitor.getByRole('checkbox').check();
+    assert.equal(await monitor.getByText(/Taniej o 1,00/).count(),0);
+    await monitor.getByRole('checkbox').uncheck();
+    await monitor.getByText(/Taniej o 1,00/).waitFor();
+    assert.ok(await monitor.evaluate(el=>el.clientWidth>0&&el.scrollWidth<=el.clientWidth+2),'price monitor overflow '+width);
+    await monitor.screenshot({path:out+'/'+engine+'-price-monitor-'+width+'.png'});
+   }
    await page.goto(base+'/admin/product-descriptions');
    const pack=page.locator('details').filter({hasText:'Paczki opisów do ChatGPT'}).first();
    await pack.locator('summary').first().click();
