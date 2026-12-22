@@ -36,6 +36,7 @@ test('TOMSON requires exact code, one gross retail price and a single unit',()=>
 });
 test('draft excludes incomplete products, duplicate GTINs and unsafe output',()=>{
  const row={sku:'P&1',name:'Element <test>',image:'https://fmic.pl/media/catalog/product/a/a.jpg',category:'A > B',link:'https://rpmcustom.pl/produkt/test/P',description:'Dane produktu. '.repeat(11),price:'94.05',brand:'FMIC',ean:'5907502225861',collision:false};
+ assert.ok(issues({...row,link:'https://example.org/produkt/a/a'}).includes('adres produktu'));
  assert.equal(validGtin(row.ean),true);
  assert.equal(validGtin('5907502225862'),false);
  assert.deepEqual(issues(row),[]);
@@ -70,7 +71,7 @@ test('monitor reads only the reviewed pages, caches and verifies codes',async t=
  });
  assert.ok(watchSnapshot().every(r=>!r.checked&&r.cents===null));
  const [one,two]=await Promise.all([watchPrices(),watchPrices()]);
- assert.equal(new Set(watchList.map(r=>r.sku)).size,500);
+ assert.equal(new Set(watchList.map(r=>r.sku)).size,501);
  assert.equal(new Set(watchList.map(r=>r.url)).size,watchList.length);
  assert.deepEqual(one.map(r=>r.cents),watchList.map(r=>r.url.includes('tomson.com.pl')&&r.sku==='TS-0203-1041'?9999:null));
  assert.deepEqual(two,one);
@@ -160,4 +161,29 @@ test('each editorial proposal is bilingual, unique and limited to the exact vari
   assert.ok(r.pl.length>=120&&r.en.length>=90);
   assert.equal(suggestion(r.sku,'3x '+r.name),undefined);
  }
+});
+
+import {priceScenario,shopStats} from '../app/lib/fmic-scenario.ts';
+test('scenario uses margin on sale and rounds up',()=>{
+ assert.deepEqual(priceScenario('80,00','20',12000,9500),{floor:10000,atRpm:4000,atMarket:1500,margin:100/3,suggested:10000});
+ assert.equal(priceScenario('10','30',2000,1100).floor,1429);
+ assert.equal(priceScenario('10','0',1500,2000).suggested,1500);
+ for(const bad of ['','0','-1','1e2','1.055']) assert.equal(priceScenario(bad,'10',2000,1100),null);
+ assert.equal(priceScenario('10','100',2000,1000),null);
+});
+test('pending and unreadable offers never count as a lower price',()=>{
+ const row={shop:'A',rpm:120,checked:'2026-12-22',cents:null};
+ assert.deepEqual(shopStats([row,{...row,checked:''},{...row,cents:100},{...row,cents:125}]),
+ [{shop:'A',pending:1,unknown:1,verified:2,alerts:1}]);
+});
+test('each monitored SKU has only one URL per shop',()=>{
+ assert.equal(new Set(watchList.map(r=>new URL(r.url).host+' '+r.sku)).size,watchList.length);
+});
+
+test('reviewing published variants leaves other batches independent and never exports source text',()=>{
+ const rows=['ABC-001','ABC-002'].map(sku=>({sku,mpn:sku,draft:'Wariant kontrolny '+sku}));
+ const result=draftChecks(rows);
+ assert.ok(result.every(notes=>notes.some(note=>note.includes('powtarzalny'))));
+ assert.ok(!JSON.stringify(result).includes('Wariant kontrolny'));
+ assert.ok(!draftChecks(rows.slice(0,1))[0].some(note=>note.includes('powtarzalny')));
 });

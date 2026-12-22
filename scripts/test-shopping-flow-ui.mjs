@@ -20,7 +20,7 @@ const fits = page => page.evaluate(()=>document.documentElement.scrollWidth<=inn
 
 try {
  if(screenshots)await mkdir(screenshots,{recursive:true});
- for(const [width,height] of profiles){
+ for(const [width,height,returnOnly] of [...profiles.map(([w,h])=>[w,h,false]),...profiles.filter(([w])=>![390,360,1280].includes(w)).map(([w,h])=>[w,h,true])]){
   const page=await browser.newPage({viewport:{width,height},hasTouch:width<=1024,...(engine==='firefox'?{}:{isMobile:width<=390})});
   page.setDefaultNavigationTimeout(60_000);
   const errors=[];
@@ -81,7 +81,7 @@ try {
   }
   assert.equal(orders.length,0);
 
-  if(width===360||width===390||width===1280){
+  if(!returnOnly){
    const fields={name:'Test Kupujący',email:'qa@example.invalid',phone:'500600700',address:'Testowa 1',postalCode:'00-001',city:'Warszawa'};
    for(const [name,value] of Object.entries(fields))await checkout.locator('input[name='+name+']').fill(value);
    await submit.click();
@@ -125,7 +125,7 @@ try {
    assert.ok(await fits(page),'receipt fits viewport');
    assert.equal(await checkout.getByRole('button',{name:'Wróć do koszyka',exact:true}).count(),0);
    assert.equal(await checkout.locator('.rpm-receipt-copy input').count(),0);assert.ok(await checkout.getByText(/Nie dokonuj jeszcze płatności/).isVisible());
-   assert.equal(orders.length,width===360?1:2);
+   assert.equal(orders.length,width===390||width===1280?2:1);
    if(width===1280){assert.equal(requestKeys[0],requestKeys[1],'retry must reuse the exact idempotency key');assert.deepEqual(orders[0],orders[1],'retry must preserve checkout payload')}
    if(width===390)assert.notEqual(requestKeys[0],requestKeys[1],'accepted price change is a new request identity');
    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('rpm-cart')??'[]').length===0);

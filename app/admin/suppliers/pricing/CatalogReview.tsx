@@ -1,7 +1,8 @@
 'use client';
+import {priceScenario,shopStats} from '../../../lib/fmic-scenario';
 import {useState} from 'react';
 const base='/api/admin/suppliers/fmic/';
-type Summary={total:number;missing:number;recovered:number;unpublished:number;lengths:number;no_code:number;pages:number;size:number};
+type Summary={hel_missing?:number;no_mpn?:number;no_ean?:number;same_mpn?:number;malformed_ean?:number;total:number;missing:number;recovered:number;unpublished:number;lengths:number;no_code:number;pages:number;size:number};
 type Watch={shop:string;url:string;sku:string;checked:string;cents:number|null;rpm:number|null;reason:string};
 type Sample={day:string;cents:number;rpm:number};
 const photoSources:Record<string,[string,string]>={
@@ -53,11 +54,12 @@ export default function CatalogReview(){
  const [stats,setStats]=useState<Summary>(),[prices,setPrices]=useState<Watch[]>(),[page,setPage]=useState(1);
  const [sku,setSku]=useState(''),[picked,setPicked]=useState<Picked>(),[photos,setPhotos]=useState<{sku:string;name:string}[]>([]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
+ const [shop,setShop]=useState(''),[unknown,setUnknown]=useState(false);
  const [alertsOnly,setAlertsOnly]=useState(false),[limit,setLimit]=useState(12);
  const [ideas,setIdeas]=useState<{sku:string;name:string;pl:string;en:string}[]>();
  const [history,setHistory]=useState<{url:string;rows:Sample[]}>();
  const [filter,setFilter]=useState('');
- const filtered=prices?.filter(r=>(r.sku+' '+r.shop).toLowerCase().includes(filter.trim().toLowerCase()))??[];
+ const filtered=prices?.filter(r=>(!shop||r.shop===shop)&&(!unknown||!!r.checked&&r.cents===null)&&(r.sku+' '+r.shop).toLowerCase().includes(filter.trim().toLowerCase()))??[];
  const alerts=filtered.filter(r=>r.cents!==null&&r.rpm!==null&&r.cents<r.rpm)
   .sort((a,b)=>(b.rpm!-b.cents!)-(a.rpm!-a.cents!));
  const shown=alertsOnly?alerts:filtered;
@@ -101,7 +103,7 @@ export default function CatalogReview(){
   <h2>Kontrola katalogu FMIC</h2>
   <div className="admin-toolbar">
    <button style={control} className="primary" disabled={busy} onClick={()=>void run(refresh)}>Sprawdź dane produktów</button>
-   <button style={control} className="outline" disabled={busy} onClick={()=>void run(async()=>setPrices(await request('watch')))}>Porównaj ceny sklepów</button>
+   <button style={control} className="outline" disabled={busy} onClick={()=>void run(async()=>{setPrices(await request('watch'));setHistory(undefined)})}>Porównaj ceny sklepów</button>
   </div>
   {busy&&<p role="status">Pobieranie danych…</p>}{error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
   {prices&&<><h3>Monitoring cen · Turbosmart i zawieszenie</h3>
@@ -110,11 +112,18 @@ export default function CatalogReview(){
    {prices.length>0&&<>
     <p role="status">Produkty · {new Set(prices.map(r=>r.sku)).size} · Potwierdzone ceny · {prices.filter(r=>r.cents!==null).length}/{prices.length} · W kolejce · {prices.filter(r=>!r.checked).length}</p>
     {prices.some(r=>!r.checked)&&<p>Odczyt trwa w tle. Kliknij ponownie „Porównaj ceny sklepów”, aby odświeżyć wyniki.</p>}
+    <div className="rpm-admin-price-map">{shopStats(prices).map(s=><div key={s.shop}>
+     <strong>{s.shop}</strong><p>Potwierdzone {s.verified} · W kolejce {s.pending} · Bez ceny {s.unknown} · Taniej {s.alerts}</p>
+    </div>)}</div>
+    <label className="rpm-settings-field">Sklep konkurencji<select style={control} value={shop} onChange={e=>{setShop(e.target.value);setLimit(12)}}>
+     <option value="">Wszystkie sklepy</option>{shopStats(prices).map(s=><option key={s.shop}>{s.shop}</option>)}</select></label>
+    <label><input type="checkbox" checked={unknown} onChange={e=>{setUnknown(e.target.checked);setAlertsOnly(false);setLimit(12)}}/> Tylko zakończone bez potwierdzonej ceny</label>
     <label className="rpm-settings-field">Filtr ofert<input style={control} placeholder="SKU lub sklep" value={filter} onChange={e=>{setFilter(e.target.value);setLimit(12)}}/></label>
-    <button className="outline" style={control} aria-pressed={alertsOnly} onClick={()=>{setAlertsOnly(!alertsOnly);setLimit(12)}}>{alertsOnly?'Pokaż wszystkie oferty':'Taniej u konkurencji · '+alerts.length}</button>
+    <button className="outline" style={control} aria-pressed={alertsOnly} onClick={()=>{setUnknown(false);setAlertsOnly(!alertsOnly);setLimit(12)}}>{alertsOnly?'Pokaż wszystkie oferty':'Taniej u konkurencji · '+alerts.length}</button>
    </>}
-   {shown.slice(0,limit).map(r=><article key={r.url} style={{paddingBlock:10,borderBottom:"1px solid #444"}}><p><a href={r.url} target="_blank" rel="noopener noreferrer">{r.shop} · {r.sku} ↗</a> · {r.checked&&new Date(r.checked).toLocaleString('pl-PL')+' · '} {r.rpm===null?'Brak dostępnej oferty RPM':'RPM '+money(r.rpm)} · {r.cents===null?r.reason:'Cena sklepu '+money(r.cents)}
+   {!!prices.length&&!shown.length&&<p role="status">Brak ofert dla tych filtrów.</p>}\n   {shown.slice(0,limit).map(r=><article key={r.url} style={{paddingBlock:10,borderBottom:"1px solid #444"}}><p><a href={r.url} target="_blank" rel="noopener noreferrer">{r.shop} · {r.sku} ↗</a> · {r.checked&&new Date(r.checked).toLocaleString('pl-PL')+' · '} {r.rpm===null?'Brak dostępnej oferty RPM':'RPM '+money(r.rpm)} · {r.cents===null?r.reason:'Cena sklepu '+money(r.cents)}
     {r.cents!==null&&r.rpm!==null&&<strong> · {r.cents===r.rpm?'Tyle samo':(r.rpm>r.cents?'RPM drożej o ':'RPM taniej o ')+money(Math.abs(r.rpm-r.cents))}</strong>}</p>
+    {r.rpm!==null&&r.cents!==null&&<Scenario rpm={r.rpm} competitor={r.cents}/>}
     <button className="outline" style={control} disabled={busy} aria-expanded={history?.url===r.url}
      onClick={()=>history?.url===r.url?setHistory(undefined):void run(async()=>setHistory({url:r.url,rows:await request('watch?'+new URLSearchParams({sku:r.sku,host:new URL(r.url).hostname}))}))}>
      {history?.url===r.url?'Zwiń historię':'Historia · 30 dni'}</button>
@@ -125,11 +134,13 @@ export default function CatalogReview(){
   {stats&&<>
    <h3>Dostępne produkty · {stats.total}</h3>
    <p>Bez zdjęć: {stats.missing} · Przywrócone zdjęcia: {stats.recovered} · Bez opisu: {stats.unpublished}</p>
+   {stats.hel_missing!==undefined&&<p>Braki zdjęć przewodów HEL · {stats.hel_missing} · Pozostałe · {stats.missing-stats.hel_missing}<br/>Bez MPN · {stats.no_mpn} · MPN identyczny z SKU · {stats.same_mpn}<br/>Bez EAN · {stats.no_ean} · Nietypowy format EAN · {stats.malformed_ean}</p>}
    <p>Opisy źródłowe poza zakresem 120–5000 znaków: {stats.lengths} · Bez dokładnego SKU w tekście: {stats.no_code}</p>
    <button style={control} className="outline" disabled={busy} onClick={()=>void run(revise)}>Sprawdź zgodność 46 szkiców przed zapisem</button>
    <button style={control} className="outline" disabled={busy} onClick={()=>void run(async()=>setIdeas(await request('quality?mode=editorial')))}>Podgląd nowych opisów PL i EN</button>
    {ideas&&<><h3>Propozycje do oceny · {ideas.length}</h3>
     {ideas.map(item=><details key={item.sku}><summary style={control}>{item.sku} · {item.name}</summary><p lang="pl">{item.pl}</p><p lang="en">{item.en}</p></details>)}</>}
+   <p>Raport JSON wskazuje podobne opisy w obrębie jednej paczki po pominięciu kodów. Sprawdź, czy dotyczą różnych wariantów.</p>
    <h3>Google Merchant Center · podgląd</h3>
    <p>Oferta FMIC wymaga wyceny. Plik do sprawdzenia pomija braki danych i wyklucza reklamy oraz bezpłatne wyniki. Sklep nie wysyła go do Google.</p>
    <div className="admin-toolbar"><a className="outline" href={base+'quality?mode=xml'}>Pobierz próbny XML</a>
@@ -182,4 +193,18 @@ function Trend({rows}:{rows:Sample[]}){
   </svg>:<p>Pierwszy pomiar. Wykres pojawi się po kolejnym dniu z odczytem.</p>}
   {rows.slice().reverse().map(r=><div key={r.day}>{r.day} · Sklep {money(r.cents)} · RPM {money(r.rpm)}</div>)}
  </div>
+}
+
+function Scenario({rpm,competitor}:{rpm:number;competitor:number}){
+ const [cost,setCost]=useState(''),[target,setTarget]=useState('');
+ const result=priceScenario(cost,target,rpm,competitor);
+ return <details><summary style={{...control,cursor:'pointer'}}>Symulacja marży</summary>
+  <p>Kwoty brutto za sztukę. Uwzględnij zakup i inne koszty jednostkowe. Symulacja nie zapisuje cen.</p>
+  <div className="rpm-admin-price-map">
+   <label className="rpm-settings-field">Łączny koszt brutto (zł)<input inputMode="decimal" style={control} value={cost} onChange={e=>setCost(e.target.value)}/></label>
+   <label className="rpm-settings-field">Minimalna marża (%)<input inputMode="decimal" style={control} value={target} onChange={e=>setTarget(e.target.value)}/></label>
+  </div>
+  <p role="status">{result?<>Przy cenie RPM zostaje {money(result.atRpm)} ({result.margin.toFixed(2)}%). Przy cenie konkurencji {money(result.atMarket)}.<br/>
+    Minimum {money(result.floor)} · <strong>Propozycja {money(result.suggested)}</strong> {result.floor>competitor?'Cena konkurencji poniżej wymaganej marży.':''}</>:'Podaj dodatni koszt i marżę od 0 do 99,99%. Użyj do dwóch miejsc po przecinku.'}</p>
+ </details>
 }

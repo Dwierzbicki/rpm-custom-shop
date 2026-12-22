@@ -10,6 +10,7 @@ export function issues(p:Draft){
  if(!p.name.trim()||p.name.length>150)reasons.push('tytuł');
  if(p.description.length<120||p.description.length>5000||p.description===p.name)reasons.push('opis');
  if(!/^https:\/\/fmic\.pl\/media\/catalog\/product\//i.test(p.image)||!variantImage(p.image))reasons.push('brak sprawdzonego zdjęcia');
+ if(!/^https:\/\/rpmcustom\.pl\/produkt\/[a-z0-9-]+(?:\/[A-Za-z0-9_.-]+|\?sku=[^#&\s]+)$/i.test(p.link))reasons.push('adres produktu');
  if(!p.brand.trim())reasons.push('brak marki');
  if(!validGtin(p.ean))reasons.push('brak potwierdzonego GTIN');
  if(!p.category)reasons.push('kategoria');

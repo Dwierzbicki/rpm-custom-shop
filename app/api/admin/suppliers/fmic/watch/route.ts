@@ -15,8 +15,9 @@ export async function GET(request:Request){
   }
   const products=await getDbPool().query("SELECT sku,proposed_gross FROM rpm_fmic_catalog WHERE sku=ANY($1::text[]) AND available AND data->>'feed_missing' IS DISTINCT FROM 'true' AND (name ILIKE '%Turbosmart%' OR (sku ~ '^[0-9]{6}[AB]$' AND starts_with(name,sku||':')))",[watchList.map(o=>o.sku)]);
   const rows=process.env.RPM_PRICE_WATCH==='0'?[]:watchSnapshot();
+  const bySku=new Map(products.rows.map(p=>[p.sku,p] as const));
   return NextResponse.json(rows.map(r=>{
-   const product=products.rows.find(p=>p.sku===r.sku);
+   const product=bySku.get(r.sku);
    return {...r,rpm:product&&Number(product.proposed_gross)>0?Math.round(Number(product.proposed_gross)*100):null};
   }),{headers});
  }catch{return NextResponse.json({error:'Monitor jest chwilowo niedostępny.'},{status:503,headers})}
