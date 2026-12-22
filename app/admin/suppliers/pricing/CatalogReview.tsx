@@ -103,7 +103,7 @@ export default function CatalogReview(){
   <h2>Kontrola katalogu FMIC</h2>
   <div className="admin-toolbar">
    <button style={control} className="primary" disabled={busy} onClick={()=>void run(refresh)}>Sprawdź dane produktów</button>
-   <button style={control} className="outline" disabled={busy} onClick={()=>void run(async()=>setPrices(await request('watch')))}>Porównaj ceny sklepów</button>
+   <button style={control} className="outline" disabled={busy} onClick={()=>void run(async()=>{setPrices(await request('watch'));setHistory(undefined)})}>Porównaj ceny sklepów</button>
   </div>
   {busy&&<p role="status">Pobieranie danych…</p>}{error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
   {prices&&<><h3>Monitoring cen · Turbosmart i zawieszenie</h3>
