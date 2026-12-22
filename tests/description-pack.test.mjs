@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readDrafts} from '../app/lib/description-pack.ts';
+import {readDrafts,publicationIssue,packLimits,chunkSize} from '../app/lib/description-pack.ts';
 
 const row={sku:'HEL-01',name:'Przewód – czarny',version:'a'.repeat(64),description:'Opis techniczny.'};
 const parse=(...drafts)=>readDrafts(JSON.stringify({drafts}));
@@ -22,4 +22,24 @@ test('reject duplicate SKU and invalid identity before saving any draft',()=>{
 test('reject publication flag, other extra fields, markup or empty descriptions',()=>{
   for(const bad of [{published:true},{price:1},{brand:'other'},{description:' '},{description:'<img>'},{description:'A'.repeat(10001)}])
     assert.throws(()=>parse({...row,...bad}));
+});
+
+test('large browser packs keep request limits and detect duplicates across chunks',()=>{
+ const rows=Array.from({length:5000},(_,i)=>({...row,sku:'S'+i}));
+ for(const n of packLimits){
+   const file=JSON.stringify({drafts:rows.slice(0,n)});
+   const parsed=readDrafts(file,true);
+   assert.equal(parsed.length,n);
+   for(let i=0;i<n;i+=chunkSize)assert.deepEqual(parse(...parsed.slice(i,i+chunkSize)),parsed.slice(i,i+chunkSize));
+ }
+ assert.throws(()=>readDrafts(JSON.stringify({drafts:[...rows,row]}),true));
+ rows[4999]=rows[0];
+ assert.throws(()=>readDrafts(JSON.stringify({drafts:rows}),true),/Powtórzone/);
+});
+test('publish checks variant colour and explicit measurements',()=>{
+ const d={...row,name:'Czarne przewody 12 mm',description:'Czarna osłona przewodu. Przed zakupem sprawdź wymiar 12 mm i typ przyłączy.'};
+ assert.equal(publicationIssue(d),'');
+ assert.match(publicationIssue({...d,description:d.description.replace('12','14')}),/14mm/);
+ assert.match(publicationIssue({...d,description:d.description.replace('Czarna','Czerwona')}),/kolor/);
+ assert.ok(publicationIssue(row));
 });
