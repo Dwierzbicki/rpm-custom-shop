@@ -70,15 +70,15 @@ test('monitor reads only the reviewed pages, caches and verifies codes',async t=
  });
  assert.ok(watchSnapshot().every(r=>!r.checked&&r.cents===null));
  const [one,two]=await Promise.all([watchPrices(),watchPrices()]);
- assert.ok(new Set(watchList.map(r=>r.sku)).size>=100);
+ assert.equal(new Set(watchList.map(r=>r.sku)).size,500);
  assert.equal(new Set(watchList.map(r=>r.url)).size,watchList.length);
  assert.deepEqual(one.map(r=>r.cents),watchList.map(r=>r.url.includes('tomson.com.pl')&&r.sku==='TS-0203-1041'?9999:null));
  assert.deepEqual(two,one);
  assert.deepEqual(await watchPrices(),one);
- for(const site of ['https://tomson.com.pl','https://inter-rally.pl','https://www.4turbo.pl']){
+ for(const site of ['https://tomson.com.pl','https://inter-rally.pl','https://www.4turbo.pl','https://sidovski.com']){
   assert.deepEqual(seen.filter(url=>url.startsWith(site+'/')),[site+'/robots.txt',...watchList.filter(r=>r.url.startsWith(site+'/')).map(r=>r.url)]);
  }
- assert.equal(seen.length,watchList.length+3);
+ assert.equal(seen.length,watchList.length+4);
 });
 test('report distinguishes drafts from missing descriptions without exporting draft text',()=>{
  assert.equal(descriptionStatus('',true),'szkic');
@@ -132,4 +132,32 @@ test('brand requires a corroborating title and part family',()=>{
  assert.equal(merchantBrand('','FP-FILTER-125-70-R','Filtr czerwony'),'');
  assert.equal(merchantBrand('','other','Zamiennik Bosch'),'');
  assert.equal(merchantBrand('OEM','0221504800-BOS','Cewka BOSCH'),'OEM');
+});
+
+test('Sidovski requires a single matching item with a unit price',()=>{
+ const html='Symbol produktu 016245A ID produktu 120741 Rozmiar uniwersalny 1 930,64 zł brutto / 1 szt.';
+ const read=h=>publicPrice(h,'016245A','Sidovski');
+ assert.equal(read(html),193064);
+ for(const other of [html.replace('1 szt','2 szt'),html.replace('016245A','016245B'),html+' Sprzedawane po:2 szt.',html.replace('Rozmiar','Średnica'),html+html])assert.equal(read(other),null);
+});
+
+test('wash accessories match their use and category',()=>{
+ const rules=accessoryRules({sku:'FMICPRO-WM-003',name:'Rękawica do mycia auta FMIC.Pro',target_category:['Detailing','Akcesoria']});
+ const towel={name:'Ręcznik z mikrofibry do osuszania lakieru FMIC.Pro 70x90 cm 620GSM',target_category:['Detailing','Akcesoria']};
+ assert.ok(rules.get('FMICPRO-TOWEL-002')(towel));
+ assert.equal(rules.get('FMICPRO-TOWEL-002')({...towel,target_category:['Inne']}),false);
+ assert.equal(merchantBrand('','FP-CAT-009','Katalizator FMIC.Pro Euro 2'),'FMIC.Pro');
+ assert.equal(merchantBrand('','250CFP','MENZERNA Cut Force Pro'),'Menzerna');
+ assert.equal(merchantBrand('','ECU-SET4-PRO-16','Inny zestaw'),'');
+});
+
+import {suggestion,suggestions} from '../app/lib/fmic-editorial.ts';
+test('each editorial proposal is bilingual, unique and limited to the exact variant',()=>{
+ assert.equal(suggestions.length,10);
+ for(const lang of ['pl','en'])assert.equal(new Set(suggestions.map(r=>r[lang])).size,10);
+ for(const r of suggestions){
+  assert.equal(suggestion(r.sku,r.name).pl,r.pl);
+  assert.ok(r.pl.length>=120&&r.en.length>=90);
+  assert.equal(suggestion(r.sku,'3x '+r.name),undefined);
+ }
 });

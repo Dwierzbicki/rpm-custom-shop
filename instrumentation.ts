@@ -2,7 +2,8 @@ export async function register(){
  if(process.env.NEXT_RUNTIME==='nodejs'&&process.env.NODE_ENV==='production'&&process.env.DATABASE_URL&&process.env.NEXT_PHASE!=='phase-production-build'){
   if(process.env.RENDER==='true'&&process.env.RPM_PRICE_WATCH!=='0'){
    const {startPriceWatch}=await import('./app/lib/fmic-watch');
-   startPriceWatch();
+   const {savePrices}=await import('./app/lib/fmic-watch-history');
+   startPriceWatch(savePrices);
   }
   try{const {importManifoldDrafts}=await import('./app/lib/catalog-db');await importManifoldDrafts()}catch(e){console.error('[catalog] manifold draft import failed',e)}
   try{const {persistManifoldWastegateOptions}=await import('./app/lib/catalog-db');await persistManifoldWastegateOptions()}catch(e){console.error('[catalog] manifold WG options update failed',e)}

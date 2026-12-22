@@ -64,7 +64,9 @@ export function draftChecks(rows:ReviewRow[]){
 
 export function merchantBrand(brand:string,sku:string,title:string){
  if(brand.trim())return brand.trim();
- if(/^FP-FILTER-/.test(sku)&&/\bFMIC\.Pro\b/i.test(title))return 'FMIC.Pro';
+ if(/^(?:250|1000)(?:CFP|PF2500|FG500|S300|SF4000)$/.test(sku)&&/^MENZERNA\b/i.test(title))return 'Menzerna';
+ if(/^ECU-SET[45]-PRO-(?:8|16)$/.test(sku)&&/^Ecumaster EMU Pro\b/i.test(title))return 'ECUMaster';
+ if(/^(?:FP-|FMICPRO-)/.test(sku)&&/\bFMIC\.Pro\b/i.test(title))return 'FMIC.Pro';
  if(/^TS-\d{4}-\d{4}$/.test(sku)&&/\bTurbosmart\b/i.test(title))return 'Turbosmart';
  if(/^\d{10}-BOS$/.test(sku)&&/\bBosch\b/i.test(title))return 'Bosch';
  return '';

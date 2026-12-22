@@ -2,11 +2,34 @@ import {searchTokens} from './header-search';
 
 // Immutable expression, identical in query and index. Preserve concat_ws null semantics.
 export const searchExpression="lower(name || ' ' || sku || CASE WHEN data->>'ean' IS NULL THEN '' ELSE ' ' || (data->>'ean') END || CASE WHEN data->>'mpn' IS NULL THEN '' ELSE ' ' || (data->>'mpn') END)";
-export function searchPatterns(q:string){return searchTokens(q).map(t=>'%'+t.replace(/[\\%_]/g,c=>'\\'+c)+'%')}
+// Search hints only. An OE reference is not proof of fitment.
+const oeCodes=new Set(["07C906262Q","YM219F472DA","030906262G","030906262J","036906262A","036906262C","06A906262BE","06C906265H","077906265M"]);
+const plugCodes=new Map(Object.entries({
+ "R74379": "R7437-9-NGK",
+ "BKR6E11": "BKR6E-11-NGK",
+ "PZFR5J11": "PZFR5J-11-NGK",
+ "BKR7EIX11": "BKR7EIX-11-NGK",
+ "PFR6TG": "PFR6T-G-NGK",
+ "RE8CL": "RE8C-L-NGK",
+ "R252510": "R2525-10-NGK",
+ "R74348": "R7434-8-NGK",
+ "PFR6G9": "PFR6G-9-NGK",
+ "BKR6EIX11": "BKR6EIX-11-NGK",
+ "PLTR6A10G": "PLTR6A-10G-NGK",
+ "BCPR5ES11": "BCPR5ES-11-NGK"
+}));
+export function searchPatterns(q:string){
+ const key=q.toUpperCase().replace(/[ .-]/g,'');
+ const tokens=oeCodes.has(key)||plugCodes.has(key)||/^TS[0-9]{8}$/.test(key)||/^[0-9]{10}(BOS)?$/.test(key)?[key.toLowerCase()]:searchTokens(q);
+ return tokens.map(t=>'%'+t.replace(/[\\%_]/g,c=>'\\'+c)+'%')}
 export function searchConditions(patterns:string[],start:number){
  return patterns.map((pattern,i)=>{
   const param='$'+(start+i);
   const words=searchExpression+' LIKE '+param;
+  const code=pattern.slice(1,-1).toUpperCase();
+  if(oeCodes.has(code))return "("+words+" OR sku='0258007353-BOS')";
+  const plug=plugCodes.get(code);
+  if(plug)return "("+words+" OR sku='"+plug+"')";
   if(/^%ts[0-9]{8}%$/.test(pattern))
    return "("+words+" OR sku='TS-'||substr("+param+"::text,4,4)||'-'||substr("+param+"::text,8,4))";
   if(/^%[0-9]{10}(bos)?%$/.test(pattern))
