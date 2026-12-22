@@ -255,3 +255,19 @@
 @media(min-width:1366px){
  .rpm-hp-v2>.rpm-brand-carousel{max-width:calc(var(--rpm-desktop-shell) - 2*var(--hp-gutter))}
 }
+
+/* RPM production cards keep the photo and specification independently usable. */
+.rpm-home-own-card h3 a,.rpm-home-own-card .rpm-home-own-image{color:inherit;text-decoration:none}
+.rpm-home-own-card h3 a:hover,.rpm-own-actions .rpm-home-own-link:hover{text-decoration:underline}
+.rpm-home-own-card:focus-within{border-color:#f34b64}
+.rpm-home-own-card a:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.rpm-home-own-card .rpm-home-own-image:focus-visible{outline-offset:-4px}
+.rpm-own-signature{display:grid;justify-items:center;gap:12px;width:100%;padding:14px 8px;box-sizing:border-box;text-align:center;background:radial-gradient(ellipse at center,#252a32,transparent 72%)}
+.rpm-home-own-image .rpm-own-signature img{width:min(72%,140px);height:auto;max-height:54px}
+.rpm-own-signature strong{font:600 12px/1.3 monospace;letter-spacing:.04em;overflow-wrap:anywhere}
+.rpm-own-signature small{font-size:11px;line-height:1.35;color:#bec4cd}
+.rpm-own-actions{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px}
+.rpm-own-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none;gap:6px;max-width:100%;box-sizing:border-box}
+.rpm-own-actions .rpm-own-configure{font-size:13px;font-weight:750;border-radius:6px;background:#c90930;color:#fff;padding:0 12px}
+.rpm-own-actions .rpm-own-configure:hover{background:#ae092b}
+@media(max-width:500px),(min-width:801px) and (max-width:1120px){.rpm-own-actions a{width:100%}.rpm-own-actions .rpm-home-own-link{border:1px solid #4d515b;border-radius:6px;color:#fff}}
