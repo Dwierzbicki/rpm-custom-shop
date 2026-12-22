@@ -1,4 +1,5 @@
 'use client';
+import {intercoolerGroups,intercoolerPeer} from '../../lib/fmic-category-membership';
 import {useStorefrontLanguage} from './hooks/useStorefrontLanguage';
 import {RecentParts} from './RecentParts';
 import FmicListingCard from './FmicListingCard';
@@ -142,10 +143,21 @@ export default function FmicPreview({pathname,lang,sort,globalQuery='',onCategor
  const go=(next:number)=>{restoreScroll.current=null;setPage(next);window.scrollTo({top:0,behavior:'smooth'})};
  const reset=()=>{setPriceAttempted(false);setQ(globalQuery);setSearch(globalQuery);setStock('all');setPage(1);setOrder('featured');setSelected({});setMin('');setMax('');setPrice({min:'',max:''})};
  const pageNumbers=Array.from(new Set([1,...Array.from({length:5},(_,i)=>page+i-2).filter(n=>n>1&&n<pages),pages])).sort((a,b)=>a-b);
- const availableOnly=<button type="button" className="fplp-available-only" aria-pressed={stock==='available'} onClick={()=>{setStock(stock==='available'?'all':'available');setPage(1)}}><i aria-hidden="true"/>{lang==='en'?'In stock only':'Tylko dostępne'}</button>;
+ const availableOnly=<button type="button" className="fplp-available-only" title={lang==='en'?'Listed as available in the catalog. Supplier stock requires confirmation.':'Dostępne według katalogu. Stan u dostawcy wymaga potwierdzenia.'} aria-pressed={stock==='available'} onClick={()=>{setStock(stock==='available'?'all':'available');setPage(1)}}><i aria-hidden="true"/>{lang==='en'?'Listed in stock':'Dostępne wg katalogu'}</button>;
  return <section className="fmic-plp">
  <nav className="fplp-crumbs" aria-label={t("Ścieżka kategorii")}><a href="/sklep">{t("Sklep")}</a>{path.map((name,i)=><span key={i}><ChevronRight size={13}/>{i===path.length-1?<strong>{t(name)}</strong>:<a href={searchCategoryHref(categoryPath(path.slice(0,i+1)),search)} onClick={e=>selectCategory(e,categoryPath(path.slice(0,i+1)))}>{t(name)}</a>}</span>)}</nav>
  <header className="fplp-heading"><h1>{search?<>{t("Wyniki wyszukiwania: ")}<em>„{search}”</em>{path.length>0&&<span className="fplp-title-category"> / {t(path.at(-1)??'')}</span>}</>:t(title)}</h1></header>
+ {intercoolerPeer(path)&&<nav aria-label={lang==='en'?'Intercooler types':'Rodzaje intercoolerów'} style={{display:'flex',flexWrap:'wrap',gap:6,marginBottom:16}}>
+  {[null,...intercoolerGroups].map(group=>{
+   const label=group?.[path[1]==='Intercooler'?0:1];
+   const href=categoryPath([...path.slice(0,2),...(label?[label]:[])]);
+   const active=href===categoryPath(path);
+   return <a key={href} href={searchCategoryHref(href,search)} aria-current={active?'page':undefined} onClick={e=>selectCategory(e,href)}
+    style={{display:'inline-flex',alignItems:'center',padding:'6px 12px',minHeight:44,borderRadius:8,border:'1px solid '+(active?'#ff7180':'#48505d'),background:active?'#922337':'#191e26',color:'#fff',fontSize:14}}>
+    {lang==='en'?(group?.[2]??'All'):(label??'Wszystkie')}
+   </a>;
+  })}
+ </nav>}
  {search&&tree.length>0&&<nav className="fplp-quick-categories" aria-label={t("Szybkie kategorie")}><a aria-current={!path.length?'page':undefined} href={searchCategoryHref('/sklep',search)} onClick={e=>selectCategory(e,'/sklep')}><Grid2X2 size={17}/> {t("Wszystkie")}</a>{tree.map(node=>{const href=categoryPath(node.path);return <a key={href} aria-current={pathname===href||pathname.startsWith(href+'/')?'page':undefined} href={searchCategoryHref(href,search)} onClick={e=>selectCategory(e,href)}><Package size={16}/>{t(node.name)}<small>{node.count.toLocaleString('pl-PL')}</small></a>})}</nav>}
  <div className="fplp-layout">
  <div className="fplp-mobile-tools"><button ref={filterToggle} type="button" className="fplp-mobile-filter" aria-expanded={filtersOpen} aria-controls="fplp-filters" onClick={()=>setFiltersOpen(v=>!v)}>

@@ -26,7 +26,7 @@ export default function FmicQuoteForm({cart,ready,onCatalogChanged}:{cart:CartLi
  }
  if(receipt)return <div role="status" className="rpm-fmic-quote-receipt"><CheckCircle2 size={25}/><strong>{tr('Zapisano zapytanie','Request received')} #Q-{receipt.id}</strong><p>{tr('Skontaktujemy się w celu potwierdzenia ceny, dostępności i dostawy. Nie złożono płatnego zamówienia.','We will contact you to confirm price, availability and delivery. No payable order was placed.')}</p><small>{tr('Wstępna wartość produktów','Estimated product subtotal')}: {money(receipt.subtotal)}</small></div>;
  return <div className="rpm-fmic-quote">
- <button type="button" className="primary" disabled={!valid||busy} onClick={()=>setOpen(v=>!v)} aria-expanded={open}>{tr('Zapytaj o zamówienie','Request a quote')} <ArrowRight size={17}/></button>
+ <button type="button" className="primary" disabled={!valid||busy} onClick={()=>setOpen(v=>!v)} aria-expanded={open}>{tr('Poproś o wycenę','Request a quote')} <ArrowRight size={17}/></button>
  {!valid&&ready&&<small role="status">{tr('Usuń niedostępne pozycje, aby wysłać zapytanie.','Remove unavailable items to request a quote.')}</small>}
  {open&&<form onSubmit={submit} className="rpm-fmic-quote-form">
  <p>{tr('Niewiążące zapytanie — bez płatności i rezerwacji towaru.','Non-binding request — no payment or stock reservation.')}</p>

@@ -37,6 +37,12 @@ try{
   assert.equal(await page.locator('h1').count(),1);
   assert.equal(await page.locator('.rpm-hp-hero .hero-buttons,.rpm-home-pillars').count(),0);
   assert.equal(await page.locator('.rpm-hp-v2 > .rpm-hp-hero + .rpm-brand-carousel').count(),1);
+  const heroLink=page.locator('.rpm-hero-configure');
+  assert.equal(await heroLink.getAttribute('href'),'/konfigurator-kolektora');
+  assert.ok(await heroLink.evaluate(el=>{
+   const r=el.getBoundingClientRect();
+   return r.height>=44&&r.top>=0&&r.bottom<=innerHeight&&r.right<=innerWidth&&el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+  }),'configurator visible and clickable '+width);
   const finder=page.getByRole('search',{name:'Znajdź część'});
   assert.equal(await finder.getAttribute('action'),'/sklep');
   assert.equal(await finder.getByRole('searchbox').getAttribute('name'),'q');

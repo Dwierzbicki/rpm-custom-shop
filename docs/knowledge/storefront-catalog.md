@@ -1,4 +1,9 @@
 # Katalog RPM Custom
+
+2026-12-22 · W KODZIE · Audyt ścieżki wyceny
+Obie gałęzie intercoolerów łączą wyniki po prefiksie, z mapowaniem pięciu grup w fmic-category-membership.ts. Nie dodajemy rekordów ani nie zmieniamy klasyfikacji źródłowej. Globalne liczniki drzewa nadal dotyczą źródłowych przypisań. Wymiary oraz średnica króćców pochodzą z nazwy wybranego SKU. FMIC wymaga potwierdzenia, koszyk RPM zachowuje tryb zamówienia. Skrót w banerze respektuje ustawienie sekcji produkcji.
+Regresja w tests/intercooler-audit.test.mjs i skryptach homepage-pillars oraz shopping-flow. Do sprawdzenia wizualnego na sześciu profilach w PL/EN, bez wysyłania zapytania.
+
 2026-12-22 · W KODZIE
 
 Publiczna lista główna bez frazy pobiera najpierw `part=cards`. Łączna liczba pozycji pochodzi z tego samego zapytania po grupowaniu, przed paginacją. Dla pustej dalszej strony osobne zliczenie pozwala wrócić na prawidłową stronę. Po otrzymaniu kart klient pobiera `part=filters`. Błąd liczników nie usuwa kart. Powtórzenie filtrów pobiera tylko liczniki. Zmiana kryteriów anuluje stare żądanie. Domyślna odpowiedź API, wyszukiwanie, kategorie i podgląd administratora zachowują pełną odpowiedź.

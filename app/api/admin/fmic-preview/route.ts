@@ -5,7 +5,7 @@ import {brandSearchNames} from '../../../lib/brand-search';
 import {catalogQuery,catalogTemporaryFailure} from '../../../lib/catalog-query-budget';
 import {recordOperation} from '../../../lib/operational-metrics';
 import {listingFacetExpression,fmicSearchFacets,explicitProducerFilter} from '../../../lib/fmic-facets';
-import {visibleCatalog,categoryExpansion,listingCategoryMembership,alternateSourcePaths} from '../../../lib/fmic-category-membership';
+import {visibleCatalog,categoryExpansion,listingCategoryMembership,alternateSourcePaths,intercoolerPeer} from '../../../lib/fmic-category-membership';
 import {getCatalog} from '../../../lib/catalog-db';
 import {matchesSearch} from '../../../lib/header-search';
 import {createHash} from 'node:crypto';
@@ -82,7 +82,8 @@ async function readListing(request:Request){
   }
   return [{sku:p.sku,name:p.name,proposed_gross:p.price,available,manual_id:p.id,manual_stock_status:p.stockStatus,target_category,data:{brand:p.brand,images:p.images??[],facetValues},mapping_status:'manual'}];
  }):[];
- const manualRows=manualGlobal.filter(p=>path.every((name,i)=>p.target_category[i]===name));
+ const peer=intercoolerPeer(path);
+ const manualRows=manualGlobal.filter(p=>path.every((name,i)=>p.target_category[i]===name)||peer?.every((name,i)=>p.target_category[i]===name));
  const mixed=manualRows.length>0;
  const order=supplierOrder;
  const manualParameter=6+patterns.length;

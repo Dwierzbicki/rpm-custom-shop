@@ -145,6 +145,20 @@ try {
   await page.close();
  }
  for(const [width,height] of profiles){
+  const grid=await browser.newPage({viewport:{width,height},hasTouch:width<=1024});
+  await grid.route('**/api/catalog/fmic?*',route=>route.fulfill({json:{total:2,page:1,size:24,includesManual:true,facets:[],categories:[],items:[63,76].map(mm=>({
+   sku:'QA-IC-'+mm,name:'PSR Pulsar Uniwersalny Wydajny Intercooler 600x300x76mm '+mm+'mm Wlot & Wylot',
+   proposed_gross:'1771.74',available:true,image:null
+  }))}}));
+  await grid.goto(base+'/sklep/uklad-chlodzenia/intercoolery',{waitUntil:'domcontentloaded'});
+  await grid.locator('.rpm-core-spec').first().waitFor();
+  assert.equal(await grid.locator('.rpm-core-spec').count(),2);
+  for(const port of [63,76])assert.ok(await grid.getByText('Wlot/wylot Ø'+port+' mm',{exact:true}).isVisible());
+  assert.equal(await grid.locator('.fplp-stock').filter({hasText:'Do potwierdzenia'}).count(),2);
+  assert.equal(await grid.getByRole('navigation',{name:'Rodzaje intercoolerów'}).getByRole('link').count(),6);
+  assert.ok(await fits(grid),'intercooler list fits '+width);
+  if(screenshots)await grid.screenshot({...snapshot,fullPage:true,path:screenshots+'/intercoolers-'+engine+'-'+width+'.png'});
+  await grid.close();
   const mixed=await browser.newPage({viewport:{width,height},hasTouch:width<=1024});
   const requests=[];
   await mixed.addInitScript(()=>localStorage.setItem('rpm-cart',JSON.stringify([
@@ -159,7 +173,7 @@ try {
    return route.fulfill({json:{id:'TEST-1',subtotal:240}});
   });
   await mixed.goto(base+'/koszyk',{waitUntil:'domcontentloaded'});
-  await mixed.getByRole('button',{name:'Zapytaj o zamówienie',exact:true}).click();
+  await mixed.getByRole('button',{name:'Poproś o wycenę',exact:true}).click();
   assert.match(await mixed.getByText('Wartość produktów dostawcy',{exact:false}).innerText(),/240/);
   const form=mixed.locator('.rpm-fmic-quote-form');
   await form.locator('[name=name]').fill('Test RPM');
