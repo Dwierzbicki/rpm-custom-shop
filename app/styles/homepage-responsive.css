@@ -252,6 +252,10 @@
  .rpm-hp-v2 .rpm-home-entry{padding-bottom:6px}
  .rpm-hp-v2 .rpm-home-production{padding-top:8px}
 }
+@media(min-width:1200px) and (max-width:1365px){
+ /* Match the category gutter even when the carousel stylesheet loads last. */
+ .rpm-hp-v2>section.rpm-brand-carousel{width:calc(100% - 2 * var(--hp-gutter));margin:6px auto 0}
+}
 @media(min-width:1366px){
  .rpm-hp-v2>.rpm-brand-carousel{max-width:calc(var(--rpm-desktop-shell) - 2*var(--hp-gutter))}
 }
