@@ -140,6 +140,36 @@ try {
   console.log('PASS',engine,width,height);
   await page.close();
  }
+ for(const [width,height] of profiles){
+  const mixed=await browser.newPage({viewport:{width,height},hasTouch:width<=1024});
+  const requests=[];
+  await mixed.addInitScript(()=>localStorage.setItem('rpm-cart',JSON.stringify([
+   {key:'rpm-test',productId:32,qty:1,unitPrice:2499},
+   {key:'fmic:QA-1',productId:0,qty:2,fmicSku:'QA-1',unitPrice:120,fmicName:'Test FMIC',fmicAvailable:true}
+  ])));
+  await mixed.route('**/api/catalog',route=>route.fulfill({json:{products:[{id:32,sku:'RPM-00032',name:'Kolektor testowy',price:2499,visible:true,stockStatus:'order',brand:'RPM Custom',category:'Kolektory',engine:'BMW',description:'Fixture'}]}}));
+  await mixed.route('**/api/catalog/fmic/cart-quote',route=>route.fulfill({json:{items:[{sku:'QA-1',name:'Test FMIC',unitPrice:120,available:true,image:null}]}}));
+  await mixed.route('**/api/orders',route=>{requests.push('unexpected order');return route.abort()});
+  await mixed.route('**/api/catalog/quote-request',route=>{
+   requests.push(route.request().postDataJSON().lines);
+   return route.fulfill({json:{id:'TEST-1',subtotal:240}});
+  });
+  await mixed.goto(base+'/koszyk',{waitUntil:'domcontentloaded'});
+  await mixed.getByRole('button',{name:'Zapytaj o zamówienie',exact:true}).click();
+  assert.match(await mixed.getByText('Wartość produktów dostawcy',{exact:false}).innerText(),/240/);
+  const form=mixed.locator('.rpm-fmic-quote-form');
+  await form.locator('[name=name]').fill('Test RPM');
+  await form.locator('[name=email]').fill('qa@example.invalid');
+  await form.locator('[name=consent]').check();
+  assert.ok(await fits(mixed),'mixed enquiry fits '+width);
+  if(screenshots)await mixed.screenshot({...snapshot,fullPage:true,path:screenshots+'/mixed-'+engine+'-'+width+'.png'});
+  await form.getByRole('button',{name:'Wyślij niewiążące zapytanie'}).click();
+  await mixed.getByText(/Zapisano zapytanie/).waitFor();
+  assert.deepEqual(requests,[[{sku:'QA-1',qty:2,price:120}]]);
+  assert.deepEqual(await mixed.evaluate(()=>JSON.parse(localStorage.getItem('rpm-cart')).map(l=>l.key)),['rpm-test','fmic:QA-1']);
+  await mixed.close();
+  console.log('PASS supplier group only',engine,width,height);
+ }
  const empty=await browser.newPage({viewport:{width:390,height:844}});
  await empty.goto(base+'/koszyk',{waitUntil:'domcontentloaded'});
  await empty.getByRole('heading',{name:'Koszyk jest pusty'}).waitFor();
