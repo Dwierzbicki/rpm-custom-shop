@@ -20,11 +20,22 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=512m
           --health-cmd "pg_isready -U rpm_test -d rpm_admin_ui_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
     steps:
+      - name: Verify PostgreSQL storage is temporary
+        shell: bash
+        env:
+          PG_SERVICE: ${{ job.services.admin_fixture_db.id }}
+        run: |
+          docker exec "$PG_SERVICE" sh -ec '
+            test -f "$PGDATA/PG_VERSION"
+            stat -f -c %T "$PGDATA"
+          ' | grep -Fx tmpfs
+          test -z "$(docker inspect --format '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}}{{end}}{{end}}' "$PG_SERVICE")"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -178,6 +189,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=512m
           --health-cmd "pg_isready -U rpm_test -d rpm_test"
           --health-interval 5s
           --health-timeout 5s
@@ -187,6 +199,16 @@ jobs:
       DATABASE_SSL: disable
       NODE_ENV: test
     steps:
+      - name: Verify PostgreSQL storage is temporary
+        shell: bash
+        env:
+          PG_SERVICE: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$PG_SERVICE" sh -ec '
+            test -f "$PGDATA/PG_VERSION"
+            stat -f -c %T "$PGDATA"
+          ' | grep -Fx tmpfs
+          test -z "$(docker inspect --format '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}}{{end}}{{end}}' "$PG_SERVICE")"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
