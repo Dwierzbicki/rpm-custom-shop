@@ -5,8 +5,8 @@ import {SITE_COOKIE,verifySiteSession} from '../lib/site-lock';
 import {seoEnabled} from '../lib/seo-policy';
 import {createHash} from 'node:crypto';
 import type {ProductOptionGroup} from '../data';
-import {getCatalog} from '../lib/catalog-db';
-import {isRpmManifold,manifoldFamilies,manifoldParam,manifoldConfiguratorPath,manifoldOptionQuery,manifoldSelection} from '../lib/manifold-configurator';
+import {publishedManifolds} from '../lib/manifold-v2-catalog';
+import {manifoldFamilies,manifoldParam,manifoldConfiguratorPath,manifoldOptionQuery,manifoldSelection} from '../lib/manifold-configurator';
 import {manifoldPreset} from '../lib/manifold-options';
 import {describeConfiguration,automaticWastegate,supportsInternalWastegate,configuredCartLine,flangeType,catalogFlangeType,egtQuantityLimit,egtMountingNoteLabel,normalizeEgtMountingNote} from '../lib/product-configuration';
 import {productPath} from '../lib/product-path';
@@ -305,10 +305,8 @@ export async function GET(request:Request){
  const selectedFamily=manifoldFamilies.find(family=>family.id===query.get('rodzina'));
  const requestedFamily=selectedFamily??manifoldFamilies[0];
  let catalogError=false;
- const products=await getCatalog('published-manifolds').catch(()=>{catalogError=true;return []});
+ const published=await publishedManifolds().catch(()=>{catalogError=true;return []});
  if(catalogError&&query.get('format')==='quote')return Response.json({error:'Wycena chwilowo niedostępna'},{status:503,headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}});
- const published=products.filter(product=>product.visible===true&&product.configurable&&isRpmManifold(product.brand,product.category)
-  &&product.optionGroups?.some(group=>group.id==='rpm-flange')&&product.optionGroups.some(group=>group.id==='rpm-wg-diameter'));
  const explicitProduct=published.find(product=>product.sku===query.get('produkt'));
  const familyChosen=!!(selectedFamily||explicitProduct);
  const product=explicitProduct??(selectedFamily&&!query.has('produkt')?published.find(item=>item.sku===selectedFamily.sku):undefined);
@@ -399,6 +397,7 @@ ${isWastegate?'<p class="wg-count-notice" id="diameter-wg-notice" role="status" 
   return Response.json({price,status,details,invalid,canOrder,orderLink,line,inquiryOnly},{headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}});
  }
 
+ if(state&&new URL(request.url).pathname==='/konfigurator-kolektora'){const target=new URL(request.url);target.pathname='/konfigurator';return Response.redirect(target,307)}
  const html=`<!doctype html>
 <html lang="pl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

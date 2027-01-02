@@ -1,5 +1,5 @@
 import {NextRequest,NextResponse} from 'next/server';
-import {verifySiteSession,SITE_COOKIE,isRoadAssistance,isAdminPath,isPublicSocialArtwork,isPublicManifoldPage} from './app/lib/site-lock';
+import {verifySiteSession,SITE_COOKIE,isRoadAssistance,isAdminPath,isPublicSocialArtwork,isPublicManifoldPage,isPublicManifoldInquiry} from './app/lib/site-lock';
 import {adminConfig,adminCredentialKey,ADMIN_COOKIE} from './app/lib/admin-session-security';
 import {verifyAdminSession} from './app/lib/admin-session-db';
 import {trustedOrigin} from './app/lib/native-auth-security';
@@ -39,7 +39,7 @@ export async function middleware(request:NextRequest){
  const path=request.nextUrl.pathname;
  if(path==='/api/health'&&(request.method==='GET'||request.method==='HEAD'))return NextResponse.next();
  if(path==='/sitemap.xml'&&(request.method==='GET'||request.method==='HEAD'))return NextResponse.next();
- if(isPublicSocialArtwork(path,request.method)||isPublicManifoldPage(path,request.method))return NextResponse.next();
+ if(isPublicSocialArtwork(path,request.method)||isPublicManifoldPage(path,request.method)||isPublicManifoldInquiry(path,request.method))return NextResponse.next();
  // Only the intended storefront is released by the admin switch; legacy pilot protection
  // stays in force for admin, other tools and sensitive endpoints.
  let releasedStorefront=false;

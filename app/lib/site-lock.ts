@@ -42,9 +42,37 @@ const publicSocialArtwork=new Set([
  '/manifold-workshop-thumb.webp',
  '/manifold-workshop-upper-thumb.webp',
  '/manifold-workshop-lower-thumb.webp',
+ '/manifold-configurator/E36.webp',
+ '/manifold-configurator/E46.webp',
+ '/manifold-configurator/E8x.webp',
+ '/manifold-configurator/E9x.webp',
+ '/manifold-configurator/client.js',
+ '/manifold-configurator/egt-none.webp',
+ '/manifold-configurator/egt.webp',
+ '/manifold-configurator/ins-none.webp',
+ '/manifold-configurator/ins-term.webp',
+ '/manifold-configurator/style.css',
+ '/manifold-configurator/t25.webp',
+ '/manifold-configurator/t3.webp',
+ '/manifold-configurator/t3t.webp',
+ '/manifold-configurator/t4.webp',
+ '/manifold-configurator/t4t.webp',
+ '/manifold-configurator/vb.webp',
+ '/manifold-configurator/wg-35.webp',
+ '/manifold-configurator/wg-38.webp',
+ '/manifold-configurator/wg-40.webp',
+ '/manifold-configurator/wg-44.webp',
+ '/manifold-configurator/wg-45.webp',
+ '/manifold-configurator/wg-50.webp',
+ '/manifold-configurator/wg-54.webp',
+ '/manifold-configurator/wg-60.webp',
+ '/manifold-configurator/wg-internal.webp',
+
 ]);
 export function isPublicSocialArtwork(path:string,method:string){return publicSocialArtwork.has(path)&&(method==='GET'||method==='HEAD')}
 
 export function isPublicManifoldPage(path:string,method:string){
  return (path==='/konfigurator-kolektora'||path==='/konfigurator'||path==='/robots.txt')&&(method==='GET'||method==='HEAD');
 }
+
+export function isPublicManifoldInquiry(path:string,method:string){return path==='/api/manifold-inquiries'&&method==='POST'}
