@@ -73,6 +73,18 @@ try{
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
    assert.deepEqual(catalogCalls,[]);
    await page.screenshot({path:out+'/'+engine+'-'+width+'-workshop.png',fullPage:true});
+   const engineLink=page.locator('.rpm-mh-start nav a[href="/konfigurator?produkt=RPM-99991"]');
+   await expect(engineLink).toBeVisible();
+   await page.getByRole('button',{name:'English',exact:true}).click();
+   await expect(page.locator('#rpm-engine-pick')).toHaveText('Start with your engine');
+   await page.getByRole('button',{name:'Polski',exact:true}).click();
+   if(width<=680){
+    await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+    await expect(page.locator('.rpm-mh-fixed')).toBeInViewport();
+   }
+   await engineLink.click();
+   await expect(page.locator('[data-sku="RPM-99991"][aria-pressed=true]')).toBeVisible();
+   await page.goto(base+'/');
    await page.locator('.workshop-nav a[href="/konfigurator"]').click();await expect(page).toHaveURL(/\/konfigurator$/);
    await page.goto(base+config);
    await expect(page.getByRole('heading',{name:'Wybierz silnik i nadwozie'})).toBeVisible();
