@@ -94,6 +94,19 @@ try{
    assert.equal((await (await request(quote)).json()).inquiryOnly,false);
    await toggle.uncheck();await page.getByRole('button',{name:'Zapisz ustawienia'}).click();await expect(page.getByRole('status')).toContainText('Zapisano dostępność sklepu');
    await page.reload();await expect(toggle).not.toBeChecked();assert.equal((await request('/api/catalog')).status,503);
+   await page.route('**/api/admin/manifold-inquiries',async route=>{
+    if(route.request().method()!=='PATCH')return route.continue();
+    const r=await fetch(base+'/api/admin/manifold-inquiries',{method:'PATCH',headers:{cookie:cookies,origin,'sec-fetch-site':'same-origin','content-type':'application/json'},body:route.request().postData()});
+    return route.fulfill({status:r.status,contentType:'application/json',body:await r.text()});
+   });
+   await page.goto(base+'/admin/manifold-inquiries');await expect(page.getByRole('heading',{name:'Zapytania o kolektory',exact:true})).toBeVisible();
+   await page.getByRole('button',{name:'Otwórz',exact:true}).first().click();
+   await expect(page.getByText('Fixture Browser',{exact:false}).first()).toBeVisible();
+   await expect(page.getByText(/4\s?450,00/)).toBeVisible();
+   const inquiryStatus=page.getByRole('combobox',{name:'Status'});await inquiryStatus.selectOption('contacted');await expect(inquiryStatus).toHaveValue('contacted');await expect(inquiryStatus).toBeEnabled();
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+   await page.screenshot({path:out+'/'+engine+'-'+width+'-inquiry-admin.png',fullPage:true});
+
    assert.deepEqual(errors,[]);console.log('PASS',engine,width+'×'+height,'closed page, inquiry, admin switch, persisted state');
   }finally{await context.close()}
  }

@@ -7,7 +7,7 @@ export async function publishedManifolds(){
  return products.filter(product=>product.visible===true&&product.configurable&&isRpmManifold(product.brand,product.category)
   &&product.optionGroups?.some(group=>group.id==='rpm-flange')&&product.optionGroups.some(group=>group.id==='rpm-wg-diameter'));
 }
-const flangeImages:Record<string,string>={'t3-single':'t3','t3-twin':'t3t','t4-single':'t4','t4-twin':'t4t','t25-single':'t25','vband-single':'vb'};
+const flangeImages:Record<string,string>={'t3-single':'t3','t3-twin':'t3t','t4-single':'t4','t4-twin':'t4t','t25-single':'t25','t25-twin':'t25t','vband-single':'vb'};
 export function publicManifoldModel(products:Awaited<ReturnType<typeof publishedManifolds>>){
  return products.map(p=>({sku:p.sku,name:p.name,engine:p.engine,family:manifoldFamilies.find(f=>f.sku===p.sku)?.id??null,
   groups:(p.optionGroups??[]).filter(g=>g.id!=='rpm-wastegate').map(g=>({id:g.id,name:g.name,field:manifoldParam(g.id),required:g.required,options:g.options.map(o=>{

@@ -53,6 +53,7 @@ const publicSocialArtwork=new Set([
  '/manifold-configurator/ins-term.webp',
  '/manifold-configurator/style.css',
  '/manifold-configurator/t25.webp',
+ '/manifold-configurator/t25t.webp',
  '/manifold-configurator/t3.webp',
  '/manifold-configurator/t3t.webp',
  '/manifold-configurator/t4.webp',
