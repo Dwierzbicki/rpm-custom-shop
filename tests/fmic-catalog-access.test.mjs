@@ -41,6 +41,8 @@ test('catalog reads require pilot mode or an explicit public catalog opt-in', as
     [{}, 503],
     [{FMIC_PUBLIC_CATALOG_ENABLED: '0'}, 503],
     [{SITE_LOCK_ENABLED: '1'}, 200],
+    [{SITE_LOCK_ENABLED:'1',SHOP_AVAILABILITY_ENABLED:'1'},503],
+    [{SITE_LOCK_ENABLED:'1',SHOP_AVAILABILITY_ENABLED:'1',FMIC_PUBLIC_CATALOG_ENABLED:'1'},200],
     [{FMIC_PUBLIC_CATALOG_ENABLED: '1'}, 200],
     [{SITE_LOCK_ENABLED: '1', FMIC_PUBLIC_CATALOG_ENABLED: '1'}, 200],
   ]) {
@@ -68,6 +70,8 @@ test('enabling the public catalog does not bypass the site or admin session chec
   const makeMiddleware = gate => load('middleware.ts', {
     'next/server': {NextResponse},
     './app/lib/site-lock': siteLock,
+    './app/lib/shop-availability':{availabilityEnabled:()=>false},
+    './app/lib/shop-availability-db':{},'./app/lib/shop-closed-page':{},
     './app/lib/native-auth-security':nativeSecurity,
     './app/lib/admin-session-security': {adminConfig:()=>credentials,adminCredentialKey:()=> 'fixture-key',ADMIN_COOKIE:'rpm_admin_session'},
     './app/lib/admin-session-db': {verifyAdminSession:async(token,key)=>token==='fixture-admin-token'&&key==='fixture-key'},

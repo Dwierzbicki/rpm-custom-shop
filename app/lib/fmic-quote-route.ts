@@ -5,9 +5,9 @@ import {NextResponse} from 'next/server';
 import {getDbPool} from './db';
 import {visibleCatalog} from './fmic-category-membership';
 const headers={'Cache-Control':'private, no-store'};
-export async function respondToFmicQuotes(request:Request,maxSkus:number){
+export async function respondToFmicQuotes(request:Request,maxSkus:number,adminPreview=false){
  try{
-  if(!isFmicCatalogEnabled())return NextResponse.json({error:'Katalog jeszcze niedostępny'},{status:503,headers});
+  if(!adminPreview&&!isFmicCatalogEnabled())return NextResponse.json({error:'Katalog jeszcze niedostępny'},{status:503,headers});
   if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return NextResponse.json({error:'Wymagany JSON'},{status:415,headers});
   if(!trustedOrigin(request))return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403,headers});
   const raw=await boundedAuthBody(request,Math.max(8192,maxSkus*800+1024));if(raw===null)return NextResponse.json({error:'Zbyt duże żądanie'},{status:413,headers});

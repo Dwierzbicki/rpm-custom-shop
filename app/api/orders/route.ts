@@ -1,3 +1,5 @@
+import {shopSalesAllowed} from '../../lib/shop-availability-db';
+import {closedShopApi} from '../../lib/shop-closed-page';
 import {enqueueCustomerNotification} from '../../lib/customer-notifications';
 import {accountFromRequest,customerSessionToken,ensureDashboard,lockCustomerMutation} from '../../lib/customer-dashboard';
 import {boundedAuthBody,trustedOrigin,normalizeEmail} from '../../lib/native-auth-security';
@@ -39,6 +41,7 @@ function replayOrder(row:StoredOrderRequest,hash:string){
 }
 const sessionChanged=()=>NextResponse.json({error:'Sesja My RPM wygasła lub zmieniło się konto. Zaloguj się ponownie lub odśwież formularz przed wysłaniem jako gość. Koszyk pozostaje zapisany.',code:'SESSION_CHANGED'},{status:401,headers:{'Cache-Control':'private, no-store'}});
 export async function POST(request:Request){
+ if(!await shopSalesAllowed())return closedShopApi();
  try{
   if(!trustedOrigin(request))return NextResponse.json({error:'Niedozwolone pochodzenie'},{status:403});
   if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return NextResponse.json({error:'Wymagany JSON'},{status:415});

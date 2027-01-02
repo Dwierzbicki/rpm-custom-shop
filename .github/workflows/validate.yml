@@ -86,6 +86,38 @@ jobs:
           done
           if [ "$result" != 0 ]; then cat /tmp/rpm-shop.log; exit 1; fi
 
+      - name: Configurator launch and storefront availability (isolated PostgreSQL)
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        env:
+          DATABASE_URL: postgres://rpm_test:test_password@127.0.0.1:5432/rpm_admin_ui_test
+          DATABASE_SSL: disable
+          ADMIN_USERNAME: fixture-admin
+          ADMIN_PASSWORD: fixture-password
+          ADMIN_SESSION_SECRET: fixture-only-ci-secret-not-for-production-123456789
+          SITE_LOCK_ENABLED: '1'
+          SHOP_AVAILABILITY_ENABLED: '1'
+          RPM_AVAILABILITY_FIXTURE: '1'
+          RPM_BASE_URL: http://127.0.0.1:3005
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3005 > /tmp/rpm-availability.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3005/api/health >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3005/api/health | grep -q '"status":"ok"'
+          result=0
+          for engine in chromium firefox webkit; do
+            RPM_UI_BROWSER="$engine" node scripts/test-shop-availability.mjs || result=1
+          done
+          if [ "$result" != 0 ]; then cat /tmp/rpm-availability.log; exit 1; fi
+      - name: Availability responsive evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: shop-availability-regression
+          path: test-artifacts/shop-availability/
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Homepage layout evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v4

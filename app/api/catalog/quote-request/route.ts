@@ -1,3 +1,5 @@
+import {shopSalesAllowed} from '../../../lib/shop-availability-db';
+import {closedShopApi} from '../../../lib/shop-closed-page';
 import {boundedAuthBody,trustedOrigin} from '../../../lib/native-auth-security';
 import {allowPublicRequest} from '../../../lib/public-rate-limit';
 import {NextResponse} from 'next/server';
@@ -14,9 +16,10 @@ const headers={'Cache-Control':'private, no-store'};
 const fail=(error:string,status:number)=>NextResponse.json({error},{status,headers});
 const clean=(v:unknown,max:number)=>typeof v==='string'&&v.trim().length<=max?v.trim():null;
 export async function POST(request:Request){
+ if(!await shopSalesAllowed())return closedShopApi();
  try{
   // Public requests are independent from the protected pilot; the catalog must be enabled.
-  if(!isFmicCatalogEnabled()||(process.env.SITE_LOCK_ENABLED!=='1'&&process.env.FMIC_PUBLIC_QUOTE_ENABLED!=='1'))return fail('NOT_ENABLED',503);
+  if(!isFmicCatalogEnabled()||((process.env.SITE_LOCK_ENABLED!=='1'||process.env.SHOP_AVAILABILITY_ENABLED==='1')&&process.env.FMIC_PUBLIC_QUOTE_ENABLED!=='1'))return fail('NOT_ENABLED',503);
   if(!trustedOrigin(request))return fail('ORIGIN',403);
   if(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return fail('INVALID',415);
   const raw=await boundedAuthBody(request,16000);if(raw===null)return fail('INVALID',413);
@@ -33,7 +36,7 @@ export async function POST(request:Request){
   const existing=await replay();if(existing)return existing;
   if(!await allowPublicRequest(request,'fmic-request',12,600))return fail('RATE_LIMIT',429);
   // Public requests require a verified complete snapshot; the password-protected pilot can still test older data.
-  if(process.env.SITE_LOCK_ENABLED!=='1'){
+  if((process.env.SITE_LOCK_ENABLED!=='1'||process.env.SHOP_AVAILABILITY_ENABLED==='1')){
    await setupFeedHistory();
    const last=(await db.query('SELECT imported_at FROM rpm_fmic_feed_history WHERE id=1')).rows[0];
    if(feedAge(last?.imported_at?new Date(last.imported_at).toISOString():null)!=='fresh')return fail('FEED_STALE',503);

@@ -45,3 +45,13 @@ test('published custom option groups can be shared and revalidated like built-in
  assert.equal(manifoldOptionQuery(selection.options).get('op-heat-shield'),'one');
  assert.equal(manifoldSelection(extended,new URLSearchParams('op-heat-shield=removed')).invalid,true);
 });
+
+test('public model follows the physical flange label even after an admin changes catalog IDs',async()=>{
+ const group={id:'rpm-flange',name:'Flansza',required:true,options:[{id:'t4-twin',label:'T25 Twin Scroll',price:350},{id:'t25-single',label:'T4 Twin Scroll',price:500},{id:'custom',label:'Custom',price:0,private:'not public'}]};
+ const candidate={id:999,sku:'TEST-001',name:'Test manifold',engine:'Test R6',brand:'RPM Custom',category:'Kolektory',visible:true,configurable:true,optionGroups:[group,presets.wastegateDiameterGroup()]};
+ const model=load('manifold-v2-catalog',{'./catalog-db':{getCatalog:async scope=>{assert.equal(scope,'published-manifolds');return [candidate,{...candidate,visible:false},{...candidate,brand:'Other'}]}},'./manifold-configurator':load('manifold-configurator',{'./product-configuration':product,'./manifold-options':presets}),'./product-configuration':product});
+ const published=await model.publishedManifolds();assert.equal(published.length,1);
+ const [p]=model.publicManifoldModel(published);const [t25,t4,custom]=p.groups[0].options;
+ assert.equal(t25.id,'t4-twin');assert.equal(t25.price,350);assert.equal(t25.image,'/manifold-configurator/t25t.webp');assert.equal(t25.egtLimit,8);assert.equal(t25.internal,true);
+ assert.equal(t4.image,'/manifold-configurator/t4t.webp');assert.equal(t4.internal,false);assert.equal(t4.wg,'2× WG');assert.equal(custom.image,null);assert.equal(custom.private,undefined);
+});

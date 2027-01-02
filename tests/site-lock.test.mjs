@@ -4,7 +4,7 @@ import ts from 'typescript';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../app/lib/site-lock.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
-const {isRoadAssistance,isAdminPath,authorizedBasic,isPublicSocialArtwork,isPublicManifoldPage,safeReturnPath}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const {isRoadAssistance,isAdminPath,authorizedBasic,isPublicSocialArtwork,isPublicManifoldPage,isPublicManifoldInquiry,safeReturnPath}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 const basic=(s)=>'Basic '+Buffer.from(s).toString('base64');
 test('site gate rejects missing, malformed and incorrect credentials',async()=>{
  for(const header of [null,'Bearer abc','Basic !!!',basic('user:wrong'),basic('other:pass')])assert.equal(await authorizedBasic(header,'user','pass'),false);
@@ -23,6 +23,7 @@ test('only exact branded assets can be requested without a storefront session',(
 test('public configurator allows only GET and HEAD of the exact landing and robots paths',()=>{
  for(const method of ['GET','HEAD']){
   assert.equal(isPublicManifoldPage('/konfigurator-kolektora',method),true);
+  assert.equal(isPublicManifoldPage('/konfigurator',method),true);
   assert.equal(isPublicManifoldPage('/robots.txt',method),true);
   for(const path of ['/konfigurator-kolektora/cart','/admin/products/manifolds','/api/admin/products','/api/catalog','/koszyk','/_next/static/chunk.js'])assert.equal(isPublicManifoldPage(path,method),false);
  }
@@ -43,3 +44,5 @@ test('site gate return paths remain local after URL normalization',()=>{
  assert.equal(safeReturnPath('/sklep?q=turbo'),'/sklep?q=turbo');
  assert.equal(safeReturnPath('/a/../koszyk?x=1'),'/koszyk?x=1');
 });
+
+test('new artwork and inquiry are explicitly scoped',()=>{assert.equal(isPublicManifoldInquiry('/api/manifold-inquiries','POST'),true);for(const method of ['GET','PATCH','DELETE','HEAD'])assert.equal(isPublicManifoldInquiry('/api/manifold-inquiries',method),false);assert.equal(isPublicManifoldInquiry('/api/admin/manifold-inquiries','POST'),false);assert.equal(isPublicSocialArtwork('/manifold-configurator/t4t.webp','GET'),true);assert.equal(isPublicSocialArtwork('/manifold-configurator/t25t.webp','GET'),true);assert.equal(isPublicSocialArtwork('/manifold-configurator/client.js','GET'),true);assert.equal(isPublicSocialArtwork('/manifold-configurator/private.json','GET'),false);assert.equal(isPublicSocialArtwork('/manifold-configurator/client.js','POST'),false)});

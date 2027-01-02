@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import {Truck,CreditCard,Building2,Settings2,ArrowRight,Users,LayoutTemplate} from 'lucide-react';
+import {Truck,CreditCard,Building2,Settings2,ArrowRight,Users,LayoutTemplate,Store} from 'lucide-react';
 const groups=[
  {title:'Sprzedaż',items:[
+ {href:'/admin/settings/availability',title:'Dostępność sklepu',desc:'Publiczny sklep i konfigurator kolektorów ON/OFF',icon:Store},
  {href:'/admin/settings/shipping',title:'Dostawa i odbiór',desc:'Kurier, darmowa dostawa i odbiór osobisty',icon:Truck},
  {href:'/admin/settings/payments',title:'Płatności',desc:'Przelew i płatność przy odbiorze',icon:CreditCard}]},
  {title:'Sklep',items:[

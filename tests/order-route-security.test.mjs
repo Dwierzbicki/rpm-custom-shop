@@ -7,12 +7,13 @@ const load=(path,deps={})=>{const exports={};new Function('exports','require',ts
 const auth=load('app/lib/native-auth-security.ts',{'node:crypto':crypto}),idem=load('app/lib/order-idempotency.ts',{'node:crypto':crypto}),pay=load('app/lib/payment-settings.ts'),shipping=load('app/lib/shipping.ts');
 const base={requestConfirmed:true,customer:{name:'Fixture',email:'delivery@example.invalid',address:'Fixture 1',city:'Warsaw',postalCode:'00-001',accountId:'999',payment:{status:'paid'}},shippingMethod:'pickup',paymentMethod:'pay_on_pickup',lines:[{productId:1,qty:2,unitPrice:1}],expected:{unitPrices:[100],shippingCost:0,total:200}};
 const key='d7cc09d8-5d29-4ad1-b736-d9990ba01029';
-function fixture({account={id:'42',email:'owner@example.invalid'},token='fixture-token',locked=true,duplicate=false,prior=null,price=100}={}){
+function fixture({account={id:'42',email:'owner@example.invalid'},token='fixture-token',locked=true,duplicate=false,prior=null,price=100,salesAllowed=true}={}){
  const calls=[];let email=0,notices=0,stored=null;
  const item={productId:1,sku:'TEST',name:'Fixture',qty:2,unitPrice:price,options:{}};
  const client={query:async(sql,args)=>{calls.push(['tx',sql,args]);if(sql.startsWith('INSERT INTO rpm_order_requests'))return {rowCount:duplicate?0:1};if(sql.startsWith('SELECT request_hash'))return {rows:[stored]};if(sql.startsWith('INSERT INTO rpm_orders'))return {rows:[{id:'7'}]};if(sql.startsWith('UPDATE rpm_order_requests'))stored={request_hash:calls.find(c=>c[1].startsWith('INSERT INTO rpm_order_requests'))[2][1],response:JSON.parse(args[2])};return {rowCount:1}},release(){}};
  const db={query:async(sql,args)=>{calls.push(['pool',sql,args]);return {rows:sql.startsWith('SELECT request_hash')&&prior?[prior]:[]}},connect:async()=>client};
  const route=load('app/api/orders/route.ts',{
+ '../../lib/shop-availability-db':{shopSalesAllowed:async()=>salesAllowed},'../../lib/shop-closed-page':{closedShopApi:()=>Response.json({code:'SHOP_CLOSED'},{status:503})},
  'next/server':{NextResponse:{json:(body,init)=>Response.json(body,init)},after:()=>{}},
  '../../lib/customer-dashboard':{accountFromRequest:async()=>account,customerSessionToken:()=>token===null?undefined:token,ensureDashboard:async()=>{},lockCustomerMutation:async(_c,id,t)=>{calls.push(['lock',id,t]);return locked}},
  '../../lib/native-auth-security':{...auth,trustedOrigin:r=>r.headers.get('origin')==='https://rpmcustom.pl'},
@@ -36,3 +37,5 @@ test('existing order receipt also rechecks session under lock before replay',asy
 test('new orders require explicit boolean confirmation; invalid values never insert or notify',async()=>{
  for(const value of [undefined,false,'true',1,null]){const f=fixture();const r=await f.post({...base,requestConfirmed:value});assert.equal(r.status,400);assert.ok(!f.calls.some(c=>c[1]?.startsWith?.('INSERT INTO rpm_orders')));assert.equal(f.stats().email,0);assert.equal(f.stats().notices,0)}
 });
+
+test('closed sales reject order before database and notification side effects',async()=>{const f=fixture({salesAllowed:false});const r=await f.post();assert.equal(r.status,503);assert.equal((await r.json()).code,'SHOP_CLOSED');assert.deepEqual(f.calls,[]);assert.equal(f.stats().email,0)});
