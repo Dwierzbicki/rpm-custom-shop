@@ -38,7 +38,9 @@ try{
  const q=await request(quote);assert.equal(q.status,200,await q.clone().text());const data=await q.json();assert.equal(data.price,2500);assert.equal(data.inquiryOnly,true);assert.equal(data.canOrder,true);
  assert.equal((await request(quote.replace('/konfigurator?','/konfigurator-kolektora?'))).status,200);
  const addons=await (await request(quote+'&egt=yes&izolacja=termshield')).json();assert.equal(addons.price,4450);assert.equal(addons.canOrder,true);
- assert.equal((await request('/konfigurator-kolektora')).status,307);
+ const legacy=await request('/konfigurator-kolektora?rodzina=bmw&silnik=m52');
+ assert.equal(legacy.status,307);
+ assert.equal(legacy.headers.get('location'),'/konfigurator?rodzina=bmw&silnik=m52');
  assert.equal((await request('/api/admin/manifold-inquiries')).status,401);
  const key=randomUUID();
  const post=(body,key=randomUUID(),requestOrigin=origin)=>request('/api/manifold-inquiries',{method:'POST',body,key,requestOrigin});
@@ -56,12 +58,22 @@ try{
   const context=await browser.newContext({viewport:{width,height},hasTouch:width<=1024});
   const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
   try{
-   assert.equal((await page.goto(base+'/')).status(),200);
+   assert.equal((await page.goto(base+'/sklep')).status(),503);
    await expect(page.getByRole('link',{name:'Przejdź do konfiguratora kolektorów'})).toBeVisible();
    await expect.poll(()=>page.locator('.photo').evaluate(e=>e.complete&&e.naturalWidth>0)).toBe(true);
+   assert.ok(await page.locator('.photo').evaluate(e=>getComputedStyle(e).objectFit==='contain'&&Math.abs(e.width/e.height-e.naturalWidth/e.naturalHeight)<0.02));
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
    await page.screenshot({path:out+'/'+engine+'-'+width+'-closed.png',fullPage:true});
-   await page.getByRole('link',{name:'Przejdź do konfiguratora kolektorów'}).click();await expect(page).toHaveURL(/\/konfigurator$/);
+   const catalogCalls=[];
+   page.on('request',req=>{if(new URL(req.url()).pathname.startsWith('/api/catalog'))catalogCalls.push(req.url())});
+   assert.equal((await page.goto(base+'/')).status(),200);
+   await expect(page.locator('.workshop-nav')).toBeVisible();
+   for(const selector of ['#rpm-home-manifolds','#rpm-custom-home','#rpm-motolab','#kontakt'])await expect(page.locator(selector)).toBeVisible();
+   await expect(page.locator('a[href^="/sklep"],a[href^="/produkt"],a[href^="/koszyk"],a[href^="/checkout"],[role="search"],.product-card,.rpm-home-category-links')).toHaveCount(0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+   assert.deepEqual(catalogCalls,[]);
+   await page.screenshot({path:out+'/'+engine+'-'+width+'-workshop.png',fullPage:true});
+   await page.locator('.workshop-nav a[href="/konfigurator"]').click();await expect(page).toHaveURL(/\/konfigurator$/);
    await page.goto(base+config);
    await expect(page.getByRole('heading',{name:'Wybierz silnik i nadwozie'})).toBeVisible();
    for(const name of ['Dalej →','Dalej →','Dalej →','Podsumowanie →']){
@@ -81,7 +93,7 @@ try{
    await page.getByRole('button',{name:'Wyślij zapytanie'}).click();await expect(page.getByText(/Zapytanie M-\d+ zostało zapisane/)).toBeVisible();
    assert.equal(await page.evaluate(()=>localStorage.getItem('rpm-cart')),null);
    await page.screenshot({path:out+'/'+engine+'-'+width+'-inquiry.png',fullPage:true});
-   await page.getByRole('link',{name:/Przejdź do sklepu/}).click();await expect(page.getByRole('heading',{name:'Przygotowujemy dla Ciebie nowy sklep.'})).toBeVisible();
+   await page.getByRole('link',{name:'Strona główna RPM'}).click();await expect(page.locator('.workshop-nav')).toBeVisible();
    await context.addCookies([{name:'rpm_site_session',value:site,url:base},{name:'rpm_admin_session',value:admin.split('=')[1],url:base}]);
    await page.route('**'+endpoint,async route=>{if(route.request().method()!=='PUT')return route.continue();const r=await fetch(base+endpoint,{method:'PUT',headers:{cookie:cookies,origin,'sec-fetch-site':'same-origin','content-type':'application/json'},body:route.request().postData()});return route.fulfill({status:r.status,contentType:'application/json',body:await r.text()})});
    await page.goto(base+'/admin/settings/availability');const toggle=page.getByRole('switch',{name:/Sprzedaż sklepowa/});

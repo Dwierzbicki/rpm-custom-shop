@@ -18,6 +18,8 @@ import MessengerLink from './MessengerLink';
 import CustomProjectPhoto from './CustomProjectSlider';
 
 type Props={
+ workshopOnly?:boolean;
+ configurator?:boolean;
  lang:'pl'|'en';
  products:Product[];
  catalogState:CatalogState;
@@ -34,11 +36,11 @@ function isRpmManifold(product:Product){
 }
 const toolIcons={power:Wrench,cr:Settings2,itb:Package,hardware:Hexagon,tube:Scissors};
 
-export default function HomeSections({lang,products,translate:t,homepage,previewFeatured}:Props){
+export default function HomeSections({lang,products,translate:t,homepage,previewFeatured,workshopOnly=false,configurator=true}:Props){
  const en=lang==='en';
  const [remote,setRemote]=useState<HomepageSettings|null>(null);
  const settings=homepage??remote??DEFAULT_HOMEPAGE;
- const showFeatured=settings.sections.some(s=>s.id==='featured'&&s.enabled);
+ const showFeatured=!workshopOnly&&settings.sections.some(s=>s.id==='featured'&&s.enabled);
  useEffect(()=>{
   if(homepage)return;
   const controller=new AbortController();
@@ -74,7 +76,7 @@ export default function HomeSections({lang,products,translate:t,homepage,preview
    <span className="rpm-home-kicker">PERFORMANCE / FABRICATION / ENGINEERING</span>
    <h1 id="rpm-home-title">{en?settings.hero.titleEn:settings.hero.titlePl}</h1>
    <p>{en?settings.hero.descriptionEn:settings.hero.descriptionPl}</p>
-   {settings.sections.some(s=>s.id==='manifolds'&&s.enabled)&&<a className="rpm-hero-configure" href="/konfigurator-kolektora" style={{display:'inline-flex',alignItems:'center',minHeight:44,padding:'6px 16px',marginTop:12,borderRadius:8,background:'#b3263c',color:'#fff',fontSize:15,fontWeight:700,textDecoration:'none',pointerEvents:'auto'}}>
+   {configurator&&settings.sections.some(s=>s.id==='manifolds'&&s.enabled)&&<a className="rpm-hero-configure" href={workshopOnly?"/konfigurator":"/konfigurator-kolektora"} style={{display:'inline-flex',alignItems:'center',minHeight:44,padding:'6px 16px',marginTop:12,borderRadius:8,background:'#b3263c',color:'#fff',fontSize:15,fontWeight:700,textDecoration:'none',pointerEvents:'auto'}}>
     {en?'Configure a turbo manifold':'Skonfiguruj kolektor turbo'}
    </a>}
   </div>
@@ -100,11 +102,11 @@ export default function HomeSections({lang,products,translate:t,homepage,preview
   <div className="rpm-home-production-intro">
    <div><span className="rpm-home-kicker">RPM CUSTOM / MADE TO ORDER</span><h2 id="rpm-home-production-title">{en?'Built by RPM Custom':'Kolektory turbo RPM Custom'}</h2><p>{en?'Designed and fabricated for your engine and project. Choose the turbo flange, wastegate and EGT configuration; we confirm fitment before fabrication.':'Projektujemy i wykonujemy kolektory pod konkretny silnik i projekt. Wybierz flanszę turbo, wastegate i króćce EGT — dopasowanie potwierdzamy przed wykonaniem.'}</p>
     <div className="rpm-home-production-facts"><span><Check size={16} aria-hidden="true"/> {en?'TIG welding':'Spawanie TIG'}</span><span><Check size={16} aria-hidden="true"/> {en?'Made to order':'Na zamówienie'}</span><span><Check size={16} aria-hidden="true"/> {en?'Individual configuration':'Indywidualna konfiguracja'}</span></div>
-    <a className="primary" href="/konfigurator-kolektora">{en?'Configure your manifold':'Skonfiguruj kolektor'} <ArrowRight size={17} aria-hidden="true"/></a>
+    {workshopOnly?(configurator&&<a className="primary" href="/konfigurator">{en?'Configure your manifold':'Skonfiguruj kolektor'} <ArrowRight size={17}/></a>):<a className="primary" href="/konfigurator-kolektora">{en?'Configure your manifold':'Skonfiguruj kolektor'} <ArrowRight size={17} aria-hidden="true"/></a>}
    </div>
    <figure><img src={media.workshop} onError={e=>{if(!e.currentTarget.src.endsWith('/manifold-workshop.webp'))e.currentTarget.src='/manifold-workshop.webp'}} alt={media.workshop==='/manifold-workshop.webp'?(en?'RPM Custom manifold fabrication workshop':'Warsztat i kolektor RPM Custom'):''} loading="lazy" decoding="async"/><figcaption>{media.workshop==='/manifold-workshop.webp'?(en?'RPM Custom workshop':'Z warsztatu RPM Custom'):'RPM Custom'}</figcaption></figure>
   </div>
-  {manifolds.length>0?<div className="rpm-home-own-grid">{manifolds.map(p=>{
+  {!workshopOnly&&<>{manifolds.length>0?<div className="rpm-home-own-grid">{manifolds.map(p=>{
    const productUrl=productPath(p.name,p.sku);
    const item=p as Product&{visible?:boolean;stockStatus?:string};
    const configurable=item.visible===true&&item.stockStatus!=='unavailable'&&p.configurable&&isManifoldCategory(p.category)
@@ -126,7 +128,7 @@ export default function HomeSections({lang,products,translate:t,homepage,preview
     </div>
    </article>;
   })}</div>:<p className="rpm-home-product-status">{en?'Explore available configurations in our manifold configurator.':'Sprawdź dostępne konfiguracje w konfiguratorze kolektorów.'}</p>}
-  <a className="rpm-home-all-manifolds" href={categoryPath(manifoldCategory)}>{en?'All manifolds':'Wszystkie kolektory'} <ArrowRight size={16} aria-hidden="true"/></a>
+  <a className="rpm-home-all-manifolds" href={categoryPath(manifoldCategory)}>{en?'All manifolds':'Wszystkie kolektory'} <ArrowRight size={16} aria-hidden="true"/></a></>}
  </section>
   ),
   motolab:(
@@ -136,11 +138,11 @@ export default function HomeSections({lang,products,translate:t,homepage,preview
    <span className="rpm-motolab-kicker">RPM CUSTOM / ENGINEERING</span>
    <h2 id="motolab-title">MotoLab</h2>
    <p>{en?'Plan an engine build, calculate compression or design a part.':'Zaplanuj modyfikacje silnika, oblicz stopień sprężania lub zaprojektuj element.'}</p>
-   <p className="rpm-home-lab-access">{en?'Sign in to My RPM to use the tools.':'Zaloguj się do My RPM, aby korzystać z narzędzi.'}</p>
+   {workshopOnly?<a className="primary" href="https://m.me/RPMCustomPL">{en?'Ask about MotoLab':'Zapytaj o MotoLab'}</a>:<><p className="rpm-home-lab-access">{en?'Sign in to My RPM to use the tools.':'Zaloguj się do My RPM, aby korzystać z narzędzi.'}</p>
    <div className="rpm-motolab-tools">{MOTOLAB_TOOLS.map(tool=>{
     const Icon=toolIcons[tool.id];
     return <a key={tool.id} href={tool.href} className={tool.id==='power'?'rpm-motolab-primary-tool':undefined}><Icon size={23} aria-hidden="true"/><strong>{tool.name}</strong><small>{tool[lang]}</small><ArrowRight className="rpm-motolab-tool-arrow" size={15} aria-hidden="true"/></a>
-   })}</div>
+   })}</div></>}
   </div>
   <div className="rpm-motolab-photo" aria-hidden="true">
    <img src={media.motolab} onError={e=>{if(!e.currentTarget.src.endsWith('/motolab/engine-bay-motorsport.webp'))e.currentTarget.src='/motolab/engine-bay-motorsport.webp'}} width={1080} height={720} alt="" loading="lazy" decoding="async"/>
@@ -196,5 +198,5 @@ export default function HomeSections({lang,products,translate:t,homepage,preview
  <CommunitySection lang={lang}/>
   )
  };
- return <main className="drift-home rpm-hp-v2">{hero}{settings.sections.filter(section=>section.enabled).map(section=><Fragment key={section.id}>{blocks[section.id]}{section.id==='motolab'&&<><PartsFinder en={en}/><RecentParts en={en}/></>}</Fragment>)}</main>;
+ return <main className="drift-home rpm-hp-v2">{hero}{settings.sections.filter(section=>section.enabled).map(section=><Fragment key={section.id}>{blocks[section.id]}{!workshopOnly&&section.id==='motolab'&&<><PartsFinder en={en}/><RecentParts en={en}/></>}</Fragment>)}</main>;
 }
