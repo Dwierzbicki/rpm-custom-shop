@@ -4,7 +4,8 @@ import {writeFile} from 'node:fs/promises';
 
 export const scenarios=[
  {name:'home',path:'/',ready:'#rpm-home-title'},
- {name:'catalog',path:'/sklep',ready:'.fplp-heading h1'},
+ {name:'catalog',path:'/sklep',ready:'.fplp-grid'},
+ {name:'search',path:'/sklep?q=E46',ready:'.fplp-grid'},
  {name:'cart',path:'/koszyk',ready:'.rpm-cart-page'}
 ];
 export const profiles=[
@@ -78,24 +79,26 @@ async function run(){
     const response=await page.goto(origin+scenario.path,{waitUntil:'load',timeout:45000});
     assert.ok(response?.ok(),scenario.name+' HTTP failure');
     assert.equal(new URL(page.url()).origin,origin,'Unexpected origin');
-    assert.equal(new URL(page.url()).pathname,scenario.path,'Unexpected redirect (site gate requires authorized storage state)');
+    const target=new URL(scenario.path,origin),actual=new URL(page.url());
+    assert.equal(actual.pathname+actual.search,target.pathname+target.search,'Unexpected redirect (site gate requires authorized storage state)');
     await page.locator(scenario.ready).first().waitFor({timeout:15000});
+    const readyMs=await page.evaluate(()=>performance.now());
     await page.waitForTimeout(2000); // Fixed observation window; not a field metric.
     const raw=await page.evaluate(()=>{
      const nav=performance.getEntriesByType('navigation')[0];
      const data=window.__rpmBenchmark;
      return {ttfb:nav?.responseStart??null,domContentLoaded:nav?.domContentLoadedEventEnd??null,load:nav?.loadEventEnd??null,lcp:data.lcp,shifts:data.shifts,clsSupported:data.supported.includes('layout-shift'),resources:performance.getEntriesByType('resource').map(e=>({name:e.name,initiatorType:e.initiatorType,transferSize:e.transferSize,decodedBodySize:e.decodedBodySize}))};
     });
-    const sample={profile:name,scenario:scenario.name,attempt,ttfbMs:raw.ttfb,dclMs:raw.domContentLoaded,loadMs:raw.load,lcpMs:raw.lcp,cls:raw.clsSupported?clsSessionMax(raw.shifts):null,resources:resourceTotals(raw.resources,origin)};
+    const sample={profile:name,scenario:scenario.name,attempt,readyMs,ttfbMs:raw.ttfb,dclMs:raw.domContentLoaded,loadMs:raw.load,lcpMs:raw.lcp,cls:raw.clsSupported?clsSessionMax(raw.shifts):null,resources:resourceTotals(raw.resources,origin)};
     samples.push(sample);console.log(JSON.stringify(sample));
    }finally{await context.close()}
   }
  }finally{await browser.close()}
  const summary=profiles.flatMap(p=>scenarios.map(s=>{
   const rows=samples.filter(r=>r.profile===p.name&&r.scenario===s.name);
-  return {profile:p.name,scenario:s.name,samples:rows.length,...Object.fromEntries(['ttfbMs','dclMs','loadMs','lcpMs','cls'].map(k=>[k,median(rows.map(r=>r[k]))])),jsTransferBytes:median(rows.map(r=>r.resources.js.transferBytes)),cssTransferBytes:median(rows.map(r=>r.resources.css.transferBytes)),imageTransferBytes:median(rows.map(r=>r.resources.image.transferBytes))};
+  return {profile:p.name,scenario:s.name,samples:rows.length,...Object.fromEntries(['readyMs','ttfbMs','dclMs','loadMs','lcpMs','cls'].map(k=>[k,median(rows.map(r=>r[k]))])),jsTransferBytes:median(rows.map(r=>r.resources.js.transferBytes)),cssTransferBytes:median(rows.map(r=>r.resources.css.transferBytes)),imageTransferBytes:median(rows.map(r=>r.resources.image.transferBytes))};
  }));
- const report={origin,createdAt:new Date().toISOString(),commit:process.env.RPM_BENCH_COMMIT??null,method:'Chromium fresh browser context; no network or CPU throttling; fixed 2s observation after load and readiness; same-origin resources only; no INP',samples,summary};
+ const report={origin,createdAt:new Date().toISOString(),commit:process.env.RPM_BENCH_COMMIT??null,method:'Chromium fresh browser context; no network or CPU throttling; catalog/search wait for rendered result grid; fixed 2s observation after load and readiness; same-origin resources only; no INP',samples,summary};
  if(process.env.RPM_BENCH_OUTPUT)await writeFile(process.env.RPM_BENCH_OUTPUT,JSON.stringify(report,null,2)+'\n');
  console.log(JSON.stringify({type:'summary',...report, samples:undefined}));
 }
