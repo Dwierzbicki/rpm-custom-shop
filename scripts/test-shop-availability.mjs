@@ -103,6 +103,8 @@ try{
    await page.getByRole('button',{name:'Otwórz',exact:true}).first().click();
    await expect(page.getByText('Fixture Browser',{exact:false}).first()).toBeVisible();
    await expect(page.getByText(/4\s?450,00/)).toBeVisible();
+   await expect(page.locator('dl[aria-label="Parametry konfiguracji"] dd').filter({hasText:'T3 Single Scroll'})).toBeVisible();
+   assert.ok(await page.locator('dl[aria-label="Parametry konfiguracji"]').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
    const inquiryStatus=page.getByRole('combobox',{name:'Status'});await inquiryStatus.selectOption('contacted');await expect(inquiryStatus).toHaveValue('contacted');await expect(inquiryStatus).toBeEnabled();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
    await page.screenshot({path:out+'/'+engine+'-'+width+'-inquiry-admin.png',fullPage:true});
