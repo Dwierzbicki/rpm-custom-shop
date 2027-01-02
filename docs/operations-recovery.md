@@ -17,3 +17,12 @@ Render paid Postgres wspiera PITR i eksporty logiczne; okno PITR zależy od plan
 - Rzeczywisty eksport i odtworzenie produkcji, zewnętrzne kopie, alarmy oraz pomiary obciążenia wciąż wymagają osobnego potwierdzenia. Nie zwiększaj planu bez danych.
 - Render health path wymaga konfiguracji w panelu po potwierdzonym wdrożeniu.
 - Sprawdź dostęp zewnętrzny PostgreSQL i ogranicz IP dopiero po ustaleniu wszystkich legalnych klientów i adresów. Nie odcinaj aktywnej aplikacji ani narzędzi administracyjnych.
+
+
+## A12.9 — stan zweryfikowany 2026-12-08
+- rpm-custom-db: PostgreSQL 18.7, płatny plan 1c-2g, 5 GB, Frankfurt; odczyt metadanych w transakcji read-only potwierdził 763459263 bajtów i 68 tabel publicznych. HA i autoskalowanie dysku wyłączone. Zewnętrzny zakres IP 0.0.0.0/0 wymaga osobnego przeglądu legalnych połączeń; nie zmieniono go.
+- rpm-custom-shop: Health Check Path pusty. Endpoint /api/health to liveness HTTP, nie readiness bazy. Przed ustawieniem ścieżki potwierdzić odpowiedź pod aktywną bramką; awaria bazy nie może zostać pomylona z awarią procesu.
+- Według dokumentacji Render PITR na płatnej bazie ma okno 3 dni Hobby lub 7 dni Pro+ zależnie od planu workspace; eksporty logiczne na platformie są dostępne przez 7 dni. Nie potwierdzono konkretnego okna ani dostępnych punktów w panelu Recovery. Nie wykonano eksportu produkcyjnego.
+- CI testuje syntetyczny dump/restore na PostgreSQL 16 i 18, kontrolując relacje, unikalność outbox, kwoty, JSON, indeks i sekwencje. To nadal nie jest odtworzenie produkcji.
+- RPO/RTO: robocze cele do uzgodnienia z właścicielem (np. RPO 24 h dla szyfrowanej kopii zewnętrznej, RTO 4 h); nie stanowią zmierzonych gwarancji. Przed większą migracją potwierdzić aktualną kopię. Weryfikować kopie co najmniej kwartalnie na odizolowanej instancji, bez dostępu do produkcyjnych wysyłek maili i integracji zakupowych.
+- Przed przełączeniem po awarii zweryfikować także stan outbox, klucze idempotencji, ostatnie zgłoszenia i ewentualne operacje wykonane poza bazą. Wstrzymać wysyłki do czasu uzgodnienia duplikatów. Nie uruchamiać odzyskanych zadań automatycznie.
