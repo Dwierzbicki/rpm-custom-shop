@@ -61,6 +61,7 @@ try{
    assert.equal((await page.goto(base+'/')).status(),200);
    await expect(page.getByRole('link',{name:'Przejdź do konfiguratora kolektorów'})).toBeVisible();
    await expect.poll(()=>page.locator('.photo').evaluate(e=>e.complete&&e.naturalWidth>0)).toBe(true);
+   assert.ok(await page.locator('.photo').evaluate(e=>getComputedStyle(e).objectFit==='contain'&&Math.abs(e.width/e.height-e.naturalWidth/e.naturalHeight)<0.02));
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
    await page.screenshot({path:out+'/'+engine+'-'+width+'-closed.png',fullPage:true});
    await page.getByRole('link',{name:'Przejdź do konfiguratora kolektorów'}).click();await expect(page).toHaveURL(/\/konfigurator$/);
