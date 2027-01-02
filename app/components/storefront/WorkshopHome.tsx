@@ -1,10 +1,11 @@
 'use client';
 import type {HomepageSettings} from '../../lib/homepage-settings';
+import type {EngineLink} from './ManifoldHero';
 import HomeSections from './HomeSections';
 import {useStorefrontLanguage} from './hooks/useStorefrontLanguage';
 import './workshop-home.css';
 
-export default function WorkshopHome({homepage,configurator}:{homepage:HomepageSettings;configurator:boolean}){
+export default function WorkshopHome({homepage,configurator,engines}:{engines?:EngineLink[];homepage:HomepageSettings;configurator:boolean}){
  const {lang,t,changeLang}=useStorefrontLanguage();
  const en=lang==='en';
  return <div className="workshop-home">
@@ -19,7 +20,7 @@ export default function WorkshopHome({homepage,configurator}:{homepage:HomepageS
    <button type="button" onClick={()=>changeLang(en?'pl':'en')} aria-label={en?'Polski':'English'}>{en?'PL':'EN'}</button>
    {configurator&&<a className="primary" href="/konfigurator">{en?'Configurator':'Konfigurator'}</a>}
   </header>
-  <HomeSections workshopOnly configurator={configurator} lang={lang} translate={t} homepage={homepage} products={[]} catalogState="ready"/>
+  <HomeSections engines={engines} workshopOnly configurator={configurator} lang={lang} translate={t} homepage={homepage} products={[]} catalogState="ready"/>
   <footer id="kontakt" className="workshop-contact">
    <strong>RPM Custom</strong>
    <a href="mailto:info@rpmcustom.pl">info@rpmcustom.pl</a>

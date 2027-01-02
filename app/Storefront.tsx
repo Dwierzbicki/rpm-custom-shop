@@ -1,4 +1,5 @@
 'use client';
+import type {EngineLink} from './components/storefront/ManifoldHero';
 import HomeSections from './components/storefront/HomeSections';
 import type {HomepageSettings} from './lib/homepage-settings';
 import StorefrontHeader from './components/storefront/StorefrontHeader';
@@ -33,7 +34,7 @@ const CartView=dynamic(()=>import('./components/storefront/CartView'),{loading:V
 const CheckoutView=dynamic(()=>import('./components/storefront/CheckoutView'),{loading:ViewLoading});
 const PowerGuidesView=dynamic(()=>import('./components/storefront/PowerGuidesView'),{loading:ViewLoading});
 
-export default function Shop({allowPowerGuides=false,homepage}:{allowPowerGuides?:boolean;homepage?:HomepageSettings}){
+export default function Shop({allowPowerGuides=false,homepage,engines,configurator}:{engines?:EngineLink[];configurator?:boolean;allowPowerGuides?:boolean;homepage?:HomepageSettings}){
  const [globalFmicQuery,setGlobalFmicQuery]=useState('');
  const fmicPreview=true;const [fmicPath,setFmicPath]=useState('');
  useEffect(()=>{setFmicPath(window.location.pathname);setGlobalFmicQuery(new URLSearchParams(window.location.search).get('q')??'');const sync=()=>{setFmicPath(window.location.pathname);setGlobalFmicQuery(new URLSearchParams(window.location.search).get('q')??'')};window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync)},[]);
@@ -80,7 +81,7 @@ export default function Shop({allowPowerGuides=false,homepage}:{allowPowerGuides
  onMotoLab={()=>window.location.assign('/#rpm-motolab')}
 />
 
- {view==='home'&&<HomeSections
+ {view==='home'&&<HomeSections engines={engines} configurator={configurator}
     homepage={homepage}
     lang={lang}
     products={products}

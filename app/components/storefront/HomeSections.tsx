@@ -11,6 +11,7 @@ import type {CatalogState} from '../../lib/cart-readiness';
 import {MOTOLAB_TOOLS} from '../../lib/motolab-tools';
 import ProductImage from './ProductImage';
 import {isManifoldCategory} from '../../lib/manifold-options';
+import ManifoldHero,{type EngineLink} from './ManifoldHero';
 import CommunitySection from './CommunitySection';
 import BrandCarousel from './BrandCarousel';
 import HomeCatCams from './HomeCatCams';
@@ -18,6 +19,7 @@ import MessengerLink from './MessengerLink';
 import CustomProjectPhoto from './CustomProjectSlider';
 
 type Props={
+ engines?:EngineLink[];
  workshopOnly?:boolean;
  configurator?:boolean;
  lang:'pl'|'en';
@@ -36,7 +38,7 @@ function isRpmManifold(product:Product){
 }
 const toolIcons={power:Wrench,cr:Settings2,itb:Package,hardware:Hexagon,tube:Scissors};
 
-export default function HomeSections({lang,products,translate:t,homepage,previewFeatured,workshopOnly=false,configurator=true}:Props){
+export default function HomeSections({engines,lang,products,translate:t,homepage,previewFeatured,workshopOnly=false,configurator=true}:Props){
  const en=lang==='en';
  const [remote,setRemote]=useState<HomepageSettings|null>(null);
  const settings=homepage??remote??DEFAULT_HOMEPAGE;
@@ -67,7 +69,7 @@ export default function HomeSections({lang,products,translate:t,homepage,preview
 
  const media=settings.media;
  const heroStyle={'--rpm-hero-image':'url("'+media.hero.src+'")','--rpm-hero-desktop-position':media.hero.desktopX+'% '+media.hero.desktopY+'%','--rpm-hero-mobile-position':media.hero.mobileX+'% '+media.hero.mobileY+'%'} as CSSProperties;
- const hero=(
+ const hero=engines?.length&&configurator?<ManifoldHero engines={engines} en={en} sticky={workshopOnly}/>:(
  <section className="drift-hero rpm-hp-hero" aria-labelledby="rpm-home-title">
   <link rel="preload" as="image" href={media.hero.src} fetchPriority="high"/>
   <div className="drift-hero-photo" style={heroStyle} aria-hidden="true"/>
@@ -102,7 +104,7 @@ export default function HomeSections({lang,products,translate:t,homepage,preview
   <div className="rpm-home-production-intro">
    <div><span className="rpm-home-kicker">RPM CUSTOM / MADE TO ORDER</span><h2 id="rpm-home-production-title">{en?'Built by RPM Custom':'Kolektory turbo RPM Custom'}</h2><p>{en?'Designed and fabricated for your engine and project. Choose the turbo flange, wastegate and EGT configuration; we confirm fitment before fabrication.':'Projektujemy i wykonujemy kolektory pod konkretny silnik i projekt. Wybierz flanszę turbo, wastegate i króćce EGT — dopasowanie potwierdzamy przed wykonaniem.'}</p>
     <div className="rpm-home-production-facts"><span><Check size={16} aria-hidden="true"/> {en?'TIG welding':'Spawanie TIG'}</span><span><Check size={16} aria-hidden="true"/> {en?'Made to order':'Na zamówienie'}</span><span><Check size={16} aria-hidden="true"/> {en?'Individual configuration':'Indywidualna konfiguracja'}</span></div>
-    {workshopOnly?(configurator&&<a className="primary" href="/konfigurator">{en?'Configure your manifold':'Skonfiguruj kolektor'} <ArrowRight size={17}/></a>):<a className="primary" href="/konfigurator-kolektora">{en?'Configure your manifold':'Skonfiguruj kolektor'} <ArrowRight size={17} aria-hidden="true"/></a>}
+    {workshopOnly?(configurator&&<a className="primary" href="/konfigurator">{en?'Configure your manifold':'Skonfiguruj kolektor'} <ArrowRight size={17}/></a>):configurator&&<a className="primary" href="/konfigurator-kolektora">{en?'Configure your manifold':'Skonfiguruj kolektor'} <ArrowRight size={17} aria-hidden="true"/></a>}
    </div>
    <figure><img src={media.workshop} onError={e=>{if(!e.currentTarget.src.endsWith('/manifold-workshop.webp'))e.currentTarget.src='/manifold-workshop.webp'}} alt={media.workshop==='/manifold-workshop.webp'?(en?'RPM Custom manifold fabrication workshop':'Warsztat i kolektor RPM Custom'):''} loading="lazy" decoding="async"/><figcaption>{media.workshop==='/manifold-workshop.webp'?(en?'RPM Custom workshop':'Z warsztatu RPM Custom'):'RPM Custom'}</figcaption></figure>
   </div>
