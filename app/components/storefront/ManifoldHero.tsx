@@ -22,7 +22,7 @@ export default function ManifoldHero({engines,en,sticky}:{engines:EngineLink[];e
     <h1 id="rpm-home-title">{en?'Your engine.':'Twój silnik.'}<br/>{en?'Your manifold':'Twój kolektor'}<span>.</span></h1>
     <p>{en?'Choose your flange, wastegate and extras. Get a quote in five steps.':'Dobierz flanszę, wastegate i wyposażenie. Poznaj wycenę w pięciu krokach.'}</p>
    </div>
-   <img src="/manifold-workshop.webp" alt={en?'RPM Custom turbo manifold':'Kolektor turbo RPM Custom'} fetchPriority="high" width="1200" height="800"/>
+   <img src="/manifold-workshop-lower.webp" alt={en?'RPM Custom turbo manifold':'Kolektor turbo RPM Custom'} fetchPriority="high" width="1200" height="800"/>
    <div className="rpm-mh-start">
     <nav aria-labelledby="rpm-engine-pick">
      <b id="rpm-engine-pick">{en?'Start with your engine':'Zacznij od swojego silnika'}</b>

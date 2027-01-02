@@ -9,7 +9,7 @@
 .rpm-mh-inner>img{grid-area:1/2/3/3;width:100%;height:auto;border-radius:16px;border:1px solid #393b42;display:block}
 .rpm-mh-start{align-self:start;min-width:0}
 .rpm-mh-start b{font-size:15px}
-.rpm-mh-start nav>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));gap:8px;margin:12px 0 16px}
+.rpm-mh-start nav>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,105px),1fr));gap:8px;margin:12px 0 16px}
 .rpm-mh a{color:white;text-decoration:none}
 .rpm-mh-start nav a{position:relative;display:grid;gap:4px;padding:13px 22px 13px 12px;border:1px solid #424550;border-radius:9px;background:#1d2027;font-size:18px;font-weight:800;overflow-wrap:anywhere}
 .rpm-mh-start small{color:#bfc3cc;font-size:10px}
