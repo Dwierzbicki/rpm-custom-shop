@@ -5,6 +5,9 @@ import {verifyAdminSession} from './app/lib/admin-session-db';
 import {trustedOrigin} from './app/lib/native-auth-security';
 import {resolveMotoLabAccess} from './app/lib/motolab-access';
 import {SESSION_COOKIE} from './app/lib/native-auth-security';
+import {availabilityEnabled,isStorefrontPath,isStorefrontAsset} from './app/lib/shop-availability';
+import {publicShopAvailability} from './app/lib/shop-availability-db';
+import {closedShopResponse,closedShopApi} from './app/lib/shop-closed-page';
 import type {MotoLabToolId} from './app/lib/motolab-tools';
 const motoLabRoutes: [string,MotoLabToolId][] = [
  ['/power-guides','power'], ['/cr-calculator','cr'], ['/itb-designer','itb'],
@@ -37,10 +40,26 @@ export async function middleware(request:NextRequest){
  if(path==='/api/health'&&(request.method==='GET'||request.method==='HEAD'))return NextResponse.next();
  if(path==='/sitemap.xml'&&(request.method==='GET'||request.method==='HEAD'))return NextResponse.next();
  if(isPublicSocialArtwork(path,request.method)||isPublicManifoldPage(path,request.method))return NextResponse.next();
+ // Only the intended storefront is released by the admin switch; legacy pilot protection
+ // stays in force for admin, other tools and sensitive endpoints.
+ let releasedStorefront=false;
+ if(availabilityEnabled()&&!isAdminPath(path)&&!isRoadAssistance(path)){
+  if(isStorefrontPath(path)){
+   const state=await publicShopAvailability();
+   if(!state.shopEnabled){
+    if(path.startsWith('/api/')||!['GET','HEAD'].includes(request.method))return closedShopApi();
+    return closedShopResponse(state.configuratorEnabled,request.method,path==='/');
+   }
+   releasedStorefront=true;
+  }else if(isStorefrontAsset(path,request.method)){
+   // Public files are safe to serve in either mode, and admin assets must stay available.
+   return NextResponse.next();
+  }
+ }
  // Only non-sensitive PWA metadata and artwork are publicly accessible.
  if((request.method==='GET'||request.method==='HEAD')&&['/rpm-office.webmanifest','/rpm-office-sw.js','/office-assets/icon/180','/office-assets/icon/192','/office-assets/icon/512'].includes(path))return NextResponse.next();
  const username=process.env.ADMIN_USERNAME,password=process.env.ADMIN_PASSWORD;
- if(process.env.SITE_LOCK_ENABLED==='1'&&!isRoadAssistance(path)&&path!=='/site-access'){
+ if(process.env.SITE_LOCK_ENABLED==='1'&&!releasedStorefront&&!isRoadAssistance(path)&&path!=='/site-access'){
   const gateUser=process.env.SITE_LOCK_USERNAME??username,gatePassword=process.env.SITE_LOCK_PASSWORD??password,gateSecret=process.env.ADMIN_SESSION_SECRET;
   const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
   if(!gateUser||!gatePassword||!gateSecret||gateSecret.length<32)return new NextResponse('Site access not configured',{status:503,headers});

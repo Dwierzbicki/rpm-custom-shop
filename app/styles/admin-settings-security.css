@@ -24,3 +24,5 @@
 .rpm-admin-logout{width:100%;text-align:left;background:transparent;border:0;cursor:pointer;color:inherit}
 
 
+
+.rpm-availability-toggles{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-bottom:18px}.rpm-availability-toggles label{min-height:44px;font-weight:700}.rpm-availability-toggles .rpm-shipping-note{margin:0 0 12px;overflow-wrap:anywhere}

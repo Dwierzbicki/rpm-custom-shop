@@ -46,5 +46,5 @@ const publicSocialArtwork=new Set([
 export function isPublicSocialArtwork(path:string,method:string){return publicSocialArtwork.has(path)&&(method==='GET'||method==='HEAD')}
 
 export function isPublicManifoldPage(path:string,method:string){
- return (path==='/konfigurator-kolektora'||path==='/robots.txt')&&(method==='GET'||method==='HEAD');
+ return (path==='/konfigurator-kolektora'||path==='/konfigurator'||path==='/robots.txt')&&(method==='GET'||method==='HEAD');
 }

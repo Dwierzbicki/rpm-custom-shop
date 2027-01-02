@@ -23,6 +23,7 @@ test('only exact branded assets can be requested without a storefront session',(
 test('public configurator allows only GET and HEAD of the exact landing and robots paths',()=>{
  for(const method of ['GET','HEAD']){
   assert.equal(isPublicManifoldPage('/konfigurator-kolektora',method),true);
+  assert.equal(isPublicManifoldPage('/konfigurator',method),true);
   assert.equal(isPublicManifoldPage('/robots.txt',method),true);
   for(const path of ['/konfigurator-kolektora/cart','/admin/products/manifolds','/api/admin/products','/api/catalog','/koszyk','/_next/static/chunk.js'])assert.equal(isPublicManifoldPage(path,method),false);
  }

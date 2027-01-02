@@ -22,7 +22,7 @@ export default function GuideRecommendations(){
   setLoading(true);setLoaded(false);setError('');setSuccess('');
   try{const r=await fetch('/api/admin/power-guides',{cache:'no-store'});const v=await r.json();if(!r.ok||!validGuideSettings(v))throw Error(v.error||'Błąd odczytu');setData(v);setLoaded(true)}catch(e){setError(e instanceof Error?e.message:'Błąd odczytu')}finally{setLoading(false)}
  }
- useEffect(()=>{void load();fetch('/api/catalog',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(!Array.isArray(d.products))throw Error();setCatalog(d.products.filter((p:Product & {visible?:boolean})=>p.visible!==false))}).catch(()=>setCatalogError(true))},[]);
+ useEffect(()=>{void load();fetch('/api/admin/products',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(!Array.isArray(d.products))throw Error();setCatalog(d.products.filter((p:Product & {visible?:boolean})=>p.visible!==false))}).catch(()=>setCatalogError(true))},[]);
  const patch=(p:Partial<GuidePart>)=>{setDraft(d=>d?{...d,...p}:d);setSuccess('')};
  const open=(p:GuidePart)=>{setDraft({...p});setError('');setSuccess('')};
  function close(){if(saving||dirty&&!window.confirm('Porzucić niezapisane zmiany?'))return;setDraft(null);setDiscount(null);setError('');setSuccess('')}

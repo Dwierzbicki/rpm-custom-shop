@@ -1,3 +1,6 @@
+import {availabilityEnabled} from '../lib/shop-availability';
+import {publicShopAvailability} from '../lib/shop-availability-db';
+import {closedShopResponse,closedShopApi} from '../lib/shop-closed-page';
 import {SITE_COOKIE,verifySiteSession} from '../lib/site-lock';
 import {seoEnabled} from '../lib/seo-policy';
 import {createHash} from 'node:crypto';
@@ -187,6 +190,7 @@ async function saveGarage(){
  busy=true;const original=latest,version=revision;syncGarage();syncPhone();
  try{
   const fresh=await requestQuote();if(version!==revision)return;
+  if(typeof fresh.inquiryOnly==='boolean'&&fresh.inquiryOnly!==!!inquiry){location.reload();return}
   if(!fresh.canOrder||!fresh.line||fresh.line.key!==original.line?.key||fresh.price!==original.price){apply(fresh);status.textContent='Konfiguracja lub cena zmieniła się. Sprawdź ją ponownie.';return}
   const r=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'save',line:fresh.line})});
   if(r.status===401){const raw=JSON.parse(localStorage.getItem('rpm-garage')??'[]');if(!Array.isArray(raw))throw Error('Nie udało się odczytać garażu.');const next=raw.filter(l=>l&&l.key!==fresh.line.key);if(next.length>=100)throw Error('Limit garażu: 100 pozycji.');localStorage.setItem('rpm-garage',JSON.stringify([...next,fresh.line]));location.assign('/garage');return}
@@ -199,11 +203,13 @@ async function addCart(){
  if(!latest?.canOrder)return;busy=true;const original=latest,version=revision;addButtons.forEach(b=>{b.disabled=true;b.textContent='Sprawdzam…'});
  try{
   const fresh=await requestQuote();if(version!==revision)return;
+  if(typeof fresh.inquiryOnly==='boolean'&&fresh.inquiryOnly!==!!inquiry){location.reload();return}
   if(!fresh.canOrder||!fresh.line||fresh.line.key!==original.line?.key||fresh.price!==original.price){apply(fresh);status.textContent='Konfiguracja lub cena zmieniła się. Sprawdź i potwierdź ponownie.';notes.forEach(n=>n.textContent=status.textContent);return}
   if(inquiry){
    const share=params();share.delete('egt-note');
    const message=document.getElementById('inquiry-message');
    message.value=['Dzień dobry, proszę o potwierdzenie dopasowania, ceny i terminu wykonania kolektora.',document.getElementById('summary-title').textContent,...fresh.details.filter(item=>item.label!==inquiry.dataset.privateLabel).map(item=>item.label+' – '+item.value),'Cena brutto z konfiguratora – '+currency.format(fresh.price),location.origin+location.pathname+'?'+share].join('\\n');
+   const emailLink=document.getElementById('inquiry-email');if(emailLink)emailLink.href='mailto:info@rpmcustom.pl?subject='+encodeURIComponent('Zapytanie o kolektor RPM Custom')+'&body='+encodeURIComponent(message.value);
    document.getElementById('copy-result').textContent='';
    inquiry.showModal();return;
   }
@@ -293,6 +299,9 @@ function cataloguePhoto(images:string[]|undefined){
 
 export async function GET(request:Request){
  const query=new URL(request.url).searchParams;
+ const state=availabilityEnabled()?await publicShopAvailability():null;
+ if(state&&!state.configuratorEnabled)return query.get('format')==='quote'?closedShopApi():closedShopResponse(false,request.method,false,true,state.shopEnabled);
+
  const selectedFamily=manifoldFamilies.find(family=>family.id===query.get('rodzina'));
  const requestedFamily=selectedFamily??manifoldFamilies[0];
  let catalogError=false;
@@ -381,14 +390,15 @@ ${isWastegate?'<p class="wg-count-notice" id="diameter-wg-notice" role="status" 
  const extraProducts=published.filter(item=>!manifoldFamilies.some(known=>known.sku===item.sku));
  const price=product&&descriptor&&['order','available'].includes(product.stockStatus)&&Number.isFinite(descriptor.unitPrice)&&descriptor.unitPrice>0?descriptor.unitPrice:null;
  const status=!familyChosen||canOrder||price!==null&&missing>0?'':'Potwierdź wariant i cenę z RPM Custom.';
- if(query.get('format')==='quote'){
-  const line=canOrder&&product?configuredCartLine(product,{chosenOptions:options,engine:'',flange:'',wg:'',egt:false,qty:1,egtMountingNote:note??undefined}):null;
-  return Response.json({price,status,details,invalid,canOrder,orderLink,line},{headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}});
- }
  const locked=process.env.SITE_LOCK_ENABLED==='1';
  const token=locked&&request.headers.get('cookie')?.split(';').map(part=>part.trim()).find(part=>part.startsWith(SITE_COOKIE+'='))?.slice(SITE_COOKIE.length+1);
  const secret=process.env.ADMIN_SESSION_SECRET,user=process.env.SITE_LOCK_USERNAME??process.env.ADMIN_USERNAME,password=process.env.SITE_LOCK_PASSWORD??process.env.ADMIN_PASSWORD;
- const inquiryOnly=locked&&!(token&&secret&&user&&password&&await verifySiteSession(token,secret,user,password));
+ const inquiryOnly=state?!state.shopEnabled:locked&&!(token&&secret&&user&&password&&await verifySiteSession(token,secret,user,password));
+ if(query.get('format')==='quote'){
+  const line=canOrder&&product?configuredCartLine(product,{chosenOptions:options,engine:'',flange:'',wg:'',egt:false,qty:1,egtMountingNote:note??undefined}):null;
+  return Response.json({price,status,details,invalid,canOrder,orderLink,line,inquiryOnly},{headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}});
+ }
+
  const html=`<!doctype html>
 <html lang="pl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -912,7 +922,7 @@ ${requiredGroups.length?`<progress id="configuration-progress" class="configurat
 <div id="wizard-family"><p class="step-label">01 / Rodzina silnika</p><nav class="tabs family-tabs" aria-label="Rodzina kolektora">${manifoldFamilies.map(item=>`<a href="?rodzina=${item.id}"${familyChosen&&item.id===family.id&&(!explicitProduct||item.sku===explicitProduct.sku)?' aria-current="true"':''}>${item.label}</a>`).join('')}</nav>
 ${extraProducts.length?`<details class="other-manifolds"${extraProducts.some(item=>item.sku===explicitProduct?.sku)?' open':''}>
 <summary>Inne kolektory</summary><nav class="tabs" aria-label="Inne kolektory">${extraProducts.map(item=>`<a href="?produkt=${encodeURIComponent(item.sku)}"${item.sku===explicitProduct?.sku?' aria-current="true"':''}>${escape(item.name)}</a>`).join('')}</nav></details>`:''}</div></div>
-<form class="setup-form"${familyChosen?'':' hidden'} method="get" action="${manifoldConfiguratorPath}#wycena">
+<form class="setup-form"${familyChosen?'':' hidden'} method="get" action="${new URL(request.url).pathname==='/konfigurator'?'/konfigurator':manifoldConfiguratorPath}#wycena">
 <input type="hidden" name="rodzina" value="${familyChosen?family.id:''}">${explicitProduct?`<input type="hidden" name="produkt" value="${escape(explicitProduct.sku)}">`:''}
 <div class="fieldsets" id="wizard-stage">${fieldsets.flatMap(section=>section.groups).map(group=>`<div class="fieldset"><div class="fields">${choiceGroup(group)}</div></div>`).join('')}<div id="wizard-finish" hidden><p class="step-label">Podsumowanie</p><h3>Konfiguracja gotowa</h3><p class="hint">Sprawdź wybrane opcje i cenę. Możesz wrócić i zmienić dowolny parametr.</p><dl id="mobile-review" class="mobile-review"></dl><button class="button" type="button">Edytuj konfigurację</button><button class="button" type="button" data-garage-save hidden disabled>Zapisz w garażu</button><a class="mobile-contact" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Zapytaj na Messengerze</a></div></div>
 <p class="hint form-status" id="form-status" role="status"></p><noscript><button class="primary" type="submit">Pokaż wycenę</button></noscript></form><div class="wizard-controls"><button type="button" class="button" id="wizard-back" hidden>← Wstecz</button><span id="wizard-counter" aria-live="polite"></span><button type="button" class="primary" id="wizard-next" hidden>Dalej →</button></div>
@@ -930,11 +940,12 @@ ${!product&&query.has('produkt')?'<p class="message">Wybrany wariant jest chwilo
 <div class="workshop-mosaic" aria-label="Zdjęcia poglądowe kolektorów">${workshopGallery.map(({photo,alt},index)=>`<a class="mosaic-photo${index===0?' mosaic-main':''}" href="${escape(photo)}" data-gallery-open aria-label="Powiększ zdjęcie: ${escape(alt)}"><img src="${escape(photo)}" alt="${escape(alt)}" width="1200" height="800" loading="lazy"></a>`).join('')}</div><p class="gallery-caption">Zdjęcia poglądowe · kliknij, aby powiększyć</p></section></aside></div>
 </main><div class="mobile-quote" hidden><button type="button" id="phone-gallery-toggle" aria-controls="phone-gallery-sheet" aria-expanded="false" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 5-5 4 4 4-5 5 5"/></svg><span>Zdjęcia kolektorów</span><small>${workshopGallery.length} zdjęcia</small><svg class="phone-gallery-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button><button type="button" id="phone-back" aria-label="Wstecz">←<span class="phone-back-label"> Wstecz</span></button><div class="mobile-price-content"><span class="mobile-price-label">Cena brutto</span><strong data-quote-price>${!familyChosen?'—':price===null?'Wycena indywidualna':escape(money(price))}</strong><small data-quote-note>${status}</small></div><button type="button" class="primary" id="phone-next" hidden disabled>Dalej →</button><button type="button" class="primary" data-cart-add hidden disabled>Dodaj do koszyka</button></div>${storefrontFooter()}<dialog id="phone-review-dialog" aria-label="Twoja konfiguracja"><div class="phone-review-panel"><div class="phone-review-heading"><h2>Twój wybór</h2><button type="button" aria-label="Zamknij podsumowanie">×</button></div><dl id="phone-review-rows"></dl></div></dialog><dialog id="phone-gallery-sheet" aria-labelledby="phone-gallery-title"><div class="phone-gallery-sheet-content"><div class="phone-gallery-grip" aria-hidden="true"></div><div class="phone-gallery-heading"><h2 id="phone-gallery-title">Kolektory z warsztatu</h2><button class="phone-gallery-close" type="button" aria-label="Zamknij galerię">×</button></div><div class="phone-gallery-photos">${workshopGallery.map(({photo,alt},index)=>`<a class="phone-gallery-photo${index===0?' phone-gallery-photo-main':''}" href="${escape(photo)}" data-gallery-open aria-label="Powiększ zdjęcie: ${escape(alt)}"><img src="${escape(photo)}" alt="${escape(alt)}" width="1200" height="800" loading="lazy"></a>`).join('')}</div><p class="phone-gallery-note">Zdjęcia poglądowe · dotknij, aby powiększyć</p></div></dialog><dialog class="gallery-lightbox" id="gallery-lightbox" aria-label="Podgląd zdjęcia kolektora"><div class="gallery-lightbox-panel"><button type="button" class="gallery-close" aria-label="Zamknij podgląd" autofocus>×</button><img id="gallery-preview" alt=""></div></dialog>${inquiryOnly?`<dialog id="inquiry" aria-labelledby="inquiry-title" data-private-label="${escape(egtMountingNoteLabel)}">
 <h2 id="inquiry-title">Zapytaj o kolektor</h2>
-<p>Sklep działa w trybie testowym. Skopiuj konfigurację i wyślij ją na Messengerze lub na info@rpmcustom.pl. Dopisz model auta i turbosprężarki. Notatkę EGT pomijamy.</p>
+<p>Sprzedaż sklepowa jest obecnie wyłączona. Skopiuj konfigurację i wyślij ją na Messengerze lub na info@rpmcustom.pl. Dopisz model auta i turbosprężarki. Notatkę EGT pomijamy.</p>
 <textarea id="inquiry-message" aria-label="Treść zapytania" readonly rows="7"></textarea>
 <button type="button" class="primary" id="copy-inquiry" autofocus>Kopiuj zapytanie</button>
 <p role="status" id="copy-result"></p>
 <a class="button" href="https://m.me/RPMCustomPL" target="_blank" rel="noopener noreferrer">Otwórz Messenger</a>
+<a class="button" id="inquiry-email" href="mailto:info@rpmcustom.pl">Otwórz e-mail</a>
 <button type="button" class="button" id="close-inquiry">Wróć do konfiguracji</button></dialog>`:''}<script>${pageScript}</script></body></html>`;
  return new Response(html,{headers:{
   'Content-Type':'text/html; charset=utf-8',
