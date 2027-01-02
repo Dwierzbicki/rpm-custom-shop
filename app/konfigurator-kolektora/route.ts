@@ -397,7 +397,10 @@ ${isWastegate?'<p class="wg-count-notice" id="diameter-wg-notice" role="status" 
   return Response.json({price,status,details,invalid,canOrder,orderLink,line,inquiryOnly},{headers:{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}});
  }
 
- if(state&&new URL(request.url).pathname==='/konfigurator-kolektora'){const target=new URL(request.url);target.pathname='/konfigurator';return Response.redirect(target,307)}
+ if(state&&new URL(request.url).pathname==='/konfigurator-kolektora'){
+  // Render may expose the internal listener as request.url. Keep redirects on the visitor's origin.
+  return new Response(null,{status:307,headers:{Location:'/konfigurator'+new URL(request.url).search,'Cache-Control':'private, no-store'}});
+ }
  const html=`<!doctype html>
 <html lang="pl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

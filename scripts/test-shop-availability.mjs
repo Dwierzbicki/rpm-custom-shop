@@ -38,7 +38,9 @@ try{
  const q=await request(quote);assert.equal(q.status,200,await q.clone().text());const data=await q.json();assert.equal(data.price,2500);assert.equal(data.inquiryOnly,true);assert.equal(data.canOrder,true);
  assert.equal((await request(quote.replace('/konfigurator?','/konfigurator-kolektora?'))).status,200);
  const addons=await (await request(quote+'&egt=yes&izolacja=termshield')).json();assert.equal(addons.price,4450);assert.equal(addons.canOrder,true);
- assert.equal((await request('/konfigurator-kolektora')).status,307);
+ const legacy=await request('/konfigurator-kolektora?rodzina=bmw&silnik=m52');
+ assert.equal(legacy.status,307);
+ assert.equal(legacy.headers.get('location'),'/konfigurator?rodzina=bmw&silnik=m52');
  assert.equal((await request('/api/admin/manifold-inquiries')).status,401);
  const key=randomUUID();
  const post=(body,key=randomUUID(),requestOrigin=origin)=>request('/api/manifold-inquiries',{method:'POST',body,key,requestOrigin});
