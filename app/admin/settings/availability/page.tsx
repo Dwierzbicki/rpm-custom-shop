@@ -21,9 +21,9 @@ export default function AvailabilityPage(){
    <h2>Publiczny dostęp klientów</h2>
    <div className="rpm-settings-toggles rpm-availability-toggles">
     <label><input type="checkbox" role="switch" checked={value.shopEnabled} disabled={!active||saving} onChange={e=>patch('shopEnabled',e.target.checked)}/> Sprzedaż sklepowa — {value.shopEnabled?'ON':'OFF'}</label>
-    <p className="rpm-shipping-note">OFF: katalog, koszyk i zamówienia zablokowane. Klienci otrzymają komunikat o budowie sklepu.</p>
+    <p className="rpm-shipping-note">Przy wyłączonej sprzedaży strona główna działa bez katalogu, koszyka i zamówień. Bezpośrednie linki sklepowe pokazują komunikat o budowie.</p>
     <label><input type="checkbox" role="switch" checked={value.configuratorEnabled} disabled={!active||saving} onChange={e=>patch('configuratorEnabled',e.target.checked)}/> Konfigurator kolektorów — {value.configuratorEnabled?'ON':'OFF'}</label>
-    <p className="rpm-shipping-note">Gdy sklep jest zamknięty, konfigurator pozwala przygotować zapytanie przez Messenger lub e-mail.</p>
+    <p className="rpm-shipping-note">Gdy sklep jest zamknięty, konfigurator pozwala wysłać zapytanie do panelu RPM.</p>
    </div>
    <p className="rpm-shipping-note">Stan zapisany: sklep {baseline.shopEnabled?'ON':'OFF'} · konfigurator {baseline.configuratorEnabled?'ON':'OFF'}. Zmiana nie uruchamia płatności online ani integracji dostawców.</p>
    <button className="primary" disabled={!active||!dirty||saving}>{saving?'Zapisywanie…':'Zapisz ustawienia'}</button>

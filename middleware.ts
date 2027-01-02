@@ -47,6 +47,7 @@ export async function middleware(request:NextRequest){
   if(isStorefrontPath(path)){
    const state=await publicShopAvailability();
    if(!state.shopEnabled){
+    if((path==='/'||path==='/api/community')&&['GET','HEAD'].includes(request.method))return privateResponse(NextResponse.next());
     if(path.startsWith('/api/')||!['GET','HEAD'].includes(request.method))return closedShopApi();
     return closedShopResponse(state.configuratorEnabled,request.method,path==='/');
    }
